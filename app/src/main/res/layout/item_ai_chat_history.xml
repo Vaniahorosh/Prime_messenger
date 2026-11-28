@@ -13,7 +13,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="12dp">
 
     <!-- Active Chat Status Icon -->
     <FrameLayout
@@ -26,10 +26,10 @@
             android:layout_height="match_parent"
             android:background="@drawable/bg_circular_mode_active"
             android:backgroundTint="?attr/colorPrimary"
+            android:contentDescription="Иконка чата"
             android:padding="10dp"
             android:src="@drawable/ic_prime_ai"
-            app:tint="?attr/colorOnPrimary"
-            android:contentDescription="Иконка чата" />
+            app:tint="?attr/colorOnPrimary" />
 
         <!-- Checkmark Badge for Currently Active Chat -->
         <ImageView
@@ -39,22 +39,22 @@
             android:layout_gravity="bottom|end"
             android:background="@drawable/bg_circular_mode_active"
             android:backgroundTint="?attr/colorPrimary"
+            android:contentDescription="Активный чат"
+            android:elevation="2dp"
             android:padding="3dp"
             android:src="@drawable/ic_done"
-            app:tint="?attr/colorOnPrimary"
-            android:elevation="2dp"
             android:visibility="gone"
-            tools:visibility="visible"
-            android:contentDescription="Активный чат" />
+            app:tint="?attr/colorOnPrimary"
+            tools:visibility="visible" />
     </FrameLayout>
 
     <!-- Chat Details -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="8dp"
+        android:layout_weight="1"
         android:orientation="vertical">
 
         <TextView
@@ -62,33 +62,34 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/prime_text_primary"
             android:textSize="15sp"
-            android:fontFamily="sans-serif-medium"
             tools:text="Вопрос по Kotlin Coroutines" />
 
         <TextView
             android:id="@+id/tvSessionSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="@color/prime_text_secondary"
             android:textSize="12sp"
-            tools:text="● 12 сообщений • Сегодня, 14:20" />
+            tools:text="12 сообщений • Сегодня, 14:20" />
     </LinearLayout>
 
     <!-- Delete Chat Button -->
     <ImageView
         android:id="@+id/btnDeleteChatSession"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="7dp"
+        android:contentDescription="Удалить чат"
+        android:padding="10dp"
         android:src="@drawable/ic_trash"
-        app:tint="@color/prime_text_secondary"
-        android:contentDescription="Удалить чат" />
+        app:tint="@color/prime_text_secondary" />
 
 </LinearLayout>

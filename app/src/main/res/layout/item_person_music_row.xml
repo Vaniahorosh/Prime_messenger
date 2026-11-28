@@ -2,6 +2,7 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardMusicRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginVertical="4dp"
@@ -77,15 +78,36 @@
                 tools:text="Исполнитель • 3:45" />
         </LinearLayout>
 
-        <!-- Кнопка воспроизведения/действия -->
-        <ImageView
-            android:id="@+id/ivMusicPlayAction"
+        <!-- Кнопка воспроизведения/действия или бейдж выбора -->
+        <FrameLayout
             android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="@drawable/bg_circular_mode_idle"
-            android:padding="6dp"
-            android:contentDescription="Воспроизвести"
-            android:src="@drawable/ic_media_play"
-            app:tint="@color/prime_brand" />
+            android:layout_height="32dp">
+
+            <ImageView
+                android:id="@+id/ivMusicPlayAction"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_circular_mode_idle"
+                android:padding="6dp"
+                android:contentDescription="Воспроизвести"
+                android:src="@drawable/ic_media_play"
+                app:tint="@color/prime_brand" />
+
+            <FrameLayout
+                android:id="@+id/flMusicSelectionBadge"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/ivMusicSelectionCheck"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_circular_mode_idle"
+                    android:padding="4dp"
+                    android:contentDescription="Выбор трека" />
+            </FrameLayout>
+        </FrameLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

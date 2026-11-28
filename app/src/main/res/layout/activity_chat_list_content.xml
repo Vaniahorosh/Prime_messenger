@@ -130,10 +130,9 @@
             android:layout_height="72dp"
             android:layout_marginHorizontal="16dp"
             android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_blur_glass_panel"
-            android:elevation="15dp"
+            android:background="@drawable/bg_floating_island_outlined"
+            android:elevation="8dp"
             android:outlineProvider="background"
-            android:clipToOutline="true"
             android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
@@ -141,13 +140,13 @@
 
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="match_parent"
+                android:paddingHorizontal="4dp">
 
                 <ImageButton
                     android:id="@+id/btnBottomSelectionCancel"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:layout_marginStart="4dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_cancel"
                     app:tint="@color/prime_brand"
@@ -167,18 +166,17 @@
 
                 <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:layout_marginEnd="4dp"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent">
 
                     <ImageButton
                         android:id="@+id/btnBottomSelectionPin"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ic_pin"
                         app:tint="@color/prime_text_primary"
@@ -186,8 +184,8 @@
 
                     <ImageButton
                         android:id="@+id/btnBottomSelectionMute"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ic_notifications_off"
                         app:tint="@color/prime_text_primary"
@@ -195,8 +193,8 @@
 
                     <ImageButton
                         android:id="@+id/btnBottomSelectionDelete"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ic_trash"
                         app:tint="@color/prime_danger"
@@ -204,8 +202,8 @@
 
                     <ImageButton
                         android:id="@+id/btnBottomSelectionMore"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ic_more_vert"
                         app:tint="@color/prime_text_primary"
@@ -221,7 +219,7 @@
         android:id="@+id/vPaneDivider"
         android:layout_width="1dp"
         android:layout_height="match_parent"
-        android:background="@color/prime_brand_dark"
+        android:background="@color/chat_island_stroke"
         android:visibility="gone" />
 
     <!-- Right Pane: Active Chat Conversation Detail Placeholder for Foldables / Tablets -->
@@ -244,9 +242,10 @@
             android:layout_width="320dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:background="@drawable/bg_blur_glass_panel"
-            android:padding="28dp"
-            android:elevation="6dp">
+            android:background="@drawable/bg_floating_island_outlined"
+            android:outlineProvider="background"
+            android:padding="24dp"
+            android:elevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -266,14 +265,14 @@
                     android:layout_marginTop="16dp"
                     android:gravity="center"
                     android:text="Выберите чат для начала общения"
-                    android:textColor="@color/white"
+                    android:textColor="@color/prime_text_primary"
                     android:textSize="16sp"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center"
                     android:text="Сообщения и медиафайлы передаются напрямую по Bluetooth"
                     android:textColor="@color/prime_text_secondary"

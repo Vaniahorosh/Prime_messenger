@@ -570,6 +570,19 @@
                                 android:textColor="@color/prime_text_secondary"
                                 android:textSize="13sp"
                                 tools:text="0" />
+
+                            <ImageButton
+                                android:id="@+id/btnSectionSelect"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:layout_marginStart="6dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="Выбрать вложения"
+                                android:padding="6dp"
+                                android:scaleType="centerInside"
+                                android:src="@drawable/ic_done_all"
+                                android:visibility="gone"
+                                app:tint="@color/prime_text_secondary" />
                         </LinearLayout>
 
                         <TextView
@@ -877,5 +890,132 @@
                 </LinearLayout>
             </HorizontalScrollView>
         </LinearLayout>
+    </eightbitlab.com.blurview.BlurView>
+
+    <!-- Floating M3E Blur Selection Bar for Shared Content -->
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/layoutPersonSelectionBar"
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_floating_island_outlined"
+        android:clipToOutline="true"
+        android:elevation="16dp"
+        android:outlineProvider="background"
+        android:visibility="gone">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="6dp">
+
+            <ImageButton
+                android:id="@+id/btnSelectionCancel"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Отменить выбор"
+                android:src="@drawable/ic_cancel"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@color/prime_text_primary" />
+
+            <LinearLayout
+                android:id="@+id/layoutSelectionCounterBlock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:orientation="vertical"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/layoutSelectionActions"
+                app:layout_constraintStart_toEndOf="@id/btnSelectionCancel"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <TextSwitcher
+                    android:id="@+id/tsSelectionCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/tvSelectionTypeSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/prime_text_secondary"
+                    android:textSize="11sp"
+                    tools:text="Фото и видео" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutSelectionActions"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <ImageButton
+                    android:id="@+id/btnSelectionSelectAll"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Выбрать все"
+                    android:src="@drawable/ic_done_all"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectionPlay"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Воспроизвести"
+                    android:src="@drawable/ic_media_play"
+                    android:visibility="gone"
+                    app:tint="@color/prime_brand" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectionSave"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Сохранить"
+                    android:src="@drawable/ic_download"
+                    app:tint="@color/prime_brand" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectionForward"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Переслать"
+                    android:src="@drawable/ic_forward"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectionShare"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Поделиться"
+                    android:src="@drawable/ic_share"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectionDelete"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Удалить"
+                    android:src="@drawable/ic_trash"
+                    app:tint="@color/prime_danger" />
+            </LinearLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </eightbitlab.com.blurview.BlurView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

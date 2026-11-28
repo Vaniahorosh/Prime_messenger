@@ -95,17 +95,29 @@ class AiChatActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        setBlurAutoUpdateSafe(binding.blurInputContainer, true)
+        setBlurAutoUpdateSafe(binding.blurEmptyAiBadge, true)
         applyAccentToChatUi()
+    }
+
+    override fun onPause() {
+        setBlurAutoUpdateSafe(binding.blurInputContainer, false)
+        setBlurAutoUpdateSafe(binding.blurEmptyAiBadge, false)
+        super.onPause()
     }
 
     private fun applyAccentToChatUi() {
         if (!::binding.isInitialized) return
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        ColorAccentManager.tintViews(this, binding.btnEmptyCreateChat)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+        binding.btnEmptyCreateChat.backgroundTintList = ColorStateList.valueOf(accentColor)
+        binding.btnEmptyCreateChat.setTextColor(onAccent)
+        binding.btnEmptyCreateChat.iconTint = ColorStateList.valueOf(onAccent)
         binding.btnAiActionRight.backgroundTintList = ColorStateList.valueOf(accentColor)
-        binding.btnAiActionRight.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        binding.btnAiActionRight.imageTintList = ColorStateList.valueOf(onAccent)
         binding.btnEmptySetupKey.setTextColor(accentColor)
         binding.btnEmptySetupKey.strokeColor = ColorStateList.valueOf(accentColor)
+        binding.btnEmptySetupKey.iconTint = ColorStateList.valueOf(accentColor)
         setupBottomNav()
     }
 
@@ -198,7 +210,7 @@ class AiChatActivity : AppCompatActivity() {
         val apiKey = sp.getString("ai_api_key", "") ?: ""
 
         if (apiKey.isBlank()) {
-            PrimeNotification.show(this, "Сначала укажите API ключ для создания чата!")
+            PrimeNotification.show(this, "Сначала укажите API ключ для создания чата")
             showAiSettingsDialog(highlightError = true)
             return
         }
@@ -318,6 +330,7 @@ class AiChatActivity : AppCompatActivity() {
         val overlayColor = com.messenger.prime.getDefaultBlurOverlayColor(this)
         val targetRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content) ?: (window.decorView as ViewGroup)
         binding.blurInputContainer.setupBlur(targetRoot, 18f, overlayColor, window.decorView.background)
+        binding.blurEmptyAiBadge.setupBlur(targetRoot, 18f, overlayColor, window.decorView.background)
     }
 
     private fun setupBottomNav() {
@@ -344,13 +357,13 @@ class AiChatActivity : AppCompatActivity() {
         if (hasText == isSendMode) return
         isSendMode = hasText
 
+        val onAccent = ColorAccentManager.getOnAccentColor(ColorAccentManager.getCurrentAccentColor(this))
         binding.btnAiActionRight.animate()
-            .scaleX(0.4f)
-            .scaleY(0.4f)
+            .scaleX(0.75f)
+            .scaleY(0.75f)
             .alpha(0f)
-            .rotation(if (hasText) 45f else -45f)
-            .setDuration(120L)
-            .setInterpolator(android.view.animation.AccelerateInterpolator())
+            .setDuration(100L)
+            .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
             .withEndAction {
                 if (hasText) {
                     binding.btnAiActionRight.setImageResource(R.drawable.ic_send)
@@ -359,15 +372,13 @@ class AiChatActivity : AppCompatActivity() {
                     binding.btnAiActionRight.setImageResource(R.drawable.ic_edit)
                     binding.btnAiActionRight.contentDescription = "Настройки модели"
                 }
-                binding.btnAiActionRight.imageTintList = ColorStateList.valueOf(Color.WHITE)
-                binding.btnAiActionRight.rotation = if (hasText) -45f else 45f
+                binding.btnAiActionRight.imageTintList = ColorStateList.valueOf(onAccent)
                 binding.btnAiActionRight.animate()
                     .scaleX(1f)
                     .scaleY(1f)
                     .alpha(1f)
-                    .rotation(0f)
-                    .setDuration(200L)
-                    .setInterpolator(android.view.animation.OvershootInterpolator(1.5f))
+                    .setDuration(160L)
+                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
                     .start()
             }
             .start()

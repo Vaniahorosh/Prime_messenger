@@ -23,8 +23,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.InputMethodManager
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -170,7 +170,12 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun applyIslandHeaderColor() {
+        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        binding.vTopFog.setBackgroundResource(if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light)
+
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+        val onAccentList = ColorStateList.valueOf(onAccent)
         val density = resources.displayMetrics.density
         val bg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -178,6 +183,15 @@ class DownloadsActivity : AppCompatActivity() {
             setColor(accentColor)
         }
         binding.layoutHeaderIsland.background = bg
+        binding.tvHeaderTitle.setTextColor(onAccent)
+        binding.tvStorageUsage.setTextColor(ColorUtils.setAlphaComponent(onAccent, 204))
+        binding.etHeaderSearch.setTextColor(onAccent)
+        binding.etHeaderSearch.setHintTextColor(ColorUtils.setAlphaComponent(onAccent, 140))
+        binding.btnBack.imageTintList = onAccentList
+        binding.btnToggleViewMode.imageTintList = onAccentList
+        binding.btnHeaderSearch.imageTintList = onAccentList
+        binding.btnHeaderSearchClear.imageTintList = onAccentList
+        binding.btnHeaderMore.imageTintList = onAccentList
     }
 
     private fun setupSystemBarInsets() {
@@ -351,10 +365,11 @@ class DownloadsActivity : AppCompatActivity() {
             )
 
             val unselectedStrokeColor = ContextCompat.getColor(this, R.color.prime_divider)
+            val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
             for ((btn, category) in chips) {
                 if (category == activeCategoryFilter) {
                     btn.backgroundTintList = ColorStateList.valueOf(accentColor)
-                    btn.setTextColor(Color.WHITE)
+                    btn.setTextColor(onAccent)
                     btn.strokeWidth = 0
                 } else {
                     btn.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
@@ -366,8 +381,8 @@ class DownloadsActivity : AppCompatActivity() {
         }
 
         val onChipClicked = { btn: MaterialButton, category: String ->
-            btn.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80).withEndAction {
-                btn.animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).setInterpolator(OvershootInterpolator(1.2f)).start()
+            btn.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).withEndAction {
+                btn.animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).setInterpolator(FastOutSlowInInterpolator()).start()
             }.start()
             activeCategoryFilter = category
             updateChipStyles()
@@ -498,15 +513,15 @@ class DownloadsActivity : AppCompatActivity() {
         if (filtered.isEmpty()) {
             if (binding.layoutEmptyState.visibility != View.VISIBLE) {
                 binding.layoutEmptyState.alpha = 0f
-                binding.layoutEmptyState.scaleX = 0.9f
-                binding.layoutEmptyState.scaleY = 0.9f
+                binding.layoutEmptyState.scaleX = 0.96f
+                binding.layoutEmptyState.scaleY = 0.96f
                 binding.layoutEmptyState.visibility = View.VISIBLE
                 binding.layoutEmptyState.animate()
                     .alpha(1f)
                     .scaleX(1.0f)
                     .scaleY(1.0f)
-                    .setDuration(260)
-                    .setInterpolator(OvershootInterpolator(1.1f))
+                    .setDuration(180)
+                    .setInterpolator(FastOutSlowInInterpolator())
                     .start()
             }
         } else {
@@ -823,7 +838,7 @@ class DownloadsActivity : AppCompatActivity() {
             fun bind(item: ActiveTransfer) {
                 tvTransferFileName.text = item.fileName
                 tvTransferSource.text = item.sourceName
-                val prefix = if (item.isSending) "Отправка..." else "Загрузка..."
+                val prefix = if (item.isSending) "Отправка" else "Загрузка"
                 tvTransferPercent.text = "$prefix ${item.progress}%"
                 pbTransferProgress.progress = item.progress
 
@@ -901,12 +916,15 @@ class DownloadsActivity : AppCompatActivity() {
 
                 val context = itemView.context
                 val primaryColor = ColorAccentManager.getCurrentAccentColor(context)
+                val secondaryText = ContextCompat.getColor(context, R.color.prime_text_secondary)
+                val successColor = ContextCompat.getColor(context, R.color.prime_success)
+                val warningColor = ContextCompat.getColor(context, R.color.prime_warning)
                 val (iconRes, iconColor) = when {
                     mime.startsWith("image") || lowerName.endsWith(".gif") -> R.drawable.ic_photo to primaryColor
-                    mime.startsWith("video") -> R.drawable.ic_video to Color.parseColor("#3B82F6")
-                    mime.startsWith("audio") || lowerName.endsWith(".mp3") -> R.drawable.ic_music to Color.parseColor("#AB47BC")
-                    lowerName.endsWith(".apk") -> R.drawable.ic_download to Color.parseColor("#10B981")
-                    else -> R.drawable.ic_file to Color.parseColor("#64748B")
+                    mime.startsWith("video") -> R.drawable.ic_video to primaryColor
+                    mime.startsWith("audio") || lowerName.endsWith(".mp3") -> R.drawable.ic_music to warningColor
+                    lowerName.endsWith(".apk") -> R.drawable.ic_download to successColor
+                    else -> R.drawable.ic_file to secondaryText
                 }
 
                 ivFileIcon?.setImageResource(iconRes)
@@ -915,8 +933,8 @@ class DownloadsActivity : AppCompatActivity() {
                 if (layoutIconHolder != null) {
                     val bgDrawable = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = (14 * context.resources.displayMetrics.density)
-                        setColor(ColorUtils.setAlphaComponent(iconColor, 35))
+                        cornerRadius = (12 * context.resources.displayMetrics.density)
+                        setColor(ColorUtils.setAlphaComponent(iconColor, 32))
                     }
                     layoutIconHolder.background = bgDrawable
                 }
@@ -936,10 +954,10 @@ class DownloadsActivity : AppCompatActivity() {
                 itemView.setOnTouchListener { v, event ->
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
-                            v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start()
+                            v.animate().scaleX(0.98f).scaleY(0.98f).setDuration(90).start()
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(140).setInterpolator(OvershootInterpolator(1.1f)).start()
+                            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150).setInterpolator(FastOutSlowInInterpolator()).start()
                         }
                     }
                     false

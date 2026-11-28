@@ -74,7 +74,8 @@ object ChatListNotifier {
                 event is ChatEvent.MessageReceived || 
                 event is ChatEvent.MessageSent ||
                 event is ChatEvent.MessageStatusChanged ||
-                event is ChatEvent.ChatMetadataUpdated) {
+                event is ChatEvent.ChatMetadataUpdated ||
+                event is ChatEvent.ChatHistoryUpdated) {
                 legacyListeners.forEach { listener ->
                     try {
                         listener.invoke()

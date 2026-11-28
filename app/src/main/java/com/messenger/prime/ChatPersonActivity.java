@@ -568,6 +568,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     }
     private boolean isRemoteUserOnline = false;
     private boolean skipInitialResumeReload = true;
+    private boolean needsHistoryReloadOnResume = false;
+    private boolean isHistorySyncReceiverRegistered = false;
     private Boolean lastTargetSendButton = null;
     private Boolean lastTargetFormatVisible = null;
     private long actionButtonsTransitionUntilMs = 0L;
@@ -2053,6 +2055,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         saveLastMessageToChatList(null, null, false, isRemoteUserOnline ? "ONLINE" : "OFFLINE");
 
+        try {
+            IntentFilter syncFilter = new IntentFilter();
+            syncFilter.addAction("com.messenger.prime.MSG_DELETED");
+            syncFilter.addAction("com.messenger.prime.CHAT_HISTORY_UPDATED");
+            ContextCompat.registerReceiver(this, historySyncReceiver, syncFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+            isHistorySyncReceiverRegistered = true;
+        } catch (Exception ignored) {}
+
         String currentUser = sharedPreferences.getString("current_user", "");
         String myDisplayName = sharedPreferences.getString("my_name", null);
         if (myDisplayName == null || myDisplayName.isEmpty()) {
@@ -3330,7 +3340,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     island.setOutlineProvider(new android.view.ViewOutlineProvider() {
                         @Override
                         public void getOutline(View view, android.graphics.Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topRadiusPx);
+                            if (view.getWidth() > 0 && view.getHeight() > 0) {
+                                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topRadiusPx);
+                            }
                         }
                     });
                     island.invalidateOutline();
@@ -3377,7 +3389,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 bv.setOutlineProvider(new android.view.ViewOutlineProvider() {
                     @Override
                     public void getOutline(View view, android.graphics.Outline outline) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), bottomRadiusPx);
+                        if (view.getWidth() > 0 && view.getHeight() > 0) {
+                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), bottomRadiusPx);
+                        }
                     }
                 });
                 bv.invalidateOutline();
@@ -3511,6 +3525,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                     chatAdapter.setMessages(updatedHistory);
 
+                    ChatMessage newLast = updatedHistory.isEmpty() ? null : updatedHistory.get(updatedHistory.size() - 1);
+                    String lastSummary = newLast != null ? ChatMessage.getSummaryDescription(newLast) : "";
+                    saveLastMessageToChatList(lastSummary != null ? lastSummary : "");
+
                     if (rvMessages != null && !updatedHistory.isEmpty()) {
                         if (oldSize == 0) {
                             rvMessages.post(() -> {
@@ -3527,6 +3545,74 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             });
         });
     }
+
+    private boolean isMatchingHistorySyncIntent(Intent intent) {
+        if (intent == null) return false;
+        String extraName = intent.getStringExtra("EXTRA_CHAT_NAME");
+        String extraAddr = intent.getStringExtra("EXTRA_DEVICE_ADDRESS");
+        boolean hasTargetExtras = (extraName != null && !extraName.isEmpty()) || (extraAddr != null && !extraAddr.isEmpty());
+        if (!hasTargetExtras) {
+            return true;
+        }
+        if (isNotesChat()) {
+            return "Заметки".equalsIgnoreCase(extraName) ||
+                    "notes_chat_item".equalsIgnoreCase(extraName) ||
+                    "Заметки".equalsIgnoreCase(extraAddr) ||
+                    "notes_chat_item".equalsIgnoreCase(extraAddr);
+        }
+        if (targetUsername != null && !targetUsername.isEmpty()) {
+            if (targetUsername.equalsIgnoreCase(extraName) || targetUsername.equalsIgnoreCase(extraAddr)) {
+                return true;
+            }
+        }
+        if (deviceAddress != null && !deviceAddress.isEmpty()) {
+            if (deviceAddress.equalsIgnoreCase(extraAddr) || deviceAddress.equalsIgnoreCase(extraName)) {
+                return true;
+            }
+        }
+        String myCanonical = ChatHistoryManager.getStorageKey(this,
+                (targetUsername != null && !targetUsername.isEmpty()) ? targetUsername : deviceAddress);
+        if (myCanonical != null && !myCanonical.isEmpty()) {
+            String otherNameKey = (extraName != null && !extraName.isEmpty()) ? ChatHistoryManager.getStorageKey(this, extraName) : "";
+            String otherAddrKey = (extraAddr != null && !extraAddr.isEmpty()) ? ChatHistoryManager.getStorageKey(this, extraAddr) : "";
+            return myCanonical.equalsIgnoreCase(otherNameKey) || myCanonical.equalsIgnoreCase(otherAddrKey);
+        }
+        return false;
+    }
+
+    private final BroadcastReceiver historySyncReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null || isFinishing() || isDestroyed()) return;
+            if (!isMatchingHistorySyncIntent(intent)) return;
+
+            String action = intent.getAction();
+            if ("com.messenger.prime.MSG_DELETED".equals(action)) {
+                String deletedId = intent.getStringExtra("messageId");
+                if (!isActivityForeground) {
+                    needsHistoryReloadOnResume = true;
+                    return;
+                }
+                if (deletedId != null && !deletedId.isEmpty() && chatAdapter != null && chatAdapter.findPositionByMessageId(deletedId) != -1) {
+                    chatAdapter.deleteMessageByIdAnimated(rvMessages, deletedId, () -> {
+                        if (chatAdapter != null) {
+                            ChatMessage newLast = chatAdapter.getLastMessage();
+                            String summary = newLast != null ? ChatMessage.getSummaryDescription(newLast) : "";
+                            saveLastMessageToChatList(summary != null ? summary : "");
+                        }
+                    });
+                } else {
+                    reloadMessagesFromHistory();
+                }
+            } else if ("com.messenger.prime.CHAT_HISTORY_UPDATED".equals(action)) {
+                if (!isActivityForeground) {
+                    needsHistoryReloadOnResume = true;
+                } else {
+                    reloadMessagesFromHistory();
+                }
+            }
+        }
+    };
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -3825,7 +3911,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
         }
 
-        if (!isInitialResume && !wasSubActivity) {
+        if ((!isInitialResume && !wasSubActivity) || needsHistoryReloadOnResume) {
+            needsHistoryReloadOnResume = false;
             reloadMessagesFromHistory();
         }
         updateActionButtonsVisibility(false);
@@ -4403,43 +4490,23 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private void showForwardDialogForMultiple(List<ChatMessage> messagesToForward) {
         if (messagesToForward == null || messagesToForward.isEmpty()) return;
 
-        String jsonChats = ChatHistoryManager.getPersistedChatsJson(this);
-        List<String> chatNames = new ArrayList<>();
-
-        try {
-            JSONArray chatArray = new JSONArray(jsonChats);
-            for (int i = 0; i < chatArray.length(); i++) {
-                JSONObject obj = chatArray.getJSONObject(i);
-                String name = obj.optString("name", "");
-                if (!name.isEmpty() && !chatNames.contains(name)) {
-                    chatNames.add(name);
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error reading persisted_chats for forward", e);
-        }
-
-        if (targetUsername != null && !targetUsername.isEmpty() && !chatNames.contains(targetUsername)) {
-            chatNames.add(0, targetUsername);
-        }
-
-        if (chatNames.isEmpty()) {
-            PrimeNotification.INSTANCE.show(this, "Нет доступных чатов для пересылки", null);
-            return;
-        }
-
-        String[] chatArray = chatNames.toArray(new String[0]);
-
-        PrimeBlurDialog.showList(
+        ForwardMessageBottomSheet.showForMessages(
                 this,
-                "Переслать сообщения (" + messagesToForward.size() + ")",
-                chatArray,
+                messagesToForward,
+                targetUsername,
+                deviceAddress,
                 null,
-                (index, selectedTarget) -> {
-                    for (ChatMessage m : messagesToForward) {
-                        forwardMessageToTarget(m, selectedTarget);
+                null,
+                targets -> {
+                    for (ForwardMessageBottomSheet.ForwardTarget target : targets) {
+                        for (ChatMessage m : messagesToForward) {
+                            forwardMessageToTarget(m, target.getStorageKey());
+                        }
                     }
-                    PrimeNotification.INSTANCE.show(this, "Сообщения пересланы", null);
+                    String msg = targets.size() == 1
+                            ? "Переслано в «" + targets.get(0).getDisplayName() + "»: " + messagesToForward.size()
+                            : "Переслано в " + targets.size() + " чата: " + messagesToForward.size();
+                    PrimeNotification.INSTANCE.show(this, msg, null);
                     exitMultiSelectionMode();
                     return kotlin.Unit.INSTANCE;
                 }
@@ -4490,41 +4557,22 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private void showForwardDialog(ChatMessage messageToForward) {
         if (messageToForward == null) return;
 
-        SharedPreferences sharedPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE);
-        String jsonChats = ChatHistoryManager.getPersistedChatsJson(this);
-        List<String> chatNames = new ArrayList<>();
-
-        try {
-            JSONArray chatArray = new JSONArray(jsonChats);
-            for (int i = 0; i < chatArray.length(); i++) {
-                JSONObject obj = chatArray.getJSONObject(i);
-                String name = obj.optString("name", "");
-                if (!name.isEmpty() && !chatNames.contains(name)) {
-                    chatNames.add(name);
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error reading persisted_chats for forward", e);
-        }
-
-        if (targetUsername != null && !targetUsername.isEmpty() && !chatNames.contains(targetUsername)) {
-            chatNames.add(0, targetUsername);
-        }
-
-        if (chatNames.isEmpty()) {
-            PrimeNotification.INSTANCE.show(this, "Нет доступных чатов для пересылки", null);
-            return;
-        }
-
-        String[] chatArray = chatNames.toArray(new String[0]);
-
-        PrimeBlurDialog.showList(
+        ForwardMessageBottomSheet.showForMessages(
                 this,
-                "Переслать сообщение",
-                chatArray,
+                java.util.Collections.singletonList(messageToForward),
+                targetUsername,
+                deviceAddress,
                 null,
-                (index, selectedTarget) -> {
-                    forwardMessageToTarget(messageToForward, selectedTarget);
+                null,
+                targets -> {
+                    for (ForwardMessageBottomSheet.ForwardTarget target : targets) {
+                        forwardMessageToTarget(messageToForward, target.getStorageKey());
+                    }
+                    if (targets.size() > 1) {
+                        PrimeNotification.INSTANCE.show(this, "Переслано в " + targets.size() + " чата", null);
+                    } else if (targets.size() == 1) {
+                        PrimeNotification.INSTANCE.show(this, "Переслано в «" + targets.get(0).getDisplayName() + "»", null);
+                    }
                     return kotlin.Unit.INSTANCE;
                 }
         );
@@ -4538,7 +4586,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         SharedPreferences sharedPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE);
         String myLogin = sharedPrefs.getString("current_user", "");
 
-        boolean isCurrentChat = targetName.equalsIgnoreCase(targetUsername);
+        boolean isCurrentChat = targetName.equalsIgnoreCase(targetUsername) ||
+                (deviceAddress != null && !deviceAddress.isEmpty() && targetName.equalsIgnoreCase(deviceAddress));
 
         String forwardedText = messageToForward.getText();
         if (forwardedText == null) forwardedText = "";
@@ -4547,7 +4596,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 forwardedText,
                 timeStr,
                 myLogin,
-                isCurrentChat,
+                true,
                 null,
                 timestamp,
                 messageToForward.getImagePath()
@@ -4555,13 +4604,16 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         fwdMsg.setFileName(messageToForward.getFileName());
         fwdMsg.setFileSize(messageToForward.getFileSize());
         fwdMsg.setVideoDuration(messageToForward.getVideoDuration());
+        fwdMsg.setTrackTitle(messageToForward.getTrackTitle());
+        fwdMsg.setArtistName(messageToForward.getArtistName());
+        fwdMsg.setAudioDuration(messageToForward.getAudioDuration());
         fwdMsg.setMessageType(messageToForward.getMessageType());
         if (messageToForward.getMediaItems() != null && !messageToForward.getMediaItems().isEmpty()) {
             fwdMsg.setMediaItems(messageToForward.getMediaItems());
         }
 
         fwdMsg.setReplyToSender(messageToForward.getSenderLogin() != null ? messageToForward.getSenderLogin() : "Сообщение");
-        fwdMsg.setReplyToText(forwardedText.isEmpty() ? "Вложение" : forwardedText);
+        fwdMsg.setReplyToText(forwardedText.isEmpty() ? ChatMessage.getSummaryDescription(messageToForward) : forwardedText);
         fwdMsg.setReplyToMessageId(messageToForward.getMessageId());
 
         if (isCurrentChat) {
@@ -4581,9 +4633,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
         } else {
             ChatHistoryManager.saveMessage(this, targetName, fwdMsg);
+            ChatListNotifier.INSTANCE.emitEvent(new com.messenger.prime.events.ChatEvent.ChatHistoryUpdated(targetName, null));
         }
-
-        PrimeNotification.INSTANCE.show(this, "Переслано: " + targetName, null);
     }
 
     private int getStatusBarHeight() {
@@ -5412,11 +5463,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
         if (message == null) return;
         if (message.getText() != null && message.getText().startsWith("HANDSHAKE:")) return;
-        
-        if (message.getImageBitmap() != null && (message.getImagePath() == null || message.getImagePath().isEmpty())) {
-            String path = ChatHistoryManager.saveBitmapToFile(this, message.getImageBitmap(), message.getTimestamp());
-            message.setImagePath(path);
-        }
 
         if (!message.isOutgoing() && isActivityForeground) {
             message.setMessageStatus(MessageStatus.READ);
@@ -8359,6 +8405,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             emojiPanelHelper.onDestroy();
         }
         super.onDestroy();
+        if (isHistorySyncReceiverRegistered) {
+            isHistorySyncReceiverRegistered = false;
+            try {
+                unregisterReceiver(historySyncReceiver);
+            } catch (Exception ignored) {}
+        }
         // ioExecutor is shared static; let ongoing transfers finish in background
         try {
             getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
@@ -9780,17 +9832,28 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             holder.tvFormat.setText(item.getFormatLabel());
             holder.tvSize.setText(ChatAdapter.formatFileSize(item.size));
 
+            Context ctx = holder.itemView.getContext();
+            int iconPaddingPx = (int) (4f * ctx.getResources().getDisplayMetrics().density);
             if (item.messageType == ChatMessage.MessageType.MUSIC) {
                 holder.ivVideoBadge.setVisibility(View.GONE);
+                holder.ivThumbnail.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                holder.ivThumbnail.setPadding(iconPaddingPx, iconPaddingPx, iconPaddingPx, iconPaddingPx);
+                holder.ivThumbnail.setImageTintList(ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(ctx)));
                 holder.ivThumbnail.setImageResource(R.drawable.ic_music);
             } else if (item.messageType == ChatMessage.MessageType.VIDEO) {
                 holder.ivVideoBadge.setVisibility(View.VISIBLE);
+                holder.ivThumbnail.setPadding(0, 0, 0, 0);
+                holder.ivThumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 if (item.thumbnail != null && !item.thumbnail.isRecycled()) {
+                    holder.ivThumbnail.setImageTintList(null);
+                    holder.ivThumbnail.clearColorFilter();
                     holder.ivThumbnail.setImageBitmap(item.thumbnail);
                 } else {
                     Object loadTarget = item.uri != null ? item.uri : (item.path != null && !item.path.isEmpty() ? item.path : null);
                     if (loadTarget != null) {
-                        Glide.with(holder.itemView.getContext())
+                        holder.ivThumbnail.setImageTintList(null);
+                        holder.ivThumbnail.clearColorFilter();
+                        Glide.with(ctx)
                                 .load(loadTarget)
                                 .centerCrop()
                                 .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
@@ -9798,20 +9861,32 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                 .error(R.drawable.ic_video)
                                 .into(holder.ivThumbnail);
                     } else {
+                        holder.ivThumbnail.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                        holder.ivThumbnail.setPadding(iconPaddingPx, iconPaddingPx, iconPaddingPx, iconPaddingPx);
+                        holder.ivThumbnail.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.prime_text_secondary)));
                         holder.ivThumbnail.setImageResource(R.drawable.ic_video);
                     }
                 }
             } else if (item.messageType == ChatMessage.MessageType.FILE) {
                 holder.ivVideoBadge.setVisibility(View.GONE);
+                holder.ivThumbnail.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                holder.ivThumbnail.setPadding(iconPaddingPx, iconPaddingPx, iconPaddingPx, iconPaddingPx);
+                holder.ivThumbnail.setImageTintList(ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(ctx)));
                 holder.ivThumbnail.setImageResource(R.drawable.ic_file);
             } else { // Photo
                 holder.ivVideoBadge.setVisibility(View.GONE);
+                holder.ivThumbnail.setPadding(0, 0, 0, 0);
+                holder.ivThumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 if (item.thumbnail != null && !item.thumbnail.isRecycled()) {
+                    holder.ivThumbnail.setImageTintList(null);
+                    holder.ivThumbnail.clearColorFilter();
                     holder.ivThumbnail.setImageBitmap(item.thumbnail);
                 } else {
                     Object loadTarget = item.uri != null ? item.uri : (item.path != null && !item.path.isEmpty() ? item.path : null);
                     if (loadTarget != null) {
-                        Glide.with(holder.itemView.getContext())
+                        holder.ivThumbnail.setImageTintList(null);
+                        holder.ivThumbnail.clearColorFilter();
+                        Glide.with(ctx)
                                 .load(loadTarget)
                                 .centerCrop()
                                 .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
@@ -9819,6 +9894,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                 .error(R.drawable.ic_photo)
                                 .into(holder.ivThumbnail);
                     } else {
+                        holder.ivThumbnail.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                        holder.ivThumbnail.setPadding(iconPaddingPx, iconPaddingPx, iconPaddingPx, iconPaddingPx);
+                        holder.ivThumbnail.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.prime_text_secondary)));
                         holder.ivThumbnail.setImageResource(R.drawable.ic_photo);
                     }
                 }

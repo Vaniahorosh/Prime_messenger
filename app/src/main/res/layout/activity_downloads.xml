@@ -23,22 +23,22 @@
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="40dp"
         android:background="@drawable/bg_island_brand"
-        android:paddingHorizontal="8dp"
         android:elevation="4dp"
+        android:paddingHorizontal="4dp"
         app:layout_constraintTop_toTopOf="parent">
 
         <!-- Back Button -->
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_arrow_back"
-            app:tint="@color/white"
             android:contentDescription="Назад"
+            android:src="@drawable/ic_arrow_back"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="@color/white" />
 
         <!-- Center Container (Title or Search) -->
         <FrameLayout
@@ -62,18 +62,19 @@
                     android:id="@+id/tvHeaderTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
                     android:text="Центр загрузок"
                     android:textColor="@color/white"
-                    android:textSize="16sp"
-                    android:fontFamily="sans-serif-medium" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/tvStorageUsage"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="#CCFFFFFF"
                     android:textSize="11sp"
-                    tools:text="24.5 МБ • 12 файлов" />
+                    tools:text="24.5 МБ • 12 ф." />
             </LinearLayout>
 
             <EditText
@@ -82,16 +83,16 @@
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
                 android:gravity="center_vertical"
-                android:hint="Поиск файлов и медиа..."
-                android:importantForAutofill="no"
+                android:hint="Поиск файлов и медиа"
                 android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
                 android:inputType="textNoSuggestions"
                 android:maxLength="196"
                 android:maxLines="1"
                 android:paddingVertical="0dp"
                 android:textColor="@color/white"
                 android:textColorHint="#80FFFFFF"
-                android:textSize="14.5sp"
+                android:textSize="14sp"
                 android:visibility="gone" />
         </FrameLayout>
 
@@ -99,7 +100,7 @@
         <LinearLayout
             android:id="@+id/layoutHeaderActionsContainer"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="48dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -109,39 +110,39 @@
             <ImageButton
                 android:id="@+id/btnToggleViewMode"
                 android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Режим отображения"
                 android:src="@drawable/ic_format_table"
-                app:tint="@color/white"
-                android:contentDescription="Режим отображения" />
+                app:tint="@color/white" />
 
             <ImageButton
                 android:id="@+id/btnHeaderSearch"
                 android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Поиск"
                 android:src="@drawable/ic_search"
-                app:tint="@color/white"
-                android:contentDescription="Поиск" />
+                app:tint="@color/white" />
 
             <ImageButton
                 android:id="@+id/btnHeaderSearchClear"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Закрыть поиск"
                 android:src="@drawable/ic_cancel"
                 android:visibility="gone"
-                app:tint="@color/white"
-                android:contentDescription="Закрыть поиск" />
+                app:tint="@color/white" />
 
             <ImageButton
                 android:id="@+id/btnHeaderMore"
                 android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Опции"
                 android:src="@drawable/ic_more_vert"
-                app:tint="@color/white"
-                android:contentDescription="Опции" />
+                app:tint="@color/white" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -165,14 +166,15 @@
                 android:id="@+id/chipAll"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="0dp"
+                android:layout_height="36dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
                 android:text="Все"
+                android:textAllCaps="false"
                 android:textSize="14sp"
                 app:cornerRadius="16dp" />
 
@@ -180,15 +182,16 @@
                 android:id="@+id/chipMedia"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_marginStart="8dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
                 android:text="Медиа"
+                android:textAllCaps="false"
                 android:textSize="14sp"
                 app:cornerRadius="16dp" />
 
@@ -196,15 +199,16 @@
                 android:id="@+id/chipDocs"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_marginStart="8dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
                 android:text="Документы"
+                android:textAllCaps="false"
                 android:textSize="14sp"
                 app:cornerRadius="16dp" />
 
@@ -212,15 +216,16 @@
                 android:id="@+id/chipMusic"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_marginStart="8dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
                 android:text="Музыка"
+                android:textAllCaps="false"
                 android:textSize="14sp"
                 app:cornerRadius="16dp" />
 
@@ -228,15 +233,16 @@
                 android:id="@+id/chipUpdates"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_marginStart="8dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="0dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
                 android:text="Обновления"
+                android:textAllCaps="false"
                 android:textSize="14sp"
                 app:cornerRadius="16dp" />
         </LinearLayout>
@@ -254,13 +260,13 @@
         app:cardBackgroundColor="@color/prime_surface"
         app:cardCornerRadius="16dp"
         app:cardElevation="0dp"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:strokeWidth="1dp"
-        app:layout_constraintTop_toBottomOf="@+id/scrollCategoryFilter">
+        app:layout_constraintTop_toBottomOf="@+id/scrollCategoryFilter"
+        app:strokeColor="@color/chat_island_stroke"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="12dp">
@@ -285,9 +291,10 @@
                 android:id="@+id/tvStorageDetails"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:textColor="@color/prime_text_primary"
                 android:textSize="12sp"
@@ -296,16 +303,16 @@
             <TextView
                 android:id="@+id/btnClearDownloads"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="36dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
                 android:text="Очистить"
-                android:textColor="#EF4444"
-                android:textSize="11.5sp"
-                android:fontFamily="sans-serif-medium" />
+                android:textColor="@color/prime_danger"
+                android:textSize="12sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -314,7 +321,7 @@
         android:id="@+id/rvActiveTransfers"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:nestedScrollingEnabled="false"
         android:visibility="gone"
         app:layout_constraintTop_toBottomOf="@+id/cardStorageSummary"
@@ -326,7 +333,7 @@
         android:id="@+id/rvDownloads"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:clipToPadding="false"
         android:paddingBottom="24dp"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -350,21 +357,21 @@
 
         <ImageView
             android:id="@+id/ivEmptyIcon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:alpha="0.4"
             android:src="@drawable/ic_download"
-            app:tint="@color/prime_text_secondary"
-            android:alpha="0.4" />
+            app:tint="@color/prime_text_secondary" />
 
         <TextView
             android:id="@+id/tvEmptyState"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
+            android:fontFamily="sans-serif-medium"
             android:text="Загруженных файлов нет"
             android:textColor="@color/prime_text_primary"
-            android:textSize="15sp"
-            android:fontFamily="sans-serif-medium" />
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/tvEmptyDescription"
@@ -374,7 +381,7 @@
             android:gravity="center"
             android:text="Файлы из чатов и браузера появятся здесь"
             android:textColor="@color/prime_text_secondary"
-            android:textSize="12.5sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <!-- Bottom Navigation Bar Panel -->

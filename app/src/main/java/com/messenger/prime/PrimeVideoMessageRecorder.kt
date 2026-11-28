@@ -716,6 +716,7 @@ class PrimeVideoMessageRecorder(
     }
 
     @SuppressLint("MissingPermission")
+    @androidx.annotation.OptIn(ExperimentalPersistentRecording::class)
     private fun startRecording() {
         val videoCapture = this.videoCapture ?: return
         if (isRecording || isRecordingStarting) return

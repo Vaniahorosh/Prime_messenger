@@ -13,21 +13,41 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="match_parent">
 
-        <!-- Top Header Bar -->
+        <!-- Search Results List (Full-bleed behind top BlurView) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvGlobalSearchResults"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="88dp"
+            android:paddingBottom="80dp" />
+
+        <TextView
+            android:id="@+id/tvSearchEmptyState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="Введите запрос для поиска"
+            android:textColor="@color/prime_text_secondary"
+            android:textSize="14sp" />
+
+        <!-- Top Floating Blur Header Bar -->
         <eightbitlab.com.blurview.BlurView
             android:id="@+id/blurSearchHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:layout_gravity="top"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_floating_island_outlined"
             android:elevation="4dp"
-            android:background="@color/prime_surface">
+            android:outlineProvider="background"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="8dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -48,8 +68,8 @@
                     android:id="@+id/etGlobalSearchQuery"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
-                    android:layout_weight="1"
                     android:layout_marginHorizontal="8dp"
+                    android:layout_weight="1"
                     android:background="@drawable/bg_search_input"
                     android:hint="Поиск сообщений и контактов"
                     android:imeOptions="actionSearch"
@@ -58,7 +78,7 @@
                     android:paddingHorizontal="16dp"
                     android:textColor="@color/prime_text_primary"
                     android:textColorHint="@color/prime_text_secondary"
-                    android:textSize="16sp" />
+                    android:textSize="15sp" />
 
                 <ImageButton
                     android:id="@+id/btnSearchClear"
@@ -72,30 +92,7 @@
             </LinearLayout>
         </eightbitlab.com.blurview.BlurView>
 
-        <!-- Search Results List -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvGlobalSearchResults"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingBottom="80dp" />
-
-            <TextView
-                android:id="@+id/tvSearchEmptyState"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="Введите запрос для поиска"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="14sp" />
-        </FrameLayout>
-
-    </LinearLayout>
+    </FrameLayout>
 
     <!-- Included Bottom Navigation Bar -->
     <include

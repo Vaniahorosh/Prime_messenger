@@ -5,31 +5,31 @@
     android:layout_width="230dp"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_glass_card"
-    android:outlineProvider="background"
-    android:elevation="16dp">
+    android:elevation="8dp"
+    android:outlineProvider="background">
 
     <LinearLayout
         android:id="@+id/layoutTextSelectionMenuRoot"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:padding="8dp">
 
         <!-- 1. Ответить на выделенное -->
         <LinearLayout
             android:id="@+id/btnSelectionReply"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="12dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
-            android:focusable="true">
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
 
             <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:contentDescription="Ответить"
                 android:src="@drawable/ic_reply"
                 app:tint="@color/prime_text_primary" />
@@ -37,28 +37,28 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="12dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Ответить на выделенное"
                 android:textColor="@color/prime_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- 2. Копировать -->
         <LinearLayout
             android:id="@+id/btnSelectionCopy"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="12dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
-            android:focusable="true">
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
 
             <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:contentDescription="Копировать"
                 android:src="@drawable/ic_copy"
                 app:tint="@color/prime_text_primary" />
@@ -66,11 +66,11 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="12dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Копировать"
                 android:textColor="@color/prime_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="14sp" />
         </LinearLayout>
 
     </LinearLayout>

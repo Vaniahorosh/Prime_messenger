@@ -6,8 +6,8 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_glass_card"
-    android:outlineProvider="background"
-    android:elevation="16dp">
+    android:elevation="8dp"
+    android:outlineProvider="background">
 
     <LinearLayout
         android:id="@+id/layoutReactionsPopupRoot"
@@ -19,20 +19,20 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="6dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp"
+            android:fontFamily="sans-serif-medium"
             android:text="Все реакции"
             android:textColor="@color/prime_text_secondary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textSize="12sp" />
 
         <GridLayout
             android:id="@+id/gridReactionsEmoji"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:columnCount="6"
-            android:alignmentMode="alignBounds" />
+            android:alignmentMode="alignBounds"
+            android:columnCount="6" />
 
     </LinearLayout>
 </eightbitlab.com.blurview.BlurView>

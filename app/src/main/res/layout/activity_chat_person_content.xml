@@ -902,13 +902,11 @@
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="8dp"
         android:background="@drawable/bg_floating_island"
-        android:elevation="12dp"
-        android:translationZ="12dp"
+        android:clipToOutline="true"
+        android:elevation="8dp"
         android:outlineProvider="background"
-        android:paddingStart="8dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="8dp"
+        android:padding="8dp"
+        android:translationZ="8dp"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@id/bottomContainer"
         app:layout_constraintEnd_toEndOf="parent"
@@ -932,7 +930,7 @@
                 android:orientation="horizontal"
                 android:paddingStart="12dp"
                 android:paddingTop="8dp"
-                android:paddingEnd="10dp"
+                android:paddingEnd="12dp"
                 android:paddingBottom="8dp"
                 android:visibility="gone">
 
@@ -949,19 +947,21 @@
                     android:id="@+id/tvSendingProgressPercent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="@color/prime_progress_start"
                     android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium"
-                    tools:text="Передача... 45%" />
+                    tools:text="Передача: 45%" />
 
                 <ImageButton
                     android:id="@+id/btnCancelSendingProgress"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:layout_marginStart="8dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Отменить отправку"
+                    android:padding="4dp"
                     android:src="@drawable/ic_cancel"
                     tools:ignore="HardcodedText"
                     app:tint="@color/prime_danger" />
@@ -977,10 +977,7 @@
                 android:orientation="horizontal"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:paddingStart="4dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="4dp"
-                android:paddingBottom="4dp"
+                android:padding="4dp"
                 android:visibility="gone">
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -997,8 +994,8 @@
                 <!-- Кнопка очистки всех вложений -->
                 <FrameLayout
                     android:id="@+id/btnCancelPending"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_circle_danger_button"
                     android:clickable="true"
@@ -1010,7 +1007,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_trash"
-                        app:tint="#FF5252" />
+                        app:tint="@color/prime_danger" />
                 </FrameLayout>
 
             </LinearLayout>

@@ -39,11 +39,13 @@
         tools:visibility="visible">
 
         <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurEmptyAiBadge"
             android:layout_width="96dp"
             android:layout_height="96dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_blur_glass_panel"
-            android:elevation="0dp">
+            android:elevation="0dp"
+            android:outlineProvider="background">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -192,12 +194,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="● Онлайн • Gemini 1.5 Flash • Квота ~0%"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
                 android:textColor="@color/prime_text_secondary"
                 android:textSize="12sp"
-                android:fontFamily="sans-serif"
-                android:maxLines="1"
-                android:ellipsize="end" />
+                tools:text="В сети • Gemini 1.5 Flash • 0%" />
         </LinearLayout>
 
         <ImageView
@@ -231,7 +234,7 @@
             android:minHeight="48dp"
             android:layout_weight="1"
             android:background="@drawable/bg_blur_glass_panel"
-            android:clipToOutline="true">
+            android:outlineProvider="background">
 
             <EditText
                 android:id="@+id/etAiMessageInput"
@@ -239,7 +242,7 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:background="@android:color/transparent"
-                android:hint="Сообщение для AI..."
+                android:hint="Сообщение для AI"
                 android:imeOptions="actionSend"
                 android:inputType="textMultiLine|textCapSentences"
                 android:maxLines="4"

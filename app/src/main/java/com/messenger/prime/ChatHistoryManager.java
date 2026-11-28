@@ -679,68 +679,52 @@ public class ChatHistoryManager {
                 List<ChatMessage> cached = memoryCache.get(userKey);
                 snapshot = cached != null ? new ArrayList<>(cached) : new ArrayList<>();
             }
-            saveHistoryList(appContext, targetUsername, snapshot);
+            Runnable existing = pendingSaves.remove(userKey);
+            if (existing != null) {
+                saveHandler.removeCallbacks(existing);
+            }
+            flushHistoryToDisk(appContext, targetUsername, snapshot);
             ChatMessage lastMsg = snapshot.isEmpty() ? null : snapshot.get(snapshot.size() - 1);
             syncPersistedChatPreview(appContext, targetUsername, lastMsg, false);
-            ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
+            ChatListNotifier.emitEvent(new ChatEvent.ChatHistoryUpdated(targetUsername, null));
         });
     }
 
     public static void saveMessage(Context context, String targetUsername, ChatMessage message) {
-        if (targetUsername == null || targetUsername.isEmpty()) return;
+        if (context == null || targetUsername == null || targetUsername.isEmpty() || message == null) return;
 
         Context appContext = context.getApplicationContext();
         unmarkDeviceForgotten(appContext, targetUsername);
         clearChatDeletedTombstone(appContext, targetUsername);
         String userKey = getHistoryStorageKey(appContext, targetUsername);
 
-        if (message.getImageBitmap() != null && (message.getImagePath() == null || message.getImagePath().isEmpty())) {
-            String path = saveBitmapToFile(appContext, message.getImageBitmap(), message.getTimestamp());
-            message.setImagePath(path);
-        }
-
         synchronized (memoryCache) {
             List<ChatMessage> history = memoryCache.get(userKey);
-            if (history == null) {
-                history = loadMessagesFromDisk(appContext, targetUsername);
+            if (history != null) {
+                upsertMessageInList(history, message);
+                history = deduplicateMessagesList(history);
+                memoryCache.put(userKey, new ArrayList<>(history));
             }
-            boolean updated = false;
-            String msgId = message.getMessageId();
-            if (msgId != null && !msgId.trim().isEmpty()) {
-                String cleanId = msgId.trim();
-                for (int i = 0; i < history.size(); i++) {
-                    ChatMessage existing = history.get(i);
-                    if (existing != null && cleanId.equals(existing.getMessageId())) {
-                        history.set(i, message);
-                        updated = true;
-                        break;
-                    }
-                }
-            }
-            if (!updated) {
-                for (int i = 0; i < history.size(); i++) {
-                    ChatMessage existing = history.get(i);
-                    if (existing != null && existing.getTimestamp() == message.getTimestamp() &&
-                        java.util.Objects.equals(existing.getSenderLogin(), message.getSenderLogin()) &&
-                        java.util.Objects.equals(existing.getText(), message.getText())) {
-                        history.set(i, message);
-                        updated = true;
-                        break;
-                    }
-                }
-            }
-            if (!updated) {
-                history.add(message);
-            }
-            history = deduplicateMessagesList(history);
-            memoryCache.put(userKey, new ArrayList<>(history));
         }
 
         executor.execute(() -> {
+            if (message.getImageBitmap() != null && (message.getImagePath() == null || message.getImagePath().isEmpty())) {
+                String path = saveBitmapToFile(appContext, message.getImageBitmap(), message.getTimestamp());
+                if (path != null) {
+                    message.setImagePath(path);
+                }
+            }
+
             List<ChatMessage> snapshot;
             synchronized (memoryCache) {
                 List<ChatMessage> cached = memoryCache.get(userKey);
-                snapshot = cached != null ? new ArrayList<>(cached) : new ArrayList<>();
+                if (cached == null) {
+                    cached = loadMessagesFromDisk(appContext, targetUsername);
+                    upsertMessageInList(cached, message);
+                    cached = deduplicateMessagesList(cached);
+                    memoryCache.put(userKey, new ArrayList<>(cached));
+                }
+                snapshot = new ArrayList<>(cached);
             }
             saveHistoryList(appContext, targetUsername, snapshot);
             syncPersistedChatPreview(appContext, targetUsername, message, false);
@@ -751,6 +735,37 @@ public class ChatHistoryManager {
                 ChatListNotifier.emitEvent(new ChatEvent.MessageReceived(targetUsername, message));
             }
         });
+    }
+
+    private static void upsertMessageInList(List<ChatMessage> history, ChatMessage message) {
+        boolean updated = false;
+        String msgId = message.getMessageId();
+        if (msgId != null && !msgId.trim().isEmpty()) {
+            String cleanId = msgId.trim();
+            for (int i = 0; i < history.size(); i++) {
+                ChatMessage existing = history.get(i);
+                if (existing != null && cleanId.equals(existing.getMessageId())) {
+                    history.set(i, message);
+                    updated = true;
+                    break;
+                }
+            }
+        }
+        if (!updated) {
+            for (int i = 0; i < history.size(); i++) {
+                ChatMessage existing = history.get(i);
+                if (existing != null && existing.getTimestamp() == message.getTimestamp() &&
+                    java.util.Objects.equals(existing.getSenderLogin(), message.getSenderLogin()) &&
+                    java.util.Objects.equals(existing.getText(), message.getText())) {
+                    history.set(i, message);
+                    updated = true;
+                    break;
+                }
+            }
+        }
+        if (!updated) {
+            history.add(message);
+        }
     }
 
     public static void updateMessageText(Context context, String targetUsername, String messageId, String newText) {
@@ -1324,6 +1339,28 @@ public class ChatHistoryManager {
         
         pendingSaves.put(userKey, saveTask);
         saveHandler.postDelayed(saveTask, 1500); // 1.5 seconds debounce
+    }
+
+    public static void saveHistoryListImmediate(Context context, String targetUsername, List<ChatMessage> history) {
+        if (context == null || targetUsername == null || targetUsername.isEmpty()) return;
+        Context appContext = context.getApplicationContext();
+        List<ChatMessage> deduplicatedHistory = deduplicateMessagesList(history);
+        String userKey = getHistoryStorageKey(appContext, targetUsername);
+
+        synchronized (memoryCache) {
+            memoryCache.put(userKey, new ArrayList<>(deduplicatedHistory));
+        }
+
+        Runnable existing = pendingSaves.remove(userKey);
+        if (existing != null) {
+            saveHandler.removeCallbacks(existing);
+        }
+
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            executor.execute(() -> flushHistoryToDisk(appContext, targetUsername, deduplicatedHistory));
+        } else {
+            flushHistoryToDisk(appContext, targetUsername, deduplicatedHistory);
+        }
     }
 
     private static void flushHistoryToDisk(Context context, String targetUsername, List<ChatMessage> history) {

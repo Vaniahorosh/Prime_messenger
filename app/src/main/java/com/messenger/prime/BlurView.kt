@@ -150,6 +150,7 @@ fun BlurView(
     content: (@Composable () -> Unit)? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val safeBlurRadius = blurRadius.value.coerceIn(1f, 25f)
     val overlayColorInt = if (tint != Color.Unspecified) {
         tint.toArgb()
     } else {
@@ -185,7 +186,7 @@ fun BlurView(
                                     val algorithm = createSafeBlurAlgorithm(ctx)
 
                                     setupWith(targetRootView, algorithm)
-                                        .setBlurRadius(blurRadius.value)
+                                        .setBlurRadius(safeBlurRadius)
                                         .setOverlayColor(overlayColorInt)
                                         .apply {
                                             if (windowBackground != null) {
@@ -202,6 +203,17 @@ fun BlurView(
                         }
                     }
                 }
+            },
+            update = { blurView ->
+                try {
+                    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    if (activityManager?.isLowRamDevice == true) {
+                        blurView.setBackgroundColor(overlayColorInt)
+                    } else {
+                        blurView.setBlurRadius(safeBlurRadius)
+                        blurView.setOverlayColor(overlayColorInt)
+                    }
+                } catch (_: Throwable) {}
             },
             modifier = Modifier.matchParentSize()
         )
@@ -245,16 +257,25 @@ fun EightBitBlurView.setupBlur(
     
     // Custom clip path for API < 33 if needed, or ViewOutlineProvider for API 33+
     if (m3eShape != null || m3ePathProvider != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            this.elevation = 0f // CRITICAL: Prevent Mali/Lenovo GPU ANR from concave shadow casting
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                this.outlineAmbientShadowColor = android.graphics.Color.TRANSPARENT
+                this.outlineSpotShadowColor = android.graphics.Color.TRANSPARENT
+            }
+        }
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
+                if (view.width <= 0 || view.height <= 0) return
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     val path = if (m3eShape != null) {
                         val androidPath = m3eShape.toPath()
                         val bounds = RectF()
                         androidPath.computeBounds(bounds, true)
-                        val scaleX = view.width / bounds.width()
-                        val scaleY = view.height / bounds.height()
+                        if (bounds.width() <= 0f || bounds.height() <= 0f) return
+                        val scaleX = view.width.toFloat() / bounds.width()
+                        val scaleY = view.height.toFloat() / bounds.height()
                         val matrix = android.graphics.Matrix()
                         matrix.postTranslate(-bounds.left, -bounds.top)
                         matrix.postScale(scaleX, scaleY)
@@ -263,7 +284,9 @@ fun EightBitBlurView.setupBlur(
                     } else {
                         m3ePathProvider!!.invoke(view.width.toFloat(), view.height.toFloat())
                     }
-                    outline.setPath(path)
+                    if (!path.isEmpty) {
+                        outline.setPath(path)
+                    }
                 } else {
                     // Fallback for older APIs: set bounds outline and we'll clip on draw if necessary
                     outline.setRect(0, 0, view.width, view.height)

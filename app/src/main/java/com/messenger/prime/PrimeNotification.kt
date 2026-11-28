@@ -94,10 +94,10 @@ object PrimeNotification {
         customIconRes: Int = 0,
         customIconTint: Int? = null
     ): Pair<Int, Int> {
-        val brandColor = ContextCompat.getColor(context, R.color.prime_brand)
-        val errorColor = Color.parseColor("#FF5252")
-        val warningColor = Color.parseColor("#FFA726")
-        val aiColor = Color.parseColor("#AB47BC")
+        val brandColor = ColorAccentManager.getCurrentAccentColor(context)
+        val errorColor = ContextCompat.getColor(context, R.color.prime_danger)
+        val warningColor = ContextCompat.getColor(context, R.color.prime_warning)
+        val aiColor = brandColor
 
         if (customIconRes != 0) {
             val tint = customIconTint ?: brandColor
@@ -317,16 +317,16 @@ object PrimeNotification {
 
                 // --- ПЛАВНАЯ СОВРЕМЕННАЯ АНИМАЦИЯ ПОЯВЛЕНИЯ ---
                 notificationView.alpha = 0f
-                notificationView.scaleX = 0.92f
-                notificationView.scaleY = 0.92f
-                notificationView.translationY = 60f
+                notificationView.scaleX = 0.96f
+                notificationView.scaleY = 0.96f
+                notificationView.translationY = 24f * density
                 notificationView.animate()
                     .alpha(1f)
                     .scaleX(1.0f)
                     .scaleY(1.0f)
                     .translationY(0f)
-                    .setDuration(320)
-                    .setInterpolator(OvershootInterpolator(1.1f))
+                    .setDuration(180)
+                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
                     .start()
 
                 // --- ЛОГИКА UNDO И ТАЙМЕРА ---
@@ -340,7 +340,8 @@ object PrimeNotification {
                         gravity = Gravity.CENTER
                         setTextColor(textColorPrimary)
                         textSize = 12f
-                        typeface = Typeface.DEFAULT_BOLD
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        fontFeatureSettings = "tnum"
                     }
                 }
 

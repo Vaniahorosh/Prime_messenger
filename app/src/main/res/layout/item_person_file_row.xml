@@ -2,6 +2,7 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardFileRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginVertical="4dp"
@@ -57,11 +58,34 @@
                 tools:text="2.4 МБ" />
         </LinearLayout>
 
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="Открыть файл"
-            android:src="@drawable/ic_download"
-            app:tint="@color/prime_text_secondary" />
+        <FrameLayout
+            android:layout_width="28dp"
+            android:layout_height="28dp">
+
+            <ImageView
+                android:id="@+id/ivFileOpenIcon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="Открыть файл"
+                android:src="@drawable/ic_download"
+                app:tint="@color/prime_text_secondary" />
+
+            <FrameLayout
+                android:id="@+id/flFileSelectionBadge"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/ivFileSelectionCheck"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_circular_mode_idle"
+                    android:padding="4dp"
+                    android:contentDescription="Выбор файла" />
+            </FrameLayout>
+        </FrameLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

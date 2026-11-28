@@ -110,17 +110,31 @@ class BanActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.blurBanCard, true)
+        }
         if (!isPermanent && (unit == "S" || unit == "M")) {
             handler.post(timerRunnable)
         }
     }
 
     override fun onPause() {
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.blurBanCard, false)
+        }
         super.onPause()
         handler.removeCallbacks(timerRunnable)
     }
 
     private fun setupUI(userName: String, reason: String) {
+        val rootGroup = binding.root as? ViewGroup ?: window.decorView.findViewById(android.R.id.content)
+        binding.blurBanCard.setupBlur(
+            rootGroup,
+            16f,
+            getDefaultBlurOverlayColor(this),
+            window.decorView.background
+        )
+
         binding.tvBanTitle.text = "$userName, аккаунт заблокирован"
         binding.tvBanReason.text = "Причина: $reason"
 
@@ -131,7 +145,8 @@ class BanActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER
                     setTextColor(textPrimaryColor)
                     textSize = 15f
-                    setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    fontFeatureSettings = "tnum"
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -147,6 +162,7 @@ class BanActivity : AppCompatActivity() {
             binding.btnBanAction.backgroundTintList = android.content.res.ColorStateList.valueOf(
                 ContextCompat.getColor(this, R.color.prime_danger)
             )
+            binding.btnBanAction.strokeWidth = 0
             binding.btnBanAction.setTextColor(Color.WHITE)
             binding.tvDeleteWarning.visibility = View.VISIBLE
             
@@ -160,6 +176,10 @@ class BanActivity : AppCompatActivity() {
             binding.btnBanAction.text = "Выйти из приложения"
             binding.btnBanAction.backgroundTintList = android.content.res.ColorStateList.valueOf(
                 ContextCompat.getColor(this, R.color.prime_surface)
+            )
+            binding.btnBanAction.strokeWidth = (resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            binding.btnBanAction.strokeColor = android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.prime_divider)
             )
             binding.btnBanAction.setTextColor(textPrimaryColor)
             binding.btnBanAction.setOnClickListener { finishAffinity() }

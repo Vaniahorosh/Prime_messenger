@@ -13,10 +13,11 @@ class ColorAccentManagerTest {
         val presets = ColorAccentManager.PRESET_COLORS
         assertNotNull(presets)
         assertTrue(presets.isNotEmpty())
-        assertEquals(7, presets.size)
+        assertEquals(8, presets.size)
 
         val brandPreset = presets.first()
         assertEquals("Фирменный", brandPreset.name)
+        assertEquals("Касане Тето", presets.last().name)
     }
 
     @Test

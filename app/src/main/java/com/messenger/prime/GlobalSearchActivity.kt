@@ -73,6 +73,15 @@ class GlobalSearchActivity : AppCompatActivity() {
         btnClear = findViewById(R.id.btnSearchClear)
         btnBack = findViewById(R.id.btnSearchBack)
 
+        val blurTarget = window.decorView.findViewById<ViewGroup>(android.R.id.content)
+            ?: (window.decorView as ViewGroup)
+        blurHeader.setupBlur(
+            rootView = blurTarget,
+            blurRadius = 18f,
+            tintColor = getDefaultBlurOverlayColor(this),
+            frameClearDrawable = window.decorView.background
+        )
+
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
@@ -82,12 +91,15 @@ class GlobalSearchActivity : AppCompatActivity() {
 
             rootLayout.setPadding(cutout.left, 0, cutout.right, 0)
 
-            blurHeader.setPadding(
-                blurHeader.paddingLeft,
-                maxOf(systemBars.top, cutout.top) + (8 * density).toInt(),
-                blurHeader.paddingRight,
-                (8 * density).toInt()
-            )
+            val safeTop = maxOf(systemBars.top, cutout.top)
+            val headerLp = blurHeader.layoutParams as? ViewGroup.MarginLayoutParams
+            if (headerLp != null) {
+                val targetTopMargin = safeTop + (8 * density).toInt()
+                if (headerLp.topMargin != targetTopMargin) {
+                    headerLp.topMargin = targetTopMargin
+                    blurHeader.layoutParams = headerLp
+                }
+            }
 
             val navView = findViewById<View>(R.id.blurBottomNav)
             val navEnabled = PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = true)
@@ -104,9 +116,10 @@ class GlobalSearchActivity : AppCompatActivity() {
                 maxOf(safeBottom, imeInsets.bottom) + (24 * density).toInt()
             }
 
+            val topPadding = safeTop + (80 * density).toInt()
             rvResults.setPadding(
                 rvResults.paddingLeft,
-                rvResults.paddingTop,
+                topPadding,
                 rvResults.paddingRight,
                 bottomPadding
             )
@@ -157,8 +170,14 @@ class GlobalSearchActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        setBlurAutoUpdateSafe(blurHeader, true)
         ColorAccentManager.tintViewTree(rootLayout, ColorAccentManager.getCurrentAccentColor(this))
         setupBottomNav()
+    }
+
+    override fun onPause() {
+        setBlurAutoUpdateSafe(blurHeader, false)
+        super.onPause()
     }
 
     private fun setupBottomNav() {
@@ -182,7 +201,7 @@ class GlobalSearchActivity : AppCompatActivity() {
     private fun performSearch(query: String) {
         if (query.isEmpty()) {
             adapter.setItems(emptyList(), "")
-            tvEmptyState.text = "Введите запрос для поиска..."
+            tvEmptyState.text = "Введите запрос для поиска"
             tvEmptyState.visibility = View.VISIBLE
             return
         }

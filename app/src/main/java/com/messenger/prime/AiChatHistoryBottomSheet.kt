@@ -1,7 +1,6 @@
 package com.messenger.prime
 
 import android.app.Activity
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.LayoutInflater
@@ -55,13 +54,17 @@ class AiChatHistoryBottomSheet(
         val rootView = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content)
             ?: (activity.window.decorView as ViewGroup)
         val windowBg = activity.window.decorView.background
-        val isDark = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val overlayColor = if (isDark) Color.parseColor("#450F172A") else Color.parseColor("#45154B87")
+        val overlayColor = getDefaultBlurOverlayColor(activity)
 
         b.blurViewHistorySheet.setupBlur(rootView, 20f, overlayColor, windowBg)
 
         // Tint icons and buttons dynamically
-        ColorAccentManager.tintViews(activity, b.btnCreateNewChat, b.ivHeaderIcon)
+        val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
+        val onAccentColor = ColorAccentManager.getOnAccentColor(accentColor)
+        b.ivHeaderIcon.imageTintList = android.content.res.ColorStateList.valueOf(accentColor)
+        b.btnCreateNewChat.backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor)
+        b.btnCreateNewChat.setTextColor(onAccentColor)
+        b.btnCreateNewChat.iconTint = android.content.res.ColorStateList.valueOf(onAccentColor)
 
         refreshSessionsList()
 
@@ -150,17 +153,24 @@ class AiChatHistoryAdapter(
         }
         holder.tvSubtitle.text = "$countText • $dateStr"
 
+        val ctx = holder.itemView.context
+        val accentColor = ColorAccentManager.getCurrentAccentColor(ctx)
+        val onAccentColor = ColorAccentManager.getOnAccentColor(accentColor)
+
         if (isActive) {
             holder.ivActiveBadge.visibility = View.VISIBLE
             holder.container.alpha = 1.0f
-            holder.tvTitle.setTextColor(ColorAccentManager.getCurrentAccentColor(holder.itemView.context))
-            holder.ivIcon.backgroundTintList = android.content.res.ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(holder.itemView.context))
-            holder.ivActiveBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(holder.itemView.context))
+            holder.tvTitle.setTextColor(accentColor)
+            holder.ivIcon.backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor)
+            holder.ivIcon.imageTintList = android.content.res.ColorStateList.valueOf(onAccentColor)
+            holder.ivActiveBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor)
+            holder.ivActiveBadge.imageTintList = android.content.res.ColorStateList.valueOf(onAccentColor)
         } else {
             holder.ivActiveBadge.visibility = View.GONE
-            holder.container.alpha = 0.85f
-            holder.tvTitle.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.prime_text_primary))
-            holder.ivIcon.backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(holder.itemView.context, R.color.prime_text_secondary))
+            holder.container.alpha = 1.0f
+            holder.tvTitle.setTextColor(ContextCompat.getColor(ctx, R.color.prime_text_primary))
+            holder.ivIcon.backgroundTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.prime_search_bg))
+            holder.ivIcon.imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.prime_text_secondary))
         }
 
         holder.container.setOnClickListener { onItemClick(session) }

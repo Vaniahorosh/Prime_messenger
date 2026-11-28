@@ -7,8 +7,8 @@
     android:layout_margin="4dp"
     app:cardBackgroundColor="@color/prime_surface"
     app:cardCornerRadius="16dp"
-    app:cardElevation="1dp"
-    app:strokeColor="#1FFFFFFF"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/chat_island_stroke"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -20,25 +20,25 @@
         <FrameLayout
             android:id="@+id/layoutIconHolder"
             android:layout_width="match_parent"
-            android:layout_height="90dp"
-            android:background="@drawable/bg_glass_card">
+            android:layout_height="96dp"
+            android:background="@drawable/bg_date_bubble">
 
             <ImageView
                 android:id="@+id/ivFileThumbnail"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:contentDescription="Превью файла"
                 android:scaleType="centerCrop"
-                android:visibility="gone"
-                android:contentDescription="Превью файла" />
+                android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/ivFileIcon"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:layout_gravity="center"
+                android:contentDescription="Иконка типа файла"
                 android:src="@drawable/ic_file"
-                app:tint="@color/prime_brand"
-                android:contentDescription="Иконка типа файла" />
+                app:tint="@color/prime_brand" />
 
             <!-- Source Badge Overlaid Top Left -->
             <TextView
@@ -46,25 +46,25 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|start"
-                android:layout_margin="6dp"
-                android:background="@drawable/bg_emoji_chip"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="2dp"
-                android:textColor="@color/white"
-                android:textSize="9.5sp"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_date_bubble"
                 android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:textColor="@color/prime_text_primary"
+                android:textSize="11sp"
                 tools:text="Браузер" />
 
             <ImageButton
                 android:id="@+id/btnMore"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_gravity="top|end"
                 android:layout_margin="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_date_bubble"
+                android:contentDescription="Еще"
                 android:src="@drawable/ic_more_vert"
-                app:tint="@color/white"
-                android:contentDescription="Еще" />
+                app:tint="@color/prime_text_primary" />
         </FrameLayout>
 
         <!-- Bottom Details Container -->
@@ -72,33 +72,34 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="12dp">
 
             <TextView
                 android:id="@+id/tvFileName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/prime_text_primary"
-                android:textSize="12.5sp"
-                android:fontFamily="sans-serif-medium"
+                android:textSize="13sp"
                 tools:text="prime_update_v2.4.apk" />
 
             <TextView
                 android:id="@+id/tvFileMeta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
+                android:fontFeatureSettings="tnum"
                 android:textColor="@color/prime_text_secondary"
-                android:textSize="10.5sp"
+                android:textSize="11sp"
                 tools:text="14.2 МБ • 24 мая" />
 
             <!-- Quick Action Row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -106,22 +107,25 @@
                     android:id="@+id/btnOpenFile"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
-                    android:layout_height="28dp"
+                    android:layout_height="36dp"
                     android:layout_weight="1"
-                    android:paddingHorizontal="4dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="8dp"
                     android:text="Открыть"
-                    android:textSize="10.5sp"
-                    app:cornerRadius="14dp" />
+                    android:textAllCaps="false"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
 
                 <ImageButton
                     android:id="@+id/btnShareFile"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginStart="2dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Поделиться"
                     android:src="@drawable/ic_share"
-                    app:tint="@color/prime_text_secondary"
-                    android:contentDescription="Поделиться" />
+                    app:tint="@color/prime_text_secondary" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

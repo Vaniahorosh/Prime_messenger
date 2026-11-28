@@ -318,8 +318,8 @@ fun AnimatedSwipeableBottomSheet(
                         indication = null
                     ) {}, // prevent closing when clicking content
                 blurRadius = 24.dp,
-                tint = Color(0x660F172A),
-                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+                tint = Color(getDefaultBlurOverlayColor(context)),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -331,9 +331,9 @@ fun AnimatedSwipeableBottomSheet(
                         modifier = Modifier
                             .padding(bottom = 16.dp)
                             .width(48.dp)
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color.White.copy(alpha = 0.4f))
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color(ContextCompat.getColor(context, R.color.prime_text_secondary)).copy(alpha = 0.35f))
                     )
 
                     content { onComplete -> triggerDismiss(onComplete) }
@@ -346,6 +346,7 @@ fun AnimatedSwipeableBottomSheet(
 @Composable
 fun RadarAnimation() {
     val context = LocalContext.current
+    val accentColor = remember(context) { Color(ColorAccentManager.getCurrentAccentColor(context)) }
     val areAnimDisabled = remember(context) { PrimeTransitions.areAnimationsDisabled(context) }
 
     if (areAnimDisabled) {
@@ -355,12 +356,12 @@ fun RadarAnimation() {
                     .fillMaxSize()
                     .scale(1.2f)
                     .alpha(0.6f)
-                    .border(2.dp, Color(0xFF00E676), CircleShape)
+                    .border(1.5.dp, accentColor, CircleShape)
             )
             Icon(
                 painter = painterResource(id = R.drawable.ic_prime_statusbar),
                 contentDescription = null,
-                tint = Color(0xFF00E676),
+                tint = accentColor,
                 modifier = Modifier.size(36.dp)
             )
         }
@@ -370,14 +371,14 @@ fun RadarAnimation() {
     val infiniteTransition = rememberInfiniteTransition()
     val scale by infiniteTransition.animateFloat(
         initialValue = 0.5f,
-        targetValue = 3f,
+        targetValue = 2.4f,
         animationSpec = infiniteRepeatable(
             animation = tween(1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         )
     )
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 1f,
+        initialValue = 0.8f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
             animation = tween(1500, easing = FastOutSlowInEasing),
@@ -391,12 +392,12 @@ fun RadarAnimation() {
                 .fillMaxSize()
                 .scale(scale)
                 .alpha(alpha)
-                .border(2.dp, Color(0xFF00E676), CircleShape)
+                .border(1.5.dp, accentColor, CircleShape)
         )
         Icon(
             painter = painterResource(id = R.drawable.ic_prime_statusbar),
             contentDescription = null,
-            tint = Color(0xFF00E676),
+            tint = accentColor,
             modifier = Modifier.size(36.dp)
         )
     }
@@ -1018,6 +1019,19 @@ class ChatListActivity : AppCompatActivity() {
                     }
                     is ChatEvent.ChatMetadataUpdated -> {
                         // Metadata (typing/presence/avatar) must not reload & jump message list
+                    }
+                    is ChatEvent.ChatHistoryUpdated -> {
+                        val isNotesTarget = (activeTargetUsername.equals("Заметки", ignoreCase = true) ||
+                            activeTargetUsername.equals("notes_chat_item", ignoreCase = true)) &&
+                            (event.targetKey.equals("Заметки", ignoreCase = true) ||
+                                event.targetKey.equals("notes_chat_item", ignoreCase = true))
+                        val isMatch = isNotesTarget ||
+                            event.targetKey.equals(addr, ignoreCase = true) ||
+                            event.targetKey.equals(activeTargetUsername, ignoreCase = true) ||
+                            (!event.deviceAddress.isNullOrEmpty() && (event.deviceAddress.equals(addr, ignoreCase = true) || event.deviceAddress.equals(activeTargetUsername, ignoreCase = true)))
+                        if (isMatch) {
+                            reloadMessagesHistory()
+                        }
                     }
                     is ChatEvent.GeneralUpdate -> {
                         val isConnected = BluetoothConnectionManager.getInstance().isConnected(addr) ||
@@ -2333,35 +2347,15 @@ class ChatListActivity : AppCompatActivity() {
 
         override fun onForwardMessage(message: ChatMessage?, position: Int) {
             if (message == null) return
-            val jsonChats = ChatHistoryManager.getPersistedChatsJson(activity)
-            val chatNames = mutableListOf<String>()
-
-            try {
-                val chatArray = JSONArray(jsonChats)
-                for (i in 0 until chatArray.length()) {
-                    val obj = chatArray.getJSONObject(i)
-                    val name = obj.optString("name", "")
-                    if (name.isNotEmpty() && !chatNames.contains(name)) {
-                        chatNames.add(name)
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-
-            if (chatNames.isEmpty()) {
-                PrimeNotification.show(activity, "Нет доступных чатов для пересылки")
-                return
-            }
-
-            val chatArray = chatNames.toTypedArray()
-            PrimeBlurDialog.showList(
+            ForwardMessageBottomSheet.showForMessages(
                 activity = activity,
-                title = "Переслать сообщение",
-                items = chatArray
-            ) { index, _ ->
-                val selectedTarget = chatArray[index]
-                forwardMessageToTarget(message, selectedTarget)
+                messages = listOf(message),
+                currentChatName = activeTargetUsername,
+                currentDeviceAddress = activeDeviceAddress
+            ) { targets ->
+                for (target in targets) {
+                    forwardMessageToTarget(message, target.storageKey)
+                }
             }
         }
 
@@ -3110,6 +3104,15 @@ class ChatListActivity : AppCompatActivity() {
             val isNameEditVisible by isNameEditDialogVisible
             val isIncomingDialogVisible by isIncomingConnectionDialogVisible
             val isFoundDialogVisible by isFoundDeviceDialogVisible
+
+            val context = LocalContext.current
+            val accentColorInt = ColorAccentManager.getCurrentAccentColor(context)
+            val accentColor = remember(accentColorInt) { Color(accentColorInt) }
+            val onAccentColor = remember(accentColorInt) { Color(ColorAccentManager.getOnAccentColor(accentColorInt)) }
+            val textPrimary = Color(ContextCompat.getColor(context, R.color.prime_text_primary))
+            val textSecondary = Color(ContextCompat.getColor(context, R.color.prime_text_secondary))
+            val islandStroke = Color(ContextCompat.getColor(context, R.color.chat_island_stroke))
+            val blurOverlay = Color(getDefaultBlurOverlayColor(context))
             
             val systemBarsPadding = WindowInsets.systemBars.asPaddingValues()
             val density = LocalDensity.current
@@ -3204,13 +3207,13 @@ class ChatListActivity : AppCompatActivity() {
 
                     Text(
                         text = "Поиск Prime-собеседников",
-                        color = Color.White,
+                        color = textPrimary,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Ваш ID: $packageName • Prime $versionName",
-                        color = Color.White.copy(alpha = 0.5f),
+                        color = textSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -3911,12 +3914,14 @@ class ChatListActivity : AppCompatActivity() {
                                             runOnUiThread {
                                                 refreshUserUi()
                                                 sendBroadcast(Intent("com.messenger.prime.NAME_CHANGED").setPackage(packageName))
+                                            }
+                                            Thread {
                                                 try {
-                                                    BluetoothSocketHolder.notifyProfileChanged(this@ChatListActivity)
+                                                    BluetoothSocketHolder.notifyProfileChanged(applicationContext)
                                                 } catch (e: Exception) {
                                                     e.printStackTrace()
                                                 }
-                                            }
+                                            }.start()
                                             isNameEditDialogVisible.value = false
                                         }
                                     },
@@ -4896,9 +4901,10 @@ class ChatListActivity : AppCompatActivity() {
 
         binding.tsBottomSelectionCount.setFactory {
             android.widget.TextView(this).apply {
-                setTextColor(android.graphics.Color.WHITE)
-                textSize = 18f
-                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@ChatListActivity, R.color.prime_text_primary))
+                textSize = 16f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
                 gravity = android.view.Gravity.CENTER_VERTICAL
             }
         }

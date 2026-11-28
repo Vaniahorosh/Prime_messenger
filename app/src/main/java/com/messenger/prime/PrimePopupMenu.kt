@@ -13,12 +13,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.content.ContextCompat
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import eightbitlab.com.blurview.BlurView as EightBitBlurView
 
 /**
@@ -66,30 +67,31 @@ class PrimePopupMenu private constructor(
 
         val density = context.resources.displayMetrics.density
         val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+        val onAccentColor = ColorAccentManager.getOnAccentColor(accentColor)
         val isDark = RichEditorActivity.isDarkTheme(context)
+        val activity = (context as? Activity) ?: (anchorView.context as? Activity)
 
-        val blurBgColor = if (isDark) Color.parseColor("#450F172A") else Color.parseColor("#E6FFFFFF")
-        val strokeColor = if (isDark) Color.parseColor("#33FFFFFF") else Color.parseColor("#E2E8F0")
-        val itemUnselectedBg = if (isDark) Color.parseColor("#15FFFFFF") else Color.parseColor("#0F000000")
-        val itemTextColor = if (isDark) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
+        val fallbackBgColor = if (isDark) Color.parseColor("#CC0F172A") else Color.parseColor("#EBF8FAFC")
+        val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
+        val itemUnselectedBg = if (isDark) Color.parseColor("#14FFFFFF") else Color.parseColor("#0A0F172A")
+        val itemTextColor = ContextCompat.getColor(context, R.color.prime_text_primary)
 
         // Root Blur Card Container
         val blurCard = EightBitBlurView(context).apply {
             val bgDrawable = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 20f * density
-                setColor(blurBgColor)
-                setStroke((1 * density).toInt(), strokeColor)
+                setColor(if (activity != null) Color.TRANSPARENT else fallbackBgColor)
+                setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
             }
             background = bgDrawable
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
-            elevation = 20f * density
-            setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
+            elevation = 16f * density
+            setPadding((8 * density).toInt(), (8 * density).toInt(), (8 * density).toInt(), (8 * density).toInt())
         }
 
         // Blur setup over parent window decorView
-        val activity = (context as? Activity) ?: (anchorView.context as? Activity)
         if (activity != null) {
             try {
                 val rootView = (activity.window.decorView.findViewById<ViewGroup>(android.R.id.content))
@@ -112,21 +114,21 @@ class PrimePopupMenu private constructor(
         }
 
         // Build items
-        items.forEachIndexed { index, item ->
+        items.forEachIndexed { _, item ->
             val itemView = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (42 * density).toInt()
+                    (48 * density).toInt()
                 ).apply {
                     setMargins(0, (2 * density).toInt(), 0, (2 * density).toInt())
                 }
-                setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
+                setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
 
                 val itemBg = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 14f * density
+                    cornerRadius = 12f * density
                     if (item.isSelected) {
                         setColor(accentColor)
                     } else {
@@ -144,7 +146,7 @@ class PrimePopupMenu private constructor(
                             setMargins(0, 0, (12 * density).toInt(), 0)
                         }
                         setImageResource(item.iconResId)
-                        val iconColor = if (item.isSelected) Color.WHITE else accentColor
+                        val iconColor = if (item.isSelected) onAccentColor else accentColor
                         setColorFilter(iconColor)
                     }
                     addView(iconIv)
@@ -157,9 +159,9 @@ class PrimePopupMenu private constructor(
                         1f
                     )
                     text = item.title
-                    textSize = 13.5f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(if (item.isSelected) Color.WHITE else itemTextColor)
+                    textSize = 14f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(if (item.isSelected) onAccentColor else itemTextColor)
                     setSingleLine()
                     ellipsize = TextUtils.TruncateAt.END
                 }
@@ -171,7 +173,7 @@ class PrimePopupMenu private constructor(
                             v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).setInterpolator(OvershootInterpolator(1.1f)).start()
+                            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(140).setInterpolator(FastOutSlowInInterpolator()).start()
                         }
                     }
                     false
@@ -194,7 +196,7 @@ class PrimePopupMenu private constructor(
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
 
-        val minWidth = (180 * density).toInt()
+        val minWidth = (192 * density).toInt()
         val popupWidth = Math.max(blurCard.measuredWidth, minWidth)
         val popupHeight = blurCard.measuredHeight
 
@@ -204,7 +206,7 @@ class PrimePopupMenu private constructor(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true
         ).apply {
-            elevation = 20f * density
+            elevation = 16f * density
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             isFocusable = true
@@ -240,8 +242,8 @@ class PrimePopupMenu private constructor(
 
         blurCard.pivotX = pivotX
         blurCard.pivotY = pivotY
-        blurCard.scaleX = 0.85f
-        blurCard.scaleY = 0.85f
+        blurCard.scaleX = 0.94f
+        blurCard.scaleY = 0.94f
         blurCard.alpha = 0f
 
         popupWindow?.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y)
@@ -251,20 +253,20 @@ class PrimePopupMenu private constructor(
             .scaleX(1.0f)
             .scaleY(1.0f)
             .alpha(1.0f)
-            .setDuration(260)
-            .setInterpolator(OvershootInterpolator(1.2f))
+            .setDuration(180)
+            .setInterpolator(FastOutSlowInInterpolator())
             .start()
 
         // Cascade children items animation
         for (i in 0 until container.childCount) {
             val child = container.getChildAt(i)
             child.alpha = 0f
-            child.translationY = if (isAbove) (16f * density) else (-16f * density)
+            child.translationY = if (isAbove) (8f * density) else (-8f * density)
             child.animate()
                 .alpha(1.0f)
                 .translationY(0f)
-                .setDuration(180)
-                .setStartDelay(i * 20L)
+                .setDuration(150)
+                .setStartDelay(i * 15L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         }

@@ -11,8 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_blur_glass_panel"
-        android:clipToOutline="true"
-        android:elevation="12dp">
+        android:elevation="12dp"
+        android:outlineProvider="background">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -24,38 +24,37 @@
 
             <!-- Top Drag Handle Indicator -->
             <View
-                android:layout_width="38dp"
+                android:layout_width="36dp"
                 android:layout_height="4dp"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginBottom="14dp"
-                android:background="@drawable/bg_date_bubble"
-                android:alpha="0.6" />
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_date_bubble" />
 
             <!-- Sheet Header Bar -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
+                android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/ivHeaderIcon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:contentDescription="История"
                     android:src="@drawable/ic_clock"
-                    app:tint="?attr/colorPrimary"
-                    android:contentDescription="История" />
+                    app:tint="?attr/colorPrimary" />
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
                     android:text="История чатов"
                     android:textColor="@color/prime_text_primary"
-                    android:textSize="18sp"
-                    android:fontFamily="sans-serif-medium" />
+                    android:textSize="18sp" />
 
                 <!-- "Новый чат" Button -->
                 <com.google.android.material.button.MaterialButton
@@ -63,26 +62,25 @@
                     style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
-                    android:text="Новый чат"
-                    android:textColor="?attr/colorOnPrimary"
-                    android:textSize="13.5sp"
-                    android:letterSpacing="0.01"
-                    android:textAllCaps="false"
-                    app:cornerRadius="20dp"
-                    app:backgroundTint="?attr/colorPrimary"
-                    app:icon="@drawable/ic_add"
-                    app:iconTint="?attr/colorOnPrimary"
-                    app:iconSize="18dp"
+                    android:fontFamily="sans-serif-medium"
                     android:insetTop="0dp"
-                    android:insetBottom="0dp" />
+                    android:insetBottom="0dp"
+                    android:text="Новый чат"
+                    android:textAllCaps="false"
+                    android:textColor="?attr/colorOnPrimary"
+                    android:textSize="14sp"
+                    app:backgroundTint="?attr/colorPrimary"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_add"
+                    app:iconSize="18dp"
+                    app:iconTint="?attr/colorOnPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/prime_divider"
-                android:alpha="0.3"
-                android:layout_marginBottom="10dp" />
+                android:layout_marginBottom="8dp"
+                android:background="@color/prime_divider" />
 
             <!-- Empty History Notice -->
             <TextView

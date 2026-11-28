@@ -14,8 +14,26 @@
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
--keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Preserve reflection-invoked Bluetooth packet methods in release R8 builds
+-keepclassmembers class com.messenger.prime.BluetoothConnectionManager$ConnectedThread {
+    public void sendPacket(byte, byte[]);
+    public void streamFilePacket(byte, byte[], java.io.File);
+}
+-keepclassmembers class com.messenger.prime.PrimeBluetoothService$** {
+    public void sendPacket(byte, byte[]);
+    public void streamFilePacket(byte, byte[], java.io.File);
+}
+
+# Preserve Gson-serialized models
+-keep class com.messenger.prime.emoji.StickerPack { *; }
+
+# Preserve WebView JavascriptInterface methods
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
