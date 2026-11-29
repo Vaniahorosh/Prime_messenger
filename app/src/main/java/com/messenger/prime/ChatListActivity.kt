@@ -5018,18 +5018,22 @@ class ChatListActivity : AppCompatActivity() {
     private fun showLogoutDialog() {
         PrimeBlurDialog.show(
             activity = this,
-            title = "Выход",
-            message = "Выполнить выход из аккаунта?",
-            positiveText = "Да",
-            negativeText = "Отмена",
+            title = getString(R.string.settings_logout_prompt_title),
+            message = getString(R.string.settings_logout_prompt_msg),
+            positiveText = getString(R.string.common_yes),
+            negativeText = getString(R.string.common_no),
             isPositiveDanger = true,
             onPositive = {
-                getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE).edit()
-                    .putBoolean("is_logged_in", false)
-                    .apply()
+                try {
+                    BluetoothConnectionManager.getInstance().broadcastPacket(9.toByte(), "DISCONNECT".toByteArray(Charsets.UTF_8))
+                    BluetoothConnectionManager.getInstance().disconnect()
+                    BluetoothSocketHolder.clearSocket()
+                    PrimeBluetoothService.stopService(this)
+                } catch (_: Exception) {}
+                AccountManager.signOutCurrentSession(this)
                 startActivity(Intent(this, LoginActivity::class.java))
-                finishAffinity()
                 PrimeTransitions.applyOpenTransition(this)
+                finishAffinity()
             }
         )
     }

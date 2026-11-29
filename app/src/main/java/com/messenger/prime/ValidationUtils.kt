@@ -8,7 +8,8 @@ import androidx.annotation.StringRes
  */
 object ValidationUtils {
 
-    private val LOGIN_REGEX = Regex("^[a-zA-Z0-9_]+$")
+    private val USERNAME_REGEX = Regex("^[a-zA-Z0-9_]+$")
+    private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$")
     private val NON_ALPHANUMERIC_REGEX = Regex("[^\\p{L}\\p{N}]")
 
     private val SKELETON_MAPPING = mapOf(
@@ -41,11 +42,54 @@ object ValidationUtils {
     }
 
     /**
-     * Проверяет формат логина: только латиница, цифры и подчеркивание.
+     * Проверяет формат электронной почты.
      */
-    fun isValidLoginFormat(text: String): Boolean {
-        return LOGIN_REGEX.matches(text)
+    fun isValidEmailFormat(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.length > 254) return false
+        if (!EMAIL_REGEX.matches(trimmed)) return false
+        val atIndex = trimmed.indexOf('@')
+        if (atIndex <= 0 || atIndex >= trimmed.length - 1) return false
+        val local = trimmed.substring(0, atIndex)
+        val domain = trimmed.substring(atIndex + 1)
+        if (local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.contains("..")) return false
+        if (domain.startsWith(".") || domain.endsWith(".") || domain.startsWith("-") || domain.endsWith("-") || domain.contains("..")) return false
+        return true
     }
+
+    /**
+     * Полная валидация электронной почты с проверкой формата и уникальности на устройстве.
+     */
+    fun validateEmail(
+        email: String,
+        sharedPrefs: SharedPreferences? = null,
+        excludeAccountId: String? = null
+    ): String? {
+        val trimmed = email.trim()
+        if (trimmed.isEmpty()) {
+            return msg(R.string.validation_email_empty, "Введите адрес электронной почты.")
+        }
+        if (trimmed.length > 254) {
+            return msg(R.string.validation_email_long, "Адрес электронной почты слишком длинный (максимум 254 символа).")
+        }
+        if (!isValidEmailFormat(trimmed)) {
+            return msg(R.string.validation_email_invalid, "Введите корректный адрес электронной почты (например, name@example.com).")
+        }
+        if (sharedPrefs != null && AccountManager.isEmailTaken(sharedPrefs, trimmed, excludeAccountId)) {
+            return msg(R.string.validation_email_taken, "Эта почта уже привязана к другому профилю на данном устройстве.")
+        }
+        return null
+    }
+
+    /**
+     * Проверяет формат юзернейма: только латиница, цифры и подчеркивание.
+     */
+    fun isValidUsernameFormat(text: String): Boolean {
+        return USERNAME_REGEX.matches(text)
+    }
+
+    @Deprecated("Use isValidUsernameFormat instead", ReplaceWith("isValidUsernameFormat(text)"))
+    fun isValidLoginFormat(text: String): Boolean = isValidUsernameFormat(text)
 
     private fun msg(@StringRes resId: Int, fallback: String): String {
         return try {
@@ -56,19 +100,28 @@ object ValidationUtils {
     }
 
     /**
-     * Полная валидация логина с учетом формата, длины, спецслов и уникальности.
+     * Полная валидация юзернейма с учетом формата, длины, спецслов и уникальности.
      */
-    fun validateLogin(login: String, sharedPrefs: SharedPreferences? = null, currentLogin: String? = null): String? {
-        val trimmed = login.trim()
-        if (trimmed.isEmpty()) return msg(R.string.validation_login_empty, "Логин не может быть пустым. Пожалуйста, придумайте уникальное имя пользователя.")
-        if (trimmed.length < 3) return msg(R.string.validation_login_short, "Слишком короткий логин (минимум 3 символа). Добавьте еще несколько букв или цифр.")
-        if (trimmed.length > 25) return msg(R.string.validation_login_long, "Слишком длинный логин (максимум 25 символов). Постарайтесь сделать его короче.")
-        if (!isValidLoginFormat(trimmed)) return msg(R.string.validation_login_chars, "В логине допускаются только латинские буквы (a-z, A-Z), цифры (0-9) и знак подчеркивания (_). Пробелы и кириллица запрещены.")
-        if (isRestricted(trimmed)) return msg(R.string.validation_login_reserved, "Этот логин зарезервирован системой. Пожалуйста, выберите другой.")
-        if (sharedPrefs != null && trimmed != currentLogin && sharedPrefs.contains(trimmed)) {
-            return msg(R.string.validation_login_taken, "Этот логин уже занят другим профилем на данном устройстве. Попробуйте добавить цифры или изменить имя.")
+    fun validateUsername(
+        username: String,
+        sharedPrefs: SharedPreferences? = null,
+        excludeAccountId: String? = null
+    ): String? {
+        val trimmed = username.trim().removePrefix("@").trim()
+        if (trimmed.isEmpty()) return msg(R.string.validation_login_empty, "Юзернейм не может быть пустым. Пожалуйста, придумайте уникальное имя пользователя.")
+        if (trimmed.length < 3) return msg(R.string.validation_login_short, "Слишком короткий юзернейм (минимум 3 символа). Добавьте ещё несколько букв или цифр.")
+        if (trimmed.length > 25) return msg(R.string.validation_login_long, "Слишком длинный юзернейм (максимум 25 символов). Постарайтесь сделать его короче.")
+        if (!isValidUsernameFormat(trimmed)) return msg(R.string.validation_login_chars, "В юзернейме допускаются только латинские буквы (a-z, A-Z), цифры (0-9) и знак подчёркивания (_). Пробелы и кириллица запрещены.")
+        if (isRestricted(trimmed)) return msg(R.string.validation_login_reserved, "Этот юзернейм зарезервирован системой. Пожалуйста, выберите другой.")
+        if (sharedPrefs != null && AccountManager.isUsernameTaken(sharedPrefs, trimmed, excludeAccountId)) {
+            return msg(R.string.validation_login_taken, "Этот юзернейм уже занят другим профилем на данном устройстве. Попробуйте добавить цифры или изменить имя.")
         }
         return null
+    }
+
+    @Deprecated("Use validateUsername instead", ReplaceWith("validateUsername(login, sharedPrefs, currentLogin)"))
+    fun validateLogin(login: String, sharedPrefs: SharedPreferences? = null, currentLogin: String? = null): String? {
+        return validateUsername(login, sharedPrefs, currentLogin)
     }
 
     /**
@@ -96,8 +149,8 @@ object ValidationUtils {
     /**
      * Возвращает конкретную причину ошибки валидации или null, если текст корректен (совместимость).
      */
-    fun getValidationError(text: String, isLogin: Boolean): String? {
-        return if (isLogin) validateLogin(text) else validateName(text)
+    fun getValidationError(text: String, isUsername: Boolean): String? {
+        return if (isUsername) validateUsername(text) else validateName(text)
     }
 
     /**

@@ -63,7 +63,7 @@
     <string name="settings_group_info">Приложение</string>
 
     <string name="settings_hub_account_title">Аккаунт</string>
-    <string name="settings_hub_account_default_sub">Имя, логин и личные данные</string>
+    <string name="settings_hub_account_default_sub">Имя, юзернейм и личные данные</string>
     <string name="settings_hub_account_sub_format">%1$s · Личные данные</string>
     <string name="settings_hub_appearance_title">Оформление</string>
     <string name="settings_hub_appearance_sub_format">%1$s · %2$s</string>
@@ -98,7 +98,7 @@
     <string name="settings_cover_removed_short">Обложка удалена</string>
     <string name="settings_logout_prompt_title">Выход</string>
     <string name="settings_logout_prompt_msg">Выйти из аккаунта?</string>
-    <string name="settings_hub_account_sub_short">Имя, логин и пароль</string>
+    <string name="settings_hub_account_sub_short">Имя, юзернейм и пароль</string>
     <string name="settings_hub_appearance_sub_default">Тема, акценты, навигация</string>
     <string name="settings_avatar_counter_format">%1$d из %2$d</string>
 
@@ -116,16 +116,20 @@
     <!-- Account Settings -->
     <string name="settings_account_title">Аккаунт</string>
     <string name="settings_account_card_title">Личные данные</string>
-    <string name="settings_account_card_subtitle">Отображаемое имя и уникальный логин</string>
+    <string name="settings_account_card_subtitle">Имя, почта, юзернейм и пароль</string>
     <string name="settings_account_name_label">Отображаемое имя</string>
     <string name="settings_account_name_hint">Введите имя</string>
-    <string name="settings_account_login_label">Логин</string>
-    <string name="settings_account_login_hint">Уникальный идентификатор</string>
+    <string name="settings_account_login_label">Юзернейм</string>
+    <string name="settings_account_login_hint">Уникальный юзернейм</string>
+    <string name="settings_account_username_label">Юзернейм</string>
+    <string name="settings_account_username_input_hint">username</string>
+    <string name="settings_account_email_label">Электронная почта</string>
+    <string name="settings_account_email_hint">name@example.com</string>
     <string name="settings_account_save_btn">Сохранить изменения</string>
-    <string name="settings_account_login_empty">Логин не может быть пустым</string>
-    <string name="settings_account_login_taken">Этот логин уже занят</string>
+    <string name="settings_account_login_empty">Юзернейм не может быть пустым</string>
+    <string name="settings_account_login_taken">Этот юзернейм уже занят</string>
     <string name="settings_account_updated">Данные профиля обновлены</string>
-    <string name="settings_account_login_changed">Логин изменён на @%1$s</string>
+    <string name="settings_account_login_changed">Юзернейм изменён на @%1$s</string>
     <string name="settings_account_reverted">Изменения отменены</string>
     <string name="settings_account_no_changes">Изменений не обнаружено</string>
     <string name="settings_account_cover_card_title">Обложка профиля</string>
@@ -133,12 +137,56 @@
     <string name="settings_account_cover_choose_btn">Изменить обложку</string>
     <string name="settings_account_cover_remove_btn">Удалить обложку</string>
     <string name="settings_account_hero_badge">Локальный профиль</string>
-    <string name="settings_account_card_subtitle_secure">Имя видно собеседникам, логин и пароль скрыты</string>
+    <string name="settings_account_card_subtitle_secure">Имя и юзернейм видны в профиле, почта и пароль скрыты</string>
     <string name="settings_account_name_short">Имя</string>
-    <string name="settings_account_login_input_hint">Введите логин</string>
+    <string name="settings_account_login_input_hint">Введите юзернейм</string>
     <string name="settings_account_password_label">Пароль</string>
     <string name="settings_account_password_hint">Введите пароль</string>
     <string name="settings_account_updated_short">Данные обновлены</string>
+    <string name="settings_account_profiles_title">Профили на устройстве</string>
+    <string name="settings_account_profiles_subtitle">Переключайтесь между профилями или создайте новый</string>
+    <string name="settings_account_active_badge">Активен</string>
+    <string name="settings_account_add_profile">Добавить или создать профиль</string>
+    <string name="settings_account_create_profile">Создать новый профиль</string>
+    <string name="settings_account_sign_in_other">Войти по почте</string>
+    <string name="settings_account_switched_format">Активный профиль: %1$s</string>
+    <string name="settings_account_no_email_hint">Почта не указана</string>
+    <string name="settings_account_remove_profile_title">Удалить профиль?</string>
+    <string name="settings_account_remove_profile_msg">Профиль «%1$s» будет удалён с этого устройства.</string>
+    <string name="settings_account_removed_short">Профиль удалён</string>
+    <string name="settings_account_username_copied">Юзернейм @%1$s скопирован</string>
+    <string name="settings_account_username_not_set">Юзернейм не задан</string>
+    <string name="settings_account_revert_field_cd">Отменить изменение</string>
+    <string name="settings_account_remove_profile_cd">Удалить профиль</string>
+    <string name="settings_account_session_title">Сессия</string>
+    <string name="settings_account_session_subtitle">Выйти из текущего профиля без удаления данных</string>
+    <string name="settings_account_logout_btn">Выйти из аккаунта</string>
+    <string name="settings_account_profiles_empty">Другие профили ещё не добавлены</string>
+    <string name="nav_profile_switcher_title">Профили</string>
+    <string name="nav_profile_switcher_create">Создать профиль</string>
+    <string name="nav_profile_switcher_add">Добавить профиль</string>
+    <string name="login_title_default">Вход в Prime</string>
+    <string name="login_title_add_account">Новый профиль</string>
+    <string name="login_title_matched_format">Вход: %1$s</string>
+    <string name="login_title_register">Создание профиля</string>
+    <string name="login_subtitle_default">Войдите по почте или юзернейму либо создайте профиль</string>
+    <string name="login_subtitle_register">Укажите почту, юзернейм и имя для нового профиля</string>
+    <string name="login_email_hint">Электронная почта</string>
+    <string name="login_email_or_username_hint">Почта или @юзернейм</string>
+    <string name="login_username_hint">Юзернейм</string>
+    <string name="login_name_hint">Имя профиля</string>
+    <string name="login_password_hint">Пароль</string>
+    <string name="login_btn_create_profile">Создать профиль</string>
+    <string name="login_btn_have_account">Уже есть профиль? Войти</string>
+    <string name="login_btn_complete_registration">Завершить регистрацию</string>
+    <string name="login_saved_profiles_label">Профили на устройстве</string>
+    <string name="login_error_enter_email_or_username">Введите почту или юзернейм</string>
+    <string name="login_error_account_not_found">Профиль не найден</string>
+    <string name="login_error_wrong_password">Неверный пароль</string>
+    <string name="login_avatar_sheet_title">Аватар профиля</string>
+    <string name="login_gif_selected">GIF-аватар выбран</string>
+    <string name="login_select_photo">Выбрать\nфото</string>
+    <string name="login_avatars_hint">Или выберите готовый аватар</string>
 
     <!-- Browser Settings -->
     <string name="settings_browser_title">Браузер</string>
@@ -505,12 +553,16 @@
     <string name="settings_camera_fps_30">30 FPS</string>
 
     <!-- Validation -->
-    <string name="validation_login_empty">Логин не может быть пустым. Пожалуйста, придумайте уникальное имя пользователя.</string>
-    <string name="validation_login_short">Слишком короткий логин (минимум 3 символа). Добавьте ещё несколько букв или цифр.</string>
-    <string name="validation_login_long">Слишком длинный логин (максимум 25 символов). Постарайтесь сделать его короче.</string>
-    <string name="validation_login_chars">В логине допускаются только латинские буквы (a-z, A-Z), цифры (0-9) и знак подчёркивания (_). Пробелы и кириллица запрещены.</string>
-    <string name="validation_login_reserved">Этот логин зарезервирован системой. Пожалуйста, выберите другой.</string>
-    <string name="validation_login_taken">Этот логин уже занят другим профилем на данном устройстве. Попробуйте добавить цифры или изменить имя.</string>
+    <string name="validation_email_empty">Введите адрес электронной почты.</string>
+    <string name="validation_email_invalid">Введите корректный адрес электронной почты (например, name@example.com).</string>
+    <string name="validation_email_long">Адрес электронной почты слишком длинный (максимум 254 символа).</string>
+    <string name="validation_email_taken">Эта почта уже привязана к другому профилю на данном устройстве.</string>
+    <string name="validation_login_empty">Юзернейм не может быть пустым. Пожалуйста, придумайте уникальное имя пользователя.</string>
+    <string name="validation_login_short">Слишком короткий юзернейм (минимум 3 символа). Добавьте ещё несколько букв или цифр.</string>
+    <string name="validation_login_long">Слишком длинный юзернейм (максимум 25 символов). Постарайтесь сделать его короче.</string>
+    <string name="validation_login_chars">В юзернейме допускаются только латинские буквы (a-z, A-Z), цифры (0-9) и знак подчёркивания (_). Пробелы и кириллица запрещены.</string>
+    <string name="validation_login_reserved">Этот юзернейм зарезервирован системой. Пожалуйста, выберите другой.</string>
+    <string name="validation_login_taken">Этот юзернейм уже занят другим профилем на данном устройстве. Попробуйте добавить цифры или изменить имя.</string>
     <string name="validation_name_empty">Имя не может быть пустым. Как к вам обращаться?</string>
     <string name="validation_name_short">Имя должно содержать минимум 2 символа.</string>
     <string name="validation_name_long">Имя слишком длинное (максимум 32 символа).</string>

@@ -601,7 +601,9 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.nestedScrollView.setBackgroundColor(ContextCompat.getColor(this, R.color.prime_base))
         if (isNotes) {
             binding.composeHeaderBackground.visibility = View.GONE
+            binding.vProfileSheetBackground?.visibility = View.GONE
         } else {
+            binding.vProfileSheetBackground?.visibility = View.VISIBLE
             binding.composeHeaderBackground.visibility = View.VISIBLE
             binding.composeHeaderBackground.apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)

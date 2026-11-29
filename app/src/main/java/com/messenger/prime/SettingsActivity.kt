@@ -1202,22 +1202,14 @@ class SettingsActivity : AppCompatActivity() {
             negativeText = getString(R.string.common_no),
             isPositiveDanger = true,
             onPositive = {
-                val sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
-                BluetoothConnectionManager.getInstance().broadcastPacket(9.toByte(), "DISCONNECT".toByteArray(Charsets.UTF_8))
-                Thread.sleep(100)
-                BluetoothConnectionManager.getInstance().disconnect()
-                BluetoothSocketHolder.clearSocket()
-                PrimeBluetoothService.stopService(this)
-                sp.edit()
-                    .putBoolean("is_logged_in", false)
-                    .remove("current_user")
-                    .remove("current_user_name")
-                    .remove("my_name")
-                    .remove("my_avatar")
-                    .remove("my_local_name")
-                    .remove("my_local_avatar")
-                    .remove("my_avatar_uri")
-                    .apply()
+                try {
+                    BluetoothConnectionManager.getInstance().broadcastPacket(9.toByte(), "DISCONNECT".toByteArray(Charsets.UTF_8))
+                    Thread.sleep(100)
+                    BluetoothConnectionManager.getInstance().disconnect()
+                    BluetoothSocketHolder.clearSocket()
+                    PrimeBluetoothService.stopService(this)
+                } catch (_: Exception) {}
+                AccountManager.signOutCurrentSession(this)
                 startActivity(Intent(this, LoginActivity::class.java))
                 PrimeTransitions.applyOpenTransition(this)
                 finishAffinity()

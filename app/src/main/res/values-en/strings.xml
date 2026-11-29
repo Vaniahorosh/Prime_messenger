@@ -116,11 +116,15 @@
     <!-- Account Settings -->
     <string name="settings_account_title">Account</string>
     <string name="settings_account_card_title">Personal details</string>
-    <string name="settings_account_card_subtitle">Display name and unique username</string>
+    <string name="settings_account_card_subtitle">Name, email, username, and password</string>
     <string name="settings_account_name_label">Display name</string>
     <string name="settings_account_name_hint">Enter display name</string>
     <string name="settings_account_login_label">Username</string>
-    <string name="settings_account_login_hint">Unique identifier</string>
+    <string name="settings_account_login_hint">Unique handle</string>
+    <string name="settings_account_username_label">Username</string>
+    <string name="settings_account_username_input_hint">username</string>
+    <string name="settings_account_email_label">Email</string>
+    <string name="settings_account_email_hint">name@example.com</string>
     <string name="settings_account_save_btn">Save changes</string>
     <string name="settings_account_login_empty">Username cannot be empty</string>
     <string name="settings_account_login_taken">This username is already taken</string>
@@ -133,12 +137,56 @@
     <string name="settings_account_cover_choose_btn">Change cover</string>
     <string name="settings_account_cover_remove_btn">Remove cover</string>
     <string name="settings_account_hero_badge">Local profile</string>
-    <string name="settings_account_card_subtitle_secure">Name is visible to contacts; username and password are hidden</string>
+    <string name="settings_account_card_subtitle_secure">Name and username are visible; email and password stay private</string>
     <string name="settings_account_name_short">Name</string>
     <string name="settings_account_login_input_hint">Enter username</string>
     <string name="settings_account_password_label">Password</string>
     <string name="settings_account_password_hint">Enter password</string>
     <string name="settings_account_updated_short">Details updated</string>
+    <string name="settings_account_profiles_title">Profiles on device</string>
+    <string name="settings_account_profiles_subtitle">Switch between profiles or create a new one</string>
+    <string name="settings_account_active_badge">Active</string>
+    <string name="settings_account_add_profile">Add or create profile</string>
+    <string name="settings_account_create_profile">Create new profile</string>
+    <string name="settings_account_sign_in_other">Sign in with email</string>
+    <string name="settings_account_switched_format">Active profile: %1$s</string>
+    <string name="settings_account_no_email_hint">No email set</string>
+    <string name="settings_account_remove_profile_title">Remove profile?</string>
+    <string name="settings_account_remove_profile_msg">Profile “%1$s” will be removed from this device.</string>
+    <string name="settings_account_removed_short">Profile removed</string>
+    <string name="settings_account_username_copied">Username @%1$s copied</string>
+    <string name="settings_account_username_not_set">No username set</string>
+    <string name="settings_account_revert_field_cd">Revert change</string>
+    <string name="settings_account_remove_profile_cd">Remove profile</string>
+    <string name="settings_account_session_title">Session</string>
+    <string name="settings_account_session_subtitle">Sign out of the current profile without deleting data</string>
+    <string name="settings_account_logout_btn">Log out</string>
+    <string name="settings_account_profiles_empty">No other profiles added yet</string>
+    <string name="nav_profile_switcher_title">Profiles</string>
+    <string name="nav_profile_switcher_create">Create profile</string>
+    <string name="nav_profile_switcher_add">Add profile</string>
+    <string name="login_title_default">Sign in to Prime</string>
+    <string name="login_title_add_account">New profile</string>
+    <string name="login_title_matched_format">Sign in: %1$s</string>
+    <string name="login_title_register">Create profile</string>
+    <string name="login_subtitle_default">Sign in with email or username, or create a new profile</string>
+    <string name="login_subtitle_register">Enter email, username, and name for your new profile</string>
+    <string name="login_email_hint">Email address</string>
+    <string name="login_email_or_username_hint">Email or @username</string>
+    <string name="login_username_hint">Username</string>
+    <string name="login_name_hint">Display name</string>
+    <string name="login_password_hint">Password</string>
+    <string name="login_btn_create_profile">Create profile</string>
+    <string name="login_btn_have_account">Already have a profile? Sign in</string>
+    <string name="login_btn_complete_registration">Create profile</string>
+    <string name="login_saved_profiles_label">Profiles on device</string>
+    <string name="login_error_enter_email_or_username">Enter email or username</string>
+    <string name="login_error_account_not_found">Profile not found</string>
+    <string name="login_error_wrong_password">Incorrect password</string>
+    <string name="login_avatar_sheet_title">Profile photo</string>
+    <string name="login_gif_selected">GIF avatar selected</string>
+    <string name="login_select_photo">Choose\nphoto</string>
+    <string name="login_avatars_hint">Or choose a preset avatar</string>
 
     <!-- Browser Settings -->
     <string name="settings_browser_title">Browser</string>
@@ -501,6 +549,10 @@
     <string name="settings_camera_fps_30">30 FPS</string>
 
     <!-- Validation -->
+    <string name="validation_email_empty">Email cannot be empty.</string>
+    <string name="validation_email_invalid">Please enter a valid email address (e.g., name@example.com).</string>
+    <string name="validation_email_long">Email address is too long (maximum 254 characters).</string>
+    <string name="validation_email_taken">This email is already used by another profile on this device.</string>
     <string name="validation_login_empty">Username cannot be empty. Please choose a unique username.</string>
     <string name="validation_login_short">Username is too short (minimum 3 characters). Add a few more letters or digits.</string>
     <string name="validation_login_long">Username is too long (maximum 25 characters). Please make it shorter.</string>

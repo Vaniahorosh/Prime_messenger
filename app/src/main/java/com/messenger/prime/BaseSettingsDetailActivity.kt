@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
@@ -41,7 +42,8 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         imeHeroMinDp: Int = 152,
         imeHeroMaxDp: Int = 196,
         applyDefaultBackdrop: Boolean = true,
-        animatedCards: List<View> = emptyList()
+        animatedCards: List<View> = emptyList(),
+        onImeVisibilityChanged: ((Boolean) -> Unit)? = null
     ) {
         val isDark = SettingsSupport.isDarkThemeActive(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -101,29 +103,58 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         }
 
         var latestTopMargin = initialTopMargin
-        val syncHeroOverlayPadding = {
+        var latestImeVisible = false
+        val syncHeroOverlayAndStage = {
             if (heroOverlay != null) {
                 val toolbarHeight = marginTarget?.height?.takeIf { it > 0 } ?: (52 * density).toInt()
-                val topPad = latestTopMargin + toolbarHeight + (8 * density).toInt()
-                val bottomPad = (24 * density).toInt()
+                val topPad = latestTopMargin + toolbarHeight + (14 * density).toInt()
+                val bottomPad = if (latestImeVisible) (28 * density).toInt() else (40 * density).toInt()
                 if (heroOverlay.paddingTop != topPad || heroOverlay.paddingBottom != bottomPad) {
                     heroOverlay.updatePadding(top = topPad, bottom = bottomPad)
                 }
             }
+
+            val desiredStageHeight = if (latestImeVisible) imeStageHeight else defaultStageHeight
+            val targetStageHeight = if (heroOverlay != null && !latestImeVisible) {
+                val availableWidth = heroStage.width.takeIf { it > 0 }
+                    ?: (rootView.width - rootView.paddingLeft - rootView.paddingRight).takeIf { it > 0 }
+                    ?: resources.displayMetrics.widthPixels
+                val widthSpec = View.MeasureSpec.makeMeasureSpec(availableWidth, View.MeasureSpec.EXACTLY)
+                val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                heroOverlay.measure(widthSpec, heightSpec)
+                maxOf(desiredStageHeight, heroOverlay.measuredHeight)
+            } else {
+                desiredStageHeight
+            }
+
+            heroStage.layoutParams?.let { lp ->
+                if (lp.height != targetStageHeight) {
+                    lp.height = targetStageHeight
+                    heroStage.layoutParams = lp
+                }
+            }
         }
 
-        syncHeroOverlayPadding()
-        scrollView.updatePadding(top = (16 * density).toInt(), bottom = (24 * density).toInt())
+        rootView.findViewById<View>(R.id.layoutDetailSheet)?.apply {
+            outlineProvider = ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+        }
+        scrollView.clipToPadding = false
+        scrollView.updatePadding(top = (16 * density).toInt(), bottom = (28 * density).toInt())
+        syncHeroOverlayAndStage()
 
         marginTarget?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            syncHeroOverlayPadding()
+            syncHeroOverlayAndStage()
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            val newImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            val imeChanged = latestImeVisible != newImeVisible
+            latestImeVisible = newImeVisible
 
             rootView.setPadding(cutout.left, 0, cutout.right, 0)
 
@@ -139,25 +170,32 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
                 }
             }
 
-            val desiredStageHeight = if (imeVisible) imeStageHeight else defaultStageHeight
-            heroStage.layoutParams?.let { lp ->
-                if (lp.height != desiredStageHeight) {
-                    lp.height = desiredStageHeight
-                    heroStage.layoutParams = lp
-                }
-            }
-
-            val bottomInset = maxOf(systemBars.bottom, cutout.bottom, ime.bottom)
+            val bottomInset = maxOf(systemBars.bottom, navBars.bottom, cutout.bottom, ime.bottom)
             scrollView.updatePadding(
                 top = (16 * density).toInt(),
-                bottom = bottomInset + (24 * density).toInt()
+                bottom = bottomInset + (28 * density).toInt()
             )
-            syncHeroOverlayPadding()
+            if (imeChanged) {
+                onImeVisibilityChanged?.invoke(newImeVisible)
+            }
+            syncHeroOverlayAndStage()
             insets
         }
-        ViewCompat.requestApplyInsets(rootView)
+        if (rootView.isAttachedToWindow) {
+            ViewCompat.requestApplyInsets(rootView)
+        } else {
+            rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    v.removeOnAttachStateChangeListener(this)
+                    ViewCompat.requestApplyInsets(v)
+                }
+
+                override fun onViewDetachedFromWindow(v: View) = Unit
+            })
+        }
 
         rootView.post {
+            syncHeroOverlayAndStage()
             PrimeTransitions.protectHorizontalScrollViews(rootView, null)
         }
 

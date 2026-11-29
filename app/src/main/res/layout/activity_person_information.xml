@@ -42,12 +42,33 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
+            <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
+            <View
+                android:id="@+id/vProfileSheetOverlapAnchor"
+                android:layout_width="0dp"
+                android:layout_height="24dp"
+                app:layout_constraintBottom_toBottomOf="@id/composeHeaderBackground"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <!-- Скруглённый верхний лист под обложкой -->
+            <View
+                android:id="@+id/vProfileSheetBackground"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="@drawable/bg_editor_sheet_top"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="@id/vProfileSheetOverlapAnchor" />
+
             <!-- Content with Photo and Buttons -->
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:id="@+id/headerStaticBlock"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="135dp"
+                android:elevation="4dp"
                 android:paddingBottom="24dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"

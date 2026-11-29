@@ -82,9 +82,11 @@ object AvatarManager {
         val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val currentUser = sharedPrefs.getString("current_user", "") ?: ""
         val myDisplayName = sharedPrefs.getString("${currentUser}_name", currentUser) ?: currentUser
+        val myUsername = sharedPrefs.getString("${currentUser}_username", "") ?: ""
 
         val trimmed = identity.trim()
         return trimmed.equals(currentUser, ignoreCase = true) ||
+                (myUsername.isNotBlank() && trimmed.removePrefix("@").equals(myUsername, ignoreCase = true)) ||
                 trimmed.equals(myDisplayName, ignoreCase = true) ||
                 trimmed.equals("my", ignoreCase = true) ||
                 trimmed.equals("me", ignoreCase = true) ||
@@ -366,6 +368,11 @@ object AvatarManager {
             editor.putString("current_user_name", name)
         }
 
+        val email = sharedPrefs.getString("${login}_email", "") ?: ""
+        val username = sharedPrefs.getString("${login}_username", "") ?: ""
+        editor.putString("my_email", email)
+        editor.putString("my_username", username)
+
         val resolvedAvatar = if (!avatarUriStr.isNullOrBlank()) {
             avatarUriStr
         } else {
@@ -373,17 +380,38 @@ object AvatarManager {
                 ?: sharedPrefs.getString("${login}_avatarUri", null)
         }
 
+        val resolvedCover = sharedPrefs.getString("${login}_cover", null)?.takeIf { it.isNotBlank() }
+
         if (!resolvedAvatar.isNullOrBlank()) {
             editor.putString("${login}_avatar", resolvedAvatar)
             editor.putString("${login}_avatarUri", resolvedAvatar)
-            AvatarHistoryManager.addMyAvatar(context, resolvedAvatar)
+            editor.putString("my_avatar", resolvedAvatar)
+            editor.putString("my_local_avatar", resolvedAvatar)
+            editor.putString("my_avatar_uri", resolvedAvatar)
+        } else {
+            editor.remove("my_avatar")
+            editor.remove("my_local_avatar")
+            editor.remove("my_avatar_uri")
+            editor.remove("my_avatar_history")
+        }
+
+        if (!resolvedCover.isNullOrBlank()) {
+            editor.putString("my_profile_cover", resolvedCover)
+        } else {
+            editor.remove("my_profile_cover")
         }
 
         editor.apply()
 
+        if (!resolvedAvatar.isNullOrBlank()) {
+            AvatarHistoryManager.addMyAvatar(context, resolvedAvatar)
+        }
+        AccountManager.registerExistingAccount(context, login)
+
         try {
             context.sendBroadcast(android.content.Intent("com.messenger.prime.NAME_CHANGED").setPackage(context.packageName))
             context.sendBroadcast(android.content.Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(context.packageName))
+            context.sendBroadcast(android.content.Intent("com.messenger.prime.COVER_CHANGED").setPackage(context.packageName))
         } catch (_: Exception) {}
     }
 

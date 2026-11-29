@@ -228,13 +228,13 @@ class BanActivity : AppCompatActivity() {
     private fun deleteAccountAndFinish() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val currentUser = sharedPrefs.getString("current_user", "") ?: ""
-        
+
+        if (currentUser.isNotBlank()) {
+            AccountManager.removeAccount(this, currentUser)
+        } else {
+            AccountManager.signOutCurrentSession(this)
+        }
         sharedPrefs.edit().apply {
-            remove("is_logged_in")
-            remove("current_user")
-            remove(currentUser)
-            remove("${currentUser}_name")
-            remove("${currentUser}_avatar")
             remove("ban_reason")
             remove("ban_value")
             remove("ban_unit")

@@ -45,6 +45,26 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
+            <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
+            <View
+                android:id="@+id/vProfileSheetOverlapAnchor"
+                android:layout_width="0dp"
+                android:layout_height="24dp"
+                app:layout_constraintBottom_toBottomOf="@id/composeHeaderBackground"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <!-- Скруглённый верхний лист под обложкой (как в разделах) -->
+            <View
+                android:id="@+id/vProfileSheetBackground"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="@drawable/bg_editor_sheet_top"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="@id/vProfileSheetOverlapAnchor" />
+
             <!-- Кнопка редактирования обложки (Карандашик) -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEditCover"
