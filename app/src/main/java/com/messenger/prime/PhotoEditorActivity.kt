@@ -33,7 +33,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -1379,13 +1378,23 @@ class PhotoEditorActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this, R.style.Theme_Prime_AlertDialog).setView(dialogBinding.root).create()
         dialog.window?.let { win ->
             win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    val params = win.attributes
-                    params.blurBehindRadius = 60
-                    win.attributes = params
-                } catch (_: Throwable) {}
+            win.setDimAmount(0.35f)
+        }
+        dialog.setOnShowListener {
+            if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(this)) {
+                val density = resources.displayMetrics.density
+                blurCard.alpha = 0f
+                blurCard.scaleX = 0.94f
+                blurCard.scaleY = 0.94f
+                blurCard.translationY = 16f * density
+                blurCard.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .setDuration(200L)
+                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                    .start()
             }
         }
 

@@ -1,10 +1,14 @@
 package com.messenger.prime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Color
 import android.net.Uri
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.TextView
@@ -13,7 +17,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.animation.PathInterpolatorCompat
 import java.io.File
+import kotlin.math.ceil
 
 fun View.addBounceTouchEffect() {
     val decelerate = DecelerateInterpolator()
@@ -88,17 +94,149 @@ fun View.addM3EBounceEffect(
     }
 }
 
-fun applyBottomNavLabelsVisibility(navView: View, showLabels: Boolean) {
-    val labels = listOfNotNull(
-        navView.findViewById<TextView>(R.id.tvNavChatsLabel),
-        navView.findViewById<TextView>(R.id.tvNavDevicesLabel),
-        navView.findViewById<TextView>(R.id.tvNavAiLabel),
-        navView.findViewById<TextView>(R.id.tvNavSearchLabel),
-        navView.findViewById<TextView>(R.id.tvNavDownloadsLabel),
-        navView.findViewById<TextView>(R.id.tvNavProfileLabel)
+fun applyBottomNavLabelsVisibility(
+    navView: View,
+    showLabels: Boolean,
+    activeTab: PrimeBottomNavHelper.NavTab? = null,
+    animate: Boolean = true
+) {
+    data class NavLabelItem(
+        val btnId: Int,
+        val wrapId: Int,
+        val labelId: Int,
+        val tab: PrimeBottomNavHelper.NavTab
     )
-    labels.forEach { label ->
-        label.visibility = if (showLabels) View.VISIBLE else View.GONE
+
+    val container = navView.findViewById<ViewGroup>(R.id.llNavContainer)
+    val allItems = listOf(
+        NavLabelItem(R.id.btnNavChats, R.id.flNavChatsLabelWrap, R.id.tvNavChatsLabel, PrimeBottomNavHelper.NavTab.CHATS),
+        NavLabelItem(R.id.btnNavAi, R.id.flNavAiLabelWrap, R.id.tvNavAiLabel, PrimeBottomNavHelper.NavTab.AI),
+        NavLabelItem(R.id.btnNavHub, R.id.flNavHubLabelWrap, R.id.tvNavHubLabel, PrimeBottomNavHelper.NavTab.HUB),
+        NavLabelItem(R.id.btnNavProfile, R.id.flNavProfileLabelWrap, R.id.tvNavProfileLabel, PrimeBottomNavHelper.NavTab.PROFILE)
+    )
+
+    val orderedItems = if (container != null) {
+        val byButtonId = allItems.associateBy { it.btnId }
+        (0 until container.childCount).mapNotNull { idx ->
+            byButtonId[container.getChildAt(idx).id]
+        }
+    } else {
+        allItems
+    }
+
+    val disableAnims = PrimeTransitions.areAnimationsDisabled(navView.context) || !animate
+    val smoothInterpolator = PathInterpolatorCompat.create(0.22f, 0.0f, 0.1f, 1.0f)
+
+    orderedItems.forEach { item ->
+        val btn = navView.findViewById<View>(item.btnId)
+        val wrap = navView.findViewById<View>(item.wrapId) ?: return@forEach
+        val label = navView.findViewById<TextView>(item.labelId) ?: return@forEach
+        val contentView = (wrap as? ViewGroup)?.getChildAt(0) ?: label
+
+        (wrap.tag as? ValueAnimator)?.cancel()
+        contentView.animate().cancel()
+
+        val textWidth = ceil(label.paint.measureText(label.text?.toString() ?: "")).toInt()
+        val fallbackWidth = (textWidth + wrap.paddingStart + wrap.paddingEnd).coerceAtLeast(1)
+        val targetWidth = if (wrap is ViewGroup) {
+            val prevW = wrap.layoutParams.width
+            wrap.layoutParams = wrap.layoutParams.apply { width = ViewGroup.LayoutParams.WRAP_CONTENT }
+            val spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            wrap.measure(spec, spec)
+            val measured = wrap.measuredWidth
+            wrap.layoutParams = wrap.layoutParams.apply { width = prevW }
+            measured.coerceAtLeast(fallbackWidth)
+        } else {
+            fallbackWidth
+        }
+        val shouldShow = showLabels && (activeTab == null || item.tab == activeTab)
+
+        if (shouldShow) {
+            val shouldAnimateItem = !disableAnims && btn?.visibility == View.VISIBLE &&
+                (wrap.visibility != View.VISIBLE || wrap.width == 0)
+
+            contentView.visibility = View.VISIBLE
+            label.visibility = View.VISIBLE
+            if (!shouldAnimateItem) {
+                wrap.visibility = View.VISIBLE
+                wrap.layoutParams = wrap.layoutParams.apply {
+                    width = ViewGroup.LayoutParams.WRAP_CONTENT
+                }
+                contentView.translationX = 0f
+                contentView.alpha = 1f
+            } else {
+                wrap.visibility = View.VISIBLE
+                wrap.layoutParams = wrap.layoutParams.apply { width = 0 }
+                contentView.translationX = -(targetWidth * 0.45f)
+                contentView.alpha = 0f
+
+                val widthAnimator = ValueAnimator.ofInt(0, targetWidth).apply {
+                    duration = 280L
+                    interpolator = smoothInterpolator
+                    addUpdateListener { anim ->
+                        val w = anim.animatedValue as Int
+                        wrap.layoutParams = wrap.layoutParams.apply { width = w }
+                    }
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            wrap.tag = null
+                            wrap.layoutParams = wrap.layoutParams.apply {
+                                width = ViewGroup.LayoutParams.WRAP_CONTENT
+                            }
+                        }
+                    })
+                }
+                wrap.tag = widthAnimator
+                widthAnimator.start()
+
+                contentView.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(280L)
+                    .setInterpolator(smoothInterpolator)
+                    .start()
+            }
+        } else {
+            val startWidth = wrap.width.takeIf { it > 0 } ?: targetWidth
+            val shouldAnimateHide = !disableAnims && wrap.visibility == View.VISIBLE && btn?.visibility == View.VISIBLE
+            if (!shouldAnimateHide) {
+                wrap.visibility = View.GONE
+                wrap.layoutParams = wrap.layoutParams.apply {
+                    width = ViewGroup.LayoutParams.WRAP_CONTENT
+                }
+                contentView.translationX = 0f
+                contentView.alpha = 1f
+            } else {
+                val widthAnimator = ValueAnimator.ofInt(startWidth, 0).apply {
+                    duration = 220L
+                    interpolator = smoothInterpolator
+                    addUpdateListener { anim ->
+                        val w = anim.animatedValue as Int
+                        wrap.layoutParams = wrap.layoutParams.apply { width = w }
+                    }
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            wrap.tag = null
+                            wrap.visibility = View.GONE
+                            wrap.layoutParams = wrap.layoutParams.apply {
+                                width = ViewGroup.LayoutParams.WRAP_CONTENT
+                            }
+                            contentView.translationX = 0f
+                            contentView.alpha = 1f
+                        }
+                    })
+                }
+                wrap.tag = widthAnimator
+                widthAnimator.start()
+
+                contentView.animate()
+                    .translationX(-(startWidth * 0.45f))
+                    .alpha(0f)
+                    .setDuration(220L)
+                    .setInterpolator(smoothInterpolator)
+                    .start()
+            }
+        }
     }
 }
 

@@ -216,15 +216,9 @@ fun AnimatedSwipeableBottomSheet(
         val view = LocalView.current
         DisposableEffect(Unit) {
             val window = (view.parent as? DialogWindowProvider)?.window
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
-                try {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    val params = window.attributes
-                    params.blurBehindRadius = 60
-                    window.attributes = params
-                } catch (e: Throwable) {
-                    e.printStackTrace()
-                }
+            window?.let { win ->
+                win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             }
             onDispose {
                 onDismissRequest()
@@ -251,6 +245,7 @@ fun AnimatedSwipeableBottomSheet(
 
         val context = LocalContext.current
         val areAnimDisabled = remember(context) { PrimeTransitions.areAnimationsDisabled(context) }
+        val sheetStrokeColor = remember(context) { Color(ContextCompat.getColor(context, R.color.chat_island_stroke)) }
 
         LaunchedEffect(Unit) {
             if (areAnimDisabled) {
@@ -258,10 +253,7 @@ fun AnimatedSwipeableBottomSheet(
             } else {
                 offsetY.animateTo(
                     targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.82f,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
                 )
             }
         }
@@ -271,17 +263,19 @@ fun AnimatedSwipeableBottomSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f * progress))
+                .background(Color.Black.copy(alpha = 0.36f * progress))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { triggerDismiss(null) },
             contentAlignment = Alignment.BottomCenter
         ) {
+            val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             BlurView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset { IntOffset(0, offsetY.value.toInt()) }
+                    .border(1.dp, sheetStrokeColor, sheetShape)
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(
                             onDragEnd = {
@@ -291,10 +285,7 @@ fun AnimatedSwipeableBottomSheet(
                                     coroutineScope.launch {
                                         offsetY.animateTo(
                                             targetValue = 0f,
-                                            animationSpec = spring(
-                                                dampingRatio = 0.8f,
-                                                stiffness = Spring.StiffnessMedium
-                                            )
+                                            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
                                         )
                                     }
                                 }
@@ -317,20 +308,20 @@ fun AnimatedSwipeableBottomSheet(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {}, // prevent closing when clicking content
-                blurRadius = 24.dp,
+                blurRadius = 22.dp,
                 tint = Color(getDefaultBlurOverlayColor(context)),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                shape = sheetShape
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
                         .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier
                             .padding(bottom = 16.dp)
-                            .width(48.dp)
+                            .width(36.dp)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(Color(ContextCompat.getColor(context, R.color.prime_text_secondary)).copy(alpha = 0.35f))
@@ -1858,10 +1849,16 @@ class ChatListActivity : AppCompatActivity() {
                     behavior.isFitToContents = false
                     behavior.expandedOffset = 0
                 }
-                if (layoutAttachmentPanel is eightbitlab.com.blurview.BlurView && dialog.window != null) {
-                    val decorView = dialog.window?.decorView as? ViewGroup
-                    if (decorView != null) {
-                        layoutAttachmentPanel.setupBlur(decorView, 16f, getDefaultBlurOverlayColor(activity), decorView.background)
+                if (layoutAttachmentPanel is eightbitlab.com.blurview.BlurView) {
+                    val activityRoot = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content)
+                        ?: (activity.window.decorView as? ViewGroup)
+                    if (activityRoot != null) {
+                        layoutAttachmentPanel.setupBlur(
+                            activityRoot,
+                            18f,
+                            getDefaultBlurOverlayColor(activity),
+                            activity.window.decorView.background
+                        )
                         setBlurAutoUpdateSafe(layoutAttachmentPanel, true)
                     }
                 }
@@ -3016,6 +3013,9 @@ class ChatListActivity : AppCompatActivity() {
             },
             onDeleteClick = { chat, _ ->
                 deleteContact(chat)
+            },
+            onFindPeerClick = {
+                onStartChatClicked()
             }
         )
 
@@ -3304,7 +3304,7 @@ class ChatListActivity : AppCompatActivity() {
                                 RadarAnimation()
                                 Text(
                                     text = if (primeOnlyDevices.isEmpty()) "Идет разовый поиск собеседников..." else "Найдено Prime: ${primeOnlyDevices.size}",
-                                    color = Color.White.copy(alpha = 0.8f),
+                                    color = textSecondary,
                                     fontSize = 12.sp,
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
                                 )
@@ -3312,34 +3312,34 @@ class ChatListActivity : AppCompatActivity() {
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedButton(
                                 onClick = { stopBluetoothScan() },
-                                modifier = Modifier.fillMaxWidth().height(38.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF5252)),
-                                border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.5f))
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(ContextCompat.getColor(context, R.color.prime_danger))),
+                                border = BorderStroke(1.dp, Color(ContextCompat.getColor(context, R.color.prime_danger)).copy(alpha = 0.45f))
                             ) {
-                                Text("Остановить поиск", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Остановить поиск", fontWeight = FontWeight.Medium, fontSize = 13.sp)
                             }
                         }
                     } else {
                         Button(
                             onClick = { startUnifiedSearchAndDiscoverable() },
-                            modifier = Modifier.fillMaxWidth().height(40.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color.Black)
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = onAccentColor)
                         ) {
                             Text("Найти собеседников", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         }
                     }
                     
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     // 1. HORIZONTAL LAZYROW for Prime Users (Nearest by RSSI first)
                     if (allPrimeList.isNotEmpty()) {
                         Text(
                             text = "Prime-собеседники (${allPrimeList.size})",
-                            color = Color(0xFF00E676),
+                            color = accentColor,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
 
@@ -3551,7 +3551,7 @@ class ChatListActivity : AppCompatActivity() {
 
                 if (isIncomingDialogVisible) {
                     Dialog(
-                        onDismissRequest = { 
+                        onDismissRequest = {
                             isIncomingConnectionDialogVisible.value = false
                             try { incomingSocket?.close() } catch (e: Exception) {}
                         },
@@ -3560,26 +3560,18 @@ class ChatListActivity : AppCompatActivity() {
                         val view = LocalView.current
                         DisposableEffect(Unit) {
                             val window = (view.parent as? DialogWindowProvider)?.window
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
-                                try {
-                                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                                    val params = window.attributes
-                                    params.blurBehindRadius = 60
-                                    window.attributes = params
-                                } catch (e: Throwable) {
-                                    e.printStackTrace()
-                                }
-                            }
+                            window?.setDimAmount(0.35f)
                             onDispose {}
                         }
 
-                        val animScale = remember { androidx.compose.animation.core.Animatable(0.82f) }
+                        val animScale = remember { androidx.compose.animation.core.Animatable(0.94f) }
                         val animAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) {
-                            launch { animScale.animateTo(1f, androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow, dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)) }
-                            launch { animAlpha.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+                            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                            launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
                         }
 
+                        val dialogShape = RoundedCornerShape(24.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -3588,7 +3580,10 @@ class ChatListActivity : AppCompatActivity() {
                                     scaleY = animScale.value
                                     alpha = animAlpha.value
                                 }
-                                .clickable { 
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
                                     isIncomingConnectionDialogVisible.value = false
                                     try { incomingSocket?.close() } catch (e: Exception) {}
                                     incomingSocket = null
@@ -3597,13 +3592,16 @@ class ChatListActivity : AppCompatActivity() {
                         ) {
                             BlurView(
                                 modifier = Modifier
-                                    .padding(32.dp)
+                                    .padding(24.dp)
                                     .fillMaxWidth()
-                                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(32.dp))
-                                    .clickable(enabled = true) {},
+                                    .border(1.dp, islandStroke, dialogShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {},
                                 blurRadius = 20.dp,
-                                tint = Color(0x33154B87),
-                                shape = RoundedCornerShape(32.dp)
+                                tint = blurOverlay,
+                                shape = dialogShape
                             ) {
                                 Column(
                                     modifier = Modifier.padding(24.dp),
@@ -3617,20 +3615,20 @@ class ChatListActivity : AppCompatActivity() {
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Text(
                                         text = "Входящее подключение",
-                                        color = Color.White,
+                                        color = textPrimary,
                                         style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.Medium,
                                         textAlign = TextAlign.Center
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Пользователь $incomingDeviceName хочет начать чат.",
-                                        color = Color.White.copy(alpha = 0.8f),
+                                        color = textSecondary,
                                         fontSize = 14.sp,
                                         textAlign = TextAlign.Center
                                     )
-                                    Spacer(modifier = Modifier.height(24.dp))
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         OutlinedButton(
                                             onClick = {
                                                 isIncomingConnectionDialogVisible.value = false
@@ -3639,12 +3637,11 @@ class ChatListActivity : AppCompatActivity() {
                                             },
                                             modifier = Modifier.weight(1f).height(48.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                            border = BorderStroke(1.dp, Color(0x40FFFFFF))
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                                            border = BorderStroke(1.dp, islandStroke)
                                         ) {
-                                            Text("Отклонить", fontWeight = FontWeight.Bold)
+                                            Text("Отклонить", fontWeight = FontWeight.Medium)
                                         }
-                                        Spacer(modifier = Modifier.width(16.dp))
                                         Button(
                                             onClick = {
                                                 isIncomingConnectionDialogVisible.value = false
@@ -3662,9 +3659,9 @@ class ChatListActivity : AppCompatActivity() {
                                             },
                                             modifier = Modifier.weight(1f).height(48.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color.Black)
+                                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = onAccentColor)
                                         ) {
-                                            Text("Принять", fontWeight = FontWeight.Bold)
+                                            Text("Принять", fontWeight = FontWeight.Medium)
                                         }
                                     }
                                 }
@@ -3681,26 +3678,18 @@ class ChatListActivity : AppCompatActivity() {
                         val view = LocalView.current
                         DisposableEffect(Unit) {
                             val window = (view.parent as? DialogWindowProvider)?.window
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
-                                try {
-                                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                                    val params = window.attributes
-                                    params.blurBehindRadius = 60
-                                    window.attributes = params
-                                } catch (e: Throwable) {
-                                    e.printStackTrace()
-                                }
-                            }
+                            window?.setDimAmount(0.35f)
                             onDispose {}
                         }
 
-                        val animScale = remember { androidx.compose.animation.core.Animatable(0.82f) }
+                        val animScale = remember { androidx.compose.animation.core.Animatable(0.94f) }
                         val animAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) {
-                            launch { animScale.animateTo(1f, androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow, dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)) }
-                            launch { animAlpha.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+                            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                            launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
                         }
 
+                        val dialogShape = RoundedCornerShape(24.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -3709,18 +3698,24 @@ class ChatListActivity : AppCompatActivity() {
                                     scaleY = animScale.value
                                     alpha = animAlpha.value
                                 }
-                                .clickable { isFoundDeviceDialogVisible.value = false },
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { isFoundDeviceDialogVisible.value = false },
                             contentAlignment = Alignment.Center
                         ) {
                             BlurView(
                                 modifier = Modifier
-                                    .padding(32.dp)
+                                    .padding(24.dp)
                                     .fillMaxWidth()
-                                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(32.dp))
-                                    .clickable(enabled = true) {},
+                                    .border(1.dp, islandStroke, dialogShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {},
                                 blurRadius = 20.dp,
-                                tint = Color(0x33154B87),
-                                shape = RoundedCornerShape(32.dp)
+                                tint = blurOverlay,
+                                shape = dialogShape
                             ) {
                                 Column(
                                     modifier = Modifier.padding(24.dp),
@@ -3734,30 +3729,29 @@ class ChatListActivity : AppCompatActivity() {
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Text(
                                         text = "Собеседник найден",
-                                        color = Color.White,
+                                        color = textPrimary,
                                         style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.Medium,
                                         textAlign = TextAlign.Center
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Поблизости найден пользователь $foundDeviceName.\nХотите подключиться к нему?",
-                                        color = Color.White.copy(alpha = 0.8f),
+                                        color = textSecondary,
                                         fontSize = 14.sp,
                                         textAlign = TextAlign.Center
                                     )
-                                    Spacer(modifier = Modifier.height(24.dp))
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         OutlinedButton(
                                             onClick = { isFoundDeviceDialogVisible.value = false },
                                             modifier = Modifier.weight(1f).height(48.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                            border = BorderStroke(1.dp, Color(0x40FFFFFF))
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                                            border = BorderStroke(1.dp, islandStroke)
                                         ) {
-                                            Text("Отмена", fontWeight = FontWeight.Bold)
+                                            Text("Отмена", fontWeight = FontWeight.Medium)
                                         }
-                                        Spacer(modifier = Modifier.width(16.dp))
                                         Button(
                                             onClick = {
                                                 isFoundDeviceDialogVisible.value = false
@@ -3766,9 +3760,9 @@ class ChatListActivity : AppCompatActivity() {
                                             },
                                             modifier = Modifier.weight(1f).height(48.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color.Black)
+                                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = onAccentColor)
                                         ) {
-                                            Text("Подключиться", fontWeight = FontWeight.Bold)
+                                            Text("Подключиться", fontWeight = FontWeight.Medium)
                                         }
                                     }
                                 }
@@ -3785,26 +3779,18 @@ class ChatListActivity : AppCompatActivity() {
                         val view = LocalView.current
                         DisposableEffect(Unit) {
                             val window = (view.parent as? DialogWindowProvider)?.window
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window != null) {
-                                try {
-                                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                                    val params = window.attributes
-                                    params.blurBehindRadius = 60
-                                    window.attributes = params
-                                } catch (e: Throwable) {
-                                    e.printStackTrace()
-                                }
-                            }
+                            window?.setDimAmount(0.35f)
                             onDispose {}
                         }
 
-                        val animScale = remember { androidx.compose.animation.core.Animatable(0.82f) }
+                        val animScale = remember { androidx.compose.animation.core.Animatable(0.94f) }
                         val animAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) {
-                            launch { animScale.animateTo(1f, androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow, dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)) }
-                            launch { animAlpha.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+                            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                            launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
                         }
 
+                        val dialogShape = RoundedCornerShape(24.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -3813,27 +3799,33 @@ class ChatListActivity : AppCompatActivity() {
                                     scaleY = animScale.value
                                     alpha = animAlpha.value
                                 }
-                                .clickable { isNameEditDialogVisible.value = false },
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { isNameEditDialogVisible.value = false },
                             contentAlignment = Alignment.Center
                         ) {
                         val sharedPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
                         val currentUser = sharedPrefs.getString("current_user", "") ?: ""
                         val currentName = sharedPrefs.getString("${currentUser}_name", "Пользователь") ?: "Пользователь"
-                        
+
                         var nameInput by remember { mutableStateOf(currentName) }
                         val focusManager = LocalFocusManager.current
 
                         BlurView(
                             modifier = Modifier
-                                .padding(32.dp)
+                                .padding(24.dp)
                                 .fillMaxWidth()
-                                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(32.dp))
-                                .clickable(enabled = true) {
+                                .border(1.dp, islandStroke, dialogShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
                                     focusManager.clearFocus()
                                 },
                             blurRadius = 20.dp,
-                            tint = Color(0x33154B87),
-                            shape = RoundedCornerShape(32.dp)
+                            tint = blurOverlay,
+                            shape = dialogShape
                         ) {
                             Column(
                                 modifier = Modifier.padding(24.dp),
@@ -3841,18 +3833,19 @@ class ChatListActivity : AppCompatActivity() {
                             ) {
                             Text(
                                 text = "Изменить имя",
-                                color = Color.White,
+                                color = textPrimary,
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Medium
                             )
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             OutlinedTextField(
                                 value = nameInput,
                                 onValueChange = { if (it.length <= 16) nameInput = it },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
                                 keyboardOptions = KeyboardOptions(
                                     imeAction = ImeAction.Done
                                 ),
@@ -3861,43 +3854,37 @@ class ChatListActivity : AppCompatActivity() {
                                         focusManager.clearFocus()
                                     }
                                 ),
-                                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                                textStyle = TextStyle(color = textPrimary, fontSize = 16.sp),
                                 label = { Text("Новое имя") },
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.White,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.7f),
-                                    cursorColor = Color.White,
-                                    focusedLabelColor = Color.White,
-                                    unfocusedLabelColor = Color.White.copy(alpha = 0.8f),
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White
+                                    focusedBorderColor = accentColor,
+                                    unfocusedBorderColor = islandStroke,
+                                    cursorColor = accentColor,
+                                    focusedLabelColor = accentColor,
+                                    unfocusedLabelColor = textSecondary,
+                                    focusedTextColor = textPrimary,
+                                    unfocusedTextColor = textPrimary
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(32.dp))
+                            Spacer(modifier = Modifier.height(20.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 OutlinedButton(
                                     onClick = { isNameEditDialogVisible.value = false },
-                                    modifier = Modifier.size(52.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(16.dp),
-                                    contentPadding = PaddingValues(0.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = Color.White
+                                        contentColor = textPrimary
                                     ),
-                                    border = BorderStroke(1.dp, Color(0x40FFFFFF))
+                                    border = BorderStroke(1.dp, islandStroke)
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_arrow_back),
-                                        contentDescription = "Назад",
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                                    Text("Отмена", fontWeight = FontWeight.Medium)
                                 }
-
-                                Spacer(modifier = Modifier.width(12.dp))
 
                                 Button(
                                     onClick = {
@@ -3925,17 +3912,17 @@ class ChatListActivity : AppCompatActivity() {
                                             isNameEditDialogVisible.value = false
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color.White,
-                                        contentColor = Color(0xFF154B87)
+                                        containerColor = accentColor,
+                                        contentColor = onAccentColor
                                     )
                                 ) {
                                     Text(
                                         text = "Сохранить",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp
                                     )
                                 }
                             }
@@ -4064,8 +4051,8 @@ class ChatListActivity : AppCompatActivity() {
                 }
                 val navView = findViewById<View>(R.id.blurBottomNav)
                 if (navView != null) {
-                    val ivNavDownloadsIcon = navView.findViewById<ImageView>(R.id.ivNavDownloadsIcon)
-                    DownloadsIconAnimator.updateAnimationState(ivNavDownloadsIcon, hasActiveTransfers)
+                    val ivNavHubIcon = navView.findViewById<ImageView>(R.id.ivNavHubIcon)
+                    DownloadsIconAnimator.updateAnimationState(ivNavHubIcon, hasActiveTransfers)
                 }
             }
         }
@@ -4529,14 +4516,6 @@ class ChatListActivity : AppCompatActivity() {
             },
             onSameTabReselect = {
                 binding.recyclerViewChats.smoothScrollToPosition(0)
-            },
-            onTabClickOverride = { tab ->
-                if (tab == PrimeBottomNavHelper.NavTab.DEVICES) {
-                    onStartChatClicked()
-                    true
-                } else {
-                    false
-                }
             }
         ) ?: return
 
@@ -4563,16 +4542,6 @@ class ChatListActivity : AppCompatActivity() {
                 }
                 .addItem("Поиск", R.drawable.ic_search) {
                     openHeaderSearch()
-                }
-                .show()
-            true
-        }
-
-        navView.findViewById<View>(R.id.btnNavDevices)?.setOnLongClickListener { v ->
-            hapticTap(v)
-            PrimePopupMenu.create(this, v)
-                .addItem("Поиск устройств", R.drawable.ic_refresh) {
-                    onStartChatClicked()
                 }
                 .show()
             true
@@ -4704,7 +4673,7 @@ class ChatListActivity : AppCompatActivity() {
         }
         binding.layoutIslandHeader.islandHeaderItem.background = bg
 
-        binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { DownloadsActivity.openWithPermissionCheck(this) }
+        binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
         binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener { openHeaderSearch() }
         binding.layoutIslandHeader.btnHeaderSearchClear.setOnClickListener { closeHeaderSearch() }
 
@@ -4716,7 +4685,6 @@ class ChatListActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        binding.layoutIslandHeader.btnHeaderStartChat.setOnClickListener { onStartChatClicked() }
         binding.layoutIslandHeader.ivHeaderAvatar.setOnClickListener {
             val intent = Intent(this, SettingsActivity::class.java)
             PrimeTransitions.startActivityWithTransition(this, intent)
@@ -5276,6 +5244,7 @@ class ChatListActivity : AppCompatActivity() {
             }
 
             if (::adapter.isInitialized && adapter.isSearchActive) {
+                binding.btnEmptyFindPeer.visibility = View.GONE
                 if (allChats.isEmpty()) {
                     binding.tvEmptyState.text = if (currentSearchQuery.isEmpty()) "Начните вводить текст для поиска" else "По запросу «$currentSearchQuery» ничего не найдено"
                     binding.layoutEmptyState.visibility = View.VISIBLE
@@ -5283,7 +5252,16 @@ class ChatListActivity : AppCompatActivity() {
                     binding.layoutEmptyState.visibility = View.GONE
                 }
             } else {
-                binding.tvEmptyState.text = if (isTeto) "0401 UTAU • Чатов пока нет\nНажмите поиск, чтобы найти пользователей рядом" else "Нет активных чатов\nНажмите поиск, чтобы найти пользователей рядом"
+                val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+                val isDark = SettingsSupport.isDarkThemeActive(this)
+                binding.tvEmptyState.text = if (isTeto) "0401 UTAU • Чатов пока нет" else "Нет активных чатов"
+                binding.btnEmptyFindPeer.backgroundTintList = ColorStateList.valueOf(
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(accentColor, if (isDark) 52 else 26)
+                )
+                binding.btnEmptyFindPeer.setTextColor(accentColor)
+                binding.btnEmptyFindPeer.iconTint = ColorStateList.valueOf(accentColor)
+                binding.btnEmptyFindPeer.setOnClickListener { onStartChatClicked() }
+                binding.btnEmptyFindPeer.visibility = View.VISIBLE
                 if (chatListState.isEmpty()) {
                     binding.layoutEmptyState.visibility = View.VISIBLE
                 } else {

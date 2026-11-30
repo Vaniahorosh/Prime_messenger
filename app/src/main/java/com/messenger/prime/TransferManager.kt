@@ -45,8 +45,8 @@ object DownloadsIconAnimator {
             animatingViews[view] = animator
             animator.start()
         } else {
-            val animator = animatingViews.remove(view)
-            animator?.cancel()
+            val animator = animatingViews.remove(view) ?: return
+            animator.cancel()
             view.animate().cancel()
             view.scaleX = 1.0f
             view.scaleY = 1.0f

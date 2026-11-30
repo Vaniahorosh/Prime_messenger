@@ -21,6 +21,19 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
+            <ImageView
+                android:id="@+id/ivHeroCover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/settings_cover_dialog_title"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_photo_info_gradient" />
+
             <LinearLayout
                 android:id="@+id/layoutAccountHeroOverlay"
                 android:layout_width="match_parent"
@@ -91,7 +104,7 @@
                         android:text="@string/settings_account_username_not_set"
                         android:textColor="@color/prime_text_secondary"
                         android:textSize="13sp"
-                        tools:text="\@alex_dev" />
+                        tools:text="alex_dev" />
 
                     <ImageView
                         android:id="@+id/ivHeroUsernameCopy"
@@ -104,6 +117,21 @@
                         app:tint="@color/prime_text_secondary"
                         tools:visibility="visible" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvHeroStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:maxLines="2"
+                    android:gravity="center"
+                    android:textColor="@color/prime_text_secondary"
+                    android:textSize="13sp"
+                    android:visibility="gone"
+                    tools:text="💬 Статус пользователя"
+                    tools:visibility="visible" />
             </LinearLayout>
         </FrameLayout>
 
@@ -304,6 +332,56 @@
                                         android:imeOptions="actionNext"
                                         android:inputType="textNoSuggestions"
                                         android:maxLength="25"
+                                        android:minHeight="52dp"
+                                        android:paddingHorizontal="16dp"
+                                        android:paddingVertical="12dp"
+                                        android:singleLine="true"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textColorHint="@color/prime_text_secondary"
+                                        android:textSize="15sp" />
+                                </com.google.android.material.textfield.TextInputLayout>
+
+                                <!-- Статус -->
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="16dp"
+                                    android:layout_marginBottom="8dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/settings_account_status_label"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp" />
+
+                                <com.google.android.material.textfield.TextInputLayout
+                                    android:id="@+id/inputLayoutStatus"
+                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    app:boxBackgroundColor="@color/prime_search_bg"
+                                    app:boxBackgroundMode="outline"
+                                    app:boxCornerRadiusBottomEnd="16dp"
+                                    app:boxCornerRadiusBottomStart="16dp"
+                                    app:boxCornerRadiusTopEnd="16dp"
+                                    app:boxCornerRadiusTopStart="16dp"
+                                    app:boxStrokeColor="@color/prime_divider"
+                                    app:boxStrokeErrorColor="@color/prime_danger"
+                                    app:boxStrokeWidth="1dp"
+                                    app:boxStrokeWidthFocused="1.5dp"
+                                    app:counterEnabled="true"
+                                    app:counterMaxLength="70"
+                                    app:counterTextColor="@color/prime_text_secondary"
+                                    app:errorTextColor="@color/prime_danger"
+                                    app:hintEnabled="false">
+
+                                    <com.google.android.material.textfield.TextInputEditText
+                                        android:id="@+id/etSettingsStatus"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif"
+                                        android:hint="@string/settings_account_status_hint"
+                                        android:imeOptions="actionNext"
+                                        android:inputType="text|textCapSentences"
+                                        android:maxLength="70"
                                         android:minHeight="52dp"
                                         android:paddingHorizontal="16dp"
                                         android:paddingVertical="12dp"

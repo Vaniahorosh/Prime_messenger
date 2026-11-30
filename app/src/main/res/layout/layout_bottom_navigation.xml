@@ -17,325 +17,339 @@
     android:focusable="true">
 
     <LinearLayout
+        android:id="@+id/llNavContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:minHeight="60dp"
-        android:gravity="center"
+        android:gravity="start|center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="8dp"
-        android:paddingVertical="6dp">
+        android:paddingVertical="6dp"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
         <!-- Item 1: Чаты -->
         <LinearLayout
             android:id="@+id/btnNavChats"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="2dp"
-            android:orientation="vertical">
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="4dp">
 
-            <FrameLayout
-                android:layout_width="52dp"
+            <LinearLayout
+                android:id="@+id/vNavChatsIndicator"
+                android:layout_width="wrap_content"
                 android:layout_height="32dp"
-                android:layout_gravity="center">
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/bg_m3_active_indicator"
+                android:gravity="start|center_vertical"
+                android:orientation="horizontal">
 
-                <View
-                    android:id="@+id/vNavChatsIndicator"
-                    android:layout_width="match_parent"
+                <FrameLayout
+                    android:id="@+id/flNavChatsIcon"
+                    android:layout_width="44dp"
                     android:layout_height="match_parent"
-                    android:background="@drawable/bg_m3_active_indicator"
-                    android:backgroundTint="@color/prime_brand" />
+                    android:layout_gravity="center_vertical">
 
-                <ImageView
-                    android:id="@+id/ivNavChatsIcon"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_nav_chats" />
+                    <ImageView
+                        android:id="@+id/ivNavChatsIcon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_nav_chats" />
 
-                <TextView
-                    android:id="@+id/tvNavChatsUnreadBadge"
+                    <TextView
+                        android:id="@+id/tvNavChatsUnreadBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="17dp"
+                        android:minWidth="17dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="1dp"
+                        android:layout_marginEnd="3dp"
+                        android:background="@drawable/bg_nav_unread_badge"
+                        android:elevation="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:paddingHorizontal="5dp"
+                        android:textColor="@color/white"
+                        android:textSize="11sp"
+                        android:visibility="gone"
+                        tools:text="3"
+                        tools:visibility="visible" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/flNavChatsLabelWrap"
                     android:layout_width="wrap_content"
-                    android:layout_height="16dp"
-                    android:minWidth="16dp"
-                    android:layout_gravity="top|end"
-                    android:layout_marginTop="1dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="@drawable/bg_nav_unread_badge"
-                    android:elevation="4dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:fontFeatureSettings="tnum"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:paddingHorizontal="4dp"
-                    android:textColor="@color/white"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold"
-                    android:visibility="gone"
-                    tools:text="3"
-                    tools:visibility="visible" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/tvNavChatsLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/nav_chats"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="10sp"
-                android:visibility="gone"
-                tools:visibility="visible" />
-        </LinearLayout>
-
-        <!-- Item 2: Устройства -->
-        <LinearLayout
-            android:id="@+id/btnNavDevices"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="2dp"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center">
-
-                <View
-                    android:id="@+id/vNavDevicesIndicator"
-                    android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="@drawable/bg_m3_active_indicator"
-                    android:backgroundTint="@color/prime_brand" />
+                    android:layout_gravity="center_vertical"
+                    android:clipChildren="true"
+                    android:clipToPadding="true"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
 
-                <ImageView
-                    android:id="@+id/ivNavDevicesIcon"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_nav_devices" />
-            </FrameLayout>
+                    <LinearLayout
+                        android:id="@+id/llNavChatsLabelRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="start|center_vertical"
+                        android:gravity="start|center_vertical"
+                        android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/tvNavDevicesLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/nav_devices"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="10sp"
-                android:visibility="gone"
-                tools:visibility="visible" />
+                        <TextView
+                            android:id="@+id/tvNavChatsLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="start|center_vertical"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:singleLine="true"
+                            android:text="@string/nav_chats"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/prime_text_secondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvNavChatsInlineUnreadBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="18dp"
+                            android:minWidth="18dp"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_nav_unread_badge"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:paddingHorizontal="5dp"
+                            android:textColor="@color/white"
+                            android:textSize="11sp"
+                            android:visibility="gone"
+                            tools:text="3"
+                            tools:visibility="visible" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Item 3: AI Чат -->
+        <!-- Item 2: AI Чат -->
         <LinearLayout
             android:id="@+id/btnNavAi"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="2dp"
-            android:orientation="vertical">
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="4dp">
 
-            <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center">
-
-                <View
-                    android:id="@+id/vNavAiIndicator"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:alpha="0"
-                    android:background="@drawable/bg_m3_active_indicator"
-                    android:backgroundTint="@color/prime_brand" />
-
-                <ImageView
-                    android:id="@+id/ivNavAiIcon"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_prime_ai" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/tvNavAiLabel"
+            <LinearLayout
+                android:id="@+id/vNavAiIndicator"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/nav_ai"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="10sp"
-                android:visibility="gone"
-                tools:visibility="visible" />
+                android:layout_height="32dp"
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/bg_m3_active_indicator"
+                android:gravity="start|center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/flNavAiIcon"
+                    android:layout_width="44dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center_vertical">
+
+                    <ImageView
+                        android:id="@+id/ivNavAiIcon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_prime_ai" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/flNavAiLabelWrap"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center_vertical"
+                    android:clipChildren="true"
+                    android:clipToPadding="true"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/tvNavAiLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="start|center_vertical"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="@string/nav_ai"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="12sp" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Item 4: Поиск -->
+        <!-- Item 3: Хаб -->
         <LinearLayout
-            android:id="@+id/btnNavSearch"
+            android:id="@+id/btnNavHub"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="2dp"
-            android:orientation="vertical">
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="4dp">
 
-            <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center">
-
-                <View
-                    android:id="@+id/vNavSearchIndicator"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_m3_active_indicator"
-                    android:backgroundTint="@color/prime_brand" />
-
-                <ImageView
-                    android:id="@+id/ivNavSearchIcon"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_search" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/tvNavSearchLabel"
+            <LinearLayout
+                android:id="@+id/vNavHubIndicator"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/nav_search"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="10sp"
-                android:visibility="gone"
-                tools:visibility="visible" />
+                android:layout_height="32dp"
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/bg_m3_active_indicator"
+                android:gravity="start|center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/flNavHubIcon"
+                    android:layout_width="44dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center_vertical">
+
+                    <ImageView
+                        android:id="@+id/ivNavHubIcon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_hub" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/flNavHubLabelWrap"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center_vertical"
+                    android:clipChildren="true"
+                    android:clipToPadding="true"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/tvNavHubLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="start|center_vertical"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="@string/nav_hub"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="12sp" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Item 5: Загрузки -->
-        <LinearLayout
-            android:id="@+id/btnNavDownloads"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="2dp"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center">
-
-                <View
-                    android:id="@+id/vNavDownloadsIndicator"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_m3_active_indicator"
-                    android:backgroundTint="@color/prime_brand" />
-
-                <ImageView
-                    android:id="@+id/ivNavDownloadsIcon"
-                    android:layout_width="21dp"
-                    android:layout_height="21dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_download" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/tvNavDownloadsLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/nav_downloads"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="10sp"
-                android:visibility="gone"
-                tools:visibility="visible" />
-        </LinearLayout>
-
-        <!-- Item 6: Профиль -->
+        <!-- Item 5: Профиль -->
         <LinearLayout
             android:id="@+id/btnNavProfile"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="2dp"
-            android:orientation="vertical">
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="4dp">
 
-            <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center">
-
-                <View
-                    android:id="@+id/vNavProfileIndicator"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_m3_active_indicator"
-                    android:backgroundTint="@color/prime_brand" />
-
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/ivNavProfileAvatar"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_person"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/tvNavProfileLabel"
+            <LinearLayout
+                android:id="@+id/vNavProfileIndicator"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/nav_profile"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="10sp"
-                android:visibility="gone"
-                tools:visibility="visible" />
+                android:layout_height="32dp"
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/bg_m3_active_indicator"
+                android:gravity="start|center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/flNavProfileIcon"
+                    android:layout_width="44dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center_vertical">
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/ivNavProfileAvatar"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_person"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/flNavProfileLabelWrap"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center_vertical"
+                    android:clipChildren="true"
+                    android:clipToPadding="true"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/tvNavProfileLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="start|center_vertical"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="@string/nav_profile"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="12sp" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </eightbitlab.com.blurview.BlurView>

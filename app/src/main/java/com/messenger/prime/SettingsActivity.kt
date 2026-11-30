@@ -1238,7 +1238,7 @@ class SettingsActivity : AppCompatActivity() {
                 binding?.nestedScrollView?.smoothScrollTo(0, 0)
             },
             onTabClickOverride = { tab ->
-                if ((tab == PrimeBottomNavHelper.NavTab.CHATS || tab == PrimeBottomNavHelper.NavTab.DEVICES) && checkTabletOrEmbedded()) {
+                if (tab == PrimeBottomNavHelper.NavTab.CHATS && checkTabletOrEmbedded()) {
                     finish()
                     PrimeTransitions.applyCloseTransition(this)
                     true

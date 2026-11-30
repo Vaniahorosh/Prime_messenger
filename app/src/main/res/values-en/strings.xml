@@ -26,6 +26,7 @@
     <string name="nav_ai">AI</string>
     <string name="nav_search">Search</string>
     <string name="nav_downloads">Files</string>
+    <string name="nav_hub">Hub</string>
     <string name="nav_profile">Profile</string>
 
     <!-- Settings Hub -->
@@ -162,6 +163,14 @@
     <string name="settings_account_session_subtitle">Sign out of the current profile without deleting data</string>
     <string name="settings_account_logout_btn">Log out</string>
     <string name="settings_account_profiles_empty">No other profiles added yet</string>
+    <string name="settings_account_status_label">Bio</string>
+    <string name="settings_account_status_hint">Add a short status about yourself</string>
+    <string name="settings_account_preview_label">How others see your profile</string>
+    <string name="settings_account_preview_online">online</string>
+    <string name="settings_account_status_empty_preview">No bio set</string>
+    <string name="validation_status_long">Bio is too long (maximum 140 characters).</string>
+    <string name="person_info_bio_title">Bio</string>
+    <string name="person_info_username_copied">Username @%1$s copied</string>
     <string name="nav_profile_switcher_title">Profiles</string>
     <string name="nav_profile_switcher_create">Create profile</string>
     <string name="nav_profile_switcher_add">Add profile</string>
@@ -413,8 +422,56 @@
     <string name="settings_nav_order_devices">Devices</string>
     <string name="settings_nav_order_ai">AI Chat</string>
     <string name="settings_nav_order_search">Search</string>
+    <string name="settings_nav_order_search_hub">Search &amp; Files</string>
     <string name="settings_nav_order_downloads">Downloads</string>
     <string name="settings_nav_order_profile">Profile</string>
+
+    <!-- Search & Files Hub -->
+    <string name="hub_search_hint_all">Search chats, messages and files</string>
+    <string name="hub_search_hint_chats">Search messages, contacts and AI</string>
+    <string name="hub_search_hint_files">Search by name, type or size</string>
+    <string name="hub_toggle_view_mode">View mode</string>
+    <string name="hub_options">Options</string>
+    <string name="hub_tab_all">All</string>
+    <string name="hub_tab_chats">Chats</string>
+    <string name="hub_tab_files">Files</string>
+    <string name="hub_empty_search_title">Nothing found</string>
+    <string name="hub_empty_search_sub">Try another query or filter</string>
+    <string name="hub_empty_files_title">No downloaded files</string>
+    <string name="hub_empty_files_sub">Files from chats and browser will appear here</string>
+    <string name="hub_empty_chats_title">No saved chats</string>
+    <string name="hub_empty_chats_sub">Start a conversation to search history</string>
+    <string name="hub_apk_perm_title">Install updates &amp; APKs</string>
+    <string name="hub_apk_perm_desc">Allow installing apps from unknown sources for APKs</string>
+    <string name="hub_apk_perm_action">Allow</string>
+    <string name="hub_apk_perm_dialog_title">APK install permission</string>
+    <string name="hub_apk_perm_dialog_desc">To install APK files and Prime updates, allow installing apps from unknown sources.</string>
+    <string name="hub_filter_all">All files</string>
+    <string name="hub_filter_media">Media</string>
+    <string name="hub_filter_docs">Documents</string>
+    <string name="hub_filter_music">Music</string>
+    <string name="hub_filter_updates">Updates</string>
+    <string name="hub_section_recent">Recent searches</string>
+    <string name="hub_section_chats">Chats</string>
+    <string name="hub_section_messages">Messages</string>
+    <string name="hub_section_ai">AI Chat</string>
+    <string name="hub_section_transfers">Active transfers</string>
+    <string name="hub_section_files">Files</string>
+    <string name="hub_action_show_all">All</string>
+    <string name="hub_action_clear">Clear</string>
+    <string name="hub_badge_message">Message</string>
+    <string name="hub_badge_notes">Notes</string>
+    <string name="hub_badge_ai">AI</string>
+    <string name="hub_storage_summary_format">Used: %1$s • %2$d files</string>
+    <string name="hub_view_list">Show as list</string>
+    <string name="hub_view_grid">Show as grid</string>
+    <string name="hub_menu_sort">Sort files</string>
+    <string name="hub_menu_clear_history">Clear search history</string>
+    <string name="hub_menu_storage_info">Storage details</string>
+    <string name="hub_menu_clear_downloads">Clear downloads</string>
+    <string name="hub_transfer_sending">Sending %1$d%%</string>
+    <string name="hub_transfer_downloading">Downloading %1$d%%</string>
+    <string name="hub_empty_search_query_sub">Nothing found for “%1$s”</string>
     <string name="settings_teto_banner_title">Kasane Teto · 0401 UTAU</string>
     <string name="settings_teto_banner_sub">Vocaloid accent with synthesis chimes and custom icons</string>
     <string name="settings_teto_synth_btn">Synth</string>
@@ -635,4 +692,6 @@
     <string name="plugin_ai_section_start">\n=== Plugin %1$d: %2$s [Type: %3$s] ===\n</string>
     <string name="plugin_ai_section_end">\n=== End of plugin %1$s ===\n</string>
     <string name="plugin_ai_section_empty">(File content is empty)\n</string>
+    <string name="chat_list_find_peer">Find peer</string>
+    <string name="chat_list_find_peer_sub">Search nearby devices</string>
 </resources>

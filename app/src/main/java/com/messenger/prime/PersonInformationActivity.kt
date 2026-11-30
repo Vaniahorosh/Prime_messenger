@@ -3,6 +3,8 @@ package com.messenger.prime
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -73,6 +75,8 @@ class PersonInformationActivity : AppCompatActivity() {
     private var isNotes: Boolean = false
     private var lastHeaderPhotoKey: String? = null
     private var lastHeaderCoverKey: String? = null
+    private var lastBioText: String? = null
+    private var lastUsernameText: String? = null
 
     private var currentTabIndex: Int = 0
     private var activeHistoryKey: String = ""
@@ -659,10 +663,11 @@ class PersonInformationActivity : AppCompatActivity() {
 
     private fun setupMaterial3ExpressiveDesign() {
         val density = resources.displayMetrics.density
-        val expressRadiusPx = 28f * density
+        val expressRadiusPx = 24f * density
 
         try {
             binding.photoCard.addBounceTouchEffect()
+            binding.cardPersonUsername.addBounceTouchEffect()
             binding.btnViewPhoto.addBounceTouchEffect()
             binding.btnReaderMode.addBounceTouchEffect()
             binding.btnDeleteChat.addBounceTouchEffect()
@@ -803,10 +808,75 @@ class PersonInformationActivity : AppCompatActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         binding.tvUserNameWP.text = AvatarManager.formatNameWithDesktopIcon(this, cleanName, isDesktop, accentColor)
 
+        updateProfileInfoFields()
         setupAvatarCardSwipe()
         updateHeaderPhoto()
         updateHeaderCover()
         updateStickyHeaderData()
+    }
+
+    private fun updateProfileInfoFields() {
+        if (isNotes) {
+            binding.layoutProfileInfoBlocks.visibility = View.GONE
+            binding.cardPersonBio.visibility = View.GONE
+            binding.cardPersonUsername.visibility = View.GONE
+            lastBioText = null
+            lastUsernameText = null
+            return
+        }
+
+        val customStatus = AccountManager.getPeerStatusIfSupported(this, targetUsername, deviceAddress).trim()
+        val peerUsername = AccountManager.getPeerUsername(this, targetUsername, deviceAddress).trim()
+
+        if (customStatus == lastBioText && peerUsername == lastUsernameText) {
+            return
+        }
+        lastBioText = customStatus
+        lastUsernameText = peerUsername
+
+        if (customStatus.isNotEmpty()) {
+            binding.tvPersonBioValue.text = customStatus
+            binding.cardPersonBio.visibility = View.VISIBLE
+        } else {
+            binding.cardPersonBio.visibility = View.GONE
+        }
+
+        if (peerUsername.isNotEmpty()) {
+            val formattedUsername = "@$peerUsername"
+            binding.tvPersonUsernameValue.text = formattedUsername
+            binding.cardPersonUsername.visibility = View.VISIBLE
+            binding.cardPersonUsername.setOnClickListener { view ->
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("username", formattedUsername))
+                PrimeNotification.show(this, getString(R.string.person_info_username_copied, peerUsername))
+            }
+        } else {
+            binding.cardPersonUsername.setOnClickListener(null)
+            binding.cardPersonUsername.visibility = View.GONE
+        }
+
+        val visibleCards = listOfNotNull(
+            binding.cardPersonBio.takeIf { it.visibility == View.VISIBLE },
+            binding.cardPersonUsername.takeIf { it.visibility == View.VISIBLE }
+        )
+
+        if (visibleCards.isEmpty()) {
+            binding.layoutProfileInfoBlocks.visibility = View.GONE
+        } else {
+            binding.layoutProfileInfoBlocks.visibility = View.VISIBLE
+            val gapPx = (4 * resources.displayMetrics.density).toInt()
+            visibleCards.forEachIndexed { index, card ->
+                SettingsSupport.applySegmentedGroupShape(card, index, visibleCards.size)
+                (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    val targetBottom = if (index < visibleCards.lastIndex) gapPx else 0
+                    if (lp.bottomMargin != targetBottom) {
+                        lp.bottomMargin = targetBottom
+                        card.layoutParams = lp
+                    }
+                }
+            }
+        }
     }
 
     private fun updateHeaderCover() {
@@ -1034,6 +1104,7 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun updateLiveStatus() {
+        updateProfileInfoFields()
         if (isNotes) {
             binding.headerStaticBlock.visibility = View.GONE
             binding.blurStickyToolbar.visibility = View.VISIBLE
@@ -1084,7 +1155,7 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.tvStatusWP.animateSlideDownText(statusText)
         binding.tvStatusWP.setTextColor(
             if (isConnected) ContextCompat.getColor(this, R.color.prime_success)
-            else Color.parseColor("#E6FFFFFF")
+            else ContextCompat.getColor(this, R.color.prime_text_secondary)
         )
 
         val isDesktop = AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)

@@ -39,7 +39,7 @@
         <ActivityFilter window:activityName="com.messenger.prime.MediaPlayerActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.PhotoEditorActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.BanActivity" />
-        <ActivityFilter window:activityName="com.messenger.prime.GlobalSearchActivity" />
+        <ActivityFilter window:activityName="com.messenger.prime.SearchHubActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsAccountActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsAppearanceActivity" />
@@ -49,7 +49,6 @@
         <ActivityFilter window:activityName="com.messenger.prime.SettingsPluginsActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsAboutActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.PersonInformationActivity" />
-        <ActivityFilter window:activityName="com.messenger.prime.DownloadsActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.WallpaperEditorActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.RichEditorActivity" />
     </ActivityRule>

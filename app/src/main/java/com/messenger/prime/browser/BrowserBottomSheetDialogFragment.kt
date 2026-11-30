@@ -9,7 +9,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import com.messenger.prime.DownloadsActivity
+import com.messenger.prime.SearchHubActivity
 import com.messenger.prime.DownloadsManager
 import android.os.Bundle
 import android.text.Editable
@@ -706,8 +706,8 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 ?: (view as? ViewGroup)
 
             if (targetRootView != null) {
-                val overlayColor = ContextCompat.getColor(requireContext(), R.color.prime_blur_overlay)
-                
+                val overlayColor = com.messenger.prime.getDefaultBlurOverlayColor(requireContext())
+
                 (layoutBottomBarContainer as? eightbitlab.com.blurview.BlurView)?.setupBlur(
                     rootView = targetRootView,
                     blurRadius = 18f,
@@ -887,7 +887,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 shareCurrentUrl()
             }
             .addItem(10, "Загрузки", R.drawable.ic_download) {
-                DownloadsActivity.openWithPermissionCheck(requireActivity())
+                SearchHubActivity.openWithPermissionCheck(requireActivity(), initialTab = "files")
             }
             .addItem(6, "Открыть в браузере", R.drawable.ic_globe) {
                 openExternalBrowser()

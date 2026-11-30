@@ -10,9 +10,8 @@
         android:id="@+id/blurWallpaperPicker"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_floating_island"
-        android:outlineProvider="background"
-        android:clipToOutline="true">
+        android:background="@drawable/bg_popup_sheet_blur_surface"
+        android:outlineProvider="background">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -24,12 +23,12 @@
 
             <!-- Драг хэндл для шторки -->
             <View
-                android:layout_width="32dp"
+                android:layout_width="36dp"
                 android:layout_height="4dp"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginBottom="12dp"
-                android:background="@drawable/ic_drag_handle"
-                android:backgroundTint="#40FFFFFF" />
+                android:alpha="0.35"
+                android:background="@drawable/bg_date_bubble" />
 
             <!-- Заголовок и подзаголовок -->
             <LinearLayout
@@ -86,7 +85,7 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="#1AFFFFFF"
+                android:background="@color/chat_island_stroke"
                 android:layout_marginBottom="14dp"/>
 
             <!-- Горизонтальная прокрутка вариантов обоев -->

@@ -9,25 +9,35 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.animation.PathInterpolatorCompat
 import androidx.window.embedding.ActivityEmbeddingController
 import com.google.android.material.imageview.ShapeableImageView
 import com.messenger.prime.shapes.M3EShapes
 import eightbitlab.com.blurview.BlurView
 import org.json.JSONArray
+import kotlin.math.ceil
 
 object PrimeBottomNavHelper {
 
     enum class NavTab {
-        CHATS, DEVICES, AI, SEARCH, DOWNLOADS, PROFILE
+        CHATS, AI, HUB, PROFILE
     }
+
+    private data class NavEntry(
+        val id: String,
+        val tab: NavTab,
+        val view: View,
+        val iconWrap: View?,
+        val labelWrap: View?,
+        val labelView: TextView?,
+        val userVisible: Boolean
+    )
 
     fun isBottomBarEnabled(activity: Activity, hideOnTabletOrEmbedded: Boolean = false): Boolean {
         val sharedPrefs = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
@@ -70,13 +80,13 @@ object PrimeBottomNavHelper {
         } else {
             if (navView.visibility != View.VISIBLE) {
                 navView.alpha = 0f
-                navView.translationY = 24f * navView.resources.displayMetrics.density
+                navView.translationY = 18f * navView.resources.displayMetrics.density
                 navView.visibility = View.VISIBLE
                 navView.animate()
                     .alpha(1f)
                     .translationY(0f)
-                    .setDuration(200L)
-                    .setInterpolator(DecelerateInterpolator())
+                    .setDuration(260L)
+                    .setInterpolator(PathInterpolatorCompat.create(0.05f, 0.7f, 0.1f, 1.0f))
                     .start()
             }
             setBlurAutoUpdateSafe(navView, true)
@@ -113,75 +123,106 @@ object PrimeBottomNavHelper {
         }
 
         val btnNavChats = navView.findViewById<View>(R.id.btnNavChats)
-        val btnNavDevices = navView.findViewById<View>(R.id.btnNavDevices)
         val btnNavAi = navView.findViewById<View>(R.id.btnNavAi)
-        val btnNavSearch = navView.findViewById<View>(R.id.btnNavSearch)
-        val btnNavDownloads = navView.findViewById<View>(R.id.btnNavDownloads)
+        val btnNavHub = navView.findViewById<View>(R.id.btnNavHub)
         val btnNavProfile = navView.findViewById<View>(R.id.btnNavProfile)
 
-        val navContainer = (navView as? ViewGroup)?.getChildAt(0) as? ViewGroup
+        val flNavChatsIcon = navView.findViewById<View>(R.id.flNavChatsIcon)
+        val flNavAiIcon = navView.findViewById<View>(R.id.flNavAiIcon)
+        val flNavHubIcon = navView.findViewById<View>(R.id.flNavHubIcon)
+        val flNavProfileIcon = navView.findViewById<View>(R.id.flNavProfileIcon)
+
+        val flNavChatsLabelWrap = navView.findViewById<View>(R.id.flNavChatsLabelWrap)
+        val flNavAiLabelWrap = navView.findViewById<View>(R.id.flNavAiLabelWrap)
+        val flNavHubLabelWrap = navView.findViewById<View>(R.id.flNavHubLabelWrap)
+        val flNavProfileLabelWrap = navView.findViewById<View>(R.id.flNavProfileLabelWrap)
+
+        val tvNavChatsLabel = navView.findViewById<TextView>(R.id.tvNavChatsLabel)
+        val tvNavAiLabel = navView.findViewById<TextView>(R.id.tvNavAiLabel)
+        val tvNavHubLabel = navView.findViewById<TextView>(R.id.tvNavHubLabel)
+        val tvNavProfileLabel = navView.findViewById<TextView>(R.id.tvNavProfileLabel)
+
+        val navContainer = navView.findViewById<ViewGroup>(R.id.llNavContainer)
+            ?: ((navView as? ViewGroup)?.getChildAt(0) as? ViewGroup)
+
+        val showLabels = sharedPrefs.getBoolean("nav_show_labels", false)
+        val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
+        val isDark = SettingsSupport.isDarkThemeActive(activity)
+        val pillColors = resolveActivePillColors(accentColor, isDark)
+        navView.setTag(R.id.tvNavChatsUnreadBadge, activeTab to showLabels)
+
+        updateNavUnreadBadge(activity, navView, activeTab, showLabels, pillColors, isDark)
+
+        val entries = mutableListOf<NavEntry>()
+
         if (navContainer != null) {
-            val defaultOrder = "chats,devices,ai,search,downloads,profile"
+            val defaultOrder = "chats,ai,hub,profile"
             val currentOrderStr = sharedPrefs.getString("nav_buttons_order", defaultOrder) ?: defaultOrder
-            val currentOrder = currentOrderStr.split(",").filter { it.isNotEmpty() }
+            val sanitizedOrder = currentOrderStr.split(",")
+                .filter { it.isNotEmpty() && it != "devices" }
+                .map { if (it == "search" || it == "downloads") "hub" else it }
+                .distinct()
 
             navContainer.removeAllViews()
 
-            val allNavIds = listOf("chats", "devices", "ai", "search", "downloads", "profile")
-            val orderToUse = if (currentOrder.containsAll(allNavIds)) currentOrder else defaultOrder.split(",")
+            val allNavIds = listOf("chats", "ai", "hub", "profile")
+            val orderToUse = if (sanitizedOrder.containsAll(allNavIds)) {
+                sanitizedOrder
+            } else {
+                defaultOrder.split(",")
+            }
 
             for (id in orderToUse) {
-                val view = when (id) {
-                    "chats" -> btnNavChats
-                    "devices" -> btnNavDevices
-                    "ai" -> btnNavAi
-                    "search" -> btnNavSearch
-                    "downloads" -> btnNavDownloads
-                    "profile" -> btnNavProfile
+                val entry = when (id) {
+                    "chats" -> btnNavChats?.let {
+                        NavEntry(id, NavTab.CHATS, it, flNavChatsIcon, flNavChatsLabelWrap, tvNavChatsLabel,
+                            sharedPrefs.getBoolean("nav_button_chats_visible", true))
+                    }
+                    "ai" -> btnNavAi?.let {
+                        NavEntry(id, NavTab.AI, it, flNavAiIcon, flNavAiLabelWrap, tvNavAiLabel,
+                            sharedPrefs.getBoolean("nav_button_ai_visible", true))
+                    }
+                    "hub" -> btnNavHub?.let {
+                        val hubVisible = if (sharedPrefs.contains("nav_button_hub_visible")) {
+                            sharedPrefs.getBoolean("nav_button_hub_visible", true)
+                        } else {
+                            sharedPrefs.getBoolean("nav_button_search_visible", true) ||
+                                sharedPrefs.getBoolean("nav_button_downloads_visible", true)
+                        }
+                        NavEntry(id, NavTab.HUB, it, flNavHubIcon, flNavHubLabelWrap, tvNavHubLabel, hubVisible)
+                    }
+                    "profile" -> btnNavProfile?.let {
+                        NavEntry(id, NavTab.PROFILE, it, flNavProfileIcon, flNavProfileLabelWrap, tvNavProfileLabel, true)
+                    }
                     else -> null
                 }
-                view?.let {
-                    val isVisible = sharedPrefs.getBoolean("nav_button_${id}_visible", true)
-                    it.visibility = if (isVisible || id == "profile") View.VISIBLE else View.GONE
-                    navContainer.addView(it)
+                if (entry != null) {
+                    entry.view.visibility = if (entry.userVisible) View.VISIBLE else View.GONE
+                    navContainer.addView(entry.view)
+                    entries.add(entry)
                 }
             }
+
+            applySmartOverflowLayout(navView, navContainer, entries, activeTab, showLabels)
+            installParentResizeOverflowListener(navView, navContainer, entries, activeTab, showLabels)
         }
 
-        val showLabels = sharedPrefs.getBoolean("nav_show_labels", false)
-        applyBottomNavLabelsVisibility(navView, showLabels)
-
-        val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
-        val isDark = SettingsSupport.isDarkThemeActive(activity)
+        applyBottomNavLabelsVisibility(navView, showLabels, activeTab = activeTab)
 
         val vNavChatsIndicator = navView.findViewById<View>(R.id.vNavChatsIndicator)
-        val vNavDevicesIndicator = navView.findViewById<View>(R.id.vNavDevicesIndicator)
         val vNavAiIndicator = navView.findViewById<View>(R.id.vNavAiIndicator)
-        val vNavSearchIndicator = navView.findViewById<View>(R.id.vNavSearchIndicator)
-        val vNavDownloadsIndicator = navView.findViewById<View>(R.id.vNavDownloadsIndicator)
+        val vNavHubIndicator = navView.findViewById<View>(R.id.vNavHubIndicator)
         val vNavProfileIndicator = navView.findViewById<View>(R.id.vNavProfileIndicator)
 
         val ivNavChatsIcon = navView.findViewById<ImageView>(R.id.ivNavChatsIcon)
-        val ivNavDevicesIcon = navView.findViewById<ImageView>(R.id.ivNavDevicesIcon)
         val ivNavAiIcon = navView.findViewById<ImageView>(R.id.ivNavAiIcon)
-        val ivNavSearchIcon = navView.findViewById<ImageView>(R.id.ivNavSearchIcon)
-        val ivNavDownloadsIcon = navView.findViewById<ImageView>(R.id.ivNavDownloadsIcon)
-
-        val tvNavChatsLabel = navView.findViewById<TextView>(R.id.tvNavChatsLabel)
-        val tvNavDevicesLabel = navView.findViewById<TextView>(R.id.tvNavDevicesLabel)
-        val tvNavAiLabel = navView.findViewById<TextView>(R.id.tvNavAiLabel)
-        val tvNavSearchLabel = navView.findViewById<TextView>(R.id.tvNavSearchLabel)
-        val tvNavDownloadsLabel = navView.findViewById<TextView>(R.id.tvNavDownloadsLabel)
-        val tvNavProfileLabel = navView.findViewById<TextView>(R.id.tvNavProfileLabel)
+        val ivNavHubIcon = navView.findViewById<ImageView>(R.id.ivNavHubIcon)
 
         val disableAnims = PrimeTransitions.areAnimationsDisabled(activity)
-        updateTabState(activity, activeTab == NavTab.CHATS, vNavChatsIndicator, ivNavChatsIcon, tvNavChatsLabel, accentColor, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.DEVICES, vNavDevicesIndicator, ivNavDevicesIcon, tvNavDevicesLabel, accentColor, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.AI, vNavAiIndicator, ivNavAiIcon, tvNavAiLabel, accentColor, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.SEARCH, vNavSearchIndicator, ivNavSearchIcon, tvNavSearchLabel, accentColor, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.DOWNLOADS, vNavDownloadsIndicator, ivNavDownloadsIcon, tvNavDownloadsLabel, accentColor, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.PROFILE, vNavProfileIndicator, null, tvNavProfileLabel, accentColor, isDark, disableAnims)
-        updateNavUnreadBadge(activity, navView)
+        updateTabState(activity, activeTab == NavTab.CHATS, vNavChatsIndicator, ivNavChatsIcon, tvNavChatsLabel, pillColors, isDark, disableAnims)
+        updateTabState(activity, activeTab == NavTab.AI, vNavAiIndicator, ivNavAiIcon, tvNavAiLabel, pillColors, isDark, disableAnims)
+        updateTabState(activity, activeTab == NavTab.HUB, vNavHubIndicator, ivNavHubIcon, tvNavHubLabel, pillColors, isDark, disableAnims)
+        updateTabState(activity, activeTab == NavTab.PROFILE, vNavProfileIndicator, null, tvNavProfileLabel, pillColors, isDark, disableAnims)
 
         val profileAvatarIv = navView.findViewById<ImageView>(R.id.ivNavProfileAvatar)
         if (profileAvatarIv != null) {
@@ -191,8 +232,7 @@ object PrimeBottomNavHelper {
             if (profileAvatarIv is ShapeableImageView) {
                 val density = activity.resources.displayMetrics.density
                 if (activeTab == NavTab.PROFILE) {
-                    val isBrightAccent = ColorUtils.calculateLuminance(accentColor) > 0.5
-                    profileAvatarIv.strokeColor = ColorStateList.valueOf(if (isBrightAccent) Color.parseColor("#0F172A") else Color.WHITE)
+                    profileAvatarIv.strokeColor = ColorStateList.valueOf(pillColors.contentColor)
                     profileAvatarIv.strokeWidth = 1.5f * density
                 } else {
                     profileAvatarIv.strokeWidth = 0f
@@ -237,71 +277,220 @@ object PrimeBottomNavHelper {
             }
         }
 
-        val finishIfSubRoot = {
-            if (activity !is ChatListActivity) {
-                activity.finish()
-            }
-        }
-
         bindTab(btnNavChats, NavTab.CHATS) {
             val intent = Intent(activity, ChatListActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            activity.startActivity(intent)
-            PrimeTransitions.applyPageFlipTransition(activity, isForward = false)
-            finishIfSubRoot()
-        }
-
-        bindTab(btnNavDevices, NavTab.DEVICES) {
-            val intent = Intent(activity, ChatListActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra("EXTRA_ACTION_SCAN", true)
-            }
-            activity.startActivity(intent)
-            PrimeTransitions.applyPageFlipTransition(activity, isForward = false)
-            finishIfSubRoot()
+            val isForward = tabOrderForward(activity, activeTab, NavTab.CHATS)
+            PrimeTransitions.switchToExistingRootNavTab(activity, intent, isForward)
         }
 
         bindTab(btnNavAi, NavTab.AI) {
             val intent = Intent(activity, AiChatActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            activity.startActivity(intent)
-            PrimeTransitions.applyOpenTransition(activity)
-            finishIfSubRoot()
+            PrimeTransitions.startNavTabActivity(
+                activity = activity,
+                intent = intent,
+                isForward = tabOrderForward(activity, activeTab, NavTab.AI),
+                homeForward = tabOrderForward(activity, NavTab.CHATS, NavTab.AI),
+                finishCurrent = activity !is ChatListActivity
+            )
         }
 
-        bindTab(btnNavSearch, NavTab.SEARCH) {
-            val intent = Intent(activity, GlobalSearchActivity::class.java).apply {
+        bindTab(btnNavHub, NavTab.HUB) {
+            val intent = Intent(activity, SearchHubActivity::class.java).apply {
+                putExtra("EXTRA_INITIAL_TAB", "all")
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            activity.startActivity(intent)
-            PrimeTransitions.applyPageFlipTransition(activity, isForward = tabOrderForward(activeTab, NavTab.SEARCH))
-            finishIfSubRoot()
-        }
-
-        bindTab(btnNavDownloads, NavTab.DOWNLOADS) {
-            DownloadsActivity.openWithPermissionCheck(activity)
+            PrimeTransitions.startNavTabActivity(
+                activity = activity,
+                intent = intent,
+                isForward = tabOrderForward(activity, activeTab, NavTab.HUB),
+                homeForward = tabOrderForward(activity, NavTab.CHATS, NavTab.HUB),
+                finishCurrent = activity !is ChatListActivity
+            )
         }
 
         bindTab(btnNavProfile, NavTab.PROFILE) {
             val intent = Intent(activity, SettingsActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            activity.startActivity(intent)
-            PrimeTransitions.applyPageFlipTransition(activity, isForward = true)
-            finishIfSubRoot()
+            PrimeTransitions.startNavTabActivity(
+                activity = activity,
+                intent = intent,
+                isForward = tabOrderForward(activity, activeTab, NavTab.PROFILE),
+                homeForward = tabOrderForward(activity, NavTab.CHATS, NavTab.PROFILE),
+                finishCurrent = activity !is ChatListActivity
+            )
         }
 
         return navView
     }
 
-    private fun tabOrderForward(from: NavTab, to: NavTab): Boolean {
-        return to.ordinal > from.ordinal
+    private fun applySmartOverflowLayout(
+        navView: View,
+        navContainer: ViewGroup,
+        entries: List<NavEntry>,
+        activeTab: NavTab,
+        showLabels: Boolean
+    ) {
+        val density = navView.resources.displayMetrics.density
+        val parentWidth = (navView.parent as? View)?.width?.takeIf { it > 0 }
+            ?: navView.resources.displayMetrics.widthPixels
+        val navMargins = (navView.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+            it.marginStart + it.marginEnd
+        } ?: (24 * density).toInt()
+        val containerPadding = navContainer.paddingLeft + navContainer.paddingRight
+        val safetyBuffer = (4 * density).toInt()
+        val maxContentWidth = (parentWidth - navMargins - containerPadding - safetyBuffer)
+            .coerceAtLeast((56 * density).toInt())
+
+        val candidateWidths = HashMap<NavEntry, Int>(entries.size)
+        val kept = mutableListOf<NavEntry>()
+
+        for (entry in entries) {
+            if (!entry.userVisible) {
+                if (entry.view.visibility != View.GONE) {
+                    entry.view.visibility = View.GONE
+                }
+                continue
+            }
+            val blockW = entry.iconWrap?.layoutParams?.width?.takeIf { it > 0 } ?: (44 * density).toInt()
+            val btnPadW = entry.view.paddingStart + entry.view.paddingEnd
+            val showsLabel = showLabels && entry.tab == activeTab
+            val labelW = if (showsLabel && entry.labelWrap != null && entry.labelView != null) {
+                val textW = ceil(entry.labelView.paint.measureText(entry.labelView.text?.toString() ?: "")).toInt()
+                val fallbackLabelW = textW + entry.labelWrap.paddingStart + entry.labelWrap.paddingEnd
+                if (entry.labelWrap is ViewGroup) {
+                    val prevW = entry.labelWrap.layoutParams.width
+                    entry.labelWrap.layoutParams = entry.labelWrap.layoutParams.apply {
+                        width = ViewGroup.LayoutParams.WRAP_CONTENT
+                    }
+                    val spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                    entry.labelWrap.measure(spec, spec)
+                    val measured = entry.labelWrap.measuredWidth
+                    entry.labelWrap.layoutParams = entry.labelWrap.layoutParams.apply { width = prevW }
+                    measured.coerceAtLeast(fallbackLabelW)
+                } else {
+                    fallbackLabelW
+                }
+            } else {
+                0
+            }
+            candidateWidths[entry] = btnPadW + blockW + labelW
+            kept.add(entry)
+        }
+
+        var totalWidth = kept.sumOf { candidateWidths[it] ?: 0 }
+        if (totalWidth > maxContentWidth && kept.size > 1) {
+            // Tier 1: hide non-active, non-mandatory, non-home buttons from right to left
+            var idx = kept.lastIndex
+            while (totalWidth > maxContentWidth && kept.size > 1 && idx >= 0) {
+                val candidate = kept[idx]
+                if (candidate.tab != activeTab && candidate.id != "chats" && candidate.id != "profile") {
+                    kept.removeAt(idx)
+                    totalWidth -= (candidateWidths[candidate] ?: 0)
+                }
+                idx--
+            }
+            // Tier 2: if still overflowing (e.g. very narrow split-screen), drop non-active home before profile
+            if (totalWidth > maxContentWidth && kept.size > 1) {
+                idx = kept.lastIndex
+                while (totalWidth > maxContentWidth && kept.size > 1 && idx >= 0) {
+                    val candidate = kept[idx]
+                    if (candidate.tab != activeTab && candidate.id != "profile") {
+                        kept.removeAt(idx)
+                        totalWidth -= (candidateWidths[candidate] ?: 0)
+                    }
+                    idx--
+                }
+            }
+            // Tier 3: last resort - keep activeTab even on ultra-narrow windows
+            if (totalWidth > maxContentWidth && kept.size > 1) {
+                idx = kept.lastIndex
+                while (totalWidth > maxContentWidth && kept.size > 1 && idx >= 0) {
+                    val candidate = kept[idx]
+                    if (candidate.tab != activeTab) {
+                        kept.removeAt(idx)
+                        totalWidth -= (candidateWidths[candidate] ?: 0)
+                    }
+                    idx--
+                }
+            }
+        }
+
+        val keptSet = kept.toSet()
+        for (entry in entries) {
+            val targetVis = if (entry.userVisible && entry in keptSet) View.VISIBLE else View.GONE
+            if (entry.view.visibility != targetVis) {
+                entry.view.visibility = targetVis
+            }
+        }
     }
 
-    fun updateNavUnreadBadge(context: Context, navView: View?) {
-        val tvBadge = navView?.findViewById<TextView>(R.id.tvNavChatsUnreadBadge) ?: return
+    private fun installParentResizeOverflowListener(
+        navView: View,
+        navContainer: ViewGroup,
+        entries: List<NavEntry>,
+        activeTab: NavTab,
+        showLabels: Boolean
+    ) {
+        val parentView = navView.parent as? View ?: return
+        val existingListener = navView.getTag(R.id.llNavContainer) as? View.OnLayoutChangeListener
+        if (existingListener != null) {
+            parentView.removeOnLayoutChangeListener(existingListener)
+        }
+        var lastParentWidth = parentView.width
+        val listener = View.OnLayoutChangeListener { v, left, _, right, _, _, _, _, _ ->
+            val newWidth = right - left
+            if (newWidth > 0 && newWidth != lastParentWidth) {
+                lastParentWidth = newWidth
+                v.post {
+                    if (navView.isAttachedToWindow) {
+                        applySmartOverflowLayout(navView, navContainer, entries, activeTab, showLabels)
+                    }
+                }
+            }
+        }
+        navView.setTag(R.id.llNavContainer, listener)
+        parentView.addOnLayoutChangeListener(listener)
+    }
+
+    private fun tabOrderForward(context: Context, from: NavTab, to: NavTab): Boolean {
+        val defaultOrder = listOf("chats", "ai", "hub", "profile")
+        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        val saved = (sp.getString("nav_buttons_order", null) ?: "")
+            .split(",")
+            .filter { it.isNotEmpty() && it != "devices" }
+            .map { if (it == "search" || it == "downloads") "hub" else it }
+            .distinct()
+        val order = if (saved.containsAll(defaultOrder)) saved else defaultOrder
+
+        fun keyFor(tab: NavTab) = when (tab) {
+            NavTab.CHATS -> "chats"
+            NavTab.AI -> "ai"
+            NavTab.HUB -> "hub"
+            NavTab.PROFILE -> "profile"
+        }
+
+        val fromIdx = order.indexOf(keyFor(from))
+        val toIdx = order.indexOf(keyFor(to))
+        return if (fromIdx >= 0 && toIdx >= 0) toIdx > fromIdx else to.ordinal > from.ordinal
+    }
+
+    private fun updateNavUnreadBadge(
+        context: Context,
+        navView: View,
+        activeTab: NavTab,
+        showLabels: Boolean,
+        pillColors: NavPillColors,
+        isDark: Boolean
+    ) {
+        val tvIconBadge = navView.findViewById<TextView>(R.id.tvNavChatsUnreadBadge)
+        val tvInlineBadge = navView.findViewById<TextView>(R.id.tvNavChatsInlineUnreadBadge)
+        if (tvIconBadge == null && tvInlineBadge == null) return
+
         var totalUnread = 0
         try {
             val json = ChatHistoryManager.getPersistedChatsJson(context)
@@ -312,12 +501,91 @@ object PrimeBottomNavHelper {
             }
         } catch (_: Exception) {}
 
-        if (totalUnread > 0) {
-            tvBadge.text = if (totalUnread > 99) "99+" else totalUnread.toString()
-            tvBadge.visibility = View.VISIBLE
-        } else {
-            tvBadge.visibility = View.GONE
+        if (totalUnread <= 0) {
+            tvIconBadge?.visibility = View.GONE
+            tvInlineBadge?.visibility = View.GONE
+            return
         }
+
+        val badgeText = if (totalUnread > 99) "99+" else totalUnread.toString()
+        val density = context.resources.displayMetrics.density
+        val useInline = (activeTab == NavTab.CHATS) && showLabels && tvInlineBadge != null
+
+        if (useInline) {
+            tvIconBadge?.visibility = View.GONE
+            tvInlineBadge.text = badgeText
+            tvInlineBadge.visibility = View.VISIBLE
+            tvInlineBadge.setTextColor(pillColors.fillColor)
+            tvInlineBadge.backgroundTintList = null
+            tvInlineBadge.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 100f * density
+                setColor(ColorUtils.setAlphaComponent(pillColors.contentColor, 240))
+            }
+        } else {
+            tvInlineBadge?.visibility = View.GONE
+            if (tvIconBadge != null) {
+                tvIconBadge.text = badgeText
+                tvIconBadge.visibility = View.VISIBLE
+                tvIconBadge.backgroundTintList = null
+                val strokeWidthPx = (1.5f * density).toInt().coerceAtLeast(1)
+                if (activeTab == NavTab.CHATS) {
+                    tvIconBadge.setTextColor(pillColors.fillColor)
+                    tvIconBadge.background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 100f * density
+                        setColor(pillColors.contentColor)
+                        setStroke(strokeWidthPx, pillColors.fillColor)
+                    }
+                } else {
+                    val panelCutout = if (isDark) Color.parseColor("#182235") else Color.parseColor("#F3F6FA")
+                    tvIconBadge.setTextColor(pillColors.contentColor)
+                    tvIconBadge.background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 100f * density
+                        setColor(pillColors.fillColor)
+                        setStroke(strokeWidthPx, panelCutout)
+                    }
+                }
+            }
+        }
+    }
+
+    private data class NavPillColors(
+        val fillColor: Int,
+        val contentColor: Int
+    )
+
+    private fun resolveActivePillColors(accentColor: Int, isDark: Boolean): NavPillColors {
+        val baseFill = ColorUtils.setAlphaComponent(accentColor, 255)
+        val panelSurface = if (isDark) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9")
+        var fillColor = baseFill
+
+        if (ColorUtils.calculateContrast(fillColor, panelSurface) < 1.55) {
+            val targetPole = if (isDark) Color.WHITE else Color.parseColor("#0F172A")
+            var ratio = 0.16f
+            while (ratio <= 0.6f) {
+                val candidate = ColorUtils.blendARGB(baseFill, targetPole, ratio)
+                fillColor = candidate
+                if (ColorUtils.calculateContrast(candidate, panelSurface) >= 1.75) {
+                    break
+                }
+                ratio += 0.08f
+            }
+        }
+
+        val darkInk = Color.parseColor("#0F172A")
+        val whiteInk = Color.WHITE
+        val whiteContrast = ColorUtils.calculateContrast(whiteInk, fillColor)
+        val darkContrast = ColorUtils.calculateContrast(darkInk, fillColor)
+
+        val contentColor = when {
+            whiteContrast >= 4.5 -> whiteInk
+            darkContrast >= whiteContrast -> darkInk
+            else -> whiteInk
+        }
+
+        return NavPillColors(fillColor = fillColor, contentColor = contentColor)
     }
 
     private fun updateTabState(
@@ -326,58 +594,58 @@ object PrimeBottomNavHelper {
         indicatorView: View?,
         iconView: ImageView?,
         labelView: TextView?,
-        accentColor: Int,
+        pillColors: NavPillColors,
         isDark: Boolean,
         disableAnims: Boolean
     ) {
         if (indicatorView == null) return
         val inactiveColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
-        val isBrightAccent = ColorUtils.calculateLuminance(accentColor) > 0.45
-        val activeIconColor = if (isBrightAccent) Color.parseColor("#0F172A") else Color.WHITE
+        val smoothInterpolator = PathInterpolatorCompat.create(0.22f, 0.0f, 0.1f, 1.0f)
+        val density = context.resources.displayMetrics.density
 
         indicatorView.visibility = View.VISIBLE
-        indicatorView.animate().cancel()
+        indicatorView.alpha = 1.0f
+        indicatorView.scaleX = 1.0f
+        indicatorView.scaleY = 1.0f
+        indicatorView.backgroundTintList = null
         iconView?.animate()?.cancel()
 
-        if (isActive) {
-            indicatorView.backgroundTintList = ColorStateList.valueOf(accentColor)
-            if (disableAnims) {
-                indicatorView.scaleX = 1.0f
-                indicatorView.scaleY = 1.0f
-                indicatorView.alpha = 1.0f
-                iconView?.scaleX = 1.08f
-                iconView?.scaleY = 1.08f
-            } else {
-                indicatorView.animate()
-                    .scaleX(1.0f)
-                    .scaleY(1.0f)
-                    .alpha(1.0f)
-                    .setDuration(240)
-                    .setInterpolator(OvershootInterpolator(1.25f))
-                    .start()
-                iconView?.animate()?.scaleX(1.08f)?.scaleY(1.08f)?.setDuration(180)?.start()
+        val pillDrawable = (indicatorView.background?.mutate() as? android.graphics.drawable.GradientDrawable)
+            ?: android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 100f * density
             }
-            iconView?.setColorFilter(activeIconColor)
-            labelView?.setTextColor(accentColor)
-        } else {
-            indicatorView.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+        pillDrawable.setColor(if (isActive) pillColors.fillColor else Color.TRANSPARENT)
+        indicatorView.background = pillDrawable
+
+        if (isActive) {
             if (disableAnims) {
-                indicatorView.scaleX = 0.72f
-                indicatorView.scaleY = 0.72f
-                indicatorView.alpha = 0f
+                iconView?.scaleX = 1.06f
+                iconView?.scaleY = 1.06f
+            } else {
+                iconView?.animate()
+                    ?.scaleX(1.06f)
+                    ?.scaleY(1.06f)
+                    ?.setDuration(240L)
+                    ?.setInterpolator(smoothInterpolator)
+                    ?.start()
+            }
+            iconView?.setColorFilter(pillColors.contentColor)
+            labelView?.setTextColor(pillColors.contentColor)
+        } else {
+            if (disableAnims) {
                 iconView?.scaleX = 1.0f
                 iconView?.scaleY = 1.0f
             } else {
-                indicatorView.animate()
-                    .scaleX(0.72f)
-                    .scaleY(0.72f)
-                    .alpha(0f)
-                    .setDuration(160)
-                    .start()
-                iconView?.animate()?.scaleX(1.0f)?.scaleY(1.0f)?.setDuration(160)?.start()
+                iconView?.animate()
+                    ?.scaleX(1.0f)
+                    ?.scaleY(1.0f)
+                    ?.setDuration(220L)
+                    ?.setInterpolator(smoothInterpolator)
+                    ?.start()
             }
             iconView?.setColorFilter(inactiveColor)
-            labelView?.setTextColor(if (isDark) Color.parseColor("#94A3B8") else inactiveColor)
+            labelView?.setTextColor(if (isDark) Color.parseColor("#CBD5E1") else inactiveColor)
         }
     }
 }

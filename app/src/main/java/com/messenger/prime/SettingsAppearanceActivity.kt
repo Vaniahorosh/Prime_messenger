@@ -6,7 +6,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -16,9 +15,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
@@ -353,18 +350,33 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
     private fun setupNavOrderSection() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val defaultOrder = "chats,devices,ai,search,downloads,profile"
+        val defaultOrder = "chats,ai,hub,profile"
         val currentOrderStr = sharedPrefs.getString("nav_buttons_order", defaultOrder) ?: defaultOrder
-        val currentOrder = currentOrderStr.split(",").filter { it.isNotEmpty() }
+        val currentOrder = currentOrderStr.split(",")
+            .filter { it.isNotEmpty() && it != "devices" }
+            .map { if (it == "search" || it == "downloads") "hub" else it }
+            .distinct()
+
+        val isHubVisible = {
+            if (sharedPrefs.contains("nav_button_hub_visible")) {
+                sharedPrefs.getBoolean("nav_button_hub_visible", true)
+            } else {
+                sharedPrefs.getBoolean("nav_button_search_visible", true) ||
+                    sharedPrefs.getBoolean("nav_button_downloads_visible", true)
+            }
+        }
 
         val updateResetNavOrderVisibility = {
-            val orderStr = sharedPrefs.getString("nav_buttons_order", defaultOrder) ?: defaultOrder
+            val orderStr = (sharedPrefs.getString("nav_buttons_order", defaultOrder) ?: defaultOrder)
+                .split(",")
+                .filter { it.isNotEmpty() && it != "devices" }
+                .map { if (it == "search" || it == "downloads") "hub" else it }
+                .distinct()
+                .joinToString(",")
             val isChanged = orderStr != defaultOrder ||
                 !sharedPrefs.getBoolean("nav_button_chats_visible", true) ||
-                !sharedPrefs.getBoolean("nav_button_devices_visible", true) ||
                 !sharedPrefs.getBoolean("nav_button_ai_visible", true) ||
-                !sharedPrefs.getBoolean("nav_button_search_visible", true) ||
-                !sharedPrefs.getBoolean("nav_button_downloads_visible", true)
+                !isHubVisible()
             b.btnResetNavOrder.visibility = if (isChanged) View.VISIBLE else View.GONE
         }
 
@@ -376,6 +388,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 .remove("nav_button_chats_visible")
                 .remove("nav_button_devices_visible")
                 .remove("nav_button_ai_visible")
+                .remove("nav_button_hub_visible")
                 .remove("nav_button_search_visible")
                 .remove("nav_button_downloads_visible")
                 .apply()
@@ -384,7 +397,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
 
         val buttonConfigs = mutableListOf<BottomBarButtonConfig>()
-        val allIds = listOf("chats", "devices", "ai", "search", "downloads", "profile")
+        val allIds = listOf("chats", "ai", "hub", "profile")
         val orderToUse = if (currentOrder.containsAll(allIds)) currentOrder else defaultOrder.split(",")
 
         for (id in orderToUse) {
@@ -392,17 +405,11 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 "chats" -> buttonConfigs.add(
                     BottomBarButtonConfig("chats", getString(R.string.settings_nav_order_chats), R.drawable.ic_nav_chats, sharedPrefs.getBoolean("nav_button_chats_visible", true))
                 )
-                "devices" -> buttonConfigs.add(
-                    BottomBarButtonConfig("devices", getString(R.string.settings_nav_order_devices), R.drawable.ic_nav_devices, sharedPrefs.getBoolean("nav_button_devices_visible", true))
-                )
                 "ai" -> buttonConfigs.add(
                     BottomBarButtonConfig("ai", getString(R.string.settings_nav_order_ai), R.drawable.ic_prime_ai, sharedPrefs.getBoolean("nav_button_ai_visible", true))
                 )
-                "search" -> buttonConfigs.add(
-                    BottomBarButtonConfig("search", getString(R.string.settings_nav_order_search), R.drawable.ic_search, sharedPrefs.getBoolean("nav_button_search_visible", true))
-                )
-                "downloads" -> buttonConfigs.add(
-                    BottomBarButtonConfig("downloads", getString(R.string.settings_nav_order_downloads), R.drawable.ic_download, sharedPrefs.getBoolean("nav_button_downloads_visible", true))
+                "hub" -> buttonConfigs.add(
+                    BottomBarButtonConfig("hub", getString(R.string.settings_nav_order_search_hub), R.drawable.ic_hub, isHubVisible())
                 )
                 "profile" -> buttonConfigs.add(
                     BottomBarButtonConfig("profile", getString(R.string.settings_nav_order_profile), R.drawable.ic_person, true, isMandatory = true)
@@ -417,6 +424,10 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             buttonConfigs.forEach {
                 if (it.id != "profile") {
                     editor.putBoolean("nav_button_${it.id}_visible", it.isVisible)
+                    if (it.id == "hub") {
+                        editor.putBoolean("nav_button_search_visible", it.isVisible)
+                        editor.putBoolean("nav_button_downloads_visible", it.isVisible)
+                    }
                 }
             }
             editor.apply()
@@ -618,18 +629,17 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
     }
 
     private fun showEditCustomCategoryDialog(catId: String, currentName: String, currentChats: List<String>) {
+        val density = resources.displayMetrics.density
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+            setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
         }
 
-        val inputName = EditText(this).apply {
-            hint = getString(R.string.settings_custom_category_name_hint)
-            setText(currentName)
-            setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_primary))
-            setHintTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_secondary))
-        }
+        val inputName = PrimeBlurDialog.createStyledInput(
+            context = this@SettingsAppearanceActivity,
+            hint = getString(R.string.settings_custom_category_name_hint),
+            initialText = currentName
+        )
         container.addView(inputName)
 
         val chatNames = collectAvailableChatNames()
@@ -639,13 +649,16 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 text = getString(R.string.settings_custom_category_select_chats)
                 setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_secondary))
                 textSize = 13f
-                setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, (6 * resources.displayMetrics.density).toInt())
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(0, (16 * density).toInt(), 0, (8 * density).toInt())
             }
             container.addView(tvLabel)
 
             for (chatName in chatNames) {
                 val cb = CheckBox(this).apply {
                     text = chatName
+                    textSize = 14f
+                    minimumHeight = (48 * density).toInt()
                     setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_primary))
                     isChecked = selectedChats.contains(chatName)
                     setOnCheckedChangeListener { _, isChecked ->
@@ -676,17 +689,16 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
     }
 
     private fun showAddCustomCategoryDialog() {
+        val density = resources.displayMetrics.density
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val p = (16 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+            setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
         }
 
-        val inputName = EditText(this).apply {
+        val inputName = PrimeBlurDialog.createStyledInput(
+            context = this@SettingsAppearanceActivity,
             hint = getString(R.string.settings_custom_category_name_example)
-            setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_primary))
-            setHintTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_secondary))
-        }
+        )
         container.addView(inputName)
 
         val chatNames = collectAvailableChatNames()
@@ -696,13 +708,16 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 text = getString(R.string.settings_custom_category_select_for)
                 setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_secondary))
                 textSize = 13f
-                setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, (6 * resources.displayMetrics.density).toInt())
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(0, (16 * density).toInt(), 0, (8 * density).toInt())
             }
             container.addView(tvLabel)
 
             for (chatName in chatNames) {
                 val cb = CheckBox(this).apply {
                     text = chatName
+                    textSize = 14f
+                    minimumHeight = (48 * density).toInt()
                     setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_primary))
                     setOnCheckedChangeListener { _, isChecked ->
                         if (isChecked) selectedChats.add(chatName) else selectedChats.remove(chatName)
@@ -903,27 +918,23 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
         dialog.window?.let { win ->
             win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    win.attributes = win.attributes.apply { blurBehindRadius = 60 }
-                } catch (_: Throwable) {}
-            }
+            win.setDimAmount(0.35f)
         }
 
         dialog.setOnShowListener {
-            blurCard?.apply {
-                alpha = 0f
-                scaleX = 0.82f
-                scaleY = 0.82f
-                translationY = 60f
-                animate()
+            if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(this)) {
+                val density = resources.displayMetrics.density
+                blurCard.alpha = 0f
+                blurCard.scaleX = 0.94f
+                blurCard.scaleY = 0.94f
+                blurCard.translationY = 16f * density
+                blurCard.animate()
                     .alpha(1f)
                     .scaleX(1f)
                     .scaleY(1f)
                     .translationY(0f)
-                    .setDuration(280L)
-                    .setInterpolator(OvershootInterpolator(1.15f))
+                    .setDuration(200L)
+                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
                     .start()
             }
         }

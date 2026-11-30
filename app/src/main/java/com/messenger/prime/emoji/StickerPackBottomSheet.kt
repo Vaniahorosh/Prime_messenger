@@ -1,7 +1,6 @@
 package com.messenger.prime.emoji
 
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -10,6 +9,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -310,37 +310,42 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                                         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                                     )
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        try {
-                                            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                                            val p = window.attributes
-                                            p.blurBehindRadius = 60
-                                            window.attributes = p
-                                        } catch (_: Throwable) {}
-                                    }
                                 }
                                 onDispose {}
                             }
 
+                            val previewContext = LocalContext.current
+                            val previewShape = RoundedCornerShape(24.dp)
+                            val previewStroke = Color(androidx.core.content.ContextCompat.getColor(previewContext, R.color.chat_island_stroke))
+                            val previewOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(previewContext))
+
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.72f)),
+                                    .background(Color.Black.copy(alpha = 0.32f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Box(
+                                com.messenger.prime.BlurView(
                                     modifier = Modifier
                                         .size(260.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .padding(8.dp),
-                                    contentAlignment = Alignment.Center
+                                        .border(1.dp, previewStroke, previewShape),
+                                    blurRadius = 20.dp,
+                                    tint = previewOverlay,
+                                    shape = previewShape
                                 ) {
-                                    previewStickerPath?.let { path ->
-                                        StickerSheetThumbnail(
-                                            path = path,
-                                            modifier = Modifier.fillMaxSize(),
-                                            targetSize = 512
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        previewStickerPath?.let { path ->
+                                            StickerSheetThumbnail(
+                                                path = path,
+                                                modifier = Modifier.fillMaxSize(),
+                                                targetSize = 512
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -133,8 +133,12 @@ object UpdateChecker {
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
 
+        val density = activity.resources.displayMetrics.density
         val isDark = (activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
+        val textPrimary = androidx.core.content.ContextCompat.getColor(activity, R.color.prime_text_primary)
+        val textSecondary = androidx.core.content.ContextCompat.getColor(activity, R.color.prime_text_secondary)
+        val mediumFont = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
 
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -156,29 +160,29 @@ object UpdateChecker {
 
         val scrollContent = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 10)
+            setPadding(0, 0, 0, (4 * density).toInt())
         }
 
         val tvIntro = TextView(activity).apply {
             text = PrimeLocaleManager.getString(activity, R.string.update_dialog_intro)
-            setTextColor(if (isDark) android.graphics.Color.parseColor("#CBD5E1") else android.graphics.Color.parseColor("#334155"))
+            setTextColor(textSecondary)
             textSize = 14f
-            setPadding(0, 0, 0, 12)
+            setPadding(0, 0, 0, (12 * density).toInt())
         }
 
         val tvNotesHeader = TextView(activity).apply {
             text = PrimeLocaleManager.getString(activity, R.string.update_whats_new_format, version)
-            setTextColor(if (isDark) android.graphics.Color.WHITE else android.graphics.Color.BLACK)
+            setTextColor(textPrimary)
             textSize = 14f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(0, 4, 0, 8)
+            typeface = mediumFont
+            setPadding(0, (4 * density).toInt(), 0, (8 * density).toInt())
         }
 
         val tvNotesBody = TextView(activity).apply {
             text = notes.trim().ifEmpty { PrimeLocaleManager.getString(activity, R.string.update_default_notes) }
-            setTextColor(if (isDark) android.graphics.Color.parseColor("#E2E8F0") else android.graphics.Color.parseColor("#1E293B"))
+            setTextColor(textPrimary)
             textSize = 13.5f
-            setLineSpacing(2f, 1.2f)
+            setLineSpacing(2f * density, 1.2f)
         }
 
         scrollContent.addView(tvIntro)
@@ -200,19 +204,21 @@ object UpdateChecker {
 
         val btnDownload = com.google.android.material.button.MaterialButton(activity).apply {
             text = PrimeLocaleManager.getString(activity, R.string.update_download_btn)
-            cornerRadius = (16 * activity.resources.displayMetrics.density).toInt()
+            cornerRadius = (16 * density).toInt()
+            typeface = mediumFont
+            isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (48 * activity.resources.displayMetrics.density).toInt()
+                (48 * density).toInt()
             ).apply {
-                topMargin = (16 * activity.resources.displayMetrics.density).toInt()
+                topMargin = (16 * density).toInt()
             }
             if (isDark) {
                 backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-                setTextColor(accentColor)
+                setTextColor(android.graphics.Color.parseColor("#0F172A"))
             } else {
                 backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor)
-                setTextColor(android.graphics.Color.WHITE)
+                setTextColor(ColorAccentManager.getOnAccentColor(accentColor))
             }
             setOnClickListener {
                 alertDialog?.dismiss()
@@ -235,7 +241,7 @@ object UpdateChecker {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = (8 * activity.resources.displayMetrics.density).toInt()
+                topMargin = (8 * density).toInt()
             }
         }
 
@@ -244,13 +250,15 @@ object UpdateChecker {
         ).apply {
             text = PrimeLocaleManager.getString(activity, R.string.update_later_btn)
             textSize = 13f
-            setTextColor(if (isDark) android.graphics.Color.parseColor("#94A3B8") else android.graphics.Color.parseColor("#64748B"))
+            typeface = mediumFont
+            isAllCaps = false
+            setTextColor(textSecondary)
             layoutParams = LinearLayout.LayoutParams(
                 0,
-                (44 * activity.resources.displayMetrics.density).toInt(),
+                (48 * density).toInt(),
                 1f
             ).apply {
-                marginEnd = (4 * activity.resources.displayMetrics.density).toInt()
+                marginEnd = (4 * density).toInt()
             }
             setOnClickListener {
                 alertDialog?.dismiss()
@@ -261,14 +269,16 @@ object UpdateChecker {
             activity, null, android.R.attr.borderlessButtonStyle
         ).apply {
             text = PrimeLocaleManager.getString(activity, R.string.update_ignore_btn)
-            textSize = 12f
-            setTextColor(if (isDark) android.graphics.Color.parseColor("#94A3B8") else android.graphics.Color.parseColor("#64748B"))
+            textSize = 13f
+            typeface = mediumFont
+            isAllCaps = false
+            setTextColor(textSecondary)
             layoutParams = LinearLayout.LayoutParams(
                 0,
-                (44 * activity.resources.displayMetrics.density).toInt(),
+                (48 * density).toInt(),
                 1.3f
             ).apply {
-                marginStart = (4 * activity.resources.displayMetrics.density).toInt()
+                marginStart = (4 * density).toInt()
             }
             setOnClickListener {
                 val sp = activity.getSharedPreferences("PrimeLocalDB", Activity.MODE_PRIVATE)
@@ -425,20 +435,20 @@ object UpdateChecker {
     )
 
     private fun createProgressDialog(activity: Activity): ProgressUI {
+        val density = activity.resources.displayMetrics.density
+        val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
+        val textSecondary = androidx.core.content.ContextCompat.getColor(activity, R.color.prime_text_secondary)
+
         val layout = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(60, 60, 60, 60)
+            setPadding(0, (8 * density).toInt(), 0, (4 * density).toInt())
             gravity = Gravity.CENTER
-        }
-
-        val tvTitle = TextView(activity).apply {
-            text = PrimeLocaleManager.getString(activity, R.string.update_downloading_title)
-            textSize = 18f
-            setPadding(0, 0, 0, 40)
         }
 
         val progressBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
+            progressTintList = android.content.res.ColorStateList.valueOf(accentColor)
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(accentColor)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -447,28 +457,27 @@ object UpdateChecker {
 
         val tvProgress = TextView(activity).apply {
             text = PrimeLocaleManager.getString(activity, R.string.update_downloading_prep)
-            setPadding(0, 20, 0, 0)
+            setTextColor(textSecondary)
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            setPadding(0, (12 * density).toInt(), 0, 0)
         }
 
-        layout.addView(tvTitle)
         layout.addView(progressBar)
         layout.addView(tvProgress)
 
         val dialog = PrimeBlurDialog.show(
             activity = activity,
-            title = PrimeLocaleManager.getString(activity, R.string.update_downloading_progress_title),
+            title = PrimeLocaleManager.getString(activity, R.string.update_downloading_title),
             message = null,
             positiveText = PrimeLocaleManager.getString(activity, R.string.update_background_btn),
             negativeText = null,
+            iconRes = R.drawable.ic_download,
             customView = layout,
             onPositive = {
                 // Диалог просто закроется, а поток скачивания продолжит работу
             }
         )
-        
-        try {
-            dialog?.findViewById<TextView>(R.id.tvDialogTitle)?.visibility = android.view.View.GONE
-        } catch (e: Exception) {}
 
         return ProgressUI(dialog, progressBar, tvProgress)
     }

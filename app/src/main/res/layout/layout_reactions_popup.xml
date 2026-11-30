@@ -5,7 +5,7 @@
     android:id="@+id/blurReactionsPopup"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_glass_card"
+    android:background="@drawable/bg_popup_blur_surface"
     android:elevation="8dp"
     android:outlineProvider="background">
 
@@ -14,13 +14,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="8dp">
+        android:padding="12dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="4dp"
+            android:layout_marginStart="4dp"
             android:layout_marginBottom="8dp"
             android:fontFamily="sans-serif-medium"
             android:text="Все реакции"

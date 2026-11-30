@@ -5,8 +5,7 @@
     android:id="@+id/blurPhotoPicker"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_floating_island"
-    android:clipToOutline="true"
+    android:background="@drawable/bg_popup_sheet_blur_surface"
     android:outlineProvider="background">
 
     <LinearLayout

@@ -26,6 +26,7 @@
     <string name="nav_ai">AI</string>
     <string name="nav_search">Поиск</string>
     <string name="nav_downloads">Файлы</string>
+    <string name="nav_hub">Хаб</string>
     <string name="nav_profile">Профиль</string>
 
     <!-- Settings Hub -->
@@ -162,6 +163,14 @@
     <string name="settings_account_session_subtitle">Выйти из текущего профиля без удаления данных</string>
     <string name="settings_account_logout_btn">Выйти из аккаунта</string>
     <string name="settings_account_profiles_empty">Другие профили ещё не добавлены</string>
+    <string name="settings_account_status_label">О себе</string>
+    <string name="settings_account_status_hint">Расскажите о себе или добавьте статус</string>
+    <string name="settings_account_preview_label">Так видят ваш профиль другие</string>
+    <string name="settings_account_preview_online">в сети</string>
+    <string name="settings_account_status_empty_preview">Статус не указан</string>
+    <string name="validation_status_long">Статус слишком длинный (максимум 140 символов).</string>
+    <string name="person_info_bio_title">О себе</string>
+    <string name="person_info_username_copied">Юзернейм @%1$s скопирован</string>
     <string name="nav_profile_switcher_title">Профили</string>
     <string name="nav_profile_switcher_create">Создать профиль</string>
     <string name="nav_profile_switcher_add">Добавить профиль</string>
@@ -417,8 +426,56 @@
     <string name="settings_nav_order_devices">Устройства</string>
     <string name="settings_nav_order_ai">AI Чат</string>
     <string name="settings_nav_order_search">Поиск</string>
+    <string name="settings_nav_order_search_hub">Поиск и загрузки</string>
     <string name="settings_nav_order_downloads">Загрузки</string>
     <string name="settings_nav_order_profile">Профиль</string>
+
+    <!-- Search & Files Hub -->
+    <string name="hub_search_hint_all">Поиск чатов, сообщений и файлов</string>
+    <string name="hub_search_hint_chats">Поиск сообщений, контактов и AI</string>
+    <string name="hub_search_hint_files">Поиск по имени, типу или размеру</string>
+    <string name="hub_toggle_view_mode">Режим отображения</string>
+    <string name="hub_options">Опции</string>
+    <string name="hub_tab_all">Все</string>
+    <string name="hub_tab_chats">Чаты</string>
+    <string name="hub_tab_files">Файлы</string>
+    <string name="hub_empty_search_title">Ничего не найдено</string>
+    <string name="hub_empty_search_sub">Попробуйте изменить запрос или фильтр</string>
+    <string name="hub_empty_files_title">Загруженных файлов нет</string>
+    <string name="hub_empty_files_sub">Файлы из чатов и браузера появятся здесь</string>
+    <string name="hub_empty_chats_title">Нет сохранённых чатов</string>
+    <string name="hub_empty_chats_sub">Начните переписку, чтобы искать по истории</string>
+    <string name="hub_apk_perm_title">Установка обновлений и APK</string>
+    <string name="hub_apk_perm_desc">Разрешите установку из неизвестных источников для APK</string>
+    <string name="hub_apk_perm_action">Разрешить</string>
+    <string name="hub_apk_perm_dialog_title">Разрешение на установку APK</string>
+    <string name="hub_apk_perm_dialog_desc">Для установки APK-файлов и обновлений Prime необходимо разрешить «Установку из неизвестных источников».</string>
+    <string name="hub_filter_all">Все файлы</string>
+    <string name="hub_filter_media">Медиа</string>
+    <string name="hub_filter_docs">Документы</string>
+    <string name="hub_filter_music">Музыка</string>
+    <string name="hub_filter_updates">Обновления</string>
+    <string name="hub_section_recent">Недавние запросы</string>
+    <string name="hub_section_chats">Чаты</string>
+    <string name="hub_section_messages">Сообщения</string>
+    <string name="hub_section_ai">AI Чат</string>
+    <string name="hub_section_transfers">Активные передачи</string>
+    <string name="hub_section_files">Файлы</string>
+    <string name="hub_action_show_all">Все</string>
+    <string name="hub_action_clear">Очистить</string>
+    <string name="hub_badge_message">Сообщение</string>
+    <string name="hub_badge_notes">Заметки</string>
+    <string name="hub_badge_ai">AI</string>
+    <string name="hub_storage_summary_format">Занято: %1$s • %2$d ф.</string>
+    <string name="hub_view_list">Показать списком</string>
+    <string name="hub_view_grid">Показать сеткой</string>
+    <string name="hub_menu_sort">Сортировка файлов</string>
+    <string name="hub_menu_clear_history">Очистить историю поиска</string>
+    <string name="hub_menu_storage_info">Сведения о хранилище</string>
+    <string name="hub_menu_clear_downloads">Очистить список загрузок</string>
+    <string name="hub_transfer_sending">Отправка %1$d%%</string>
+    <string name="hub_transfer_downloading">Загрузка %1$d%%</string>
+    <string name="hub_empty_search_query_sub">По запросу «%1$s» ничего не найдено</string>
     <string name="settings_teto_banner_title">Касане Тето · 0401 UTAU</string>
     <string name="settings_teto_banner_sub">Вокалоид-акцент с эффектами синтеза и иконками</string>
     <string name="settings_teto_synth_btn">Синтез</string>
@@ -639,4 +696,6 @@
     <string name="plugin_ai_section_start">\n=== Плагин %1$d: %2$s [Тип: %3$s] ===\n</string>
     <string name="plugin_ai_section_end">\n=== Конец плагина %1$s ===\n</string>
     <string name="plugin_ai_section_empty">(Содержимое файла пустое)\n</string>
+    <string name="chat_list_find_peer">Найти собеседника</string>
+    <string name="chat_list_find_peer_sub">Поиск устройств поблизости</string>
 </resources>

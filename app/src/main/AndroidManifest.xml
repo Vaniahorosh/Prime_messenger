@@ -88,7 +88,7 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:exported="false"
-            android:theme="@style/Theme.Prime.Swipe" />
+            android:theme="@style/Theme.Prime" />
 
         <activity
             android:name=".ChatPlaceholderActivity"
@@ -97,7 +97,7 @@
         <activity
             android:name=".SettingsActivity"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Prime.Swipe"
+            android:theme="@style/Theme.Prime"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
@@ -183,17 +183,11 @@
             android:theme="@style/Theme.Prime.Swipe" />
 
         <activity
-            android:name=".GlobalSearchActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Prime.Swipe"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".DownloadsActivity"
+            android:name=".SearchHubActivity"
             android:launchMode="singleTop"
             android:exported="false"
-            android:theme="@style/Theme.Prime.Swipe"
-            android:windowSoftInputMode="adjustResize" />
+            android:theme="@style/Theme.Prime"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <activity
             android:name=".WallpaperEditorActivity"

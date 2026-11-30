@@ -52,7 +52,7 @@ class AndroidPluginBridge(private val context: Context, private val pluginName: 
 
     @JavascriptInterface
     fun openSearch() {
-        context.startActivity(Intent(context, GlobalSearchActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+        context.startActivity(Intent(context, SearchHubActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
     }
 
     @JavascriptInterface
@@ -357,11 +357,22 @@ class AndroidPluginBridge(private val context: Context, private val pluginName: 
     fun showDialog(title: String, message: String) {
         Handler(Looper.getMainLooper()).post {
             try {
-                android.app.AlertDialog.Builder(context, R.style.Theme_Prime_AlertDialog)
-                    .setTitle(title)
-                    .setMessage(message)
-                    .setPositiveButton("OK", null)
-                    .show()
+                val activity = context as? Activity
+                if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                    PrimeBlurDialog.show(
+                        activity = activity,
+                        title = title,
+                        message = message,
+                        positiveText = "Понятно",
+                        negativeText = null
+                    )
+                } else {
+                    android.app.AlertDialog.Builder(context, R.style.Theme_Prime_AlertDialog)
+                        .setTitle(title)
+                        .setMessage(message)
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
             } catch (_: Exception) {}
         }
     }

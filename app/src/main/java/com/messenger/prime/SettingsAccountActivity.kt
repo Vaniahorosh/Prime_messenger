@@ -31,6 +31,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private var currentAccountId = ""
     private var currentNameInDB = ""
     private var currentUsernameInDB = ""
+    private var currentStatusInDB = ""
     private var currentEmailInDB = ""
     private var currentPassInDB = ""
     private var isProgrammaticUpdate = false
@@ -104,6 +105,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         listOf(
             b.inputLayoutName,
             b.inputLayoutUsername,
+            b.inputLayoutStatus,
             b.inputLayoutEmail,
             b.inputLayoutPassword
         ).forEach { til ->
@@ -131,6 +133,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 ?: sharedPrefs.getString("my_username", null)
                 ?: if (!currentUser.startsWith("prime_")) currentUser else ""
         )
+        val dbStatus = AccountManager.getMyStatus(this)
         val dbEmail = AccountManager.normalizeEmail(
             sharedPrefs.getString("${currentUser}_email", null)
                 ?: sharedPrefs.getString("my_email", null)
@@ -139,6 +142,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         currentAccountId = currentUser
         currentNameInDB = dbName
         currentUsernameInDB = dbUsername
+        currentStatusInDB = dbStatus
         currentEmailInDB = dbEmail
         currentPassInDB = dbPass
 
@@ -148,6 +152,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             isProgrammaticUpdate = true
             b.etSettingsName.setText(currentNameInDB)
             b.etSettingsUsername.setText(currentUsernameInDB)
+            b.etSettingsStatus.setText(currentStatusInDB)
             b.etSettingsEmail.setText(currentEmailInDB)
             b.etSettingsPassword.setText(currentPassInDB)
             clearFieldErrors()
@@ -156,11 +161,12 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
 
         val previewName = b.etSettingsName.text?.toString()?.trim().orEmpty()
         val previewUsername = AccountManager.normalizeUsername(b.etSettingsUsername.text?.toString())
-        bindHeroAccountPreview(previewName, previewUsername)
+        val previewStatus = b.etSettingsStatus.text?.toString()?.trim().orEmpty()
+        bindHeroAccountPreview(previewName, previewUsername, previewStatus)
         checkAccountChanges()
     }
 
-    private fun bindHeroAccountPreview(displayName: String, username: String) {
+    private fun bindHeroAccountPreview(displayName: String, username: String, status: String = "") {
         val safeName = displayName.ifBlank { currentNameInDB.ifBlank { getString(R.string.settings_default_me) } }
         b.tvHeroAccountName.text = safeName
 
@@ -175,6 +181,24 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             b.tvHeroUsername.setTextColor(ContextCompat.getColor(this, R.color.prime_text_secondary))
             b.ivHeroUsernameCopy.visibility = View.GONE
             b.layoutHeroUsernameBadge.isClickable = false
+        }
+
+        val displayStatus = status.ifBlank { currentStatusInDB }
+        if (displayStatus.isNotBlank()) {
+            b.tvHeroStatus.text = displayStatus
+            b.tvHeroStatus.visibility = View.VISIBLE
+        } else {
+            b.tvHeroStatus.visibility = View.GONE
+        }
+
+        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        val coverUri = sharedPrefs.getString("${currentAccountId}_cover", null)?.takeIf { it.isNotBlank() }
+            ?: sharedPrefs.getString("my_profile_cover", null)?.takeIf { it.isNotBlank() }
+        if (!coverUri.isNullOrEmpty()) {
+            b.ivHeroCover.visibility = View.VISIBLE
+            loadAvatarIntoView(this, coverUri, b.ivHeroCover, safeName)
+        } else {
+            b.ivHeroCover.visibility = View.GONE
         }
 
         val avatarUri = AvatarManager.getMyAvatarUri(this)
@@ -224,12 +248,14 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 checkAccountChanges()
                 val liveName = b.etSettingsName.text?.toString()?.trim().orEmpty()
                 val liveUsername = AccountManager.normalizeUsername(b.etSettingsUsername.text?.toString())
-                bindHeroAccountPreview(liveName, liveUsername)
+                val liveStatus = b.etSettingsStatus.text?.toString()?.trim().orEmpty()
+                bindHeroAccountPreview(liveName, liveUsername, liveStatus)
             }
             override fun afterTextChanged(s: Editable?) {}
         }
         b.etSettingsName.addTextChangedListener(textWatcher)
         b.etSettingsUsername.addTextChangedListener(textWatcher)
+        b.etSettingsStatus.addTextChangedListener(textWatcher)
         b.etSettingsEmail.addTextChangedListener(textWatcher)
         b.etSettingsPassword.addTextChangedListener(textWatcher)
 
@@ -241,6 +267,13 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         }
 
         b.etSettingsUsername.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT) {
+                b.etSettingsStatus.requestFocus()
+                true
+            } else false
+        }
+
+        b.etSettingsStatus.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_NEXT) {
                 b.etSettingsEmail.requestFocus()
                 true
@@ -268,6 +301,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         b.btnSaveAccount.setOnClickListener {
             val newName = b.etSettingsName.text?.toString()?.trim().orEmpty()
             val newUsername = AccountManager.normalizeUsername(b.etSettingsUsername.text?.toString())
+            val newStatus = b.etSettingsStatus.text?.toString()?.trim().orEmpty()
             val newEmail = AccountManager.normalizeEmail(b.etSettingsEmail.text?.toString())
             val newPass = b.etSettingsPassword.text?.toString().orEmpty()
             val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
@@ -314,22 +348,25 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 newEmail = newEmail,
                 newUsername = newUsername,
                 newDisplayName = newName,
-                newPassword = newPass
+                newPassword = newPass,
+                newStatus = newStatus
             )
 
             currentNameInDB = newName
             currentUsernameInDB = newUsername
+            currentStatusInDB = newStatus
             currentEmailInDB = newEmail
             currentPassInDB = newPass
 
             isProgrammaticUpdate = true
             if (b.etSettingsName.text?.toString() != newName) b.etSettingsName.setText(newName)
             if (b.etSettingsUsername.text?.toString() != newUsername) b.etSettingsUsername.setText(newUsername)
+            if (b.etSettingsStatus.text?.toString() != newStatus) b.etSettingsStatus.setText(newStatus)
             if (b.etSettingsEmail.text?.toString() != newEmail) b.etSettingsEmail.setText(newEmail)
             isProgrammaticUpdate = false
 
             updateDetailSubtitle(b.root, newName)
-            bindHeroAccountPreview(newName, newUsername)
+            bindHeroAccountPreview(newName, newUsername, newStatus)
             setupProfilesSection()
 
             Executors.newSingleThreadExecutor().execute {
@@ -350,6 +387,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         imm.hideSoftInputFromWindow(focused.windowToken, 0)
         b.etSettingsName.clearFocus()
         b.etSettingsUsername.clearFocus()
+        b.etSettingsStatus.clearFocus()
         b.etSettingsEmail.clearFocus()
         b.etSettingsPassword.clearFocus()
     }
@@ -357,15 +395,17 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private fun checkAccountChanges() {
         val newName = b.etSettingsName.text?.toString()?.trim().orEmpty()
         val newUsername = AccountManager.normalizeUsername(b.etSettingsUsername.text?.toString())
+        val newStatus = b.etSettingsStatus.text?.toString()?.trim().orEmpty()
         val newEmail = AccountManager.normalizeEmail(b.etSettingsEmail.text?.toString())
         val newPass = b.etSettingsPassword.text?.toString().orEmpty()
 
         val nameChanged = newName != currentNameInDB
         val usernameChanged = newUsername != currentUsernameInDB
+        val statusChanged = newStatus != currentStatusInDB
         val emailChanged = newEmail != currentEmailInDB
         val passChanged = newPass != currentPassInDB
 
-        val show = (nameChanged || usernameChanged || emailChanged || passChanged) &&
+        val show = (nameChanged || usernameChanged || statusChanged || emailChanged || passChanged) &&
             newUsername.isNotEmpty() &&
             newName.isNotEmpty()
         b.btnSaveAccount.visibility = if (show) View.VISIBLE else View.GONE

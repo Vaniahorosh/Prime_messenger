@@ -146,6 +146,16 @@ object ValidationUtils {
         return null
     }
 
+    const val MAX_STATUS_LENGTH = 140
+
+    fun validateStatus(status: String): String? {
+        val trimmed = status.trim()
+        if (trimmed.length > MAX_STATUS_LENGTH) {
+            return msg(R.string.validation_status_long, "Статус слишком длинный (максимум 140 символов).")
+        }
+        return null
+    }
+
     /**
      * Возвращает конкретную причину ошибки валидации или null, если текст корректен (совместимость).
      */

@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
+    android:layout_marginHorizontal="4dp"
     android:layout_marginVertical="4dp"
     app:cardBackgroundColor="@color/prime_surface"
     app:cardCornerRadius="16dp"
@@ -64,7 +64,7 @@
                 tools:text="prime_update_v2.4.apk" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
@@ -75,7 +75,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_date_bubble"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:maxWidth="128dp"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="2dp"
                     android:textColor="@color/prime_text_primary"
@@ -84,10 +87,13 @@
 
                 <TextView
                     android:id="@+id/tvFileMeta"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
                     android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
                     android:textColor="@color/prime_text_secondary"
                     android:textSize="12sp"
                     tools:text="14.2 МБ • 24 мая" />
@@ -97,20 +103,24 @@
         <!-- Quick Action Buttons -->
         <ImageButton
             android:id="@+id/btnShareFile"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Поделиться"
+            android:padding="8dp"
+            android:scaleType="centerInside"
             android:src="@drawable/ic_share"
             app:tint="@color/prime_text_secondary" />
 
         <ImageButton
             android:id="@+id/btnMore"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Еще"
+            android:padding="8dp"
+            android:scaleType="centerInside"
             android:src="@drawable/ic_more_vert"
             app:tint="@color/prime_text_secondary" />
     </LinearLayout>

@@ -3,7 +3,7 @@
     <item android:id="@android:id/background">
         <shape>
             <corners android:radius="3dp" />
-            <solid android:color="#20FFFFFF" />
+            <solid android:color="@color/prime_progress_track_bg" />
         </shape>
     </item>
     <item android:id="@android:id/progress">

@@ -2,10 +2,12 @@ package com.messenger.prime
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
@@ -73,8 +75,9 @@ class PrimePopupMenu private constructor(
 
         val fallbackBgColor = if (isDark) Color.parseColor("#CC0F172A") else Color.parseColor("#EBF8FAFC")
         val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
-        val itemUnselectedBg = if (isDark) Color.parseColor("#14FFFFFF") else Color.parseColor("#0A0F172A")
+        val itemRippleColor = if (isDark) Color.parseColor("#24FFFFFF") else Color.parseColor("#140F172A")
         val itemTextColor = ContextCompat.getColor(context, R.color.prime_text_primary)
+        val defaultIconColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
 
         // Root Blur Card Container
         val blurCard = EightBitBlurView(context).apply {
@@ -87,8 +90,8 @@ class PrimePopupMenu private constructor(
             background = bgDrawable
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
-            elevation = 16f * density
-            setPadding((8 * density).toInt(), (8 * density).toInt(), (8 * density).toInt(), (8 * density).toInt())
+            elevation = 0f
+            setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
         }
 
         // Blur setup over parent window decorView
@@ -126,16 +129,21 @@ class PrimePopupMenu private constructor(
                 }
                 setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
 
-                val itemBg = GradientDrawable().apply {
+                val itemContentBg = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 12f * density
-                    if (item.isSelected) {
-                        setColor(accentColor)
-                    } else {
-                        setColor(itemUnselectedBg)
-                    }
+                    cornerRadius = 14f * density
+                    setColor(if (item.isSelected) accentColor else Color.TRANSPARENT)
                 }
-                background = itemBg
+                val itemMask = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 14f * density
+                    setColor(Color.WHITE)
+                }
+                background = RippleDrawable(
+                    ColorStateList.valueOf(itemRippleColor),
+                    itemContentBg,
+                    itemMask
+                )
 
                 if (item.iconResId != null && item.iconResId != 0) {
                     val iconIv = ImageView(context).apply {
@@ -146,7 +154,7 @@ class PrimePopupMenu private constructor(
                             setMargins(0, 0, (12 * density).toInt(), 0)
                         }
                         setImageResource(item.iconResId)
-                        val iconColor = if (item.isSelected) onAccentColor else accentColor
+                        val iconColor = if (item.isSelected) onAccentColor else defaultIconColor
                         setColorFilter(iconColor)
                     }
                     addView(iconIv)
@@ -170,7 +178,7 @@ class PrimePopupMenu private constructor(
                 setOnTouchListener { v, event ->
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
-                            v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
+                            v.animate().scaleX(0.98f).scaleY(0.98f).setDuration(80).start()
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(140).setInterpolator(FastOutSlowInInterpolator()).start()
@@ -206,7 +214,7 @@ class PrimePopupMenu private constructor(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true
         ).apply {
-            elevation = 16f * density
+            elevation = 12f * density
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             isFocusable = true
@@ -308,10 +316,11 @@ class PrimePopupMenu private constructor(
 
         blurCard.animate().cancel()
         blurCard.animate()
-            .scaleX(0.85f)
-            .scaleY(0.85f)
+            .scaleX(0.94f)
+            .scaleY(0.94f)
             .alpha(0f)
-            .setDuration(160)
+            .setDuration(140)
+            .setInterpolator(FastOutSlowInInterpolator())
             .withEndAction {
                 try {
                     popup.dismiss()

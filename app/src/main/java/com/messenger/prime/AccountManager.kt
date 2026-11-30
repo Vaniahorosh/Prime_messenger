@@ -3,6 +3,7 @@ package com.messenger.prime
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.util.Base64
 import org.json.JSONArray
 import java.io.File
 import java.util.Locale
@@ -15,7 +16,20 @@ data class UserAccount(
     val displayName: String,
     val avatarUri: String?,
     val coverUri: String?,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val status: String = ""
+)
+
+data class RemoteProfileData(
+    val login: String = "",
+    val name: String = "",
+    val username: String = "",
+    val status: String = "",
+    val hasStatusField: Boolean = false,
+    val versionCode: Int = -1,
+    val isDesktop: Boolean = false,
+    val hasVideoNotes: Boolean = false,
+    val presence: String? = null
 )
 
 object AccountManager {
@@ -28,7 +42,7 @@ object AccountManager {
 
     private val IGNORED_EXACT_KEYS = setOf(
         "current_user", "current_user_name", "my_name", "my_local_name",
-        "my_email", "my_username", "my_avatar", "my_local_avatar", "my_avatar_uri",
+        "my_email", "my_username", "my_status", "my_avatar", "my_local_avatar", "my_avatar_uri",
         "my_avatar_history", "my_profile_cover", "app_theme", "navigation_style",
         "nav_buttons_order", "ban_reason", "ban_unit", "cached_storage_summary",
         "ai_model_name", "ai_system_prompt", "search_engine", "selected_wallpaper",
@@ -43,7 +57,7 @@ object AccountManager {
     )
 
     private val IGNORED_SUFFIXES = listOf(
-        "_name", "_email", "_username", "_avatar", "_avatarUri", "_cover",
+        "_name", "_email", "_username", "_status", "_avatar", "_avatarUri", "_cover",
         "_history", "_draft", "_muted", "_pinned", "_wallpaper"
     )
 
@@ -151,6 +165,7 @@ object AccountManager {
         val avatar = sp.getString("${id}_avatar", null)?.takeIf { it.isNotBlank() }
             ?: sp.getString("${id}_avatarUri", null)?.takeIf { it.isNotBlank() }
         val cover = sp.getString("${id}_cover", null)?.takeIf { it.isNotBlank() }
+        val status = sp.getString("${id}_status", null)?.trim().orEmpty()
         return UserAccount(
             id = id,
             email = email,
@@ -158,7 +173,8 @@ object AccountManager {
             displayName = displayName,
             avatarUri = avatar,
             coverUri = cover,
-            isActive = isActive
+            isActive = isActive,
+            status = status
         )
     }
 
@@ -273,19 +289,22 @@ object AccountManager {
     }
 
     @JvmStatic
+    @JvmOverloads
     fun updateAccountCredentials(
         context: Context,
         accountId: String,
         newEmail: String,
         newUsername: String,
         newDisplayName: String,
-        newPassword: String
+        newPassword: String,
+        newStatus: String? = null
     ): Boolean {
         val sp = prefs(context)
         if (accountId.isBlank() || !sp.contains(accountId)) return false
         val normEmail = normalizeEmail(newEmail)
         val cleanUsername = normalizeUsername(newUsername)
         val cleanName = newDisplayName.trim()
+        val cleanStatus = newStatus?.trim()
 
         val currentIds = ensureMigrated(sp).toMutableList()
         if (!currentIds.contains(accountId)) {
@@ -302,12 +321,26 @@ object AccountManager {
             putString("${accountId}_email", normEmail)
             putString("${accountId}_username", cleanUsername)
             putString("${accountId}_name", cleanName)
+            if (cleanStatus != null) {
+                if (cleanStatus.isNotEmpty()) {
+                    putString("${accountId}_status", cleanStatus)
+                } else {
+                    remove("${accountId}_status")
+                }
+            }
             if (isActive) {
                 putString("my_name", cleanName)
                 putString("my_local_name", cleanName)
                 putString("current_user_name", cleanName)
                 putString("my_email", normEmail)
                 putString("my_username", cleanUsername)
+                if (cleanStatus != null) {
+                    if (cleanStatus.isNotEmpty()) {
+                        putString("my_status", cleanStatus)
+                    } else {
+                        remove("my_status")
+                    }
+                }
             }
             apply()
         }
@@ -316,6 +349,7 @@ object AccountManager {
             try {
                 context.sendBroadcast(Intent("com.messenger.prime.NAME_CHANGED").setPackage(context.packageName))
                 context.sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(context.packageName))
+                context.sendBroadcast(Intent("com.messenger.prime.STATUS_UPDATED").setPackage(context.packageName))
                 context.sendBroadcast(Intent("com.messenger.prime.CHAT_METADATA_UPDATED").setPackage(context.packageName))
             } catch (_: Exception) {}
         }
@@ -353,6 +387,11 @@ object AccountManager {
             putString("current_user_name", account.displayName)
             putString("my_email", account.email)
             putString("my_username", account.username)
+            if (account.status.isNotBlank()) {
+                putString("my_status", account.status)
+            } else {
+                remove("my_status")
+            }
 
             if (!targetAvatar.isNullOrBlank()) {
                 putString("${accountId}_avatar", targetAvatar)
@@ -462,6 +501,7 @@ object AccountManager {
             .remove("my_local_name")
             .remove("my_email")
             .remove("my_username")
+            .remove("my_status")
             .remove("my_avatar")
             .remove("my_local_avatar")
             .remove("my_avatar_uri")
@@ -488,6 +528,7 @@ object AccountManager {
             remove("${accountId}_name")
             remove("${accountId}_email")
             remove("${accountId}_username")
+            remove("${accountId}_status")
             remove("${accountId}_avatar")
             remove("${accountId}_avatarUri")
             remove("${accountId}_cover")
@@ -542,5 +583,262 @@ object AccountManager {
             sp.getString("${currentUser}_email", null)
                 ?: sp.getString("my_email", null)
         )
+    }
+
+    @JvmStatic
+    fun getMyStatus(context: Context): String {
+        val sp = prefs(context)
+        val currentUser = sp.getString("current_user", "").orEmpty()
+        if (currentUser.isBlank()) return ""
+        val raw = sp.getString("${currentUser}_status", null)
+            ?: sp.getString("my_status", null)
+        return raw?.trim().orEmpty()
+    }
+
+    @JvmStatic
+    fun encodeStatusForHandshake(status: String?): String {
+        val clean = status?.trim().orEmpty()
+        if (clean.isEmpty()) return ""
+        return Base64.encodeToString(
+            clean.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        )
+    }
+
+    @JvmStatic
+    fun decodeStatusFromHandshake(encoded: String?): String {
+        val clean = encoded?.trim().orEmpty()
+        if (clean.isEmpty()) return ""
+        return try {
+            String(
+                Base64.decode(clean, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
+                Charsets.UTF_8
+            ).trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun buildHandshakePayload(
+        context: Context,
+        prefix: String = "HANDSHAKE:",
+        presence: String? = null,
+        fallbackName: String? = null,
+        includeAvatarUri: Boolean = false
+    ): String {
+        val sp = prefs(context)
+        val currentUser = sp.getString("current_user", "").orEmpty()
+        val myName = sp.getString("my_name", null)?.takeIf { it.isNotBlank() }
+            ?: sp.getString("my_local_name", null)?.takeIf { it.isNotBlank() }
+            ?: sp.getString("current_user_name", null)?.takeIf { it.isNotBlank() }
+            ?: sp.getString("${currentUser}_name", null)?.takeIf { it.isNotBlank() }
+            ?: fallbackName?.takeIf { it.isNotBlank() }
+            ?: currentUser.ifBlank { "Prime User" }
+        val cleanName = myName.replace(";", ",")
+        val myUsername = getMyUsername(context)
+        val myStatusB64 = encodeStatusForHandshake(getMyStatus(context))
+        val versionCode = try {
+            ChatPersonActivity.getAppVersionCode(context.applicationContext)
+        } catch (_: Exception) {
+            65
+        }
+
+        val sb = StringBuilder()
+        sb.append(prefix)
+        sb.append("name=").append(cleanName)
+        sb.append(";login=").append(currentUser)
+        if (myUsername.isNotEmpty()) {
+            sb.append(";username=").append(myUsername)
+        }
+        sb.append(";status_b64=").append(myStatusB64)
+        sb.append(";version=").append(versionCode)
+        sb.append(";platform=android;features=vn")
+        if (includeAvatarUri) {
+            val avatarUri = AvatarManager.getMyAvatarUri(context).orEmpty()
+            sb.append(";avatar=").append(avatarUri)
+        }
+        if (!presence.isNullOrBlank()) {
+            sb.append(";presence=").append(presence)
+        }
+        return sb.toString()
+    }
+
+    @JvmStatic
+    fun parseProfilePayload(rawPayload: String?, fallbackName: String? = null): RemoteProfileData {
+        if (rawPayload.isNullOrBlank()) {
+            return RemoteProfileData(name = fallbackName.orEmpty())
+        }
+        val data = when {
+            rawPayload.startsWith("HANDSHAKE_ACK:") -> rawPayload.substring(14).trim()
+            rawPayload.startsWith("HANDSHAKE:") -> rawPayload.substring(10).trim()
+            else -> rawPayload.trim()
+        }
+
+        val isStructured = data.contains("login=") ||
+            data.contains("name=") ||
+            data.contains("username=") ||
+            data.contains("status_b64=") ||
+            data.contains("presence=") ||
+            data.contains("platform=") ||
+            data.contains("device=") ||
+            data.contains("version=")
+
+        if (!isStructured) {
+            return RemoteProfileData(name = data.ifEmpty { fallbackName.orEmpty() })
+        }
+
+        var remoteLogin = ""
+        var remoteName = fallbackName.orEmpty()
+        var remoteUsername = ""
+        var remoteStatus = ""
+        var hasStatusField = false
+        var remoteVersion = -1
+        var isDesktop = false
+        var hasVideoNotes = false
+        var presence: String? = null
+
+        for (rawPart in data.split(";")) {
+            val p = rawPart.trim()
+            if (p.isEmpty()) continue
+            when {
+                p.startsWith("login=") -> remoteLogin = p.substring(6).trim()
+                p.startsWith("name=") -> remoteName = p.substring(5).trim()
+                p.startsWith("username=") -> remoteUsername = normalizeUsername(p.substring(9))
+                p.startsWith("status_b64=") -> {
+                    hasStatusField = true
+                    remoteStatus = decodeStatusFromHandshake(p.substring(11))
+                }
+                p.startsWith("version=") -> {
+                    val verVal = p.substring(8).trim()
+                    if (verVal.lowercase(Locale.ROOT).contains("desk")) {
+                        isDesktop = true
+                    } else {
+                        val digits = verVal.replace(Regex("[^0-9]"), "")
+                        remoteVersion = digits.toIntOrNull() ?: -1
+                    }
+                }
+                p.startsWith("features=") -> hasVideoNotes = p.contains("vn")
+                p.startsWith("presence=") -> presence = p.substring(9).trim()
+                p.equals("platform=desktop", ignoreCase = true) ||
+                    p.equals("device=pc", ignoreCase = true) ||
+                    p.equals("platform=desk", ignoreCase = true) ||
+                    p.startsWith("client=desk", ignoreCase = true) ||
+                    p.lowercase(Locale.ROOT).contains("desk") -> {
+                    isDesktop = true
+                }
+            }
+        }
+
+        return RemoteProfileData(
+            login = remoteLogin,
+            name = remoteName,
+            username = remoteUsername,
+            status = remoteStatus,
+            hasStatusField = hasStatusField,
+            versionCode = remoteVersion,
+            isDesktop = isDesktop,
+            hasVideoNotes = hasVideoNotes,
+            presence = presence
+        )
+    }
+
+    @JvmStatic
+    fun saveRemoteProfileMetadata(
+        context: Context,
+        deviceAddress: String?,
+        remoteLogin: String?,
+        remoteName: String?,
+        profile: RemoteProfileData
+    ) {
+        val sp = prefs(context)
+        val currentUser = sp.getString("current_user", "").orEmpty()
+        val ed = sp.edit()
+        val keys = linkedSetOf<String>()
+        if (!deviceAddress.isNullOrBlank() && !"PrimeDesktop".equals(deviceAddress, ignoreCase = true)) {
+            keys.add(deviceAddress.trim())
+        }
+        if (!remoteLogin.isNullOrBlank() && !AvatarManager.isProtectedIdentity(context, remoteLogin)) {
+            keys.add(remoteLogin.trim())
+        }
+        if (!remoteName.isNullOrBlank() &&
+            !AvatarManager.isProtectedIdentity(context, remoteName) &&
+            !android.bluetooth.BluetoothAdapter.checkBluetoothAddress(remoteName.trim().uppercase(Locale.US))
+        ) {
+            keys.add(remoteName.trim())
+        }
+
+        val resolvedUsername = profile.username.ifBlank {
+            val loginClean = normalizeUsername(remoteLogin)
+            if (loginClean.isNotEmpty() && !loginClean.startsWith("prime_") && ValidationUtils.isValidUsernameFormat(loginClean)) {
+                loginClean
+            } else {
+                ""
+            }
+        }
+
+        for (k in keys) {
+            if (profile.versionCode > 0) {
+                ed.putInt("remote_version_$k", profile.versionCode)
+                if (currentUser.isNotEmpty()) {
+                    ed.putInt("remote_version_${currentUser}_$k", profile.versionCode)
+                }
+            }
+            if (resolvedUsername.isNotEmpty()) {
+                AvatarManager.saveContactPreferenceSafely(context, k, "contact_username", resolvedUsername)
+            }
+            if (profile.hasStatusField) {
+                AvatarManager.saveContactPreferenceSafely(context, k, "contact_status", profile.status)
+            }
+            if (profile.isDesktop) {
+                AvatarManager.saveContactPreferenceSafely(context, k, "is_desktop", "true")
+            }
+        }
+        ed.apply()
+    }
+
+    @JvmStatic
+    fun getPeerUsername(context: Context, targetUsername: String?, deviceAddress: String?, persistedLogin: String? = null): String {
+        val candidates = listOfNotNull(deviceAddress, targetUsername, persistedLogin).map { it.trim() }.filter { it.isNotEmpty() }
+        for (key in candidates) {
+            val saved = AvatarManager.getContactPreferenceSafely(context, key, "contact_username")
+            val norm = normalizeUsername(saved)
+            if (norm.isNotEmpty()) return norm
+        }
+        val cleanLogin = normalizeUsername(persistedLogin)
+        if (cleanLogin.isNotEmpty() && !cleanLogin.startsWith("prime_") && ValidationUtils.isValidUsernameFormat(cleanLogin)) {
+            return cleanLogin
+        }
+        return ""
+    }
+
+    @JvmStatic
+    fun getPeerStatusIfSupported(
+        context: Context,
+        targetUsername: String?,
+        deviceAddress: String?,
+        persistedLogin: String? = null
+    ): String {
+        val sp = prefs(context)
+        val currentUser = sp.getString("current_user", "").orEmpty()
+        val candidates = listOfNotNull(deviceAddress, targetUsername, persistedLogin).map { it.trim() }.filter { it.isNotEmpty() }
+        var maxVersion = -1
+        for (key in candidates) {
+            maxVersion = maxOf(maxVersion, sp.getInt("remote_version_$key", -1))
+            if (currentUser.isNotEmpty()) {
+                maxVersion = maxOf(maxVersion, sp.getInt("remote_version_${currentUser}_$key", -1))
+            }
+        }
+        if (maxVersion in 1 until 65) {
+            return ""
+        }
+        for (key in candidates) {
+            val savedStatus = AvatarManager.getContactPreferenceSafely(context, key, "contact_status")
+            if (!savedStatus.isNullOrBlank()) {
+                return savedStatus.trim()
+            }
+        }
+        return ""
     }
 }

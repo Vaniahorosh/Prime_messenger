@@ -5,9 +5,8 @@
     android:id="@+id/blurViewPlayerSheet"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_glass_island"
+    android:background="@drawable/bg_popup_sheet_blur_surface"
     android:outlineProvider="background"
-    android:clipToOutline="true"
     android:paddingStart="20dp"
     android:paddingTop="12dp"
     android:paddingEnd="20dp"
@@ -22,12 +21,12 @@
         <!-- Top Drag Handle -->
         <View
             android:id="@+id/vPlayerDragHandle"
-            android:layout_width="32dp"
+            android:layout_width="36dp"
             android:layout_height="4dp"
             android:layout_marginTop="2dp"
             android:layout_marginBottom="16dp"
-            android:background="@drawable/ic_drag_handle"
-            android:backgroundTint="#40FFFFFF" />
+            android:alpha="0.35"
+            android:background="@drawable/bg_date_bubble" />
 
         <!-- Track Cover Art (Expanded) -->
         <com.google.android.material.imageview.ShapeableImageView

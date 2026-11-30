@@ -265,19 +265,8 @@ public class BluetoothSocketHolder {
         try {
             SharedPreferences sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
             String currentUser = sharedPrefs.getString("current_user", "");
-            String myDisplayName = sharedPrefs.getString("my_name", null);
-            if (myDisplayName == null || myDisplayName.isEmpty()) {
-                myDisplayName = sharedPrefs.getString("my_local_name", null);
-            }
-            if (myDisplayName == null || myDisplayName.isEmpty()) {
-                myDisplayName = sharedPrefs.getString("current_user_name", null);
-            }
-            if (myDisplayName == null || myDisplayName.isEmpty()) {
-                myDisplayName = sharedPrefs.getString(currentUser + "_name", currentUser);
-            }
-            String localUsername = (myDisplayName != null && !myDisplayName.isEmpty()) ? myDisplayName : "Prime User";
 
-            String handshake = "HANDSHAKE:name=" + localUsername + ";login=" + currentUser + ";version=" + ChatPersonActivity.getAppVersionCode(context) + ";platform=android;features=vn";
+            String handshake = AccountManager.buildHandshakePayload(context, "HANDSHAKE:", null, "Prime User", false);
             byte[] handshakeBytes = handshake.getBytes(StandardCharsets.UTF_8);
 
             String localAvatarUri = sharedPrefs.getString("my_avatar", null);

@@ -165,9 +165,9 @@ class PrimeOverlayService : Service() {
 
         val cardLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_blur_glass_panel)
+            background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_popup_card_surface)
             setPadding((12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt())
-            elevation = 20f
+            elevation = 12f * density
         }
 
         // Header bar

@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="24dp"
-    android:background="@drawable/bg_glass_card">
+    android:background="@drawable/bg_popup_card_surface">
 
     <TextView
         android:layout_width="match_parent"

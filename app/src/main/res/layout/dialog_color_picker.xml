@@ -9,9 +9,8 @@
         android:id="@+id/blurDialogCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_floating_island"
+        android:background="@drawable/bg_popup_blur_surface"
         android:outlineProvider="background"
-        android:clipToOutline="true"
         android:elevation="12dp">
 
         <LinearLayout
@@ -19,15 +18,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="24dp">
-
-            <!-- Drag handle -->
-            <View
-                android:layout_width="32dp"
-                android:layout_height="4dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/ic_drag_handle"
-                android:backgroundTint="#40FFFFFF" />
 
             <TextView
                 android:id="@+id/tvColorTitle"

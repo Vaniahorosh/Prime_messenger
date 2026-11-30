@@ -269,14 +269,8 @@ class ForwardMessageBottomSheet(
 
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.45f)
+            setDimAmount(0.35f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    attributes = attributes.apply { blurBehindRadius = 48 }
-                } catch (_: Throwable) {}
-            }
         }
 
         d.setOnShowListener {

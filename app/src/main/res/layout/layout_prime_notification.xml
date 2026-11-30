@@ -10,8 +10,7 @@
     android:layout_marginBottom="24dp"
     android:background="@drawable/bg_notification_pill"
     android:outlineProvider="background"
-    android:clipToOutline="true"
-    android:elevation="16dp">
+    android:elevation="12dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="wrap_content"

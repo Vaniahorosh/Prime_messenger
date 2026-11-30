@@ -131,9 +131,9 @@ fun View.applyM3EPathProvider(pathProvider: (width: Float, height: Float) -> Pat
 fun getDefaultBlurOverlayColor(context: Context): Int {
     val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     return if (isDark) {
-        android.graphics.Color.parseColor("#800F172A")
+        android.graphics.Color.parseColor("#990F172A")
     } else {
-        android.graphics.Color.parseColor("#BFFFFFFF") // Crisp contrast in light theme
+        android.graphics.Color.parseColor("#C7FFFFFF") // Crisp contrast in light theme
     }
 }
 
@@ -302,7 +302,12 @@ fun EightBitBlurView.setupBlur(
     val isLowRam = activityManager?.isLowRamDevice == true
 
     if (isLowRam) {
-        this.setBackgroundColor(actualTintColor)
+        val bg = this.background
+        if (bg is android.graphics.drawable.GradientDrawable) {
+            (bg.mutate() as android.graphics.drawable.GradientDrawable).setColor(actualTintColor)
+        } else {
+            this.setBackgroundColor(actualTintColor)
+        }
         this.setBlurEnabled(false)
         return
     }
@@ -334,10 +339,20 @@ fun EightBitBlurView.setupBlur(
                     try {
                         setRenderEffect(RenderEffect.createBlurEffect(blurRadius.coerceIn(1f, 25f), blurRadius.coerceIn(1f, 25f), Shader.TileMode.CLAMP))
                     } catch (_: Throwable) {
-                        setBackgroundColor(actualTintColor)
+                        val bg = background
+                        if (bg is android.graphics.drawable.GradientDrawable) {
+                            (bg.mutate() as android.graphics.drawable.GradientDrawable).setColor(actualTintColor)
+                        } else {
+                            setBackgroundColor(actualTintColor)
+                        }
                     }
                 } else {
-                    setBackgroundColor(actualTintColor)
+                    val bg = background
+                    if (bg is android.graphics.drawable.GradientDrawable) {
+                        (bg.mutate() as android.graphics.drawable.GradientDrawable).setColor(actualTintColor)
+                    } else {
+                        setBackgroundColor(actualTintColor)
+                    }
                 }
             }
         }

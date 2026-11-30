@@ -20,7 +20,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AnimationUtils
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -307,56 +306,42 @@ class HiActivity : AppCompatActivity() {
 
                 val startDelay = 120L + index * 60L
 
-                // Каскадная анимация: форма вращается и растет с эффектом пружины
+                // Каскадная анимация: форма плавно появляется
                 vShape.animate()
                     .alpha(1f)
                     .scaleX(1f)
                     .scaleY(1f)
                     .rotation(0f)
                     .setStartDelay(startDelay)
-                    .setDuration(480L)
-                    .setInterpolator(OvershootInterpolator(1.3f))
+                    .setDuration(320L)
+                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
                     .start()
 
                 // Иконка параллельно плавно проявляется из тьмы (без вращения)
                 ivIcon.animate()
                     .alpha(1f)
                     .setStartDelay(startDelay + 40L)
-                    .setDuration(420L)
+                    .setDuration(280L)
                     .setInterpolator(DecelerateInterpolator())
                     .start()
             }
         }
 
-        if (!isDark) {
-            // В светлой теме переводим текст вопросов в акцентный цвет, оставляя кнопки независимыми
-            fun applyBrandTextColor(view: View) {
-                if (view is ViewGroup) {
-                    for (i in 0 until view.childCount) {
-                        applyBrandTextColor(view.getChildAt(i))
-                    }
-                }
-                if (view is TextView && view !is MaterialButton) {
-                    view.setTextColor(accentColor)
-                }
-            }
-            applyBrandTextColor(dialogView)
-
-            btnContinueWithout?.setTextColor(Color.parseColor("#334155"))
-            btnContinueWithout?.strokeColor = ColorStateList.valueOf(Color.parseColor("#94A3B8"))
-        } else {
+        if (isDark) {
             btnContinueWithout?.setTextColor(Color.WHITE)
-            btnContinueWithout?.strokeColor = ColorStateList.valueOf(Color.parseColor("#80FFFFFF"))
+            btnContinueWithout?.strokeColor = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+        } else {
+            btnContinueWithout?.setTextColor(ContextCompat.getColor(this, R.color.prime_text_primary))
+            btnContinueWithout?.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.chat_island_stroke))
         }
+        btnAcceptAll?.backgroundTintList = ColorStateList.valueOf(accentColor)
+        btnAcceptAll?.setTextColor(ColorAccentManager.getOnAccentColor(accentColor))
+        btnAcceptAll?.iconTint = ColorStateList.valueOf(ColorAccentManager.getOnAccentColor(accentColor))
 
         if (blurCard != null) {
             val rootView = window.decorView.findViewById<ViewGroup>(android.R.id.content)
                 ?: window.decorView as ViewGroup
-            
-            // Используем акцентный цвет для блюра с прозрачностью ~27% (45 в HEX), если светлая тема
-            val translucentAccent = (accentColor and 0x00FFFFFF) or 0x45000000
-            
-            val overlayColor = if (isDark) Color.parseColor("#450F172A") else translucentAccent
+            val overlayColor = getDefaultBlurOverlayColor(this)
             blurCard.setupBlur(rootView, 20f, overlayColor, window.decorView.background)
         }
 
@@ -364,16 +349,9 @@ class HiActivity : AppCompatActivity() {
             .setView(dialogView)
             .create()
 
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dialog.window != null) {
-            try {
-                dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                val params = dialog.window?.attributes
-                if (params != null) {
-                    params.blurBehindRadius = 60
-                    dialog.window?.attributes = params
-                }
-            } catch (_: Throwable) {}
+        dialog.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            win.setDimAmount(0.35f)
         }
 
         btnAcceptAll?.setOnClickListener {
@@ -400,18 +378,19 @@ class HiActivity : AppCompatActivity() {
             finishAffinity()
         }
 
-        blurCard?.apply {
-            alpha = 0f
-            scaleX = 0.85f
-            scaleY = 0.85f
-            translationY = 50f
-            animate()
+        if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(this)) {
+            val density = resources.displayMetrics.density
+            blurCard.alpha = 0f
+            blurCard.scaleX = 0.94f
+            blurCard.scaleY = 0.94f
+            blurCard.translationY = 16f * density
+            blurCard.animate()
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
                 .translationY(0f)
-                .setDuration(300L)
-                .setInterpolator(OvershootInterpolator(1.1f))
+                .setDuration(200L)
+                .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
                 .start()
         }
 

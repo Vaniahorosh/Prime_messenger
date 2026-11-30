@@ -15,7 +15,6 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -96,13 +95,7 @@ class PhotoPickerBottomSheet(
 
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.45f)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    attributes = attributes.apply { blurBehindRadius = 48 }
-                } catch (_: Throwable) {}
-            }
+            setDimAmount(0.35f)
         }
 
         d.setOnShowListener {

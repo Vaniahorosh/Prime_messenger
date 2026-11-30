@@ -98,10 +98,26 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 tools:ignore="HardcodedText"
-                android:text="Нет активных чатов\nНажмите поиск, чтобы найти пользователей рядом"
+                android:text="Нет активных чатов"
                 android:textColor="@color/prime_text_secondary"
                 android:textSize="15sp"
                 android:fontFamily="sans-serif-medium" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEmptyFindPeer"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginTop="16dp"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="20dp"
+                android:text="@string/chat_list_find_peer"
+                android:textAllCaps="false"
+                android:textSize="14sp"
+                app:cornerRadius="20dp"
+                app:icon="@drawable/ic_nav_devices"
+                app:iconPadding="8dp"
+                app:iconSize="18dp" />
         </LinearLayout>
 
         <FrameLayout
@@ -119,6 +135,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:visibility="gone"
+            app:layout_constrainedWidth="true"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />

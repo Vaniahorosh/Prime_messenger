@@ -4,7 +4,7 @@
     android:id="@+id/blurTextSelectionMenu"
     android:layout_width="230dp"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_glass_card"
+    android:background="@drawable/bg_popup_blur_surface"
     android:elevation="8dp"
     android:outlineProvider="background">
 
@@ -20,7 +20,7 @@
             android:id="@+id/btnSelectionReply"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackground"
+            android:background="@drawable/bg_popup_item_ripple"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -49,7 +49,7 @@
             android:id="@+id/btnSelectionCopy"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackground"
+            android:background="@drawable/bg_popup_item_ripple"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"

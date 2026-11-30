@@ -93,6 +93,18 @@ class AiChatActivity : AppCompatActivity() {
         ContextCompat.registerReceiver(this, wallpaperReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val requestedSessionId = intent.getStringExtra("EXTRA_SESSION_ID")
+        if (!requestedSessionId.isNullOrBlank()) {
+            val session = AiChatStorage.getSession(this, requestedSessionId)
+            if (session != null) {
+                switchSession(session)
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         setBlurAutoUpdateSafe(binding.blurInputContainer, true)
@@ -131,6 +143,10 @@ class AiChatActivity : AppCompatActivity() {
         // Auto-detect model & provider by API key
         currentModelConfig = AiModelDetector.detect(apiKey, savedProvider, savedModel, customUrl)
 
+        val requestedSessionId = intent?.getStringExtra("EXTRA_SESSION_ID")
+        if (!requestedSessionId.isNullOrBlank()) {
+            AiChatStorage.setActiveSessionId(this, requestedSessionId)
+        }
         val activeId = AiChatStorage.getActiveSessionId(this)
         var session = if (activeId.isNotBlank()) AiChatStorage.getSession(this, activeId) else null
 
@@ -744,8 +760,8 @@ $systemPrompt
 
                 val isSearchRequest = responseText.contains("```action:open_search```") || pLower.contains("поиск")
                 if (isSearchRequest) {
-                    startActivity(Intent(this, GlobalSearchActivity::class.java))
-                    PrimeNotification.show(this, "AI открыл Глобальный поиск")
+                    startActivity(Intent(this, SearchHubActivity::class.java))
+                    PrimeNotification.show(this, "AI открыл Поиск и Загрузки")
                 }
 
                 val isPlayerRequest = responseText.contains("```action:open_media_player```") || pLower.contains("плеер") || pLower.contains("музык")
@@ -1115,42 +1131,51 @@ $systemPrompt
         val currentModel = sp.getString("ai_model", "gemini-1.5-flash") ?: "gemini-1.5-flash"
         val currentCustomUrl = sp.getString("ai_custom_url", "https://api.deepseek.com/v1") ?: "https://api.deepseek.com/v1"
 
+        val density = resources.displayMetrics.density
+        val pad4 = (4 * density).toInt()
+        val pad8 = (8 * density).toInt()
+        val pad12 = (12 * density).toInt()
+        val pad16 = (16 * density).toInt()
+        val primaryColor = ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary)
+        val mediumFont = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 12, 0, 12)
+            setPadding(0, pad4, 0, pad4)
         }
 
         // API Key input (Primary entry for auto-detection)
         val tvLabelKey = TextView(this).apply {
-            text = "API Ключ (обязательно):"
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            text = "API Ключ (обязательно)"
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, 0, 0, pad8)
         }
-        val etKey = EditText(this).apply {
-            setText(currentKey)
-            hint = "Введите ключ (Gemini / OpenAI / Anthropic / DeepSeek)..."
-            setSingleLine()
-            background = ContextCompat.getDrawable(
-                this@AiChatActivity,
-                if (highlightError && currentKey.isBlank()) R.drawable.bg_input_error else R.drawable.bg_date_bubble
-            )
-            setPadding(32, 24, 32, 24)
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
-            textSize = 14f
+        val etKey = PrimeBlurDialog.createStyledInput(
+            context = this@AiChatActivity,
+            hint = "Введите ключ (Gemini / OpenAI / Anthropic / DeepSeek)",
+            initialText = currentKey
+        ).apply {
+            if (highlightError && currentKey.isBlank()) {
+                background = ContextCompat.getDrawable(this@AiChatActivity, R.drawable.bg_input_error)
+            }
         }
 
         // Provider Spinner
         val tvLabelProvider = TextView(this).apply {
-            text = "Провайдер Нейросети:"
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(0, 24, 0, 0)
+            text = "Провайдер нейросети"
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, pad16, 0, pad8)
         }
         val providers = arrayOf("Auto (по ключу)", "Gemini (Google)", "OpenAI", "Anthropic (Claude)", "OpenRouter", "DeepSeek / Custom")
         val spinnerProvider = Spinner(this).apply {
             adapter = ArrayAdapter(this@AiChatActivity, android.R.layout.simple_spinner_dropdown_item, providers)
+            background = PrimeBlurDialog.createInputBoxDrawable(this@AiChatActivity)
+            minimumHeight = (48 * density).toInt()
+            setPadding(pad12, 0, pad12, 0)
             setSelection(when (currentProvider) {
                 "Gemini" -> 1
                 "OpenAI" -> 2
@@ -1163,14 +1188,17 @@ $systemPrompt
 
         // Model Spinner
         val tvLabelModel = TextView(this).apply {
-            text = "Модель Нейросети (загружается из API):"
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(0, 24, 0, 0)
+            text = "Модель нейросети"
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, pad16, 0, pad8)
         }
         val spinnerModel = Spinner(this).apply {
             adapter = ArrayAdapter(this@AiChatActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf(currentModel))
+            background = PrimeBlurDialog.createInputBoxDrawable(this@AiChatActivity)
+            minimumHeight = (48 * density).toInt()
+            setPadding(pad12, 0, pad12, 0)
         }
 
         // Function to fetch and update models dynamically from API
@@ -1204,29 +1232,27 @@ $systemPrompt
 
         // System Prompt
         val tvLabelPrompt = TextView(this).apply {
-            text = "Системный промпт Агента:"
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
-            textSize = 14f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(0, 24, 0, 0)
+            text = "Системный промпт агента"
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, pad16, 0, pad8)
         }
-        val etPrompt = EditText(this).apply {
-            setText(currentPrompt)
-            hint = "Инструкции для поведения нейросети..."
-            background = ContextCompat.getDrawable(this@AiChatActivity, R.drawable.bg_date_bubble)
-            setPadding(32, 24, 32, 24)
-            maxLines = 3
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
-            textSize = 14f
-        }
+        val etPrompt = PrimeBlurDialog.createStyledInput(
+            context = this@AiChatActivity,
+            hint = "Инструкции для поведения нейросети",
+            initialText = currentPrompt,
+            maxLines = 3,
+            minLines = 2
+        )
 
         val updateSettingsAccess = { hasKey: Boolean ->
             spinnerProvider.isEnabled = hasKey
-            spinnerProvider.alpha = if (hasKey) 1.0f else 0.4f
+            spinnerProvider.alpha = if (hasKey) 1.0f else 0.45f
             spinnerModel.isEnabled = hasKey
-            spinnerModel.alpha = if (hasKey) 1.0f else 0.4f
+            spinnerModel.alpha = if (hasKey) 1.0f else 0.45f
             etPrompt.isEnabled = hasKey
-            etPrompt.alpha = if (hasKey) 1.0f else 0.4f
+            etPrompt.alpha = if (hasKey) 1.0f else 0.45f
         }
 
         etKey.addTextChangedListener(object : android.text.TextWatcher {
@@ -1249,12 +1275,13 @@ $systemPrompt
 
         val currentFullAccess = sp.getBoolean("ai_full_access", true)
         val switchFullAccess = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
-            text = "Полный доступ (работа с приложением и действия)"
+            text = "Полный доступ (работа с приложением)"
             isChecked = currentFullAccess
-            setTextColor(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_primary))
+            setTextColor(primaryColor)
             textSize = 14f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setPadding(0, 32, 0, 10)
+            typeface = mediumFont
+            minimumHeight = (48 * density).toInt()
+            setPadding(0, pad16, 0, pad4)
         }
 
         layout.addView(tvLabelKey)
@@ -1269,8 +1296,8 @@ $systemPrompt
 
         PrimeBlurDialog.show(
             activity = this,
-            title = "Настройка AI и Live-модели из API",
-            message = "Список доступных моделей запрашивается напрямую с серверов провайдера по вашему ключу.",
+            title = "Настройка AI и моделей",
+            message = "Список доступных моделей запрашивается с серверов провайдера по вашему ключу.",
             positiveText = "Сохранить",
             negativeText = "Отмена",
             iconRes = R.drawable.ic_prime_ai,
@@ -1279,7 +1306,7 @@ $systemPrompt
                 val newKey = etKey.text.toString().trim()
                 if (newKey.isBlank()) {
                     etKey.background = ContextCompat.getDrawable(this@AiChatActivity, R.drawable.bg_input_error)
-                    PrimeNotification.show(this@AiChatActivity, "Сначала укажите API ключ!")
+                    PrimeNotification.show(this@AiChatActivity, "Сначала укажите API ключ")
                     return@show
                 }
 
@@ -1333,7 +1360,7 @@ $systemPrompt
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
             action == "action:open_search" -> {
-                startActivity(Intent(this, GlobalSearchActivity::class.java))
+                startActivity(Intent(this, SearchHubActivity::class.java))
             }
             action == "action:open_media_player" -> {
                 startActivity(Intent(this, MediaPlayerActivity::class.java))
@@ -1454,6 +1481,11 @@ $systemPrompt
                 } catch (_: Exception) {}
             }
         }
+    }
+
+    override fun finish() {
+        super.finish()
+        PrimeTransitions.applyCloseTransition(this)
     }
 
     override fun onDestroy() {

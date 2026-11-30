@@ -59,7 +59,6 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.messenger.prime.shapes.M3EDrawable;
 import com.messenger.prime.shapes.M3EShapes;
 
@@ -118,7 +117,6 @@ public class RichEditorActivity extends AppCompatActivity {
     private boolean isToolbarVisible = true;
     private int accentColor;
     private int primaryTextColor;
-    private int secondaryTextColor;
     @Nullable
     private int[] originScreenRect = null;
     private float originCornerRadiusPx = 0f;
@@ -161,7 +159,6 @@ public class RichEditorActivity extends AppCompatActivity {
 
         accentColor = ColorAccentManager.getCurrentAccentColor(this);
         primaryTextColor = ContextCompat.getColor(this, R.color.prime_text_primary);
-        secondaryTextColor = ContextCompat.getColor(this, R.color.prime_text_secondary);
 
         vBackdropScrim = findViewById(R.id.vBackdropScrim);
         editorSheetContainer = findViewById(R.id.editorSheetContainer);
@@ -1582,44 +1579,55 @@ public class RichEditorActivity extends AppCompatActivity {
         float density = getResources().getDisplayMetrics().density;
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        int padH = (int) (24 * density);
-        int padV = (int) (12 * density);
-        layout.setPadding(padH, padV, padH, 0);
+        layout.setPadding(0, (int) (4 * density), 0, (int) (4 * density));
 
-        final EditText etLabel = new EditText(this);
-        etLabel.setHint("Текст ссылки");
-        etLabel.setText(stateSelectedText);
-        etLabel.setTextColor(primaryTextColor);
-        etLabel.setHintTextColor(secondaryTextColor);
+        final EditText etLabel = PrimeBlurDialog.createStyledInput(
+                this,
+                "Текст ссылки",
+                stateSelectedText != null ? stateSelectedText : "",
+                InputType.TYPE_CLASS_TEXT,
+                1,
+                1
+        );
         layout.addView(etLabel);
 
-        final EditText etUrl = new EditText(this);
-        etUrl.setHint("https://example.com");
-        etUrl.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        etUrl.setTextColor(primaryTextColor);
-        etUrl.setHintTextColor(secondaryTextColor);
+        final EditText etUrl = PrimeBlurDialog.createStyledInput(
+                this,
+                "https://example.com",
+                "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
+                1,
+                1
+        );
         LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        urlLp.topMargin = (int) (8 * density);
+        urlLp.topMargin = (int) (10 * density);
         etUrl.setLayoutParams(urlLp);
         layout.addView(etUrl);
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Вставить ссылку")
-                .setView(layout)
-                .setPositiveButton("Вставить", (dialog, which) -> {
+        PrimeBlurDialog.show(
+                this,
+                "Вставить ссылку",
+                null,
+                "Вставить",
+                "Отмена",
+                R.drawable.ic_format_link,
+                false,
+                layout,
+                () -> {
                     String rawUrl = etUrl.getText().toString().trim();
-                    if (rawUrl.isEmpty()) return;
+                    if (rawUrl.isEmpty()) return kotlin.Unit.INSTANCE;
                     if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://") && !rawUrl.startsWith("mailto:")) {
                         rawUrl = "https://" + rawUrl;
                     }
                     String label = etLabel.getText().toString().trim();
                     runEditorJs("window.primeInsertLink(" + JSONObject.quote(rawUrl) + ", " + JSONObject.quote(label) + ");");
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
+                    return kotlin.Unit.INSTANCE;
+                },
+                null
+        );
     }
 
     private void showInsertTableDialog() {
@@ -1648,34 +1656,44 @@ public class RichEditorActivity extends AppCompatActivity {
         float density = getResources().getDisplayMetrics().density;
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int) (24 * density), (int) (12 * density), (int) (24 * density), 0);
+        layout.setPadding(0, (int) (4 * density), 0, (int) (4 * density));
 
-        final EditText rowsInput = new EditText(this);
-        rowsInput.setHint("Количество строк (1–10)");
-        rowsInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        rowsInput.setText("3");
-        rowsInput.setTextColor(primaryTextColor);
-        rowsInput.setHintTextColor(secondaryTextColor);
+        final EditText rowsInput = PrimeBlurDialog.createStyledInput(
+                this,
+                "Количество строк (1–10)",
+                "3",
+                InputType.TYPE_CLASS_NUMBER,
+                1,
+                1
+        );
         layout.addView(rowsInput);
 
-        final EditText colsInput = new EditText(this);
-        colsInput.setHint("Количество столбцов (1–8)");
-        colsInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        colsInput.setText("3");
-        colsInput.setTextColor(primaryTextColor);
-        colsInput.setHintTextColor(secondaryTextColor);
+        final EditText colsInput = PrimeBlurDialog.createStyledInput(
+                this,
+                "Количество столбцов (1–8)",
+                "3",
+                InputType.TYPE_CLASS_NUMBER,
+                1,
+                1
+        );
         LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        colLp.topMargin = (int) (8 * density);
+        colLp.topMargin = (int) (10 * density);
         colsInput.setLayoutParams(colLp);
         layout.addView(colsInput);
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Размер таблицы")
-                .setView(layout)
-                .setPositiveButton("Вставить", (dialog, which) -> {
+        PrimeBlurDialog.show(
+                this,
+                "Размер таблицы",
+                null,
+                "Вставить",
+                "Отмена",
+                R.drawable.ic_format_table,
+                false,
+                layout,
+                () -> {
                     int rows = 3;
                     int cols = 3;
                     try {
@@ -1685,9 +1703,10 @@ public class RichEditorActivity extends AppCompatActivity {
                     rows = Math.max(1, Math.min(rows, 10));
                     cols = Math.max(1, Math.min(cols, 8));
                     insertHtmlTable(rows, cols);
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
+                    return kotlin.Unit.INSTANCE;
+                },
+                null
+        );
     }
 
     private void insertHtmlTable(int rows, int cols) {
@@ -1709,33 +1728,31 @@ public class RichEditorActivity extends AppCompatActivity {
 
     private void showImageSizeDialog(Uri uri) {
         String[] sizes = {"Компактное (35%)", "Среднее (65%)", "На всю ширину (100%)"};
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Размер изображения")
-                .setItems(sizes, (dialog, which) -> {
-                    String widthStyle;
-                    switch (which) {
-                        case 0:
-                            widthStyle = "width:35%;";
-                            break;
-                        case 1:
-                            widthStyle = "width:65%;";
-                            break;
-                        default:
-                            widthStyle = "width:100%;";
-                            break;
+        PrimeBlurDialog.showList(this, "Размер изображения", sizes, R.drawable.ic_photo, (which, text) -> {
+            String widthStyle;
+            switch (which) {
+                case 0:
+                    widthStyle = "width:35%;";
+                    break;
+                case 1:
+                    widthStyle = "width:65%;";
+                    break;
+                default:
+                    widthStyle = "width:100%;";
+                    break;
+            }
+            ioExecutor.execute(() -> {
+                String imgSrc = encodeUriToDataUrl(uri);
+                if (imgSrc == null) imgSrc = uri.toString();
+                String htmlImg = "<img src=\"" + imgSrc + "\" style=\"" + widthStyle + " max-width:100%; height:auto; border-radius:10px; display:block; margin:8px 0;\" /><div><br></div>";
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && !isClosing) {
+                        runEditorJs("window.primeInsertHtml(" + JSONObject.quote(htmlImg) + ");");
                     }
-                    ioExecutor.execute(() -> {
-                        String imgSrc = encodeUriToDataUrl(uri);
-                        if (imgSrc == null) imgSrc = uri.toString();
-                        String htmlImg = "<img src=\"" + imgSrc + "\" style=\"" + widthStyle + " max-width:100%; height:auto; border-radius:10px; display:block; margin:8px 0;\" /><div><br></div>";
-                        runOnUiThread(() -> {
-                            if (!isFinishing() && !isDestroyed() && !isClosing) {
-                                runEditorJs("window.primeInsertHtml(" + JSONObject.quote(htmlImg) + ");");
-                            }
-                        });
-                    });
-                })
-                .show();
+                });
+            });
+            return kotlin.Unit.INSTANCE;
+        });
     }
 
     @Nullable

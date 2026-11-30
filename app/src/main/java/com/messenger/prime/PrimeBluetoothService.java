@@ -959,17 +959,11 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 }
             } else if (type == 0x0F) { // TYPE_PROFILE_UPDATE
                 String profileData = new String(payload, StandardCharsets.UTF_8);
-                String data = profileData.startsWith("HANDSHAKE:") ? profileData.substring(10).trim() : profileData.trim();
-                String remoteName = displayName;
-                String remoteLogin = "";
-                if (data.contains("login=") || data.contains("name=")) {
-                    for (String p : data.split(";")) {
-                        if (p.startsWith("name=")) remoteName = p.substring(5).trim();
-                        else if (p.startsWith("login=")) remoteLogin = p.substring(6).trim();
-                    }
-                } else {
-                    remoteName = data;
-                }
+                RemoteProfileData profile = AccountManager.parseProfilePayload(profileData, displayName);
+                String remoteName = profile.getName().isEmpty() ? displayName : profile.getName();
+                String remoteLogin = profile.getLogin();
+
+                AccountManager.saveRemoteProfileMetadata(this, fromAddress, remoteLogin, remoteName, profile);
 
                 if (remoteName != null && !remoteName.isEmpty() && !remoteName.equals("1") && !"Собеседник".equalsIgnoreCase(remoteName) && !"Prime User".equalsIgnoreCase(remoteName)) {
                     SharedPreferences sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
@@ -988,6 +982,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                     ChatListNotifier.INSTANCE.notifyChanged();
                     ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
                 }
+                sendBroadcast(new Intent("com.messenger.prime.STATUS_UPDATED").setPackage(getPackageName()));
             }
         } catch (Throwable e) {
             Log.e(TAG, "Error handling background packet in PrimeBluetoothService", e);
@@ -1032,28 +1027,18 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
     private void processBackgroundHandshake(String fromAddress, String textData) {
         try {
             boolean isAck = textData.startsWith("HANDSHAKE_ACK:");
-            String data = textData.substring(isAck ? 14 : 10).trim();
-            String remoteName = null;
-            String remoteLogin = null;
+            RemoteProfileData profile = AccountManager.parseProfilePayload(textData, null);
+            String remoteName = profile.getName().isEmpty() ? null : profile.getName();
+            String remoteLogin = profile.getLogin().isEmpty() ? null : profile.getLogin();
             boolean isFromDesktop = "PrimeDesktop".equalsIgnoreCase(fromAddress);
-
-            boolean isDesktop = false;
-            if (data.contains("login=") || data.contains("name=") || data.contains("platform=") || data.contains("device=")) {
-                String[] parts = data.split(";");
-                for (String p : parts) {
-                    if (p.startsWith("login=")) remoteLogin = p.substring(6);
-                    else if (p.startsWith("name=")) remoteName = p.substring(5);
-                    else if (p.equalsIgnoreCase("platform=desktop") || p.equalsIgnoreCase("device=pc")) isDesktop = true;
-                }
-            } else {
-                remoteName = data;
-            }
+            boolean isDesktop = profile.isDesktop();
 
             if (remoteName != null && !remoteName.trim().isEmpty() && !remoteName.equals("1")) {
                 if (ChatHistoryManager.isDeviceForgotten(this, fromAddress) || ChatHistoryManager.isDeviceForgotten(this, remoteName) || (remoteLogin != null && ChatHistoryManager.isDeviceForgotten(this, remoteLogin))) {
                     Log.d(TAG, "Skipping background handshake for forgotten device: " + fromAddress);
                     return;
                 }
+                AccountManager.saveRemoteProfileMetadata(this, fromAddress, remoteLogin, remoteName, profile);
                 if (fromAddress != null && !fromAddress.isEmpty()) {
                     AvatarManager.saveContactPreferenceSafely(this, fromAddress, "contact_name", remoteName);
                     AvatarManager.saveContactPreferenceSafely(this, remoteName, "mac", fromAddress);
@@ -1072,15 +1057,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 BluetoothConnectionManager.getInstance().setRemoteUsername(fromAddress, remoteName);
 
                 if (!isAck) {
-                    SharedPreferences sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE);
-                    String currentUser = sp.getString("current_user", "");
-                    String myName = sp.getString("my_name", null);
-                    if (myName == null || myName.isEmpty()) myName = sp.getString("my_local_name", null);
-                    if (myName == null || myName.isEmpty()) myName = sp.getString("current_user_name", null);
-                    if (myName == null || myName.isEmpty()) myName = sp.getString(currentUser + "_name", currentUser);
-                    if (myName == null || myName.isEmpty()) myName = "Prime User";
-
-                    String ackStr = "HANDSHAKE_ACK:name=" + myName;
+                    String ackStr = AccountManager.buildHandshakePayload(this, "HANDSHAKE_ACK:", null, "Prime User", false);
                     if (isFromDesktop) {
                         PrimeCompanionServer.INSTANCE.broadcastPacket((byte) 0x01, ackStr.getBytes(StandardCharsets.UTF_8));
                     } else {

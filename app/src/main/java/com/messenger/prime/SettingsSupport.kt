@@ -79,15 +79,17 @@ object SettingsSupport {
 
     fun sendProfileUpdateOverBluetooth(context: Context) {
         try {
-            val myDisplayName = AvatarManager.getMyDisplayName(context)
             val localAvatarUri = AvatarManager.getMyAvatarUri(context)
             val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
             val currentUser = sharedPrefs.getString("current_user", "") ?: ""
 
-            val handshake =
-                "HANDSHAKE:login=$currentUser;name=$myDisplayName;avatar=${localAvatarUri ?: ""};version=${ChatPersonActivity.getAppVersionCode(context)}"
+            val handshake = AccountManager.buildHandshakePayload(
+                context = context,
+                prefix = "HANDSHAKE:",
+                includeAvatarUri = true
+            )
             BluetoothConnectionManager.getInstance()
-                .broadcastPacket(0x01.toByte(), handshake.toByteArray(Charsets.UTF_8))
+                .broadcastPacket(0x0F.toByte(), handshake.toByteArray(Charsets.UTF_8))
 
             if (!localAvatarUri.isNullOrEmpty()) {
                 try {

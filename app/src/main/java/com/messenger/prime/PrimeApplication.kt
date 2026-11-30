@@ -228,21 +228,26 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         if (!isExcluded) {
             val isBottomSheet = PrimePredictiveBack.isBottomSheetOrDialog(activity)
             val isRootActivity = activity.isTaskRoot || getPreviousActivity(activity) == null
-            
-            if (activity is androidx.activity.ComponentActivity && !isBottomSheet && !isRootActivity) {
-                // Attach predictive back & touch swiper, and play Enter transition for new instances
-                PrimePredictiveBack.attach(activity, playEnterTransition = savedInstanceState == null)
-            }
-            
-            // Globally disable standard window transitions ONLY for child activities so custom Enter/Exit swiper works.
-            // For root activities exiting to Home, do NOT override transitions so System Predictive Back to Home gesture works.
-            if (!isBottomSheet && !isRootActivity) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
-                    activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
-                } else {
-                    @Suppress("DEPRECATION")
-                    activity.overridePendingTransition(0, 0)
+            val isNavBarSlide = PrimeTransitions.isNavBarSlideActivity(activity)
+
+            if (isNavBarSlide && !isBottomSheet && !isRootActivity) {
+                PrimeTransitions.applyNavBarSlideOpenOnCreated(activity)
+            } else {
+                if (activity is androidx.activity.ComponentActivity && !isBottomSheet && !isRootActivity) {
+                    // Attach predictive back & touch swiper, and play Enter transition for new instances
+                    PrimePredictiveBack.attach(activity, playEnterTransition = savedInstanceState == null)
+                }
+
+                // Globally disable standard window transitions ONLY for child activities so custom Enter/Exit swiper works.
+                // For root activities exiting to Home, do NOT override transitions so System Predictive Back to Home gesture works.
+                if (!isBottomSheet && !isRootActivity) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+                        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        activity.overridePendingTransition(0, 0)
+                    }
                 }
             }
         } else if (PrimePredictiveBack.isBottomSheetOrDialog(activity)) {

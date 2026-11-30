@@ -10,7 +10,7 @@
         android:id="@+id/blurViewHistorySheet"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_blur_glass_panel"
+        android:background="@drawable/bg_popup_sheet_blur_surface"
         android:elevation="12dp"
         android:outlineProvider="background">
 

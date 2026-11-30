@@ -95,6 +95,7 @@ class ChatListAdapter(
     private var chatList: List<ChatModel>,
     private val onChatClick: (ChatModel) -> Unit,
     private val onDeleteClick: (ChatModel, Int) -> Unit,
+    private val onFindPeerClick: (() -> Unit)? = null,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     companion object {
@@ -536,16 +537,35 @@ class ChatListAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (holder) {
             is FooterViewHolder -> {
-                if (isSearchActive || chatList.isEmpty()) {
+                if (isSearchActive || isSelectionMode || chatList.isEmpty()) {
                     holder.itemView.layoutParams = RecyclerView.LayoutParams(0, 0)
                     holder.itemView.visibility = View.GONE
                 } else {
+                    val context = holder.itemView.context
+                    val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                    val isDark = SettingsSupport.isDarkThemeActive(context)
+                    val density = context.resources.displayMetrics.density
+
                     holder.itemView.layoutParams = RecyclerView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     )
                     holder.itemView.visibility = View.VISIBLE
-                    holder.binding.tvFooterEndHint.visibility = View.VISIBLE
+
+                    val iconBg = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 14 * density
+                        setColor(ColorUtils.setAlphaComponent(accentColor, if (isDark) 42 else 26))
+                    }
+                    holder.binding.flFindPeerIcon.background = iconBg
+                    holder.binding.ivFindPeerIcon.setColorFilter(accentColor)
+
+                    if (!PrimeTransitions.areAnimationsDisabled(context)) {
+                        holder.binding.cardFindPeer.addM3EBounceEffect(scaleDown = 0.97f)
+                    }
+                    holder.binding.cardFindPeer.setOnClickListener {
+                        onFindPeerClick?.invoke()
+                    }
                 }
             }
             is ChatViewHolder -> {

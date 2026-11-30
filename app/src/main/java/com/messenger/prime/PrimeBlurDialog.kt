@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -87,16 +86,9 @@ object PrimeBlurDialog {
             .setView(dialogView)
             .create()
 
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dialog.window != null) {
-            try {
-                dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                val params = dialog.window?.attributes
-                if (params != null) {
-                    params.blurBehindRadius = 60
-                    dialog.window?.attributes = params
-                }
-            } catch (_: Throwable) {}
+        dialog.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            win.setDimAmount(0.35f)
         }
 
         if (positiveText.isNotEmpty()) {
@@ -188,24 +180,31 @@ object PrimeBlurDialog {
         val padV = (12 * density).toInt()
         val marginV = (4 * density).toInt()
 
+        val itemRippleColor = if (isDark) Color.parseColor("#24FFFFFF") else Color.parseColor("#140F172A")
+
         items.forEachIndexed { index, itemText ->
             val itemView = TextView(activity).apply {
                 text = itemText
                 setTextColor(itemTextColor)
                 textSize = 15f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 minHeight = (48 * density).toInt()
                 setPadding(padH, padV, padH, padV)
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
 
-                val glassBg = GradientDrawable().apply {
+                val glassShape = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 16f * density
+                    cornerRadius = 14f * density
                     setColor(itemBgColor)
                     setStroke((1 * density).toInt().coerceAtLeast(1), itemStrokeColor)
                 }
-                background = glassBg
+                background = android.graphics.drawable.RippleDrawable(
+                    ColorStateList.valueOf(itemRippleColor),
+                    glassShape,
+                    null
+                )
 
                 val lp = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -256,5 +255,58 @@ object PrimeBlurDialog {
             isPositiveDanger = isPositiveDanger,
             onPositive = { onPositive?.run() }
         )
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun createStyledInput(
+        context: android.content.Context,
+        hint: String = "",
+        initialText: String = "",
+        inputType: Int = android.text.InputType.TYPE_CLASS_TEXT,
+        maxLines: Int = 1,
+        minLines: Int = 1
+    ): android.widget.EditText {
+        val density = context.resources.displayMetrics.density
+        val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val bgColor = if (isDark) Color.parseColor("#14FFFFFF") else Color.parseColor("#0D0F172A")
+        val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
+        val padH = (14 * density).toInt()
+        val padV = (12 * density).toInt()
+
+        return android.widget.EditText(context).apply {
+            this.hint = hint
+            if (initialText.isNotEmpty()) setText(initialText)
+            this.inputType = inputType
+            if (maxLines == 1) {
+                isSingleLine = true
+            } else {
+                isSingleLine = false
+                this.minLines = minLines
+                this.maxLines = maxLines
+                gravity = Gravity.TOP or Gravity.START
+            }
+            minHeight = (48 * density).toInt()
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(context, R.color.prime_text_primary))
+            setHintTextColor(ContextCompat.getColor(context, R.color.prime_text_secondary))
+            setPadding(padH, padV, padH, padV)
+            background = createInputBoxDrawable(context, bgColor, strokeColor)
+        }
+    }
+
+    @JvmStatic
+    fun createInputBoxDrawable(
+        context: android.content.Context,
+        fillColor: Int = if ((context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) Color.parseColor("#14FFFFFF") else Color.parseColor("#0D0F172A"),
+        strokeColor: Int = ContextCompat.getColor(context, R.color.chat_island_stroke)
+    ): GradientDrawable {
+        val density = context.resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 14f * density
+            setColor(fillColor)
+            setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
+        }
     }
 }

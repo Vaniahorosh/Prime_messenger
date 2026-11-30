@@ -33,47 +33,185 @@
             android:clipToPadding="false"
             android:paddingBottom="40dp">
 
-            <!-- Шапка с живым фоном -->
+            <!-- Live Wallpaper Background (Underneath) -->
+            <androidx.compose.ui.platform.ComposeView
+                android:id="@+id/composeHeaderBackground"
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <!-- Profile Cover Image (Renders ON TOP of Live Wallpaper) -->
+            <ImageView
+                android:id="@+id/ivProfileCover"
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                android:contentDescription="@string/settings_cover_dialog_title"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
+            <View
+                android:id="@+id/vProfileSheetOverlapAnchor"
+                android:layout_width="0dp"
+                android:layout_height="24dp"
+                app:layout_constraintBottom_toBottomOf="@id/composeHeaderBackground"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <!-- Скруглённый верхний лист под обложкой -->
+            <View
+                android:id="@+id/vProfileSheetBackground"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="@drawable/bg_editor_sheet_top"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="@id/vProfileSheetOverlapAnchor" />
+
+            <!-- Content with Photo and Buttons -->
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:id="@+id/headerStaticBlock"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="96dp"
                 android:elevation="4dp"
-                android:paddingBottom="24dp"
+                android:paddingBottom="16dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                app:layout_constraintTop_toTopOf="parent">
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent">
 
-                <androidx.compose.ui.platform.ComposeView
-                    android:id="@+id/composeHeaderBackground"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent" />
-
-                <!-- Контент с фото и кнопками -->
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:id="@+id/layoutWithPhoto"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
+                    app:layout_constraintWidth_max="640dp"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent">
+
+                    <!-- Avatar card in center (Extra Large 208dp, 50/50 overlap) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/photoCard"
+                        android:layout_width="208dp"
+                        android:layout_height="208dp"
+                        app:cardBackgroundColor="@color/glass_white_10"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Expressive.ExtraLarge"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent">
+
+                        <androidx.constraintlayout.widget.ConstraintLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent">
+
+                            <ImageView
+                                android:id="@+id/ivPhotoCard"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:scaleType="centerCrop"
+                                android:transitionName="transition_avatar"
+                                android:contentDescription="Фото собеседника" />
+
+                            <TextView
+                                android:id="@+id/tvAvatarCounter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:background="@drawable/bg_date_bubble"
+                                android:textColor="@color/white"
+                                android:textSize="12sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4dp"
+                                android:elevation="10dp"
+                                android:alpha="0"
+                                android:translationY="-30dp"
+                                android:visibility="gone"
+                                app:layout_constraintTop_toTopOf="parent"
+                                app:layout_constraintStart_toStartOf="parent"
+                                app:layout_constraintEnd_toEndOf="parent"
+                                tools:text="1 из 3"
+                                tools:visibility="visible"
+                                tools:alpha="1"
+                                tools:translationY="0dp" />
+                        </androidx.constraintlayout.widget.ConstraintLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <TextView
+                        android:id="@+id/tvUserNameWP"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginHorizontal="80dp"
+                        android:textColor="@color/prime_text_primary"
+                        android:textSize="24sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:transitionName="transition_name"
+                        tools:text="Имя Собеседника"
+                        app:layout_constraintTop_toBottomOf="@id/photoCard"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutStatusWPContainer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        app:layout_constraintTop_toBottomOf="@id/tvUserNameWP"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent">
+
+                        <TextView
+                            android:id="@+id/tvStatusWP"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="в сети"
+                            android:textColor="@color/prime_text_secondary"
+                            android:textSize="14sp" />
+
+                        <ImageView
+                            android:id="@+id/ivVersionStatusBadge"
+                            android:layout_width="14dp"
+                            android:layout_height="14dp"
+                            android:layout_marginStart="6dp"
+                            android:visibility="gone"
+                            android:contentDescription="Статус версии"
+                            android:src="@drawable/ic_prime_warning"
+                            app:tint="@color/prime_warning" />
+                    </LinearLayout>
 
                     <!-- Левая колонка кнопок -->
                     <LinearLayout
                         android:id="@+id/layoutLeftColumn"
-                        android:layout_width="110dp"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:orientation="vertical"
+                        android:elevation="16dp"
+                        android:paddingHorizontal="4dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent"
-                        android:layout_marginTop="8dp">
+                        app:layout_constraintEnd_toStartOf="@id/photoCard"
+                        app:layout_constraintTop_toTopOf="@id/photoCard"
+                        app:layout_constraintBottom_toBottomOf="@id/photoCard">
 
                         <!-- 1. Кнопка Назад -->
                         <LinearLayout
@@ -88,8 +226,7 @@
                                 style="@style/Widget.MaterialComponents.Button.Icon"
                                 android:layout_width="56dp"
                                 android:layout_height="56dp"
-                                app:backgroundTint="@android:color/transparent"
-                                app:elevation="0dp"
+                                android:backgroundTint="@color/glass_white_20"
                                 android:padding="0dp"
                                 android:insetLeft="0dp"
                                 android:insetTop="0dp"
@@ -224,129 +361,123 @@
                                 android:fontFamily="sans-serif-medium" />
                         </LinearLayout>
                     </LinearLayout>
-
-                    <!-- Карточка с фото собеседника -->
-                    <androidx.cardview.widget.CardView
-                        android:id="@+id/photoCard"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:layout_marginEnd="16dp"
-                        app:cardBackgroundColor="@color/glass_white_10"
-                        app:cardCornerRadius="24dp"
-                        app:cardElevation="8dp"
-                        app:layout_constraintBottom_toBottomOf="@+id/layoutLeftColumn"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@+id/layoutLeftColumn"
-                        app:layout_constraintTop_toTopOf="parent">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent">
-
-                            <ImageView
-                                android:id="@+id/ivPhotoCard"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:scaleType="centerCrop"
-                                android:transitionName="transition_avatar"
-                                android:contentDescription="Фото собеседника" />
-
-                            <TextView
-                                android:id="@+id/tvAvatarCounter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:background="@drawable/bg_date_bubble"
-                                android:textColor="@color/white"
-                                android:textSize="12sp"
-                                android:textStyle="bold"
-                                android:paddingHorizontal="12dp"
-                                android:paddingVertical="4dp"
-                                android:elevation="10dp"
-                                android:alpha="0"
-                                android:translationY="-30dp"
-                                android:visibility="gone"
-                                app:layout_constraintTop_toTopOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                tools:text="1 из 3"
-                                tools:visibility="visible"
-                                tools:alpha="1"
-                                tools:translationY="0dp" />
-
-                            <View
-                                android:id="@+id/viewPhotoInfoGradient"
-                                android:layout_width="match_parent"
-                                android:layout_height="90dp"
-                                android:background="@drawable/bg_photo_info_gradient"
-                                app:layout_constraintBottom_toBottomOf="parent" />
-
-                            <!-- Текст поверх фото -->
-                            <androidx.constraintlayout.widget.ConstraintLayout
-                                android:id="@+id/layoutPhotoInternal"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent">
-
-                                <TextView
-                                    android:id="@+id/tvUserNameWP"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="12dp"
-                                    android:layout_marginEnd="16dp"
-                                    android:layout_marginBottom="2dp"
-                                    android:textColor="@color/white"
-                                    android:textSize="22sp"
-                                    android:textStyle="bold"
-                                    android:singleLine="true"
-                                    android:ellipsize="marquee"
-                                    android:transitionName="transition_name"
-                                    app:layout_constraintBottom_toTopOf="@+id/layoutStatusWPContainer"
-                                    app:layout_constraintEnd_toEndOf="parent"
-                                    app:layout_constraintStart_toStartOf="parent" />
-
-                                <LinearLayout
-                                    android:id="@+id/layoutStatusWPContainer"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginBottom="12dp"
-                                    android:gravity="center_vertical"
-                                    android:orientation="horizontal"
-                                    app:layout_constraintBottom_toBottomOf="parent"
-                                    app:layout_constraintStart_toStartOf="@+id/tvUserNameWP">
-
-                                    <TextView
-                                        android:id="@+id/tvStatusWP"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="в сети"
-                                        android:textColor="#E6FFFFFF"
-                                        android:textSize="12sp" />
-
-                                    <ImageView
-                                        android:id="@+id/ivVersionStatusBadge"
-                                        android:layout_width="14dp"
-                                        android:layout_height="14dp"
-                                        android:layout_marginStart="6dp"
-                                        android:visibility="gone"
-                                        android:contentDescription="Статус версии"
-                                        android:src="@drawable/ic_prime_warning"
-                                        app:tint="@color/prime_warning" />
-                                </LinearLayout>
-                            </androidx.constraintlayout.widget.ConstraintLayout>
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </androidx.cardview.widget.CardView>
                 </androidx.constraintlayout.widget.ConstraintLayout>
             </androidx.constraintlayout.widget.ConstraintLayout>
 
             <!-- Сетка медиафайлов и список файлов -->
             <LinearLayout
                 android:id="@+id/layoutContentSection"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
-                android:paddingTop="12dp"
+                android:paddingTop="4dp"
+                app:layout_constraintWidth_max="640dp"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/headerStaticBlock">
+
+                <!-- M3E блоки: О себе и Юзернейм -->
+                <LinearLayout
+                    android:id="@+id/layoutProfileInfoBlocks"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <!-- Блок 1: О себе -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardPersonBio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:visibility="gone"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp"
+                        tools:visibility="visible">
+
+                        <LinearLayout
+                            android:id="@+id/layoutPersonBioContent"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingHorizontal="20dp"
+                            android:paddingVertical="16dp">
+
+                            <TextView
+                                android:id="@+id/tvPersonBioLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/person_info_bio_title"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tvPersonBioValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="sans-serif"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/prime_text_primary"
+                                android:textIsSelectable="true"
+                                android:textSize="15sp"
+                                tools:text="Пишется информация о себе" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Блок 2: Юзернейм (копируется нажатием, без иконок) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardPersonUsername"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:visibility="gone"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp"
+                        tools:visibility="visible">
+
+                        <LinearLayout
+                            android:id="@+id/layoutPersonUsernameContent"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:minHeight="56dp"
+                            android:orientation="vertical"
+                            android:paddingHorizontal="20dp"
+                            android:paddingVertical="16dp">
+
+                            <TextView
+                                android:id="@+id/tvPersonUsernameLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/settings_account_username_label"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tvPersonUsernameValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:fontFamily="sans-serif-medium"
+                                android:singleLine="true"
+                                android:textColor="@color/prime_brand"
+                                android:textSize="15sp"
+                                tools:text="\@username" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
 
                 <!-- Горизонтальный переключатель категорий (Фото и видео | Файлы | GIF | Музыка) -->
                 <HorizontalScrollView
@@ -536,8 +667,8 @@
                     android:id="@+id/cardSharedContent"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:cardCornerRadius="20dp"
-                    app:cardElevation="2dp"
+                    app:cardCornerRadius="24dp"
+                    app:cardElevation="0dp"
                     app:strokeWidth="0dp"
                     app:cardBackgroundColor="@color/prime_surface">
 
@@ -570,7 +701,7 @@
                                 android:text="Фото и видео"
                                 android:textColor="@color/prime_text_primary"
                                 android:textSize="16sp"
-                                android:textStyle="bold" />
+                                android:fontFamily="sans-serif-medium" />
 
                             <TextView
                                 android:id="@+id/tvSectionHeaderCount"

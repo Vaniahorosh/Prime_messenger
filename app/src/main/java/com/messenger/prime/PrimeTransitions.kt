@@ -17,6 +17,12 @@ import com.r0adkll.slidr.model.SlidrPosition
  */
 object PrimeTransitions {
 
+    const val EXTRA_NAV_BAR_SLIDE = "EXTRA_NAV_BAR_SLIDE"
+    const val EXTRA_NAV_BAR_FORWARD = "EXTRA_NAV_BAR_FORWARD"
+    const val EXTRA_NAV_BAR_HOME_FORWARD = "EXTRA_NAV_BAR_HOME_FORWARD"
+
+    private val navBarClosingAnim = java.util.WeakHashMap<Activity, Pair<Int, Int>>()
+
     /**
      * Checks if global animations are disabled in SharedPreferences for weak devices.
      */
@@ -24,6 +30,19 @@ object PrimeTransitions {
     fun areAnimationsDisabled(context: android.content.Context): Boolean {
         val sp = context.getSharedPreferences("PrimeLocalDB", android.content.Context.MODE_PRIVATE)
         return sp.getBoolean("disable_animations", false)
+    }
+
+    @JvmStatic
+    fun isBottomBarNavMode(context: android.content.Context): Boolean {
+        val sp = context.getSharedPreferences("PrimeLocalDB", android.content.Context.MODE_PRIVATE)
+        return (sp.getString("navigation_style", "bottom_bar") ?: "bottom_bar") == "bottom_bar"
+    }
+
+    @JvmStatic
+    fun isNavBarSlideActivity(activity: Activity): Boolean {
+        return isBottomBarNavMode(activity) &&
+            !areAnimationsDisabled(activity) &&
+            activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_SLIDE, false) == true
     }
 
     /**
@@ -41,6 +60,143 @@ object PrimeTransitions {
         }
     }
 
+    @JvmStatic
+    fun applyNavBarSlideOpenOnCreated(activity: Activity) {
+        if (areAnimationsDisabled(activity)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(0, 0)
+            }
+            return
+        }
+        val isForward = activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_FORWARD, true) ?: true
+        val homeForward = activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_HOME_FORWARD, isForward) ?: isForward
+
+        val openEnter = if (isForward) R.anim.nav_slide_in_right else R.anim.nav_slide_in_left
+        val openExit = if (isForward) R.anim.nav_slide_out_left else R.anim.nav_slide_out_right
+        val closeEnter = if (homeForward) R.anim.nav_slide_in_left else R.anim.nav_slide_in_right
+        val closeExit = if (homeForward) R.anim.nav_slide_out_right else R.anim.nav_slide_out_left
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, openEnter, openExit)
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, closeEnter, closeExit)
+        } else {
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(openEnter, openExit)
+        }
+    }
+
+    /**
+     * Launches a Bottom Navigation tab Activity with a smooth horizontal carousel slide.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun startNavTabActivity(
+        activity: Activity,
+        intent: Intent,
+        isForward: Boolean,
+        homeForward: Boolean = isForward,
+        finishCurrent: Boolean = false
+    ) {
+        LavaBackgroundState.onTransitionStart()
+        if (areAnimationsDisabled(activity)) {
+            activity.startActivity(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+                if (finishCurrent) {
+                    activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(0, 0)
+            }
+            if (finishCurrent) {
+                activity.finish()
+            }
+            return
+        }
+
+        if (isBottomBarNavMode(activity)) {
+            intent.putExtra(EXTRA_NAV_BAR_SLIDE, true)
+            intent.putExtra(EXTRA_NAV_BAR_FORWARD, isForward)
+            intent.putExtra(EXTRA_NAV_BAR_HOME_FORWARD, homeForward)
+
+            val enterAnim = if (isForward) R.anim.nav_slide_in_right else R.anim.nav_slide_in_left
+            val exitAnim = if (isForward) R.anim.nav_slide_out_left else R.anim.nav_slide_out_right
+
+            if (finishCurrent) {
+                navBarClosingAnim[activity] = enterAnim to exitAnim
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, enterAnim, exitAnim)
+                }
+            }
+
+            val options = android.app.ActivityOptions.makeCustomAnimation(activity, enterAnim, exitAnim).toBundle()
+            activity.startActivity(intent, options)
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(enterAnim, exitAnim)
+            }
+            if (finishCurrent) {
+                activity.finish()
+            }
+        } else {
+            activity.startActivity(intent)
+            applyPageFlipTransition(activity, isForward)
+            if (finishCurrent) {
+                activity.finish()
+            }
+        }
+    }
+
+    /**
+     * Switches back to the root Bottom Navigation Activity (ChatListActivity) with a smooth horizontal slide.
+     */
+    @JvmStatic
+    fun switchToExistingRootNavTab(
+        activity: Activity,
+        intent: Intent,
+        isForward: Boolean
+    ) {
+        LavaBackgroundState.onTransitionStart()
+        if (areAnimationsDisabled(activity)) {
+            activity.startActivity(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(0, 0)
+            }
+            if (activity !is ChatListActivity) {
+                activity.finish()
+            }
+            return
+        }
+
+        val enterAnim = if (isForward) R.anim.nav_slide_in_right else R.anim.nav_slide_in_left
+        val exitAnim = if (isForward) R.anim.nav_slide_out_left else R.anim.nav_slide_out_right
+
+        navBarClosingAnim[activity] = enterAnim to exitAnim
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, enterAnim, exitAnim)
+        }
+
+        val options = android.app.ActivityOptions.makeCustomAnimation(activity, enterAnim, exitAnim).toBundle()
+        activity.startActivity(intent, options)
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(enterAnim, exitAnim)
+        }
+        if (activity !is ChatListActivity) {
+            activity.finish()
+        }
+    }
+
     /**
      * Registers both OPEN and CLOSE activity transitions upfront on Android 14+ (API 34+).
      * Registering CLOSE transition upfront in `onCreate` guarantees the system
@@ -50,6 +206,10 @@ object PrimeTransitions {
     fun setupActivityTransitions(activity: Activity) {
         if (activity.isTaskRoot || PrimeApplication.getPreviousActivity() == null) {
             // Do not override transition for root activity so system Predictive Back to Home gesture works
+            return
+        }
+        if (isNavBarSlideActivity(activity)) {
+            applyNavBarSlideOpenOnCreated(activity)
             return
         }
         if (areAnimationsDisabled(activity)) {
@@ -86,6 +246,10 @@ object PrimeTransitions {
      */
     @JvmStatic
     fun applyOpenTransition(activity: Activity) {
+        if (isNavBarSlideActivity(activity)) {
+            applyNavBarSlideOpenOnCreated(activity)
+            return
+        }
         if (areAnimationsDisabled(activity)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
@@ -147,6 +311,29 @@ object PrimeTransitions {
      */
     @JvmStatic
     fun applyCloseTransition(activity: Activity) {
+        val pendingNavAnim = navBarClosingAnim.remove(activity)
+        if (pendingNavAnim != null) {
+            if (areAnimationsDisabled(activity)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+                } else {
+                    @Suppress("DEPRECATION")
+                    activity.overridePendingTransition(0, 0)
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    activity.overrideActivityTransition(
+                        Activity.OVERRIDE_TRANSITION_CLOSE,
+                        pendingNavAnim.first,
+                        pendingNavAnim.second
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    activity.overridePendingTransition(pendingNavAnim.first, pendingNavAnim.second)
+                }
+            }
+            return
+        }
         if (activity.isTaskRoot || PrimeApplication.getPreviousActivity() == null) {
             // Root activity exiting to Home: allow system Predictive Back to handle transition
             return
@@ -161,6 +348,18 @@ object PrimeTransitions {
             } else {
                 @Suppress("DEPRECATION")
                 activity.overridePendingTransition(0, 0)
+            }
+            return
+        }
+        if (isNavBarSlideActivity(activity)) {
+            val homeForward = activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_HOME_FORWARD, true) ?: true
+            val closeEnter = if (homeForward) R.anim.nav_slide_in_left else R.anim.nav_slide_in_right
+            val closeExit = if (homeForward) R.anim.nav_slide_out_right else R.anim.nav_slide_out_left
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, closeEnter, closeExit)
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(closeEnter, closeExit)
             }
             return
         }
@@ -198,8 +397,8 @@ object PrimeTransitions {
     }
 
     /**
-     * Applies an exclusive horizontal page-flip / book-page slide transition when navigating between
-     * Bottom Navigation tabs. Creates a seamless page-turning feel instead of standard overlapping activities.
+     * Applies an exclusive horizontal slide transition when navigating between
+     * Bottom Navigation tabs.
      */
     @JvmStatic
     @JvmOverloads
@@ -214,8 +413,10 @@ object PrimeTransitions {
             }
             return
         }
-        val enterAnim = if (isForward) R.anim.slide_in_right else R.anim.slide_in_left
-        val exitAnim = if (isForward) R.anim.slide_out_left else R.anim.slide_out_right
+        val enterAnim = if (isForward) R.anim.nav_slide_in_right else R.anim.nav_slide_in_left
+        val exitAnim = if (isForward) R.anim.nav_slide_out_left else R.anim.nav_slide_out_right
+        val closeEnter = if (isForward) R.anim.nav_slide_in_left else R.anim.nav_slide_in_right
+        val closeExit = if (isForward) R.anim.nav_slide_out_right else R.anim.nav_slide_out_left
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(
@@ -225,8 +426,8 @@ object PrimeTransitions {
             )
             activity.overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_CLOSE,
-                enterAnim,
-                exitAnim
+                closeEnter,
+                closeExit
             )
         } else {
             @Suppress("DEPRECATION")

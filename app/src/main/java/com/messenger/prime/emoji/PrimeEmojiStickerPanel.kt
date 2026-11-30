@@ -1,17 +1,19 @@
 package com.messenger.prime.emoji
 
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,19 +22,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,9 +51,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -71,6 +80,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -87,7 +97,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.messenger.prime.ColorAccentManager
 import com.messenger.prime.R
+import kotlinx.coroutines.launch
 import java.io.File
 
 private enum class PanelTab {
@@ -109,11 +121,10 @@ fun PrimeEmojiStickerPanel(
     val view = LocalView.current
     val isDark = isSystemInDarkTheme()
 
-    val dialogBg = if (isDark) Color(0xFF1E293B) else Color(0xFFFFFFFF)
     val panelBorder = if (isDark) Color(0x3394A3B8) else Color(0x260F172A)
     val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val brandAccent = Color(com.messenger.prime.ColorAccentManager.getCurrentAccentColor(context))
+    val brandAccent = Color(ColorAccentManager.getCurrentAccentColor(context))
     val searchBg = if (isDark) Color(0x33000000) else Color(0x1F000000)
 
     var currentTab by remember { mutableStateOf(PanelTab.EMOJIS) }
@@ -392,37 +403,41 @@ fun PrimeEmojiStickerPanel(
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                         )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            try {
-                                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                                val p = window.attributes
-                                p.blurBehindRadius = 60
-                                window.attributes = p
-                            } catch (_: Throwable) {}
-                        }
                     }
                     onDispose {}
                 }
 
+                val previewShape = RoundedCornerShape(24.dp)
+                val previewStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
+                val previewOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(context))
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.72f)),
+                        .background(Color.Black.copy(alpha = 0.32f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
+                    com.messenger.prime.BlurView(
                         modifier = Modifier
                             .size(260.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center
+                            .border(1.dp, previewStroke, previewShape),
+                        blurRadius = 20.dp,
+                        tint = previewOverlay,
+                        shape = previewShape
                     ) {
-                        previewStickerPath?.let { path ->
-                            StickerThumbnail(
-                                path = path,
-                                modifier = Modifier.fillMaxSize(),
-                                previewResolution = 512
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            previewStickerPath?.let { path ->
+                                StickerThumbnail(
+                                    path = path,
+                                    modifier = Modifier.fillMaxSize(),
+                                    previewResolution = 512
+                                )
+                            }
                         }
                     }
                 }
@@ -435,7 +450,6 @@ fun PrimeEmojiStickerPanel(
         PackDetailsDialog(
             pack = pack,
             allPacks = stickerPacks,
-            dialogBg = dialogBg,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
             brandAccent = brandAccent,
@@ -488,7 +502,6 @@ fun PrimeEmojiStickerPanel(
     // Settings Dialog
     if (showSettingsDialog) {
         EmojiStickerSettingsDialog(
-            dialogBg = dialogBg,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
             brandAccent = brandAccent,
@@ -543,35 +556,44 @@ fun PrimeEmojiStickerPanel(
 
     // Confirm Clear Recents Dialog
     if (showClearRecentsConfirm) {
-        AlertDialog(
+        PrimeComposeBlurDialog(
             onDismissRequest = { showClearRecentsConfirm = false },
-            containerColor = dialogBg,
             title = {
                 Text(
                     text = "Очистить недавние эмодзи?",
-                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                 )
             },
-            text = {
+            content = {
                 Text(
                     text = "Список часто используемых смайликов будет сброшен к начальному набору.",
-                    style = TextStyle(fontSize = 13.sp, color = textSecondary)
+                    style = TextStyle(fontSize = 14.sp, color = textSecondary)
                 )
             },
-            confirmButton = {
-                TextButton(
+            actions = {
+                OutlinedButton(
+                    onClick = { showClearRecentsConfirm = false },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                    border = BorderStroke(1.dp, panelBorder)
+                ) {
+                    Text("Отмена", fontWeight = FontWeight.Medium)
+                }
+                Button(
                     onClick = {
                         performFeedback()
                         EmojiStickerSettings.clearRecents(context)
                         showClearRecentsConfirm = false
-                    }
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444),
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text("Очистить", color = Color(0xFFEF4444), fontWeight = FontWeight.Medium)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearRecentsConfirm = false }) {
-                    Text("Отмена", color = textSecondary)
+                    Text("Очистить", fontWeight = FontWeight.Medium)
                 }
             }
         )
@@ -581,26 +603,27 @@ fun PrimeEmojiStickerPanel(
     if (showCreatePackDialog) {
         var packTitle by remember { mutableStateOf("") }
         var packAuthor by remember { mutableStateOf("") }
-        AlertDialog(
+        val onAccent = Color(ColorAccentManager.getOnAccentColor(ColorAccentManager.getCurrentAccentColor(context)))
+        PrimeComposeBlurDialog(
             onDismissRequest = { showCreatePackDialog = false },
-            containerColor = dialogBg,
             title = {
                 Text(
                     text = "Новый стикерпак",
-                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                 )
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Введите название и автора для авторского набора стикеров",
-                        style = TextStyle(fontSize = 13.sp, color = textSecondary)
+                        style = TextStyle(fontSize = 14.sp, color = textSecondary)
                     )
                     OutlinedTextField(
                         value = packTitle,
                         onValueChange = { packTitle = it },
-                        placeholder = { Text("Название набора...", style = TextStyle(fontSize = 14.sp, color = textSecondary)) },
+                        placeholder = { Text("Название набора", style = TextStyle(fontSize = 14.sp, color = textSecondary)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = brandAccent,
                             unfocusedBorderColor = panelBorder,
@@ -614,6 +637,7 @@ fun PrimeEmojiStickerPanel(
                         onValueChange = { packAuthor = it },
                         placeholder = { Text("Автор (по умолчанию: Вы)", style = TextStyle(fontSize = 14.sp, color = textSecondary)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = brandAccent,
                             unfocusedBorderColor = panelBorder,
@@ -624,8 +648,17 @@ fun PrimeEmojiStickerPanel(
                     )
                 }
             },
-            confirmButton = {
-                TextButton(
+            actions = {
+                OutlinedButton(
+                    onClick = { showCreatePackDialog = false },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                    border = BorderStroke(1.dp, panelBorder)
+                ) {
+                    Text("Отмена", fontWeight = FontWeight.Medium)
+                }
+                Button(
                     onClick = {
                         if (packTitle.isNotBlank()) {
                             val created = StickerManager.createPack(context, packTitle, packAuthor)
@@ -633,14 +666,15 @@ fun PrimeEmojiStickerPanel(
                             selectedPackId = created.id
                         }
                         showCreatePackDialog = false
-                    }
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = brandAccent,
+                        contentColor = onAccent
+                    )
                 ) {
-                    Text("Создать", color = brandAccent, fontWeight = FontWeight.Medium)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreatePackDialog = false }) {
-                    Text("Отмена", color = textSecondary)
+                    Text("Создать", fontWeight = FontWeight.Medium)
                 }
             }
         )
@@ -648,35 +682,44 @@ fun PrimeEmojiStickerPanel(
 
     // Delete Pack Confirmation Dialog
     packToDelete?.let { pack ->
-        AlertDialog(
+        PrimeComposeBlurDialog(
             onDismissRequest = { packToDelete = null },
-            containerColor = dialogBg,
             title = {
                 Text(
                     text = "Удалить стикерпак?",
-                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                 )
             },
-            text = {
+            content = {
                 Text(
                     text = "Набор «${pack.name}» и все его стикеры будут удалены без возможности восстановления.",
-                    style = TextStyle(fontSize = 13.sp, color = textSecondary)
+                    style = TextStyle(fontSize = 14.sp, color = textSecondary)
                 )
             },
-            confirmButton = {
-                TextButton(
+            actions = {
+                OutlinedButton(
+                    onClick = { packToDelete = null },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                    border = BorderStroke(1.dp, panelBorder)
+                ) {
+                    Text("Отмена", fontWeight = FontWeight.Medium)
+                }
+                Button(
                     onClick = {
                         StickerManager.deletePack(context, pack.id)
                         refreshPacks()
                         packToDelete = null
-                    }
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444),
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text("Удалить", color = Color(0xFFEF4444), fontWeight = FontWeight.Medium)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { packToDelete = null }) {
-                    Text("Отмена", color = textSecondary)
+                    Text("Удалить", fontWeight = FontWeight.Medium)
                 }
             }
         )
@@ -1276,7 +1319,6 @@ fun StickerThumbnail(
 private fun PackDetailsDialog(
     pack: StickerPack,
     allPacks: List<StickerPack>,
-    dialogBg: Color,
     textPrimary: Color,
     textSecondary: Color,
     brandAccent: Color,
@@ -1293,22 +1335,24 @@ private fun PackDetailsDialog(
 ) {
     var title by remember { mutableStateOf(pack.name) }
     var author by remember { mutableStateOf(pack.author) }
+    val context = LocalContext.current
+    val onAccent = Color(ColorAccentManager.getOnAccentColor(ColorAccentManager.getCurrentAccentColor(context)))
 
     val packIndex = allPacks.indexOfFirst { it.id == pack.id }
 
-    AlertDialog(
+    PrimeComposeBlurDialog(
         onDismissRequest = onDismiss,
-        containerColor = dialogBg,
         title = {
             Text(
                 text = "Настройки стикерпака",
-                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = textPrimary)
             )
         },
-        text = {
+        content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1318,6 +1362,7 @@ private fun PackDetailsDialog(
                     onValueChange = { title = it },
                     label = { Text("Название набора", style = TextStyle(fontSize = 12.sp)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = brandAccent,
                         unfocusedBorderColor = panelBorder,
@@ -1333,6 +1378,7 @@ private fun PackDetailsDialog(
                     onValueChange = { author = it },
                     label = { Text("Автор", style = TextStyle(fontSize = 12.sp)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = brandAccent,
                         unfocusedBorderColor = panelBorder,
@@ -1344,15 +1390,15 @@ private fun PackDetailsDialog(
 
                 // Cover section
                 Text(
-                    text = "Обложка стикерпака:",
+                    text = "Обложка стикерпака",
                     style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textSecondary)
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(searchBg)
-                        .padding(8.dp),
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val cover = pack.coverPath
@@ -1371,17 +1417,16 @@ private fun PackDetailsDialog(
                             )
                             Text(
                                 text = "Отображается в панели стикеров",
-                                style = TextStyle(fontSize = 10.sp, color = textSecondary)
+                                style = TextStyle(fontSize = 11.sp, color = textSecondary)
                             )
                         }
                         TextButton(onClick = { onSetCover(null) }) {
-                            Text("Удалить", color = Color(0xFFEF4444), fontSize = 11.sp)
+                            Text("Удалить", color = Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     } else {
                         Text(
-                            text = "Нажмите ★ на любом стикере ниже, чтобы сделать его иконкой набора",
-                            style = TextStyle(fontSize = 11.sp, color = textSecondary),
-                            modifier = Modifier.padding(4.dp)
+                            text = "Нажмите на метку в углу любого стикера, чтобы сделать его обложкой",
+                            style = TextStyle(fontSize = 12.sp, color = textSecondary)
                         )
                     }
                 }
@@ -1390,7 +1435,8 @@ private fun PackDetailsDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(brandAccent.copy(alpha = 0.12f))
                         .clickable(onClick = onAddStickerClick)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1402,12 +1448,12 @@ private fun PackDetailsDialog(
                             painter = painterResource(id = R.drawable.ic_add),
                             contentDescription = null,
                             tint = brandAccent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Добавить стикеры (PNG, видео)",
-                            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = brandAccent)
+                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = brandAccent)
                         )
                     }
                 }
@@ -1423,21 +1469,21 @@ private fun PackDetailsDialog(
                             enabled = packIndex > 0,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("← Сдвинуть левее", fontSize = 11.sp, color = if (packIndex > 0) brandAccent else textSecondary.copy(alpha = 0.4f))
+                            Text("Сдвинуть левее", fontSize = 12.sp, color = if (packIndex > 0) brandAccent else textSecondary.copy(alpha = 0.4f))
                         }
                         TextButton(
                             onClick = { onReorderPack(packIndex, packIndex + 1) },
                             enabled = packIndex < allPacks.size - 1,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Сдвинуть правее →", fontSize = 11.sp, color = if (packIndex < allPacks.size - 1) brandAccent else textSecondary.copy(alpha = 0.4f))
+                            Text("Сдвинуть правее", fontSize = 12.sp, color = if (packIndex < allPacks.size - 1) brandAccent else textSecondary.copy(alpha = 0.4f))
                         }
                     }
                 }
 
                 // Grid of stickers with Cover selection, Reorder, and Delete
                 Text(
-                    text = "Стикеры (${pack.stickerPaths.size}):",
+                    text = "Стикеры (${pack.stickerPaths.size})",
                     style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textSecondary)
                 )
 
@@ -1452,8 +1498,8 @@ private fun PackDetailsDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(200.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(pack.stickerPaths) { sIndex, path ->
                             val isCurrentCover = pack.coverPath == path
@@ -1470,7 +1516,7 @@ private fun PackDetailsDialog(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
-                                        .padding(2.dp)
+                                        .padding(4.dp)
                                         .size(22.dp)
                                         .clip(CircleShape)
                                         .background(if (isCurrentCover) brandAccent else Color.Black.copy(alpha = 0.6f))
@@ -1480,7 +1526,7 @@ private fun PackDetailsDialog(
                                     Text(
                                         text = "★",
                                         color = if (isCurrentCover) Color.Yellow else Color.White,
-                                        fontSize = 12.sp
+                                        fontSize = 11.sp
                                     )
                                 }
 
@@ -1488,10 +1534,10 @@ private fun PackDetailsDialog(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(2.dp)
-                                        .size(20.dp)
+                                        .padding(4.dp)
+                                        .size(22.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Red.copy(alpha = 0.8f))
+                                        .background(Color(0xFFEF4444).copy(alpha = 0.85f))
                                         .clickable { onDeleteSticker(path) },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1499,7 +1545,7 @@ private fun PackDetailsDialog(
                                         painter = painterResource(id = R.drawable.ic_close),
                                         contentDescription = "Удалить стикер",
                                         tint = Color.White,
-                                        modifier = Modifier.size(10.dp)
+                                        modifier = Modifier.size(11.dp)
                                     )
                                 }
 
@@ -1507,26 +1553,31 @@ private fun PackDetailsDialog(
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
-                                        .padding(bottom = 2.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .padding(bottom = 4.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(Color.Black.copy(alpha = 0.55f))
-                                        .padding(horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (sIndex > 0) {
-                                        Text(
-                                            text = "◀",
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            modifier = Modifier.clickable { onReorderStickers(sIndex, sIndex - 1) }
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_arrow_back),
+                                            contentDescription = "Влево",
+                                            tint = Color.White,
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .clickable { onReorderStickers(sIndex, sIndex - 1) }
                                         )
                                     }
                                     if (sIndex < pack.stickerPaths.size - 1) {
-                                        Text(
-                                            text = "▶",
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            modifier = Modifier.clickable { onReorderStickers(sIndex, sIndex + 1) }
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_arrow_forward),
+                                            contentDescription = "Вправо",
+                                            tint = Color.White,
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .clickable { onReorderStickers(sIndex, sIndex + 1) }
                                         )
                                     }
                                 }
@@ -1539,37 +1590,46 @@ private fun PackDetailsDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onDeletePack)
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_trash),
                         contentDescription = null,
                         tint = Color(0xFFEF4444),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Удалить весь стикерпак",
-                        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEF4444))
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEF4444))
                     )
                 }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(title, author)
-                }
+        actions = {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                border = BorderStroke(1.dp, panelBorder)
             ) {
-                Text("Сохранить", color = brandAccent, fontWeight = FontWeight.Medium)
+                Text("Отмена", fontWeight = FontWeight.Medium)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена", color = textSecondary)
+            Button(
+                onClick = { onSave(title, author) },
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = brandAccent,
+                    contentColor = onAccent
+                )
+            ) {
+                Text("Сохранить", fontWeight = FontWeight.Medium)
             }
         }
     )
@@ -1577,7 +1637,6 @@ private fun PackDetailsDialog(
 
 @Composable
 private fun EmojiStickerSettingsDialog(
-    dialogBg: Color,
     textPrimary: Color,
     textSecondary: Color,
     brandAccent: Color,
@@ -1599,9 +1658,12 @@ private fun EmojiStickerSettingsDialog(
     totalStickers: Int,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val context = LocalContext.current
+    val onAccent = Color(ColorAccentManager.getOnAccentColor(ColorAccentManager.getCurrentAccentColor(context)))
+    val borderStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
+
+    PrimeComposeBlurDialog(
         onDismissRequest = onDismiss,
-        containerColor = dialogBg,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -1613,14 +1675,15 @@ private fun EmojiStickerSettingsDialog(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Настройки панели",
-                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                 )
             }
         },
-        text = {
+        content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1633,13 +1696,14 @@ private fun EmojiStickerSettingsDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Виброотклик",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                         )
                         Text(
                             text = "Тактильный отклик при нажатии на смайлы и стикеры",
-                            style = TextStyle(fontSize = 11.sp, color = textSecondary)
+                            style = TextStyle(fontSize = 12.sp, color = textSecondary)
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = isHapticEnabled,
                         onCheckedChange = onHapticChanged,
@@ -1659,13 +1723,14 @@ private fun EmojiStickerSettingsDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Сворачивать после отправки",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                         )
                         Text(
                             text = "Закрывать панель сразу после выбора стикера",
-                            style = TextStyle(fontSize = 11.sp, color = textSecondary)
+                            style = TextStyle(fontSize = 12.sp, color = textSecondary)
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = isAutoCloseOnSticker,
                         onCheckedChange = onAutoCloseOnStickerChanged,
@@ -1685,13 +1750,14 @@ private fun EmojiStickerSettingsDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Начинать с недавних",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                         )
                         Text(
                             text = "Открывать раздел часто используемых эмодзи",
-                            style = TextStyle(fontSize = 11.sp, color = textSecondary)
+                            style = TextStyle(fontSize = 12.sp, color = textSecondary)
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = isStartWithRecents,
                         onCheckedChange = onStartWithRecentsChanged,
@@ -1706,20 +1772,21 @@ private fun EmojiStickerSettingsDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onClearRecentsClick)
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Очистить историю эмодзи",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEF4444))
+                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEF4444))
                         )
                         Text(
                             text = "Сбросить сохранённые недавние смайлики",
-                            style = TextStyle(fontSize = 11.sp, color = textSecondary)
+                            style = TextStyle(fontSize = 12.sp, color = textSecondary)
                         )
                     }
                 }
@@ -1728,28 +1795,119 @@ private fun EmojiStickerSettingsDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(searchBg)
-                        .padding(10.dp)
+                        .border(1.dp, borderStroke, RoundedCornerShape(14.dp))
+                        .padding(12.dp)
                 ) {
                     Column {
                         Text(
                             text = "Коллекция стикеров",
-                            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = textSecondary)
+                            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textSecondary)
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "$totalPacks авторских наборов • $totalStickers стикеров",
-                            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary)
                         )
                     }
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Готово", color = brandAccent, fontWeight = FontWeight.Medium)
+        actions = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = brandAccent,
+                    contentColor = onAccent
+                )
+            ) {
+                Text("Готово", fontWeight = FontWeight.Medium)
             }
         }
     )
+}
+
+@Composable
+private fun PrimeComposeBlurDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+    actions: @Composable RowScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val dialogShape = RoundedCornerShape(24.dp)
+    val islandStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
+    val blurOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(context))
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        val dialogView = LocalView.current
+        DisposableEffect(dialogView) {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            window?.setDimAmount(0.35f)
+            onDispose {}
+        }
+
+        val animScale = remember { Animatable(0.94f) }
+        val animAlpha = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+            launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = animScale.value
+                    scaleY = animScale.value
+                    alpha = animAlpha.value
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            com.messenger.prime.BlurView(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .border(1.dp, islandStroke, dialogShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {},
+                blurRadius = 20.dp,
+                tint = blurOverlay,
+                shape = dialogShape
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    title()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        content = content
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = actions
+                    )
+                }
+            }
+        }
+    }
 }

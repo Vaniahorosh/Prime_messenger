@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.View
 import android.widget.ArrayAdapter
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
@@ -209,31 +208,37 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
     }
 
     private fun showManualPluginCreationDialog() {
+        val density = resources.displayMetrics.density
+        val pad4 = (4 * density).toInt()
+        val pad8 = (8 * density).toInt()
+        val pad12 = (12 * density).toInt()
+        val pad16 = (16 * density).toInt()
+        val primaryColor = ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary)
+        val mediumFont = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 12, 0, 12)
+            setPadding(0, pad4, 0, pad4)
         }
 
         val tvLabelName = TextView(this).apply {
             text = getString(R.string.settings_plugins_manual_name_label)
-            setTextColor(ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary))
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, 0, 0, pad8)
         }
-        val etName = EditText(this).apply {
+        val etName = PrimeBlurDialog.createStyledInput(
+            context = this@SettingsPluginsActivity,
             hint = getString(R.string.settings_plugins_manual_name_hint)
-            isSingleLine = true
-            background = ContextCompat.getDrawable(this@SettingsPluginsActivity, R.drawable.bg_date_bubble)
-            setPadding(24, 18, 24, 18)
-            setTextColor(ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary))
-        }
+        )
 
         val tvLabelLang = TextView(this).apply {
             text = getString(R.string.settings_plugins_manual_lang_label)
-            setTextColor(ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary))
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 12, 0, 0)
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, pad16, 0, pad8)
         }
         val languages = arrayOf(
             "Java (.java)", "Kotlin (.kt)", "Python (.py)",
@@ -245,23 +250,24 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
                 android.R.layout.simple_spinner_dropdown_item,
                 languages
             )
+            background = PrimeBlurDialog.createInputBoxDrawable(this@SettingsPluginsActivity)
+            minimumHeight = (48 * density).toInt()
+            setPadding(pad12, 0, pad12, 0)
         }
 
         val tvLabelCode = TextView(this).apply {
             text = getString(R.string.settings_plugins_manual_code_label)
-            setTextColor(ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary))
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 12, 0, 0)
+            setTextColor(primaryColor)
+            textSize = 13.5f
+            typeface = mediumFont
+            setPadding(0, pad16, 0, pad8)
         }
-        val etCode = EditText(this).apply {
-            hint = getString(R.string.settings_plugins_manual_code_hint)
-            background = ContextCompat.getDrawable(this@SettingsPluginsActivity, R.drawable.bg_date_bubble)
-            setPadding(24, 18, 24, 18)
+        val etCode = PrimeBlurDialog.createStyledInput(
+            context = this@SettingsPluginsActivity,
+            hint = getString(R.string.settings_plugins_manual_code_hint),
+            maxLines = 10,
             minLines = 6
-            maxLines = 10
-            setTextColor(ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary))
-        }
+        )
 
         layout.addView(tvLabelName)
         layout.addView(etName)
@@ -313,19 +319,18 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
     }
 
     private fun showPluginCodeViewerDialog(plugin: PluginItem) {
+        val density = resources.displayMetrics.density
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 12, 0, 12)
+            setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
         }
 
-        val etCode = EditText(this).apply {
-            setText(plugin.codeContent)
-            background = ContextCompat.getDrawable(this@SettingsPluginsActivity, R.drawable.bg_date_bubble)
-            setPadding(24, 18, 24, 18)
+        val etCode = PrimeBlurDialog.createStyledInput(
+            context = this@SettingsPluginsActivity,
+            initialText = plugin.codeContent,
+            maxLines = 14,
             minLines = 8
-            maxLines = 14
-            setTextColor(ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary))
-        }
+        )
 
         layout.addView(etCode)
 

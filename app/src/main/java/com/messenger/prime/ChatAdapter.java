@@ -1704,7 +1704,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     if (pbDownloadProgress != null) pbDownloadProgress.setProgress(message.getDownloadProgress());
                     if (tvDownloadPercent != null) tvDownloadPercent.setText(message.getDownloadProgress() + "%");
                 } else {
-                    boolean isDownloaded = message.isOutgoing() || (message.getImagePath() != null && !message.getImagePath().isEmpty() && (message.getImagePath().startsWith("content://") || new File(message.getImagePath()).exists()));
+                    boolean isDownloaded = message.isOutgoing() || isFileLocallyAvailable(layoutFileContainer.getContext(), message.getImagePath());
                     if (isDownloaded) {
                         if (btnFileDownload != null) btnFileDownload.setVisibility(View.GONE);
                         if (layoutDownloadProgress != null) layoutDownloadProgress.setVisibility(View.GONE);
@@ -1722,7 +1722,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             toggleMessageSelection(message);
                             return;
                         }
-                        startDownloadSimulation(message, position);
+                        String path = message.getImagePath();
+                        if (isFileLocallyAvailable(v.getContext(), path)) {
+                            openFile(v.getContext(), path, message.getFileName());
+                        } else {
+                            startDownloadSimulation(message, position);
+                        }
                     });
                 }
                 if (btnCancelDownload != null) {
@@ -1735,17 +1740,32 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     });
                 }
 
+                layoutFileContainer.setClickable(true);
+                layoutFileContainer.setLongClickable(true);
                 layoutFileContainer.setOnClickListener(v -> {
                     if (isMultiSelectionMode) {
                         toggleMessageSelection(message);
                         return;
                     }
                     String path = message.getImagePath();
-                    if (path != null && new File(path).exists()) {
-                        openFile(v.getContext(), path);
+                    if (isFileLocallyAvailable(v.getContext(), path)) {
+                        openFile(v.getContext(), path, message.getFileName());
+                    } else if (message.isOutgoing()) {
+                        Activity act = getActivityFromContext(v.getContext());
+                        if (act != null) {
+                            PrimeNotification.INSTANCE.show(act, "Файл не найден на устройстве", null);
+                        }
                     } else if (!message.isDownloading()) {
                         startDownloadSimulation(message, position);
                     }
+                });
+                layoutFileContainer.setOnLongClickListener(v -> {
+                    if (isMultiSelectionMode) {
+                        toggleMessageSelection(message);
+                    } else {
+                        showMessageContextMenu(v, message, position, 0f, 0f);
+                    }
+                    return true;
                 });
             }
         } else {
@@ -3562,36 +3582,140 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    public static File resolveLocalFile(Context context, String path) {
+        if (path == null || path.trim().isEmpty()) return null;
+        String clean = path.trim();
+        if (clean.startsWith("file://")) {
+            String p = Uri.parse(clean).getPath();
+            clean = p != null ? p : clean;
+        }
+        File f = new File(clean);
+        if (f.exists() && f.isFile()) return f;
+        if (context != null) {
+            File inFiles = new File(context.getFilesDir(), clean);
+            if (inFiles.exists() && inFiles.isFile()) return inFiles;
+            File inCache = new File(context.getCacheDir(), clean);
+            if (inCache.exists() && inCache.isFile()) return inCache;
+            File inExtFiles = context.getExternalFilesDir(null);
+            if (inExtFiles != null) {
+                File fExt = new File(inExtFiles, clean);
+                if (fExt.exists() && fExt.isFile()) return fExt;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isFileLocallyAvailable(Context context, String path) {
+        if (path == null || path.trim().isEmpty()) return false;
+        String clean = path.trim();
+        if (clean.startsWith("content://")) {
+            if (context != null) {
+                try (java.io.InputStream is = context.getContentResolver().openInputStream(Uri.parse(clean))) {
+                    return is != null;
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return resolveLocalFile(context, clean) != null;
+    }
+
+    private static boolean isFileLocallyAvailable(String path) {
+        return isFileLocallyAvailable(null, path);
+    }
+
     public static void openFile(Context context, String filePath) {
-        if (context == null || filePath == null || filePath.isEmpty()) return;
+        openFile(context, filePath, null);
+    }
+
+    public static void openFile(Context context, String filePath, String fallbackFileName) {
+        if (context == null || filePath == null || filePath.trim().isEmpty()) return;
+        Activity act = getActivityFromContext(context);
         try {
-            Activity act = getActivityFromContext(context);
             if (act instanceof ChatPersonActivity) {
                 ((ChatPersonActivity) act).setOpeningSubActivity(true);
             }
 
+            String cleanPath = filePath.trim();
             Uri uri;
-            if (filePath.startsWith("content://")) {
-                uri = Uri.parse(filePath);
+            String mime = null;
+
+            if (cleanPath.startsWith("content://")) {
+                uri = Uri.parse(cleanPath);
+                try {
+                    mime = context.getContentResolver().getType(uri);
+                } catch (Exception ignored) {}
+                if (mime == null || mime.isEmpty() || "*/*".equals(mime)) {
+                    mime = getMimeType(fallbackFileName != null && !fallbackFileName.isEmpty() ? fallbackFileName : cleanPath);
+                }
             } else {
-                File file = new File(filePath);
-                if (!file.exists()) {
+                File file = resolveLocalFile(context, cleanPath);
+                if (file == null || !file.exists()) {
                     if (act != null) {
                         PrimeNotification.INSTANCE.show(act, "Файл не найден на устройстве", null);
                     }
                     return;
                 }
-                uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
+
+                try {
+                    uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
+                } catch (IllegalArgumentException rootErr) {
+                    String safeName = (fallbackFileName != null && !fallbackFileName.trim().isEmpty()
+                            ? fallbackFileName.trim()
+                            : file.getName()).replaceAll("[\\\\/:*?\"<>|]", "_");
+                    File cacheCopy = new File(context.getCacheDir(), "open_" + System.currentTimeMillis() + "_" + safeName);
+                    try (java.io.InputStream is = new java.io.FileInputStream(file);
+                         java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheCopy)) {
+                        byte[] buf = new byte[8192];
+                        int len;
+                        while ((len = is.read(buf)) > 0) {
+                            fos.write(buf, 0, len);
+                        }
+                        fos.flush();
+                    }
+                    uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", cacheCopy);
+                }
+
+                mime = getMimeType(file.getName());
+                if ("*/*".equals(mime) && fallbackFileName != null && !fallbackFileName.isEmpty()) {
+                    mime = getMimeType(fallbackFileName);
+                }
             }
+
+            if (mime == null || mime.isEmpty()) {
+                mime = "*/*";
+            }
+
             Intent intent = new Intent(Intent.ACTION_VIEW);
-            String mime = getMimeType(filePath);
-            intent.setDataAndType(uri, mime != null ? mime : "*/*");
+            intent.setDataAndType(uri, mime);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+            intent.setClipData(android.content.ClipData.newRawUri("", uri));
+            if (!(context instanceof Activity)) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+
+            try {
+                context.startActivity(intent);
+            } catch (android.content.ActivityNotFoundException noAppEx) {
+                Intent chooserIntent = new Intent(Intent.ACTION_VIEW);
+                chooserIntent.setDataAndType(uri, "*/*");
+                chooserIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                chooserIntent.setClipData(android.content.ClipData.newRawUri("", uri));
+                Intent chooser = Intent.createChooser(chooserIntent, "Открыть файл");
+                if (!(context instanceof Activity)) {
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                try {
+                    context.startActivity(chooser);
+                } catch (Exception innerEx) {
+                    if (act != null) {
+                        PrimeNotification.INSTANCE.show(act, "Нет приложения для открытия файла", null);
+                    }
+                }
+            }
         } catch (Exception e) {
-            Log.e("ChatAdapter", "Failed to open file", e);
-            Activity act = getActivityFromContext(context);
+            Log.e("ChatAdapter", "Failed to open file: " + filePath, e);
             if (act != null) {
                 PrimeNotification.INSTANCE.show(act, "Не удалось открыть файл", null);
             }
@@ -4443,7 +4567,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 true
         );
 
-        popupWindow.setElevation(20f);
+        popupWindow.setElevation(12f * context.getResources().getDisplayMetrics().density);
         popupWindow.setOutsideTouchable(true);
         popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 
@@ -4888,7 +5012,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         false
                 );
 
-                popupWindow.setElevation(16f);
+                popupWindow.setElevation(12f * context.getResources().getDisplayMetrics().density);
                 popupWindow.setOutsideTouchable(true);
                 popupWindow.setTouchable(true);
                 popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -5159,7 +5283,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 true
         );
-        popupWindow.setElevation(16f);
+        popupWindow.setElevation(12f * context.getResources().getDisplayMetrics().density);
         popupWindow.setOutsideTouchable(true);
         popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 

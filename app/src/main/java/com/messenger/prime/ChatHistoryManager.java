@@ -740,18 +740,18 @@ public class ChatHistoryManager {
     private static void upsertMessageInList(List<ChatMessage> history, ChatMessage message) {
         boolean updated = false;
         String msgId = message.getMessageId();
-        if (msgId != null && !msgId.trim().isEmpty()) {
+        boolean hasId = msgId != null && !msgId.trim().isEmpty();
+        if (hasId) {
             String cleanId = msgId.trim();
             for (int i = 0; i < history.size(); i++) {
                 ChatMessage existing = history.get(i);
-                if (existing != null && cleanId.equals(existing.getMessageId())) {
+                if (existing != null && existing.getMessageId() != null && cleanId.equals(existing.getMessageId().trim())) {
                     history.set(i, message);
                     updated = true;
                     break;
                 }
             }
-        }
-        if (!updated) {
+        } else {
             for (int i = 0; i < history.size(); i++) {
                 ChatMessage existing = history.get(i);
                 if (existing != null && existing.getTimestamp() == message.getTimestamp() &&
@@ -1254,14 +1254,17 @@ public class ChatHistoryManager {
         if (m1 == m2) return true;
         if (m1 == null || m2 == null) return false;
 
-        // 1. Direct ID match
+        // 1. Direct ID match: if both messages carry distinct IDs, they are distinct messages
         String id1 = m1.getMessageId();
         String id2 = m2.getMessageId();
-        if (id1 != null && !id1.trim().isEmpty() && id2 != null && !id2.trim().isEmpty()) {
-            if (id1.trim().equalsIgnoreCase(id2.trim())) return true;
+        boolean hasId1 = id1 != null && !id1.trim().isEmpty();
+        boolean hasId2 = id2 != null && !id2.trim().isEmpty();
+
+        if (hasId1 && hasId2) {
+            return id1.trim().equalsIgnoreCase(id2.trim());
         }
 
-        // 2. Sender + Content + Timestamp window (within 2 seconds)
+        // 2. Sender + Content + Timestamp window (within 2 seconds) - fallback only when IDs are missing
         String sender1 = m1.getSenderLogin() != null ? m1.getSenderLogin().trim() : "";
         String sender2 = m2.getSenderLogin() != null ? m2.getSenderLogin().trim() : "";
         if (java.util.Objects.equals(sender1, sender2)) {
