@@ -20,7 +20,6 @@ import android.view.animation.PathInterpolator
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.window.embedding.ActivityEmbeddingController
 import kotlin.math.abs
 
 /**
@@ -63,16 +62,11 @@ object PrimePredictiveBack {
     private val activeEnterAnimators = java.util.WeakHashMap<ComponentActivity, Animator>()
 
     private fun isMultiPaneLayout(activity: ComponentActivity): Boolean {
-        val isEmbedded = try {
-            ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
-        } catch (_: Exception) {
-            false
-        }
-        val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
-        return isEmbedded || (isTablet && activity !is BaseSettingsDetailActivity && activity.javaClass.simpleName !in listOf("ChatPersonActivity", "SettingsActivity", "PersonInformationActivity"))
+        return PrimeTransitions.isEmbedded(activity) || PrimeTransitions.isTabletOrMultiPane(activity)
     }
 
     private fun ensureWindowTranslucent(activity: ComponentActivity) {
+        if (isMultiPaneLayout(activity)) return
         activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         activity.window.setFormat(PixelFormat.TRANSLUCENT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -94,23 +88,31 @@ object PrimePredictiveBack {
             // Do not attach custom gesture, allow system to handle "Back to Home".
             return
         }
-        val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
-        if (!isTablet && !isMultiPaneLayout(activity)) {
+        val isMultiPane = isMultiPaneLayout(activity)
+        if (!isMultiPane) {
             ensureWindowTranslucent(activity)
+        } else {
+            PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(activity)
         }
         if (playEnterTransition) {
             playEnterTransition(activity, targetView)
         }
-        GestureController(activity, targetView, onBackCompleted)
+        // On tablets/split screens, keep native Activity/ActivityEmbedding transitions and avoid full-screen phone swiper
+        if (!isMultiPane) {
+            GestureController(activity, targetView, onBackCompleted)
+        }
     }
 
     @JvmStatic
     fun playEnterTransition(activity: ComponentActivity, targetView: View? = null) {
         if (activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null) return
 
-        val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
-        if (!isTablet && !isMultiPaneLayout(activity)) {
+        val isMultiPane = isMultiPaneLayout(activity)
+        if (!isMultiPane) {
             ensureWindowTranslucent(activity)
+        } else {
+            // Embedded splits and fullscreen tablet screens already have crisp window/embedding transitions
+            if (activity !is PersonInformationActivity) return
         }
 
         if (PrimeTransitions.areAnimationsDisabled(activity)) return

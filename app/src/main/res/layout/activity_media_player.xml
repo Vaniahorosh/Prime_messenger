@@ -36,7 +36,7 @@
     <!-- 1. Верхний полупрозрачный оверлей (Top Overlay) -->
     <eightbitlab.com.blurview.BlurView
         android:id="@+id/topOverlay"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_blur_glass_panel"
         android:outlineProvider="background"
@@ -47,7 +47,8 @@
         android:paddingVertical="4dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="640dp">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
@@ -188,7 +189,7 @@
     <!-- 3. Нижний оверлей управления -->
     <eightbitlab.com.blurview.BlurView
         android:id="@+id/bottomOverlay"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:alpha="0"
         android:background="@drawable/bg_blur_glass_panel"
@@ -199,7 +200,8 @@
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="640dp">
 
         <LinearLayout
             android:layout_width="match_parent"

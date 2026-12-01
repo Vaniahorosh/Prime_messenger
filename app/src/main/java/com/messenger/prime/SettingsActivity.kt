@@ -1277,12 +1277,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun setupBottomNav(b: ActivitySettingsContentBinding? = binding) {
         val bindingRef = b ?: binding ?: return
         val checkTabletOrEmbedded = {
-            resources.configuration.smallestScreenWidthDp >= 600 ||
-                try {
-                    androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this)
-                } catch (_: Exception) {
-                    false
-                }
+            PrimeTransitions.isTabletOrMultiPane(this) || PrimeTransitions.isEmbedded(this)
         }
         val blurTarget = (bindingRef.root as? ViewGroup)
             ?: window.decorView.findViewById<ViewGroup>(android.R.id.content)
@@ -1309,6 +1304,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val latestTheme = sharedPrefs.getString("app_theme", "system") ?: "system"

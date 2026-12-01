@@ -437,8 +437,19 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         TransferManager.registerListener(this)
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        updateViewModeUi()
+        setupBottomNav()
+        if (::searchHubRoot.isInitialized) {
+            ViewCompat.requestApplyInsets(searchHubRoot)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         val localPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
         val latestTheme = localPrefs.getString("app_theme", "system") ?: "system"
         val latestAccent = ColorAccentManager.getCurrentAccentColor(this)

@@ -168,7 +168,7 @@ class PersonInformationActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val config = resources.configuration
-        val isFoldableOrTablet = config.smallestScreenWidthDp >= 600
+        val isFoldableOrTablet = config.screenWidthDp >= 600
         if (isFoldableOrTablet) {
             val density = resources.displayMetrics.density
             val targetWidth = (380 * density).toInt()
@@ -533,15 +533,9 @@ class PersonInformationActivity : AppCompatActivity() {
 
     private fun setupStickyBlurToolbar(darkTheme: Boolean) {
         val config = resources.configuration
-        val isTablet = config.smallestScreenWidthDp >= 600
-        val isEmbedded = try {
-            androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this)
-        } catch (_: Throwable) {
-            false
-        }
-        val isTabletOrFoldable = isTablet || isEmbedded
+        val isTabletOrFoldable = config.screenWidthDp >= 600 || PrimeTransitions.isEmbedded(this)
 
-        if (isTabletOrFoldable) {
+        if (isTabletOrFoldable && !isNotes) {
             binding.blurStickyToolbar.visibility = View.GONE
             return
         }

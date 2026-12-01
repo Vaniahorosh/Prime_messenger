@@ -4195,6 +4195,7 @@ class ChatListActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         if (::binding.isInitialized) {
             setBlurAutoUpdateSafe(binding.layoutIslandHeader.islandHeaderItem, true)
             setBlurAutoUpdateSafe(binding.layoutBottomSelectionMode, true)
@@ -4210,6 +4211,22 @@ class ChatListActivity : AppCompatActivity() {
         isPulling = false; isThresholdCrossed = false
         if (bluetoothAdapter?.isEnabled == true) {
             BluetoothConnectionManager.getInstance().startServer(bluetoothAdapter, primeUuid)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        if (::binding.isInitialized) {
+            lastNavSetupSignature = null
+            lastCategoryChipsSignature = null
+            updateNavigationStyleUi()
+            refreshUserUi()
+            binding.vRightPaneWallpaper.updateThemeColors()
+            ViewCompat.requestApplyInsets(binding.root)
+            if (::adapter.isInitialized) {
+                adapter.notifyDataSetChanged()
+            }
         }
     }
 

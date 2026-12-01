@@ -149,14 +149,17 @@ class LoginActivity : AppCompatActivity() {
                             val b = ActivityLoginContentBinding.bind(view)
                             binding = b
 
+                            val baseLeftPad = b.rootConstraint.paddingLeft
+                            val baseRightPad = b.rootConstraint.paddingRight
                             ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
                                 val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+                                val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
                                 val density = resources.displayMetrics.density
                                 b.rootConstraint.setPadding(
-                                    b.rootConstraint.paddingLeft,
+                                    baseLeftPad + cutout.left,
                                     b.rootConstraint.paddingTop,
-                                    b.rootConstraint.paddingRight,
-                                    insets.bottom + (24 * density).toInt()
+                                    baseRightPad + cutout.right,
+                                    maxOf(insets.bottom, cutout.bottom) + (24 * density).toInt()
                                 )
                                 windowInsets
                             }

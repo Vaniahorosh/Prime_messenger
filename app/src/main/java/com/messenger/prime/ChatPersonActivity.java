@@ -952,6 +952,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
 
             setContentView(R.layout.activity_chat_person_content);
+            PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this);
 
         try {
         } catch (Exception ignored) {}
@@ -4257,6 +4258,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this);
         updateEmbeddedCloseButton();
         if (rvGalleryGrid != null && rvGalleryGrid.getLayoutManager() instanceof GridLayoutManager) {
             ((GridLayoutManager) rvGalleryGrid.getLayoutManager()).setSpanCount(getPhotoGridSpanCount());
@@ -4272,6 +4274,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
         View chatRoot = findViewById(R.id.chatRoot);
         if (chatRoot != null) {
+            ViewCompat.requestApplyInsets(chatRoot);
             chatRoot.post(this::updateMessageListPadding);
         }
     }

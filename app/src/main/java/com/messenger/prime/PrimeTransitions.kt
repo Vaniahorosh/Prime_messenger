@@ -45,6 +45,39 @@ object PrimeTransitions {
             activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_SLIDE, false) == true
     }
 
+    @JvmStatic
+    fun isEmbedded(activity: Activity): Boolean {
+        return try {
+            androidx.window.embedding.ActivityEmbeddingController.getInstance(activity)
+                .isActivityEmbedded(activity)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @JvmStatic
+    fun isTabletOrMultiPane(activity: Activity): Boolean {
+        val config = activity.resources.configuration
+        return config.screenWidthDp >= 600 ||
+            (config.smallestScreenWidthDp >= 600 && config.screenWidthDp >= 520)
+    }
+
+    @JvmStatic
+    fun enforceOpaqueWindowIfSplitOrTablet(activity: Activity) {
+        if (PrimePredictiveBack.isBottomSheetOrDialog(activity)) return
+        if (activity is RichEditorActivity || activity is PhotoEditorActivity) return
+        if (activity is PersonInformationActivity && isTabletOrMultiPane(activity)) return
+        if (activity is MediaPlayerActivity && activity.intent?.hasExtra("EXTRA_RECT") == true) return
+        if (!isEmbedded(activity) && !isTabletOrMultiPane(activity)) return
+
+        try {
+            activity.window.setBackgroundDrawableResource(R.color.prime_base)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.setTranslucent(false)
+            }
+        } catch (_: Throwable) {}
+    }
+
     /**
      * Overrides system animation scales for the app process to instantly disable ALL 
      * ValueAnimators, ObjectAnimators and ViewPropertyAnimators if requested.
@@ -219,22 +252,18 @@ object PrimeTransitions {
             }
             return
         }
-        val isTablet = activity.resources.getBoolean(R.bool.isTablet)
-        val isEmbedded = try {
-            androidx.window.embedding.ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
-        } catch (_: Exception) {
-            false
-        }
+        val isTablet = isTabletOrMultiPane(activity)
+        val isEmbedded = isEmbedded(activity)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_OPEN,
-                if (!isTablet) 0 else R.anim.prime_open_enter,
+                if (!isTablet || isEmbedded) 0 else R.anim.prime_open_enter,
                 if (!isTablet || isEmbedded) 0 else R.anim.prime_open_exit
             )
             activity.overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_CLOSE,
                 if (!isTablet || isEmbedded) 0 else R.anim.prime_close_enter,
-                if (!isTablet) 0 else R.anim.prime_close_exit
+                if (!isTablet || isEmbedded) 0 else R.anim.prime_close_exit
             )
         }
     }
@@ -272,17 +301,14 @@ object PrimeTransitions {
             return
         }
 
-        val isTablet = activity.resources.getBoolean(R.bool.isTablet)
-        val isEmbedded = try {
-            androidx.window.embedding.ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
-        } catch (_: Exception) {
-            false
-        }
+        val isTablet = isTabletOrMultiPane(activity)
+        val isEmbedded = isEmbedded(activity)
         // Disable XML transitions for phones (custom PrimePredictiveBack handles Enter transition)
-        // In dual-pane split on tablets, never animate/shift the calling primary activity (ChatListActivity)
-        val enterAnim = if (!isTablet) 0 else R.anim.prime_open_enter
+        // In dual-pane split on tablets, let ActivityEmbedding animate cleanly without shifting the calling pane
+        val enterAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_open_enter
         val exitAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_open_exit
         val closeEnterAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_enter
+        val closeExitAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_exit
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(
@@ -293,7 +319,7 @@ object PrimeTransitions {
             activity.overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_CLOSE,
                 closeEnterAnim,
-                if (!isTablet) 0 else R.anim.prime_close_exit
+                closeExitAnim
             )
         } else {
             @Suppress("DEPRECATION")
@@ -374,15 +400,11 @@ object PrimeTransitions {
             return
         }
 
-        val isTablet = activity.resources.getBoolean(R.bool.isTablet)
-        val isEmbedded = try {
-            androidx.window.embedding.ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
-        } catch (_: Exception) {
-            false
-        }
+        val isTablet = isTabletOrMultiPane(activity)
+        val isEmbedded = isEmbedded(activity)
         // Disable XML transitions for phones (custom PrimePredictiveBack handles Exit transition)
         val enterAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_enter
-        val exitAnim = if (!isTablet) 0 else R.anim.prime_close_exit
+        val exitAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_exit
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(

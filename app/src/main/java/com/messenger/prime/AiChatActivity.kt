@@ -70,7 +70,7 @@ class AiChatActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         // Window & Transitions
-        PrimeTransitions.applyOpenTransition(this)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         WallpaperManager.applyToView(binding.ivAiChatWallpaper)
 
         // Setup Insets, Fog, Blur & Listeners
@@ -94,6 +94,19 @@ class AiChatActivity : AppCompatActivity() {
         ContextCompat.registerReceiver(this, wallpaperReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        updateEmbeddedNavigationIcon()
+        setupBottomNav()
+        if (::binding.isInitialized) {
+            ViewCompat.requestApplyInsets(binding.rootAiChatContainer)
+            if (::adapter.isInitialized) {
+                adapter.notifyDataSetChanged()
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -109,6 +122,7 @@ class AiChatActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         updateEmbeddedNavigationIcon()
         setBlurAutoUpdateSafe(binding.blurAiHeaderBack, true)
         setBlurAutoUpdateSafe(binding.blurAiHeaderInfo, true)
@@ -844,25 +858,25 @@ $systemPrompt
 
                 val isPlayerRequest = responseText.contains("```action:open_media_player```") || pLower.contains("плеер") || pLower.contains("музык")
                 if (isPlayerRequest) {
-                    startActivity(Intent(this, MediaPlayerActivity::class.java))
+                    PrimeTransitions.startActivityWithTransition(this, Intent(this, MediaPlayerActivity::class.java))
                     PrimeNotification.show(this, "AI открыл Медиаплеер")
                 }
 
                 val isWallpaperRequest = responseText.contains("```action:open_wallpaper_editor```") || pLower.contains("обои") || pLower.contains("редактор обоев")
                 if (isWallpaperRequest) {
-                    startActivity(Intent(this, WallpaperEditorActivity::class.java))
+                    PrimeTransitions.startActivityWithTransition(this, Intent(this, WallpaperEditorActivity::class.java))
                     PrimeNotification.show(this, "AI открыл Редактор обоев")
                 }
 
                 val isProfileRequest = responseText.contains("```action:open_profile```") || pLower.contains("профиль")
                 if (isProfileRequest) {
-                    startActivity(Intent(this, PersonInformationActivity::class.java))
+                    PrimeTransitions.startActivityWithTransition(this, Intent(this, PersonInformationActivity::class.java))
                     PrimeNotification.show(this, "AI открыл Профиль")
                 }
 
                 val isRichEditorRequest = responseText.contains("```action:open_rich_editor```") || pLower.contains("редактор текста") || pLower.contains("редактор")
                 if (isRichEditorRequest) {
-                    startActivity(Intent(this, RichEditorActivity::class.java))
+                    PrimeTransitions.startActivityWithTransition(this, Intent(this, RichEditorActivity::class.java))
                     PrimeNotification.show(this, "AI открыл Редактор текста")
                 }
 
@@ -871,10 +885,7 @@ $systemPrompt
                 openP2pRegex.find(responseText)?.let { match ->
                     val address = match.groupValues[1].trim()
                     val name = ChatHistoryManager.getDisplayNameForAddress(this, address)
-                    startActivity(Intent(this, ChatPersonActivity::class.java).apply {
-                        putExtra("device_address", address)
-                        putExtra("device_name", name)
-                    })
+                    openTargetChatFromAi(address, name)
                     PrimeNotification.show(this, "AI открыл чат с $name")
                 }
             }
@@ -1504,21 +1515,15 @@ $systemPrompt
                 switchSession(newSession)
             }
             action == "action:open_wallpaper_editor" -> {
-                val intent = Intent(this, PhotoEditorActivity::class.java).apply {
-                    putExtra("IS_PROFILE_PHOTO", false)
-                }
-                startActivity(intent)
+                PrimeTransitions.startActivityWithTransition(this, Intent(this, WallpaperEditorActivity::class.java))
             }
             action == "action:open_profile" -> {
-                startActivity(Intent(this, SettingsActivity::class.java))
+                PrimeTransitions.startActivityWithTransition(this, Intent(this, SettingsActivity::class.java))
             }
             action.startsWith("action:open_chat:") -> {
                 val target = action.removePrefix("action:open_chat:").trim()
-                val intent = Intent(this, ChatPersonActivity::class.java).apply {
-                    putExtra("EXTRA_ADDRESS", target)
-                    putExtra("EXTRA_NAME", ChatHistoryManager.getDisplayNameForAddress(this@AiChatActivity, target))
-                }
-                startActivity(intent)
+                val name = ChatHistoryManager.getDisplayNameForAddress(this@AiChatActivity, target)
+                openTargetChatFromAi(target, name)
             }
             action.startsWith("action:copy:") -> {
                 val copyText = action.removePrefix("action:copy:").trim()
@@ -1558,6 +1563,23 @@ $systemPrompt
                     PrimeNotification.show(this, "Цвет акцента изменен на $hex")
                 } catch (_: Exception) {}
             }
+        }
+    }
+
+    private fun openTargetChatFromAi(address: String, displayName: String) {
+        if (shouldHideBottomNavForSplit()) {
+            val splitIntent = Intent(this, ChatListActivity::class.java).apply {
+                putExtra("EXTRA_DEVICE_ADDRESS", address)
+                putExtra("EXTRA_CHAT_NAME", displayName)
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            startActivity(splitIntent)
+        } else {
+            val chatIntent = Intent(this, ChatPersonActivity::class.java).apply {
+                putExtra("EXTRA_DEVICE_ADDRESS", address)
+                putExtra("EXTRA_CHAT_NAME", displayName)
+            }
+            PrimeTransitions.startActivityWithTransition(this, chatIntent)
         }
     }
 

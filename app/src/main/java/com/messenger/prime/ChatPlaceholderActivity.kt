@@ -30,13 +30,13 @@ class ChatPlaceholderActivity : AppCompatActivity() {
 
         binding = ActivityChatPlaceholderBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
 
         val wallpaper = binding.vRightPaneWallpaper
         wallpaper.updateThemeColors()
         wallpaper.startEntranceAnimation()
 
         val blur = binding.blurRightPaneEmpty
-        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val overlayColor = getDefaultBlurOverlayColor(this)
         blur.setupBlur(binding.root, 16f, overlayColor, wallpaper.background)
 
@@ -52,10 +52,37 @@ class ChatPlaceholderActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val isLargeScreen = newConfig.screenWidthDp >= 600 || newConfig.smallestScreenWidthDp >= 600
+        val isEmbedded = PrimeTransitions.isEmbedded(this)
+        if (!isLargeScreen || !isEmbedded) {
+            finish()
+            return
+        }
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        if (::binding.isInitialized) {
+            binding.vRightPaneWallpaper.updateThemeColors()
+            val overlayColor = getDefaultBlurOverlayColor(this)
+            binding.blurRightPaneEmpty.setupBlur(binding.root, 16f, overlayColor, binding.vRightPaneWallpaper.background)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.blurRightPaneEmpty, true)
+        }
         PrimeApplication.currentActiveChatAddress = null
         PrimeApplication.currentActiveChatName = null
         ChatListNotifier.notifyChanged()
+    }
+
+    override fun onPause() {
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.blurRightPaneEmpty, false)
+        }
+        super.onPause()
     }
 }

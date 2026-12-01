@@ -32,6 +32,7 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         cachedToolbarBlurViews.forEach { setBlurAutoUpdateSafe(it, true) }
     }
 

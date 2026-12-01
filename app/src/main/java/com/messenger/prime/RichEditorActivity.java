@@ -25,6 +25,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -231,20 +232,61 @@ public class RichEditorActivity extends AppCompatActivity {
             Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
 
-            int topMargin = Math.max(systemBars.top, cutout.top) + (int) (8f * density);
+            boolean isTabletLayout = getResources().getConfiguration().screenWidthDp >= 600;
+            int bottomInset = Math.max(systemBars.bottom, Math.max(cutout.bottom, ime.bottom));
+
             ViewGroup.LayoutParams rawLp = editorSheetContainer.getLayoutParams();
             if (rawLp instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
-                if (lp.topMargin != topMargin || lp.leftMargin != cutout.left || lp.rightMargin != cutout.right) {
+                int topMargin = Math.max(systemBars.top, cutout.top) + (int) ((isTabletLayout ? 20f : 8f) * density);
+                int desiredWidth;
+                int desiredGravity;
+                int desiredLeftMargin;
+                int desiredRightMargin;
+                int desiredBottomMargin;
+                int desiredBottomPad;
+
+                if (isTabletLayout) {
+                    int availableWidth = Math.max(
+                            0,
+                            getResources().getDisplayMetrics().widthPixels - cutout.left - cutout.right
+                    );
+                    int maxModalWidth = (int) (720f * density);
+                    int sideClearance = (int) (48f * density);
+                    desiredWidth = Math.max(sideClearance, Math.min(maxModalWidth, availableWidth - sideClearance));
+                    desiredGravity = Gravity.CENTER_HORIZONTAL;
+                    desiredLeftMargin = cutout.left;
+                    desiredRightMargin = cutout.right;
+                    desiredBottomMargin = bottomInset + (int) (16f * density);
+                    desiredBottomPad = 0;
+                } else {
+                    desiredWidth = FrameLayout.LayoutParams.MATCH_PARENT;
+                    desiredGravity = Gravity.NO_GRAVITY;
+                    desiredLeftMargin = cutout.left;
+                    desiredRightMargin = cutout.right;
+                    desiredBottomMargin = 0;
+                    desiredBottomPad = Math.max(systemBars.bottom, ime.bottom);
+                }
+
+                if (lp.width != desiredWidth
+                        || lp.gravity != desiredGravity
+                        || lp.topMargin != topMargin
+                        || lp.leftMargin != desiredLeftMargin
+                        || lp.rightMargin != desiredRightMargin
+                        || lp.bottomMargin != desiredBottomMargin) {
+                    lp.width = desiredWidth;
+                    lp.gravity = desiredGravity;
                     lp.topMargin = topMargin;
-                    lp.leftMargin = cutout.left;
-                    lp.rightMargin = cutout.right;
+                    lp.leftMargin = desiredLeftMargin;
+                    lp.rightMargin = desiredRightMargin;
+                    lp.bottomMargin = desiredBottomMargin;
                     editorSheetContainer.setLayoutParams(lp);
                 }
-            }
 
-            int bottomInset = Math.max(systemBars.bottom, ime.bottom);
-            if (editorSheetContainer.getPaddingBottom() != bottomInset) {
+                if (editorSheetContainer.getPaddingBottom() != desiredBottomPad) {
+                    editorSheetContainer.setPadding(0, 0, 0, desiredBottomPad);
+                }
+            } else if (editorSheetContainer.getPaddingBottom() != bottomInset) {
                 editorSheetContainer.setPadding(0, 0, 0, bottomInset);
             }
 

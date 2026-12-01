@@ -4,12 +4,21 @@
     <!-- 1. Split Placeholder Rule: Automatically open ChatPlaceholderActivity on the RIGHT side when ChatListActivity is active on tablets/foldables -->
     <SplitPlaceholderRule
         window:placeholderActivityName="com.messenger.prime.ChatPlaceholderActivity"
+        window:stickyPlaceholder="true"
         window:splitRatio="0.38"
         window:splitLayoutDirection="ltr"
         window:splitMinWidthDp="600"
+        window:animationBackgroundColor="@color/prime_base"
         window:finishPrimaryWithPlaceholder="adjacent">
         <ActivityFilter
             window:activityName="com.messenger.prime.ChatListActivity" />
+        <DividerAttributes
+            window:embeddingDividerType="draggable"
+            window:embeddingDividerWidthDp="1"
+            window:embeddingDividerColor="@color/prime_divider"
+            window:dragRangeMinRatio="0.26"
+            window:dragRangeMaxRatio="0.58"
+            window:isDraggingToFullscreenAllowed="true" />
     </SplitPlaceholderRule>
 
     <!-- 2. Split Pair Rule: Primary Left Pane (ChatListActivity) + Secondary Right Pane (ChatPersonActivity, AiChatActivity) -->
@@ -20,13 +29,21 @@
         window:finishSecondaryWithPrimary="always"
         window:splitRatio="0.38"
         window:splitLayoutDirection="ltr"
-        window:splitMinWidthDp="600">
+        window:splitMinWidthDp="600"
+        window:animationBackgroundColor="@color/prime_base">
         <SplitPairFilter
             window:primaryActivityName="com.messenger.prime.ChatListActivity"
             window:secondaryActivityName="com.messenger.prime.ChatPersonActivity" />
         <SplitPairFilter
             window:primaryActivityName="com.messenger.prime.ChatListActivity"
             window:secondaryActivityName="com.messenger.prime.AiChatActivity" />
+        <DividerAttributes
+            window:embeddingDividerType="draggable"
+            window:embeddingDividerWidthDp="1"
+            window:embeddingDividerColor="@color/prime_divider"
+            window:dragRangeMinRatio="0.26"
+            window:dragRangeMaxRatio="0.58"
+            window:isDraggingToFullscreenAllowed="true" />
     </SplitPairRule>
 
     <!-- 3. Full Screen / Always Expand Rules for Auth, Media, Editor and Modal-like activities -->
@@ -38,6 +55,7 @@
         <ActivityFilter window:activityName="com.messenger.prime.RegisterActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.MediaPlayerActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.PhotoEditorActivity" />
+        <ActivityFilter window:activityName="com.messenger.prime.CoverEditorActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.BanActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SearchHubActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsActivity" />

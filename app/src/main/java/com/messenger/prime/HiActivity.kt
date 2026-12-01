@@ -170,16 +170,19 @@ class HiActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            
+            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val safeTop = maxOf(systemBarsInsets.top, cutout.top)
+            val safeBottom = maxOf(systemBarsInsets.bottom, cutout.bottom)
+
             val headerParams = binding.topHeader.layoutParams as ConstraintLayout.LayoutParams
-            headerParams.height = systemBarsInsets.top + (32 * resources.displayMetrics.density).toInt()
+            headerParams.height = safeTop + (32 * resources.displayMetrics.density).toInt()
             binding.topHeader.layoutParams = headerParams
 
             val backParams = binding.btnExit.layoutParams as ConstraintLayout.LayoutParams
-            backParams.topMargin = systemBarsInsets.top + (8 * resources.displayMetrics.density).toInt()
+            backParams.topMargin = safeTop + (8 * resources.displayMetrics.density).toInt()
             binding.btnExit.layoutParams = backParams
 
-            binding.root.setPadding(0, 0, 0, systemBarsInsets.bottom)
+            binding.root.setPadding(cutout.left, 0, cutout.right, safeBottom)
 
             windowInsets
         }
@@ -395,6 +398,10 @@ class HiActivity : AppCompatActivity() {
         }
 
         dialog.show()
+        if (resources.configuration.screenWidthDp >= 600) {
+            val maxDialogWidth = (460 * resources.displayMetrics.density).toInt()
+            dialog.window?.setLayout(maxDialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
     }
 
     private var hasIntroAnimationFinished = false

@@ -45,13 +45,13 @@ object PrimeBottomNavHelper {
         if (navStyle != "bottom_bar") return false
         if (!hideOnTabletOrEmbedded) return true
 
-        val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
+        val isWideWindow = activity.resources.configuration.screenWidthDp >= 600
         val isEmbedded = try {
             ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
         } catch (_: Exception) {
             false
         }
-        return !isTablet && !isEmbedded
+        return !isWideWindow && !isEmbedded
     }
 
     fun applyBottomMargin(navView: View, bottomInsetPx: Int, extraDp: Int = 12) {

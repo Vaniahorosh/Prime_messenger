@@ -63,7 +63,10 @@ class BanActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ColorAccentManager.applyAccentToActivity(this)
         super.onCreate(savedInstanceState)
-        
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+
         setContentView(R.layout.activity_ban)
         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         setupEdgeToEdge(isDarkIcons = !isDark)
@@ -91,10 +94,16 @@ class BanActivity : AppCompatActivity() {
                     factory = { _ ->
                         val view = layoutInflater.inflate(R.layout.activity_ban_content, null)
                         binding = ActivityBanContentBinding.bind(view)
-                        
+
                         ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
                             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-                            view.setPadding(0, insets.top, 0, insets.bottom)
+                            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                            view.setPadding(
+                                cutout.left,
+                                maxOf(insets.top, cutout.top),
+                                cutout.right,
+                                maxOf(insets.bottom, cutout.bottom)
+                            )
                             windowInsets
                         }
                         

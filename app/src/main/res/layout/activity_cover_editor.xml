@@ -54,13 +54,16 @@
     <!-- Preview & Hint Container -->
     <LinearLayout
         android:id="@+id/layoutPreviewContainer"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="0dp"
         android:gravity="center"
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/blurHeader"
-        app:layout_constraintBottom_toTopOf="@id/layoutBottomBar">
+        app:layout_constraintBottom_toTopOf="@id/layoutBottomBar"
+        app:layout_constraintWidth_max="600dp">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"

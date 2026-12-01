@@ -90,10 +90,18 @@ class CoverEditorActivity : AppCompatActivity() {
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val safeTop = maxOf(sysBars.top, cutout.top)
             val safeBottom = maxOf(sysBars.bottom, cutout.bottom)
+            val density = resources.displayMetrics.density
+            val maxContentPx = (600 * density).toInt()
+            val availableWidthPx = (resources.displayMetrics.widthPixels - cutout.left - cutout.right).coerceAtLeast(0)
+            val extraSidePad = if (resources.configuration.screenWidthDp >= 600) {
+                ((availableWidthPx - maxContentPx).coerceAtLeast(0)) / 2
+            } else {
+                0
+            }
 
             v.updatePadding(left = cutout.left, right = cutout.right)
-            binding.blurHeader.setPadding(0, safeTop, 0, 0)
-            binding.layoutBottomBar.setPadding(0, 0, 0, safeBottom)
+            binding.blurHeader.setPadding(extraSidePad, safeTop, extraSidePad, 0)
+            binding.layoutBottomBar.setPadding(extraSidePad, 0, extraSidePad, safeBottom)
             insets
         }
         ViewCompat.requestApplyInsets(binding.coverEditorRoot)

@@ -13,10 +13,19 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import android.app.Activity
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
-import com.google.android.material.color.DynamicColors
 import androidx.activity.ComponentActivity
+import androidx.window.WindowSdkExtensions
+import androidx.window.embedding.DividerAttributes
+import androidx.window.embedding.EmbeddingAnimationBackground
+import androidx.window.embedding.EmbeddingAnimationParams
+import androidx.window.embedding.RuleController
+import androidx.window.embedding.SplitAttributes
+import androidx.window.embedding.SplitController
+import androidx.window.layout.FoldingFeature
+import com.google.android.material.color.DynamicColors
 import java.lang.ref.WeakReference
 
 class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
@@ -88,12 +97,121 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             PrimeBluetoothService.startService(this)
         } catch (_: Exception) {}
         
+        configureSplitEmbedding()
+    }
+
+    private fun configureSplitEmbedding() {
         try {
-            androidx.window.embedding.RuleController.getInstance(this)
-                .setRules(androidx.window.embedding.RuleController.parseRules(this, R.xml.main_split_config))
+            RuleController.getInstance(this)
+                .setRules(RuleController.parseRules(this, R.xml.main_split_config))
         } catch (e: Exception) {
             e.printStackTrace()
         }
+
+        try {
+            if (WindowSdkExtensions.getInstance().extensionVersion >= 2) {
+                registerSplitAttributesCalculator()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    @androidx.window.RequiresWindowSdkExtension(version = 2)
+    private fun registerSplitAttributesCalculator() {
+        SplitController.getInstance(this).setSplitAttributesCalculator { params ->
+            if (!params.areDefaultConstraintsSatisfied) {
+                return@setSplitAttributesCalculator SplitAttributes.Builder()
+                    .setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND)
+                    .build()
+            }
+
+            val isDark = (params.parentConfiguration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            val dividerColor = if (isDark) 0xFF334155.toInt() else 0xFFE2E8F0.toInt()
+            val animBgColor = if (isDark) 0xFF0F172A.toInt() else 0xFFF8FAFC.toInt()
+
+            val parentWidthDp = params.parentConfiguration.screenWidthDp
+            val defaultRatio = if (parentWidthDp >= 840) 0.36f else 0.40f
+            val minRatio = if (parentWidthDp >= 840) 0.25f else 0.28f
+            val maxRatio = 0.56f
+
+            val separatingVerticalFold = params.parentWindowLayoutInfo.displayFeatures
+                .asSequence()
+                .filterIsInstance<FoldingFeature>()
+                .firstOrNull {
+                    it.orientation == FoldingFeature.Orientation.VERTICAL && it.isSeparating
+                }
+
+            val splitType = if (separatingVerticalFold != null) {
+                SplitAttributes.SplitType.SPLIT_TYPE_HINGE
+            } else {
+                SplitAttributes.SplitType.ratio(defaultRatio)
+            }
+
+            val builder = SplitAttributes.Builder()
+                .setSplitType(splitType)
+                .setLayoutDirection(SplitAttributes.LayoutDirection.LEFT_TO_RIGHT)
+
+            if (WindowSdkExtensions.getInstance().extensionVersion >= 5) {
+                applyEmbeddingAnimationBackground(builder, animBgColor)
+            }
+
+            if (WindowSdkExtensions.getInstance().extensionVersion >= 6) {
+                applySplitDividerAttributes(
+                    builder = builder,
+                    dividerColor = dividerColor,
+                    minRatio = minRatio,
+                    maxRatio = maxRatio,
+                    hasSeparatingFold = separatingVerticalFold != null
+                )
+            }
+
+            builder.build()
+        }
+    }
+
+    @androidx.window.RequiresWindowSdkExtension(version = 5)
+    private fun applyEmbeddingAnimationBackground(
+        builder: SplitAttributes.Builder,
+        animBgColor: Int
+    ) {
+        val animBuilder = EmbeddingAnimationParams.Builder()
+            .setAnimationBackground(EmbeddingAnimationBackground.createColorBackground(animBgColor))
+        builder.setAnimationParams(animBuilder.build())
+    }
+
+    @androidx.window.RequiresWindowSdkExtension(version = 6)
+    private fun applySplitDividerAttributes(
+        builder: SplitAttributes.Builder,
+        dividerColor: Int,
+        minRatio: Float,
+        maxRatio: Float,
+        hasSeparatingFold: Boolean
+    ) {
+        if (!hasSeparatingFold) {
+            val dividerBuilder = DividerAttributes.DraggableDividerAttributes.Builder()
+                .setWidthDp(1)
+                .setColor(dividerColor)
+                .setDragRange(DividerAttributes.DragRange.SplitRatioDragRange(minRatio, maxRatio))
+            if (WindowSdkExtensions.getInstance().extensionVersion >= 7) {
+                enableDraggingToFullscreen(dividerBuilder)
+            }
+            builder.setDividerAttributes(dividerBuilder.build())
+        } else {
+            val fixedDivider = DividerAttributes.FixedDividerAttributes.Builder()
+                .setWidthDp(1)
+                .setColor(dividerColor)
+                .build()
+            builder.setDividerAttributes(fixedDivider)
+        }
+    }
+
+    @androidx.window.RequiresWindowSdkExtension(version = 7)
+    private fun enableDraggingToFullscreen(
+        dividerBuilder: DividerAttributes.DraggableDividerAttributes.Builder
+    ) {
+        dividerBuilder.setDraggingToFullscreenAllowed(true)
     }
 
     private fun createNotificationChannels() {
@@ -224,23 +342,26 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         if (!isExcluded || PrimePredictiveBack.isBottomSheetOrDialog(activity)) {
             PrimeTransitions.setupActivityTransitions(activity)
         }
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(activity)
         
         if (!isExcluded) {
             val isBottomSheet = PrimePredictiveBack.isBottomSheetOrDialog(activity)
             val isRootActivity = activity.isTaskRoot || getPreviousActivity(activity) == null
             val isNavBarSlide = PrimeTransitions.isNavBarSlideActivity(activity)
+            val isTabletOrMultiPane = PrimeTransitions.isTabletOrMultiPane(activity)
+            val isEmbedded = PrimeTransitions.isEmbedded(activity)
 
             if (isNavBarSlide && !isBottomSheet && !isRootActivity) {
                 PrimeTransitions.applyNavBarSlideOpenOnCreated(activity)
             } else {
-                if (activity is androidx.activity.ComponentActivity && !isBottomSheet && !isRootActivity) {
-                    // Attach predictive back & touch swiper, and play Enter transition for new instances
+                if (activity is ComponentActivity && !isBottomSheet && !isRootActivity) {
+                    // Attach predictive back & touch swiper on phones, and subtle multi-pane support on tablets
                     PrimePredictiveBack.attach(activity, playEnterTransition = savedInstanceState == null)
                 }
 
-                // Globally disable standard window transitions ONLY for child activities so custom Enter/Exit swiper works.
-                // For root activities exiting to Home, do NOT override transitions so System Predictive Back to Home gesture works.
-                if (!isBottomSheet && !isRootActivity) {
+                // Disable system transitions ONLY for phone custom swiper OR embedded split windows (so ActivityEmbedding animates splits cleanly).
+                // Fullscreen tablet screens keep setupActivityTransitions() so native tablet open/close animations & predictive back work cleanly.
+                if (!isBottomSheet && !isRootActivity && (!isTabletOrMultiPane || isEmbedded)) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
                         activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)

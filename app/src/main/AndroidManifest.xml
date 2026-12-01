@@ -80,11 +80,13 @@
 
         <activity
             android:name=".ChatListActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".AiChatActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:exported="false"
@@ -92,6 +94,7 @@
 
         <activity
             android:name=".ChatPlaceholderActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false" />
 
         <activity
@@ -166,7 +169,6 @@
         <activity
             android:name=".BanActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Prime.Swipe" />
 
         <activity
@@ -184,6 +186,7 @@
 
         <activity
             android:name=".SearchHubActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:launchMode="singleTop"
             android:exported="false"
             android:theme="@style/Theme.Prime"
