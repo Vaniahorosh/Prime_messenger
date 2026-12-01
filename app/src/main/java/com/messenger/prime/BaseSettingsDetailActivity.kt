@@ -17,7 +17,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.graphics.toColorInt
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -39,7 +38,10 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
-        cachedToolbarBlurViews.forEach { setBlurAutoUpdateSafe(it, true) }
+        cachedToolbarBlurViews.forEach {
+            applyBlurIntensity(it, 22f)
+            setBlurAutoUpdateSafe(it, true)
+        }
     }
 
     override fun onPause() {
@@ -109,8 +111,8 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
             backBtn.setOnClickListener { PrimeTransitions.finishWithSwipeBack(this) }
         }
 
-        applyToolbarBlur(blurBack, rootView, isDark, baseColor)
-        applyToolbarBlur(blurToolbar, rootView, isDark, baseColor)
+        applyToolbarBlur(blurBack, rootView, baseColor)
+        applyToolbarBlur(blurToolbar, rootView, baseColor)
 
         val density = resources.displayMetrics.density
         val mainContainer = heroStage.parent as? ConstraintLayout
@@ -389,17 +391,13 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         heroStage.setBackgroundColor(ColorUtils.blendARGB(baseColor, accentColor, ratio))
     }
 
-    private fun applyToolbarBlur(blurView: BlurView?, rootView: ViewGroup, isDark: Boolean, baseColor: Int) {
+    private fun applyToolbarBlur(blurView: BlurView?, rootView: ViewGroup, baseColor: Int) {
         blurView ?: return
-        val overlayColor = if (isDark) {
-            "#730F172A".toColorInt()
-        } else {
-            "#99FFFFFF".toColorInt()
-        }
+        val overlayColor = getDefaultBlurOverlayColor(this)
         val frameClear = window.decorView.background ?: baseColor.toDrawable()
         blurView.setupBlur(
             rootView = rootView,
-            blurRadius = 20f,
+            blurRadius = 22f,
             tintColor = overlayColor,
             frameClearDrawable = frameClear
         )
@@ -413,12 +411,11 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
     ) {
         val blurAction = rootView.findViewById<BlurView>(R.id.blurDetailAction)
         val btnAction = rootView.findViewById<MaterialButton>(R.id.btnDetailAction) ?: return
-        val isDark = SettingsSupport.isDarkThemeActive(this)
         val baseColor = ContextCompat.getColor(this, R.color.prime_base)
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
 
         blurAction?.visibility = View.VISIBLE
-        applyToolbarBlur(blurAction, rootView, isDark, baseColor)
+        applyToolbarBlur(blurAction, rootView, baseColor)
 
         btnAction.tag = "do_not_tint"
         btnAction.visibility = View.VISIBLE

@@ -99,10 +99,11 @@
         android:layout_width="match_parent"
         android:layout_height="145dp"
         android:layout_marginTop="12dp"
+        app:cardBackgroundColor="@color/prime_base"
         app:cardCornerRadius="16dp"
         app:cardElevation="0dp"
-        app:strokeWidth="0dp"
-        app:cardBackgroundColor="@color/prime_base">
+        app:strokeColor="@color/prime_divider"
+        app:strokeWidth="1dp">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -113,7 +114,7 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@drawable/bg_date_bubble"
+                android:background="@color/prime_surface"
                 android:padding="14dp">
 
                 <LinearLayout
@@ -162,7 +163,7 @@
                     android:id="@+id/vPreviewChatHeader"
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
-                    android:background="@drawable/bg_date_bubble"
+                    android:background="@drawable/bg_preview_surface_pill"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="8dp">
@@ -203,24 +204,25 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_date_bubble"
+                        android:background="@drawable/bg_bubble_incoming"
                         android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
+                        android:paddingVertical="5dp"
                         android:text="@string/settings_chat_partner_info_demo_q"
-                        android:textColor="@color/prime_text_primary"
+                        android:textColor="@color/chat_bubble_incoming_text"
                         android:textSize="11sp" />
 
                     <!-- Исходящее сообщение -->
                     <TextView
+                        android:id="@+id/vPreviewOutgoingBubble"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="end"
                         android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_date_bubble"
+                        android:background="@drawable/bg_bubble_outgoing"
                         android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
+                        android:paddingVertical="5dp"
                         android:text="@string/settings_chat_partner_info_demo_a"
-                        android:textColor="@color/prime_text_primary"
+                        android:textColor="@color/chat_bubble_outgoing_text"
                         android:textSize="11sp" />
                 </LinearLayout>
 

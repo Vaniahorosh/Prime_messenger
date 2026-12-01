@@ -13,7 +13,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +29,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
@@ -128,12 +128,144 @@ fun View.applyM3EPathProvider(pathProvider: (width: Float, height: Float) -> Pat
     }
 }
 
+const val PREF_BLUR_INTENSITY = "settings_blur_intensity"
+const val DEFAULT_BLUR_INTENSITY = 100
+
+fun getBlurIntensity(context: Context): Int {
+    return try {
+        context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            .getInt(PREF_BLUR_INTENSITY, DEFAULT_BLUR_INTENSITY)
+            .coerceIn(0, 100)
+    } catch (_: Throwable) {
+        DEFAULT_BLUR_INTENSITY
+    }
+}
+
+fun setBlurIntensity(context: Context, intensity: Int) {
+    context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE).edit {
+        putInt(PREF_BLUR_INTENSITY, intensity.coerceIn(0, 100))
+    }
+}
+
+fun getBlurOverlayColorForLevel(context: Context, level: Int): Int {
+    val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    val t = level.coerceIn(0, 100) / 100f
+    return if (isDark) {
+        val alpha = (0x1C + (0x59 - 0x1C) * t).toInt().coerceIn(0x1C, 0x59)
+        android.graphics.Color.argb(alpha, 0x0F, 0x17, 0x2A)
+    } else {
+        val alpha = (0x28 + (0x6B - 0x28) * t).toInt().coerceIn(0x28, 0x6B)
+        android.graphics.Color.argb(alpha, 0xFF, 0xFF, 0xFF)
+    }
+}
+
 fun getDefaultBlurOverlayColor(context: Context): Int {
+    return getBlurOverlayColorForLevel(context, getBlurIntensity(context))
+}
+
+fun getLowRamBlurFallbackColor(context: Context): Int {
     val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     return if (isDark) {
-        android.graphics.Color.parseColor("#990F172A")
+        android.graphics.Color.parseColor("#D91E293B")
     } else {
-        android.graphics.Color.parseColor("#C7FFFFFF") // Crisp contrast in light theme
+        android.graphics.Color.parseColor("#EBFFFFFF")
+    }
+}
+
+@JvmOverloads
+fun resolveGlassBlurRadius(requestedRadius: Float, level: Int = DEFAULT_BLUR_INTENSITY): Float {
+    val clampedLevel = level.coerceIn(0, 100)
+    if (clampedLevel <= 0) return 0f
+    val maxRadius = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (requestedRadius * 1.35f).coerceIn(22f, 32f)
+    } else {
+        // RenderScriptBlur throws if radius > 25f
+        (requestedRadius * 1.25f).coerceIn(20f, 25f)
+    }
+    val minRadius = 1.5f
+    val t = clampedLevel / 100f
+    return minRadius + (maxRadius - minRadius) * t
+}
+
+fun resolveGlassBlurRadius(context: Context, requestedRadius: Float): Float {
+    return resolveGlassBlurRadius(requestedRadius, getBlurIntensity(context))
+}
+
+fun syncGlassBackgroundForBlur(view: View) {
+    val bg = view.background ?: return
+    if (bg is android.graphics.drawable.GradientDrawable) {
+        val activityManager = view.context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val isLowRam = activityManager?.isLowRamDevice == true
+        if (isLowRam) {
+            val mutated = bg.mutate() as android.graphics.drawable.GradientDrawable
+            mutated.setColor(getLowRamBlurFallbackColor(view.context))
+            view.background = mutated
+        } else {
+            val fillAlpha = bg.color?.defaultColor?.let { android.graphics.Color.alpha(it) } ?: 255
+            if (fillAlpha > 0x26) {
+                val mutated = bg.mutate() as android.graphics.drawable.GradientDrawable
+                mutated.setColor(android.graphics.Color.TRANSPARENT)
+                view.background = mutated
+            }
+        }
+    }
+}
+
+private fun applyPureGlassBackground(view: View, tintColor: Int) {
+    val bg = view.background
+    if (bg is android.graphics.drawable.GradientDrawable) {
+        val mutated = bg.mutate() as android.graphics.drawable.GradientDrawable
+        mutated.setColor(tintColor)
+        view.background = mutated
+    } else {
+        view.setBackgroundColor(tintColor)
+    }
+}
+
+private fun clearBackgroundFillForBlur(view: View) {
+    val bg = view.background
+    if (bg is android.graphics.drawable.GradientDrawable) {
+        val fillAlpha = bg.color?.defaultColor?.let { android.graphics.Color.alpha(it) } ?: 255
+        if (fillAlpha > 0) {
+            val mutated = bg.mutate() as android.graphics.drawable.GradientDrawable
+            mutated.setColor(android.graphics.Color.TRANSPARENT)
+            view.background = mutated
+        }
+    }
+}
+
+@JvmOverloads
+fun applyBlurIntensity(
+    blurView: EightBitBlurView,
+    baseRadius: Float = 18f,
+    level: Int = getBlurIntensity(blurView.context),
+    customTintColor: Int? = null
+) {
+    val ctx = blurView.context
+    val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val isLowRam = activityManager?.isLowRamDevice == true
+    val actualTintColor = customTintColor ?: getBlurOverlayColorForLevel(ctx, level)
+
+    if (isLowRam) {
+        blurView.setBlurEnabled(false)
+        applyPureGlassBackground(blurView, customTintColor ?: getLowRamBlurFallbackColor(ctx))
+        return
+    }
+
+    val clampedLevel = level.coerceIn(0, 100)
+    if (clampedLevel <= 0) {
+        blurView.setBlurEnabled(false)
+        applyPureGlassBackground(blurView, actualTintColor)
+        blurView.invalidate()
+    } else {
+        val effectiveRadius = resolveGlassBlurRadius(baseRadius, clampedLevel)
+        clearBackgroundFillForBlur(blurView)
+        try {
+            blurView.setBlurEnabled(true)
+            blurView.setBlurRadius(effectiveRadius)
+            blurView.setOverlayColor(actualTintColor)
+            blurView.invalidate()
+        } catch (_: Throwable) {}
     }
 }
 
@@ -144,17 +276,18 @@ fun getDefaultBlurOverlayColor(context: Context): Int {
 @Composable
 fun BlurView(
     modifier: Modifier = Modifier,
-    blurRadius: Dp = 16.dp,
+    blurRadius: Dp = 24.dp,
     tint: Color = Color.Unspecified,
     shape: Shape = RectangleShape,
     content: (@Composable () -> Unit)? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val safeBlurRadius = blurRadius.value.coerceIn(1f, 25f)
+    val blurLevel = getBlurIntensity(context)
+    val safeBlurRadius = resolveGlassBlurRadius(blurRadius.value, blurLevel)
     val overlayColorInt = if (tint != Color.Unspecified) {
         tint.toArgb()
     } else {
-        getDefaultBlurOverlayColor(context)
+        getBlurOverlayColorForLevel(context, blurLevel)
     }
 
     Box(
@@ -181,18 +314,23 @@ fun BlurView(
 
                                 if (isLowRam) {
                                     setBlurEnabled(false)
-                                    setBackgroundColor(overlayColorInt)
+                                    setBackgroundColor(getLowRamBlurFallbackColor(ctx))
                                 } else {
                                     val algorithm = createSafeBlurAlgorithm(ctx)
+                                    val effectiveRadius = if (safeBlurRadius > 0f) safeBlurRadius else 1.5f
 
                                     setupWith(targetRootView, algorithm)
-                                        .setBlurRadius(safeBlurRadius)
+                                        .setBlurRadius(effectiveRadius)
                                         .setOverlayColor(overlayColorInt)
                                         .apply {
                                             if (windowBackground != null) {
                                                 setFrameClearDrawable(windowBackground)
                                             }
                                         }
+                                    if (blurLevel <= 0) {
+                                        setBlurEnabled(false)
+                                        setBackgroundColor(overlayColorInt)
+                                    }
                                 }
                             } else {
                                 setBackgroundColor(overlayColorInt)
@@ -208,8 +346,14 @@ fun BlurView(
                 try {
                     val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     if (activityManager?.isLowRamDevice == true) {
+                        blurView.setBlurEnabled(false)
+                        blurView.setBackgroundColor(getLowRamBlurFallbackColor(context))
+                    } else if (blurLevel <= 0) {
+                        blurView.setBlurEnabled(false)
                         blurView.setBackgroundColor(overlayColorInt)
                     } else {
+                        blurView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        blurView.setBlurEnabled(true)
                         blurView.setBlurRadius(safeBlurRadius)
                         blurView.setOverlayColor(overlayColorInt)
                     }
@@ -247,14 +391,12 @@ private fun findActivity(context: Context): Activity? {
 @JvmOverloads
 fun EightBitBlurView.setupBlur(
     rootView: ViewGroup,
-    blurRadius: Float = 16f,
+    blurRadius: Float = 24f,
     tintColor: Int? = null,
     frameClearDrawable: Drawable? = null,
     m3eShape: RoundedPolygon? = null,
     m3ePathProvider: ((width: Float, height: Float) -> Path)? = null
 ) {
-    val actualTintColor = tintColor ?: getDefaultBlurOverlayColor(context)
-    
     // Custom clip path for API < 33 if needed, or ViewOutlineProvider for API 33+
     if (m3eShape != null || m3ePathProvider != null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -302,18 +444,25 @@ fun EightBitBlurView.setupBlur(
     val isLowRam = activityManager?.isLowRamDevice == true
 
     if (isLowRam) {
-        val bg = this.background
-        if (bg is android.graphics.drawable.GradientDrawable) {
-            (bg.mutate() as android.graphics.drawable.GradientDrawable).setColor(actualTintColor)
-        } else {
-            this.setBackgroundColor(actualTintColor)
-        }
+        val fallbackColor = tintColor ?: getLowRamBlurFallbackColor(context)
+        applyPureGlassBackground(this, fallbackColor)
         this.setBlurEnabled(false)
         return
     }
 
+    val initialLevel = getBlurIntensity(context)
+    val initialTintColor = tintColor ?: getBlurOverlayColorForLevel(context, initialLevel)
+    if (initialLevel <= 0) {
+        applyPureGlassBackground(this, initialTintColor)
+    } else {
+        syncGlassBackgroundForBlur(this)
+    }
+
     val initBlur: (View) -> Unit = { v ->
         if (v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
+            val currentLevel = getBlurIntensity(context)
+            val currentTintColor = tintColor ?: getBlurOverlayColorForLevel(context, currentLevel)
+            val effectiveBlurRadius = resolveGlassBlurRadius(blurRadius, currentLevel.coerceAtLeast(1))
             try {
                 val targetRoot = if (rootView == v) {
                     (v.parent as? ViewGroup) ?: rootView
@@ -323,36 +472,33 @@ fun EightBitBlurView.setupBlur(
 
                 val algorithm = createSafeBlurAlgorithm(context)
 
-                setBlurEnabled(true)
                 setupWith(targetRoot, algorithm)
-                    .setBlurRadius(blurRadius.coerceIn(1f, 25f))
-                    .setOverlayColor(actualTintColor)
+                    .setBlurRadius(effectiveBlurRadius)
+                    .setOverlayColor(currentTintColor)
                     .setBlurAutoUpdate(isVisible)
                     .apply {
                         if (frameClearDrawable != null) {
                             setFrameClearDrawable(frameClearDrawable)
                         }
                     }
+
+                if (currentLevel <= 0) {
+                    setBlurEnabled(false)
+                    applyPureGlassBackground(v, currentTintColor)
+                } else {
+                    syncGlassBackgroundForBlur(v)
+                    setBlurEnabled(true)
+                }
             } catch (e: Throwable) {
                 e.printStackTrace()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     try {
-                        setRenderEffect(RenderEffect.createBlurEffect(blurRadius.coerceIn(1f, 25f), blurRadius.coerceIn(1f, 25f), Shader.TileMode.CLAMP))
+                        setRenderEffect(RenderEffect.createBlurEffect(effectiveBlurRadius, effectiveBlurRadius, Shader.TileMode.CLAMP))
                     } catch (_: Throwable) {
-                        val bg = background
-                        if (bg is android.graphics.drawable.GradientDrawable) {
-                            (bg.mutate() as android.graphics.drawable.GradientDrawable).setColor(actualTintColor)
-                        } else {
-                            setBackgroundColor(actualTintColor)
-                        }
+                        applyPureGlassBackground(v, currentTintColor)
                     }
                 } else {
-                    val bg = background
-                    if (bg is android.graphics.drawable.GradientDrawable) {
-                        (bg.mutate() as android.graphics.drawable.GradientDrawable).setColor(actualTintColor)
-                    } else {
-                        setBackgroundColor(actualTintColor)
-                    }
+                    applyPureGlassBackground(v, currentTintColor)
                 }
             }
         }
@@ -384,7 +530,7 @@ fun setBlurAutoUpdateSafe(view: View?, enabled: Boolean) {
 }
 
 fun Modifier.blurView(
-    blurRadius: Dp = 16.dp,
+    blurRadius: Dp = 24.dp,
     tint: Color = Color.Unspecified
 ): Modifier = composed {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -407,7 +553,7 @@ object BlurViewHelper {
         composeView?.setContent {
             BlurView(
                 modifier = Modifier.fillMaxSize(),
-                blurRadius = 16.dp,
+                blurRadius = 24.dp,
                 tint = tint
             )
         }

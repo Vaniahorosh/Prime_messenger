@@ -459,9 +459,11 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="8dp"
+                                    app:cardBackgroundColor="@color/prime_base"
                                     app:cardCornerRadius="16dp"
                                     app:cardElevation="0dp"
-                                    app:strokeWidth="0dp">
+                                    app:strokeColor="@color/prime_divider"
+                                    app:strokeWidth="1dp">
 
                                     <LinearLayout
                                         android:id="@+id/layoutAvatarPreviewBg"
@@ -758,9 +760,11 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="8dp"
+                                    app:cardBackgroundColor="@color/prime_base"
                                     app:cardCornerRadius="16dp"
                                     app:cardElevation="0dp"
-                                    app:strokeWidth="0dp">
+                                    app:strokeColor="@color/prime_divider"
+                                    app:strokeWidth="1dp">
 
                                     <LinearLayout
                                         android:id="@+id/layoutBottomBarPreviewBg"
@@ -1066,9 +1070,11 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="8dp"
                                     android:layout_marginBottom="16dp"
+                                    app:cardBackgroundColor="@color/prime_base"
                                     app:cardCornerRadius="16dp"
                                     app:cardElevation="0dp"
-                                    app:strokeWidth="0dp">
+                                    app:strokeColor="@color/prime_divider"
+                                    app:strokeWidth="1dp">
 
                                     <LinearLayout
                                         android:id="@+id/layoutVideoNotePreviewBg"
@@ -1085,10 +1091,12 @@
                                             android:layout_gravity="end">
 
                                             <ImageView
+                                                android:id="@+id/ivVideoNotePreviewCamera"
                                                 android:layout_width="match_parent"
                                                 android:layout_height="match_parent"
-                                                android:background="#20FFFFFF"
-                                                android:padding="48dp"
+                                                android:background="@color/prime_surface"
+                                                android:importantForAccessibility="no"
+                                                android:padding="44dp"
                                                 android:scaleType="fitCenter"
                                                 android:src="@drawable/ic_camera"
                                                 app:tint="@color/prime_brand" />
@@ -1102,12 +1110,13 @@
                                                 android:layout_width="wrap_content"
                                                 android:layout_height="wrap_content"
                                                 android:layout_gravity="bottom|end"
-                                                android:layout_margin="8dp"
-                                                android:background="@drawable/bg_glass_button"
+                                                android:layout_margin="10dp"
+                                                android:background="@drawable/bg_video_note_badge"
                                                 android:gravity="center_vertical"
                                                 android:orientation="horizontal"
-                                                android:paddingHorizontal="6dp"
-                                                android:paddingVertical="2dp">
+                                                android:paddingHorizontal="8dp"
+                                                android:paddingVertical="3dp"
+                                                android:tag="do_not_tint">
 
                                                 <TextView
                                                     android:layout_width="wrap_content"
@@ -1116,14 +1125,15 @@
                                                     android:fontFeatureSettings="tnum"
                                                     android:text="12:34"
                                                     android:textColor="#FFFFFF"
-                                                    android:textSize="12sp" />
+                                                    android:textSize="11sp" />
 
                                                 <ImageView
-                                                    android:layout_width="14dp"
-                                                    android:layout_height="14dp"
+                                                    android:layout_width="13dp"
+                                                    android:layout_height="13dp"
                                                     android:layout_marginStart="4dp"
+                                                    android:importantForAccessibility="no"
                                                     android:src="@drawable/ic_done_all"
-                                                    app:tint="@color/prime_brand" />
+                                                    app:tint="#FFFFFF" />
                                             </LinearLayout>
                                         </FrameLayout>
                                     </LinearLayout>

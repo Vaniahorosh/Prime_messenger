@@ -24,6 +24,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.toColorInt
 import com.bumptech.glide.Glide
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
@@ -148,8 +149,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                 }
                 radius = 18 * density
                 cardElevation = 0f
-                strokeWidth = if (isActive) (2.5f * density).toInt() else 0
-                strokeColor = accentColor
+                strokeWidth = if (isActive) (2.5f * density).toInt() else (1f * density).toInt().coerceAtLeast(1)
+                strokeColor = if (isActive) accentColor else ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_divider)
             }
 
             val cardFrame = FrameLayout(this).apply {
@@ -159,8 +160,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                 )
             }
 
-            when {
-                wp.type == "IMAGE" && !wp.imagePath.isNullOrEmpty() -> {
+            when (wp.type) {
+                "IMAGE" if !wp.imagePath.isNullOrEmpty() -> {
                     val iv = ImageView(this).apply {
                         layoutParams = FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -186,31 +187,46 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                         cardFrame.addView(dimView)
                     }
                 }
-                wp.type == "PATTERN" -> {
+                "PATTERN" -> {
                     val emojis = wp.customEmojis.let { if (it.isNullOrBlank()) "😎 ⭐ 🌸 🔷" else it }
                     val parts = emojis.split(Regex("\\s+")).filter { it.isNotBlank() }
                     val line1 = parts.joinToString(" ")
                     val line2 = parts.reversed().joinToString(" ")
-                    val line3 = if (parts.size > 2) parts.shuffled().joinToString(" ") else line1
+                    val line3 = if (parts.size > 2) parts.drop(1).plus(parts.first()).joinToString(" ") else line1
+                    val customHex = wp.backgroundColor
+                    val isDefaultPatternBg = customHex.isNullOrBlank() ||
+                        customHex.equals("#151D2A", ignoreCase = true) ||
+                        customHex.equals("#0F172A", ignoreCase = true)
+                    val patternBg = if (!isDefaultPatternBg) {
+                        try {
+                            customHex.toColorInt()
+                        } catch (_: Exception) {
+                            if (isNight) "#0F172A".toColorInt() else "#F8FAFC".toColorInt()
+                        }
+                    } else {
+                        if (isNight) "#0F172A".toColorInt() else "#F8FAFC".toColorInt()
+                    }
+                    val isLightPatternBg = ColorUtils.calculateLuminance(patternBg) > 0.5
                     val tv = TextView(this).apply {
                         layoutParams = FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
-                        setBackgroundColor(if (isNight) Color.parseColor("#0F172A") else Color.parseColor("#F8FAFC"))
+                        setBackgroundColor(patternBg)
                         gravity = Gravity.CENTER
-                        text = "$line1\n$line2\n$line3"
+                        text = listOf(line1, line2, line3).joinToString("\n")
                         textSize = 10f
-                        setTextColor(if (isNight) Color.parseColor("#B0FFFFFF") else Color.parseColor("#80000000"))
+                        setTextColor(if (isLightPatternBg) "#80000000".toColorInt() else "#B0FFFFFF".toColorInt())
                     }
                     cardFrame.addView(tv)
                 }
-                wp.type == "MATERIAL" -> {
+                "MATERIAL" -> {
                     val matView = MaterialShapesWallpaperView(this).apply {
                         layoutParams = FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
+                        setLiveTempWallpaper(wp)
                     }
                     cardFrame.addView(matView)
                 }
@@ -509,7 +525,6 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             cornerRadius = 16 * density
             setColor(ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_base))
         }
-        b.cardAvatarPreviewBlock.strokeWidth = 0
 
         val updateAvatarPreview = { percent: Int ->
             b.tvAvatarRadiusValue.text = getString(R.string.settings_percent_format, percent)
@@ -638,6 +653,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         sec.tvTitlePartnerInfoOpenMode.setTextColor(accentColor)
         sec.ivPreviewGestureIcon.imageTintList = ColorStateList.valueOf(accentColor)
         sec.tvPreviewGestureHint.setTextColor(accentColor)
+        sec.vPreviewOutgoingBubble.backgroundTintList = ColorStateList.valueOf(accentColor)
+        sec.vPreviewOutgoingBubble.setTextColor(onAccent)
         sec.btnPartnerInfoModeDrag.tag = "do_not_tint"
         sec.btnPartnerInfoModeSwipe.tag = "do_not_tint"
 
@@ -818,7 +835,6 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             cornerRadius = 16 * density
             setColor(ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_base))
         }
-        b.cardBottomBarPreviewBlock.strokeWidth = 0
         b.cardHeaderPreviewInput.strokeWidth = 0
         b.cardBottomBarPreviewInput.strokeWidth = 0
 
@@ -886,7 +902,6 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             cornerRadius = 16 * resources.displayMetrics.density
             setColor(ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_base))
         }
-        b.cardVideoNotePreviewBlock.strokeWidth = 0
 
         fun updatePreviewAndLabels(shapeTag: String, radiusPercent: Int, sizeDp: Int) {
             val shapeOption = VideoNoteShapeHelper.AVAILABLE_SHAPES.firstOrNull {
@@ -923,6 +938,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                 }
                 VideoNoteShapeHelper.applyShapeToView(frame, shapeTag, radiusPercent)
             }
+
+            val camPad = (sizeDp * 0.24f * resources.displayMetrics.density).toInt()
+            b.ivVideoNotePreviewCamera.setPadding(camPad, camPad, camPad, camPad)
 
             b.pbVideoNotePreviewFrame.let { pb ->
                 pb.isBorderProgressMode = true

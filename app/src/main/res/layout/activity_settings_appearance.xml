@@ -46,10 +46,11 @@
                     android:id="@+id/cardHeroAppearancePreview"
                     android:layout_width="224dp"
                     android:layout_height="wrap_content"
-                    app:cardBackgroundColor="@color/prime_surface"
+                    app:cardBackgroundColor="@color/prime_base"
                     app:cardCornerRadius="20dp"
                     app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
+                    app:strokeColor="@color/prime_divider"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -62,7 +63,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="26dp"
                             android:layout_marginBottom="8dp"
-                            android:background="@drawable/bg_editor_input_box"
+                            android:background="@drawable/bg_preview_surface_pill"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
                             android:paddingHorizontal="8dp">
@@ -78,22 +79,35 @@
                                 android:layout_width="52dp"
                                 android:layout_height="6dp"
                                 android:layout_marginStart="8dp"
+                                android:alpha="0.35"
                                 android:background="@drawable/bg_m3_active_indicator"
+                                android:backgroundTint="@color/prime_text_secondary" />
+
+                            <View
+                                android:layout_width="0dp"
+                                android:layout_height="1dp"
+                                android:layout_weight="1" />
+
+                            <View
+                                android:layout_width="8dp"
+                                android:layout_height="8dp"
+                                android:alpha="0.35"
+                                android:background="@drawable/bg_brush_preview"
                                 android:backgroundTint="@color/prime_text_secondary" />
                         </LinearLayout>
 
                         <View
-                            android:layout_width="88dp"
-                            android:layout_height="14dp"
-                            android:background="@drawable/bg_editor_input_box" />
+                            android:layout_width="96dp"
+                            android:layout_height="16dp"
+                            android:background="@drawable/bg_bubble_incoming" />
 
                         <View
                             android:id="@+id/vHeroPreviewBubbleOut"
-                            android:layout_width="104dp"
-                            android:layout_height="14dp"
+                            android:layout_width="110dp"
+                            android:layout_height="16dp"
                             android:layout_gravity="end"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_m3_active_indicator"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_bubble_outgoing"
                             android:backgroundTint="@color/prime_brand" />
 
                         <LinearLayout
@@ -101,7 +115,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="24dp"
                             android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_editor_input_box"
+                            android:background="@drawable/bg_preview_surface_pill"
                             android:gravity="center"
                             android:orientation="horizontal"
                             android:paddingHorizontal="12dp"
@@ -122,6 +136,7 @@
                             <View
                                 android:layout_width="8dp"
                                 android:layout_height="8dp"
+                                android:alpha="0.35"
                                 android:background="@drawable/bg_brush_preview"
                                 android:backgroundTint="@color/prime_text_secondary" />
 
@@ -133,6 +148,7 @@
                             <View
                                 android:layout_width="8dp"
                                 android:layout_height="8dp"
+                                android:alpha="0.35"
                                 android:background="@drawable/bg_brush_preview"
                                 android:backgroundTint="@color/prime_text_secondary" />
 
@@ -144,55 +160,65 @@
                             <View
                                 android:layout_width="8dp"
                                 android:layout_height="8dp"
+                                android:alpha="0.35"
                                 android:background="@drawable/bg_brush_preview"
                                 android:backgroundTint="@color/prime_text_secondary" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <LinearLayout
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_editor_input_box"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="6dp">
+                    app:cardBackgroundColor="@color/prime_surface"
+                    app:cardCornerRadius="100dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/prime_divider"
+                    app:strokeWidth="1dp">
 
-                    <TextView
-                        android:id="@+id/tvHeroThemeBadge"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Системная"
-                        android:textColor="@color/prime_text_primary"
-                        android:textSize="12sp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=" • "
-                        android:textColor="@color/prime_text_secondary"
-                        android:textSize="12sp" />
+                        <TextView
+                            android:id="@+id/tvHeroThemeBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/settings_theme_system"
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="12sp" />
 
-                    <View
-                        android:id="@+id/vHeroAccentDot"
-                        android:layout_width="10dp"
-                        android:layout_height="10dp"
-                        android:background="@drawable/bg_brush_preview"
-                        android:backgroundTint="@color/prime_brand" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=" • "
+                            android:textColor="@color/prime_text_secondary"
+                            android:textSize="12sp" />
 
-                    <TextView
-                        android:id="@+id/tvHeroAccentBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Фирменный"
-                        android:textColor="@color/prime_text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                        <View
+                            android:id="@+id/vHeroAccentDot"
+                            android:layout_width="10dp"
+                            android:layout_height="10dp"
+                            android:background="@drawable/bg_brush_preview"
+                            android:backgroundTint="@color/prime_brand" />
+
+                        <TextView
+                            android:id="@+id/tvHeroAccentBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/settings_accent_default"
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </FrameLayout>
 
@@ -343,7 +369,8 @@
                                         android:layout_height="138dp"
                                         app:cardCornerRadius="18dp"
                                         app:cardElevation="0dp"
-                                        app:strokeWidth="0dp">
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <FrameLayout
                                             android:layout_width="match_parent"
@@ -363,6 +390,11 @@
                                                     android:paddingTop="12dp">
 
                                                     <View
+                                                        android:layout_width="match_parent"
+                                                        android:layout_height="8dp"
+                                                        android:background="#F8FAFC" />
+
+                                                    <View
                                                         android:layout_width="22dp"
                                                         android:layout_height="10dp"
                                                         android:layout_marginStart="3dp"
@@ -371,6 +403,7 @@
                                                         android:backgroundTint="#F1F5F9" />
 
                                                     <View
+                                                        android:id="@+id/vThemeSystemBubbleOutLight"
                                                         android:layout_width="24dp"
                                                         android:layout_height="10dp"
                                                         android:layout_gravity="end"
@@ -389,6 +422,11 @@
                                                     android:paddingTop="12dp">
 
                                                     <View
+                                                        android:layout_width="match_parent"
+                                                        android:layout_height="8dp"
+                                                        android:background="#1E293B" />
+
+                                                    <View
                                                         android:layout_width="22dp"
                                                         android:layout_height="10dp"
                                                         android:layout_marginStart="3dp"
@@ -397,6 +435,7 @@
                                                         android:backgroundTint="#1E293B" />
 
                                                     <View
+                                                        android:id="@+id/vThemeSystemBubbleOutDark"
                                                         android:layout_width="24dp"
                                                         android:layout_height="10dp"
                                                         android:layout_gravity="end"
@@ -413,7 +452,7 @@
                                                 android:layout_gravity="top|center_horizontal"
                                                 android:layout_marginTop="4dp"
                                                 android:background="@drawable/bg_m3_active_indicator"
-                                                android:backgroundTint="#30000000" />
+                                                android:backgroundTint="#3064748B" />
                                         </FrameLayout>
                                     </com.google.android.material.card.MaterialCardView>
 
@@ -424,7 +463,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
                                         android:singleLine="true"
-                                        android:text="Системная"
+                                        android:text="@string/settings_theme_system"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="12sp" />
 
@@ -458,7 +497,8 @@
                                         android:layout_height="138dp"
                                         app:cardCornerRadius="18dp"
                                         app:cardElevation="0dp"
-                                        app:strokeWidth="0dp">
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <FrameLayout
                                             android:layout_width="match_parent"
@@ -477,6 +517,11 @@
                                                     android:background="#F0F7FF"
                                                     android:orientation="vertical"
                                                     android:paddingTop="12dp">
+
+                                                    <View
+                                                        android:layout_width="match_parent"
+                                                        android:layout_height="8dp"
+                                                        android:background="#E0F2FE" />
 
                                                     <View
                                                         android:layout_width="22dp"
@@ -503,6 +548,11 @@
                                                     android:background="#0F172A"
                                                     android:orientation="vertical"
                                                     android:paddingTop="12dp">
+
+                                                    <View
+                                                        android:layout_width="match_parent"
+                                                        android:layout_height="8dp"
+                                                        android:background="#1E293B" />
 
                                                     <View
                                                         android:layout_width="22dp"
@@ -535,7 +585,7 @@
                                                 android:layout_gravity="top|center_horizontal"
                                                 android:layout_marginTop="4dp"
                                                 android:background="@drawable/bg_m3_active_indicator"
-                                                android:backgroundTint="#4038BDF8" />
+                                                android:backgroundTint="#5038BDF8" />
                                         </FrameLayout>
                                     </com.google.android.material.card.MaterialCardView>
 
@@ -580,7 +630,8 @@
                                         android:layout_height="138dp"
                                         app:cardCornerRadius="18dp"
                                         app:cardElevation="0dp"
-                                        app:strokeWidth="0dp">
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <FrameLayout
                                             android:layout_width="match_parent"
@@ -607,6 +658,7 @@
                                                     android:backgroundTint="#F1F5F9" />
 
                                                 <View
+                                                    android:id="@+id/vThemeLightBubbleOut"
                                                     android:layout_width="48dp"
                                                     android:layout_height="12dp"
                                                     android:layout_gravity="end"
@@ -633,7 +685,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
                                         android:singleLine="true"
-                                        android:text="Светлая"
+                                        android:text="@string/settings_theme_light"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="12sp" />
 
@@ -667,7 +719,8 @@
                                         android:layout_height="138dp"
                                         app:cardCornerRadius="18dp"
                                         app:cardElevation="0dp"
-                                        app:strokeWidth="0dp">
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <FrameLayout
                                             android:layout_width="match_parent"
@@ -694,6 +747,7 @@
                                                     android:backgroundTint="#1E293B" />
 
                                                 <View
+                                                    android:id="@+id/vThemeDarkBubbleOut"
                                                     android:layout_width="48dp"
                                                     android:layout_height="12dp"
                                                     android:layout_gravity="end"
@@ -720,7 +774,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
                                         android:singleLine="true"
-                                        android:text="Темная"
+                                        android:text="@string/settings_theme_dark"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="12sp" />
 
@@ -746,7 +800,8 @@
                                     android:focusable="true"
                                     android:gravity="center_horizontal"
                                     android:orientation="vertical"
-                                    android:padding="4dp">
+                                    android:padding="4dp"
+                                    android:tag="do_not_tint">
 
                                     <com.google.android.material.card.MaterialCardView
                                         android:id="@+id/cardThemeTetoLight"
@@ -754,7 +809,8 @@
                                         android:layout_height="138dp"
                                         app:cardCornerRadius="18dp"
                                         app:cardElevation="0dp"
-                                        app:strokeWidth="0dp">
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <FrameLayout
                                             android:layout_width="match_parent"
@@ -766,46 +822,54 @@
                                                 android:layout_height="match_parent"
                                                 android:orientation="vertical"
                                                 android:paddingHorizontal="4dp"
-                                                android:paddingTop="4dp">
+                                                android:paddingTop="12dp">
 
                                                 <LinearLayout
                                                     android:layout_width="match_parent"
-                                                    android:layout_height="14dp"
-                                                    android:layout_marginTop="8dp"
+                                                    android:layout_height="16dp"
                                                     android:background="@drawable/bg_floating_island"
                                                     android:backgroundTint="#FFFFFF"
                                                     android:gravity="center_vertical"
                                                     android:orientation="horizontal"
-                                                    android:paddingHorizontal="3dp">
+                                                    android:paddingHorizontal="4dp">
 
                                                     <ImageView
-                                                        android:layout_width="8dp"
-                                                        android:layout_height="8dp"
+                                                        android:layout_width="9dp"
+                                                        android:layout_height="9dp"
+                                                        android:importantForAccessibility="no"
                                                         android:src="@drawable/ic_teto_avatar" />
 
                                                     <View
-                                                        android:layout_width="20dp"
-                                                        android:layout_height="2dp"
+                                                        android:layout_width="22dp"
+                                                        android:layout_height="3dp"
                                                         android:layout_marginStart="4dp"
-                                                        android:background="@drawable/bg_date_bubble"
+                                                        android:background="@drawable/bg_m3_active_indicator"
                                                         android:backgroundTint="#D80032" />
                                                 </LinearLayout>
 
                                                 <View
-                                                    android:layout_width="40dp"
+                                                    android:layout_width="42dp"
                                                     android:layout_height="12dp"
                                                     android:layout_marginTop="10dp"
                                                     android:background="@drawable/bg_bubble_incoming"
-                                                    android:backgroundTint="#FFEBF0" />
+                                                    android:backgroundTint="#FFE0E7" />
 
                                                 <View
-                                                    android:layout_width="44dp"
+                                                    android:layout_width="46dp"
                                                     android:layout_height="12dp"
                                                     android:layout_gravity="end"
-                                                    android:layout_marginTop="8dp"
+                                                    android:layout_marginTop="6dp"
                                                     android:background="@drawable/bg_bubble_outgoing"
                                                     android:backgroundTint="#D80032" />
                                             </LinearLayout>
+
+                                            <View
+                                                android:layout_width="16dp"
+                                                android:layout_height="4dp"
+                                                android:layout_gravity="top|center_horizontal"
+                                                android:layout_marginTop="4dp"
+                                                android:background="@drawable/bg_m3_active_indicator"
+                                                android:backgroundTint="#40D80032" />
                                         </FrameLayout>
                                     </com.google.android.material.card.MaterialCardView>
 
@@ -816,7 +880,7 @@
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
                                         android:singleLine="true"
-                                        android:text="Тето (Светлая)"
+                                        android:text="@string/settings_theme_teto_light"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="12sp" />
 
@@ -842,7 +906,8 @@
                                     android:focusable="true"
                                     android:gravity="center_horizontal"
                                     android:orientation="vertical"
-                                    android:padding="4dp">
+                                    android:padding="4dp"
+                                    android:tag="do_not_tint">
 
                                     <com.google.android.material.card.MaterialCardView
                                         android:id="@+id/cardThemeTetoDark"
@@ -850,7 +915,8 @@
                                         android:layout_height="138dp"
                                         app:cardCornerRadius="18dp"
                                         app:cardElevation="0dp"
-                                        app:strokeWidth="0dp">
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <FrameLayout
                                             android:layout_width="match_parent"
@@ -862,57 +928,65 @@
                                                 android:layout_height="match_parent"
                                                 android:orientation="vertical"
                                                 android:paddingHorizontal="4dp"
-                                                android:paddingTop="4dp">
+                                                android:paddingTop="12dp">
 
                                                 <LinearLayout
                                                     android:layout_width="match_parent"
-                                                    android:layout_height="14dp"
-                                                    android:layout_marginTop="8dp"
+                                                    android:layout_height="16dp"
                                                     android:background="@drawable/bg_floating_island"
                                                     android:backgroundTint="#2B1014"
                                                     android:gravity="center_vertical"
                                                     android:orientation="horizontal"
-                                                    android:paddingHorizontal="3dp">
+                                                    android:paddingHorizontal="4dp">
 
                                                     <ImageView
-                                                        android:layout_width="8dp"
-                                                        android:layout_height="8dp"
+                                                        android:layout_width="9dp"
+                                                        android:layout_height="9dp"
+                                                        android:importantForAccessibility="no"
                                                         android:src="@drawable/ic_teto_avatar" />
 
                                                     <View
-                                                        android:layout_width="20dp"
-                                                        android:layout_height="2dp"
+                                                        android:layout_width="22dp"
+                                                        android:layout_height="3dp"
                                                         android:layout_marginStart="4dp"
-                                                        android:background="@drawable/bg_date_bubble"
+                                                        android:background="@drawable/bg_m3_active_indicator"
                                                         android:backgroundTint="#FF4D6D" />
                                                 </LinearLayout>
 
                                                 <View
-                                                    android:layout_width="40dp"
+                                                    android:layout_width="42dp"
                                                     android:layout_height="12dp"
                                                     android:layout_marginTop="10dp"
                                                     android:background="@drawable/bg_bubble_incoming"
                                                     android:backgroundTint="#3D171E" />
 
                                                 <View
-                                                    android:layout_width="44dp"
+                                                    android:layout_width="46dp"
                                                     android:layout_height="12dp"
                                                     android:layout_gravity="end"
-                                                    android:layout_marginTop="8dp"
+                                                    android:layout_marginTop="6dp"
                                                     android:background="@drawable/bg_bubble_outgoing"
                                                     android:backgroundTint="#FF4D6D" />
                                             </LinearLayout>
+
+                                            <View
+                                                android:layout_width="16dp"
+                                                android:layout_height="4dp"
+                                                android:layout_gravity="top|center_horizontal"
+                                                android:layout_marginTop="4dp"
+                                                android:background="@drawable/bg_m3_active_indicator"
+                                                android:backgroundTint="#50FF4D6D" />
                                         </FrameLayout>
                                     </com.google.android.material.card.MaterialCardView>
 
                                     <TextView
                                         android:layout_width="wrap_content"
-                                        android:layout_height="20dp"
+                                        android:layout_height="wrap_content"
                                         android:layout_marginTop="8dp"
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
                                         android:singleLine="true"
-                                        android:text="Тето (Темная)"
+                                        android:text="@string/settings_theme_teto_dark"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="12sp" />
 
@@ -1817,7 +1891,8 @@
                                 app:cardBackgroundColor="@color/prime_base"
                                 app:cardCornerRadius="18dp"
                                 app:cardElevation="0dp"
-                                app:strokeWidth="0dp">
+                                app:strokeColor="@color/prime_divider"
+                                app:strokeWidth="1dp">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1826,32 +1901,109 @@
                                     android:orientation="vertical"
                                     android:padding="12dp">
 
-                                    <FrameLayout
+                                    <com.google.android.material.card.MaterialCardView
                                         android:layout_width="match_parent"
-                                        android:layout_height="76dp"
-                                        android:background="@drawable/bg_pending_attachment"
-                                        android:padding="6dp">
+                                        android:layout_height="84dp"
+                                        app:cardBackgroundColor="@color/prime_base"
+                                        app:cardCornerRadius="14dp"
+                                        app:cardElevation="0dp"
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <LinearLayout
                                             android:layout_width="match_parent"
-                                            android:layout_height="30dp"
-                                            android:layout_gravity="top"
-                                            android:background="@drawable/bg_date_bubble"
-                                            android:gravity="center_vertical"
-                                            android:paddingHorizontal="6dp">
+                                            android:layout_height="match_parent"
+                                            android:orientation="vertical"
+                                            android:padding="6dp">
 
-                                            <View
-                                                android:layout_width="18dp"
-                                                android:layout_height="18dp"
-                                                android:background="@drawable/bg_circular_mode_active" />
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="26dp"
+                                                android:background="@drawable/bg_preview_surface_pill"
+                                                android:gravity="center_vertical"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="6dp">
 
-                                            <View
-                                                android:layout_width="32dp"
-                                                android:layout_height="8dp"
-                                                android:layout_marginStart="6dp"
-                                                android:background="@drawable/bg_date_bubble" />
+                                                <View
+                                                    android:id="@+id/vNavIslandPreviewAvatar"
+                                                    android:layout_width="14dp"
+                                                    android:layout_height="14dp"
+                                                    android:background="@drawable/bg_circular_mode_active" />
+
+                                                <View
+                                                    android:layout_width="34dp"
+                                                    android:layout_height="6dp"
+                                                    android:layout_marginStart="6dp"
+                                                    android:alpha="0.35"
+                                                    android:background="@drawable/bg_m3_active_indicator"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+
+                                                <View
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="1dp"
+                                                    android:layout_weight="1" />
+
+                                                <View
+                                                    android:layout_width="10dp"
+                                                    android:layout_height="10dp"
+                                                    android:alpha="0.30"
+                                                    android:background="@drawable/bg_brush_preview"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+                                            </LinearLayout>
+
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="8dp"
+                                                android:gravity="center_vertical"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="4dp">
+
+                                                <View
+                                                    android:layout_width="12dp"
+                                                    android:layout_height="12dp"
+                                                    android:alpha="0.22"
+                                                    android:background="@drawable/bg_brush_preview"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+
+                                                <View
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="6dp"
+                                                    android:layout_marginStart="6dp"
+                                                    android:layout_marginEnd="16dp"
+                                                    android:layout_weight="1"
+                                                    android:alpha="0.22"
+                                                    android:background="@drawable/bg_m3_active_indicator"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+                                            </LinearLayout>
+
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="8dp"
+                                                android:gravity="center_vertical"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="4dp">
+
+                                                <View
+                                                    android:layout_width="12dp"
+                                                    android:layout_height="12dp"
+                                                    android:alpha="0.16"
+                                                    android:background="@drawable/bg_brush_preview"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+
+                                                <View
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="6dp"
+                                                    android:layout_marginStart="6dp"
+                                                    android:layout_marginEnd="28dp"
+                                                    android:layout_weight="1"
+                                                    android:alpha="0.16"
+                                                    android:background="@drawable/bg_m3_active_indicator"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+                                            </LinearLayout>
                                         </LinearLayout>
-                                    </FrameLayout>
+                                    </com.google.android.material.card.MaterialCardView>
 
                                     <RadioButton
                                         android:id="@+id/rbStyleIsland"
@@ -1860,7 +2012,7 @@
                                         android:layout_marginTop="8dp"
                                         android:clickable="false"
                                         android:fontFamily="sans-serif-medium"
-                                        android:text="Островок"
+                                        android:text="@string/settings_nav_style_island"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -1877,7 +2029,8 @@
                                 app:cardBackgroundColor="@color/prime_base"
                                 app:cardCornerRadius="18dp"
                                 app:cardElevation="0dp"
-                                app:strokeWidth="0dp">
+                                app:strokeColor="@color/prime_divider"
+                                app:strokeWidth="1dp">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1886,50 +2039,145 @@
                                     android:orientation="vertical"
                                     android:padding="12dp">
 
-                                    <FrameLayout
+                                    <com.google.android.material.card.MaterialCardView
                                         android:layout_width="match_parent"
-                                        android:layout_height="76dp"
-                                        android:background="@drawable/bg_pending_attachment"
-                                        android:padding="6dp">
+                                        android:layout_height="84dp"
+                                        app:cardBackgroundColor="@color/prime_base"
+                                        app:cardCornerRadius="14dp"
+                                        app:cardElevation="0dp"
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp">
 
                                         <LinearLayout
                                             android:layout_width="match_parent"
-                                            android:layout_height="24dp"
-                                            android:layout_gravity="bottom"
-                                            android:background="@drawable/bg_date_bubble"
-                                            android:gravity="center"
-                                            android:orientation="horizontal"
-                                            android:paddingHorizontal="4dp">
+                                            android:layout_height="match_parent"
+                                            android:orientation="vertical"
+                                            android:padding="6dp">
 
-                                            <ImageView
-                                                android:layout_width="10dp"
-                                                android:layout_height="10dp"
-                                                android:layout_weight="1"
-                                                android:src="@drawable/ic_nav_chats"
-                                                app:tint="@color/prime_brand" />
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="4dp"
+                                                android:gravity="center_vertical"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="4dp">
 
-                                            <ImageView
-                                                android:layout_width="10dp"
-                                                android:layout_height="10dp"
-                                                android:layout_weight="1"
-                                                android:src="@drawable/ic_prime_ai"
-                                                app:tint="@color/prime_text_secondary" />
+                                                <View
+                                                    android:layout_width="12dp"
+                                                    android:layout_height="12dp"
+                                                    android:alpha="0.22"
+                                                    android:background="@drawable/bg_brush_preview"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
 
-                                            <ImageView
-                                                android:layout_width="10dp"
-                                                android:layout_height="10dp"
-                                                android:layout_weight="1"
-                                                android:src="@drawable/ic_search"
-                                                app:tint="@color/prime_text_secondary" />
+                                                <View
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="6dp"
+                                                    android:layout_marginStart="6dp"
+                                                    android:layout_marginEnd="16dp"
+                                                    android:layout_weight="1"
+                                                    android:alpha="0.22"
+                                                    android:background="@drawable/bg_m3_active_indicator"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+                                            </LinearLayout>
 
-                                            <ImageView
-                                                android:layout_width="10dp"
-                                                android:layout_height="10dp"
-                                                android:layout_weight="1"
-                                                android:src="@drawable/ic_person"
-                                                app:tint="@color/prime_text_secondary" />
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="8dp"
+                                                android:gravity="center_vertical"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="4dp">
+
+                                                <View
+                                                    android:layout_width="12dp"
+                                                    android:layout_height="12dp"
+                                                    android:alpha="0.16"
+                                                    android:background="@drawable/bg_brush_preview"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+
+                                                <View
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="6dp"
+                                                    android:layout_marginStart="6dp"
+                                                    android:layout_marginEnd="28dp"
+                                                    android:layout_weight="1"
+                                                    android:alpha="0.16"
+                                                    android:background="@drawable/bg_m3_active_indicator"
+                                                    android:backgroundTint="@color/prime_text_secondary" />
+                                            </LinearLayout>
+
+                                            <View
+                                                android:layout_width="match_parent"
+                                                android:layout_height="0dp"
+                                                android:layout_weight="1" />
+
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="24dp"
+                                                android:background="@drawable/bg_preview_surface_pill"
+                                                android:gravity="center"
+                                                android:orientation="horizontal"
+                                                android:paddingHorizontal="6dp">
+
+                                                <FrameLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="match_parent"
+                                                    android:layout_weight="1">
+
+                                                    <ImageView
+                                                        android:id="@+id/ivNavBottomPreviewActiveTab"
+                                                        android:layout_width="12dp"
+                                                        android:layout_height="12dp"
+                                                        android:layout_gravity="center"
+                                                        android:importantForAccessibility="no"
+                                                        android:src="@drawable/ic_nav_chats"
+                                                        app:tint="@color/prime_brand" />
+                                                </FrameLayout>
+
+                                                <FrameLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="match_parent"
+                                                    android:layout_weight="1">
+
+                                                    <ImageView
+                                                        android:layout_width="12dp"
+                                                        android:layout_height="12dp"
+                                                        android:layout_gravity="center"
+                                                        android:importantForAccessibility="no"
+                                                        android:src="@drawable/ic_prime_ai"
+                                                        app:tint="@color/prime_text_secondary" />
+                                                </FrameLayout>
+
+                                                <FrameLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="match_parent"
+                                                    android:layout_weight="1">
+
+                                                    <ImageView
+                                                        android:layout_width="12dp"
+                                                        android:layout_height="12dp"
+                                                        android:layout_gravity="center"
+                                                        android:importantForAccessibility="no"
+                                                        android:src="@drawable/ic_hub"
+                                                        app:tint="@color/prime_text_secondary" />
+                                                </FrameLayout>
+
+                                                <FrameLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="match_parent"
+                                                    android:layout_weight="1">
+
+                                                    <ImageView
+                                                        android:layout_width="12dp"
+                                                        android:layout_height="12dp"
+                                                        android:layout_gravity="center"
+                                                        android:importantForAccessibility="no"
+                                                        android:src="@drawable/ic_person"
+                                                        app:tint="@color/prime_text_secondary" />
+                                                </FrameLayout>
+                                            </LinearLayout>
                                         </LinearLayout>
-                                    </FrameLayout>
+                                    </com.google.android.material.card.MaterialCardView>
 
                                     <RadioButton
                                         android:id="@+id/rbStyleBottomBar"
@@ -1938,7 +2186,7 @@
                                         android:layout_marginTop="8dp"
                                         android:clickable="false"
                                         android:fontFamily="sans-serif-medium"
-                                        android:text="Панель"
+                                        android:text="@string/settings_nav_style_bottom_bar"
                                         android:textColor="@color/prime_text_primary"
                                         android:textSize="13sp" />
                                 </LinearLayout>
@@ -2432,7 +2680,288 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- 5. Живой фон -->
+                <!-- 5. Интенсивность стекла (Размытие) -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardBlurIntensity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    app:cardBackgroundColor="@color/prime_surface"
+                    app:cardCornerRadius="24dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="20dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingBottom="12dp">
+
+                            <ImageView
+                                android:id="@+id/ivIconBlurIntensity"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="16dp"
+                                android:src="@drawable/ic_perspective"
+                                app:tint="@color/prime_brand" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/tvTitleBlurIntensity"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/settings_blur_title"
+                                    android:textColor="@color/prime_brand"
+                                    android:textSize="16sp" />
+
+                                <TextView
+                                    android:id="@+id/tvBlurSummary"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/settings_blur_level_full"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+
+                            <ImageView
+                                android:id="@+id/btnResetBlurIntensity"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="4dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/settings_blur_reset"
+                                android:padding="10dp"
+                                android:src="@drawable/ic_refresh"
+                                android:visibility="gone"
+                                app:tint="@color/prime_text_secondary" />
+
+                            <TextView
+                                android:id="@+id/tvBlurIntensityValue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:textColor="@color/prime_brand"
+                                android:textSize="13sp"
+                                tools:text="100%" />
+                        </LinearLayout>
+
+                        <!-- Предпросмотр: текст и картинка Prime за размытой строкой ввода -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="148dp"
+                            android:layout_marginBottom="12dp"
+                            app:cardBackgroundColor="@color/prime_base"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="@color/prime_divider"
+                            app:strokeWidth="1dp">
+
+                            <FrameLayout
+                                android:id="@+id/layoutBlurPreviewStage"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@color/prime_base">
+
+                                <!-- Фоновый контент за строкой ввода: логотип Prime, текст и мини-пузырьки,
+                                     выступающие выше и ниже стеклянной панели для наглядного сравнения -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="12dp">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal"
+                                        android:paddingBottom="6dp">
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:background="@drawable/bg_bubble_incoming"
+                                            android:paddingHorizontal="10dp"
+                                            android:paddingVertical="4dp"
+                                            android:text="@string/settings_blur_preview_title"
+                                            android:textColor="@color/chat_bubble_incoming_text"
+                                            android:textSize="11sp" />
+
+                                        <View
+                                            android:layout_width="0dp"
+                                            android:layout_height="1dp"
+                                            android:layout_weight="1" />
+
+                                        <TextView
+                                            android:id="@+id/tvBlurPreviewSampleMsg"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:background="@drawable/bg_bubble_outgoing"
+                                            android:backgroundTint="@color/prime_brand"
+                                            android:paddingHorizontal="10dp"
+                                            android:paddingVertical="4dp"
+                                            android:text="@string/settings_blur_preview_sample_msg"
+                                            android:textColor="@color/chat_bubble_outgoing_text"
+                                            android:textSize="11sp" />
+                                    </LinearLayout>
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center"
+                                        android:orientation="horizontal">
+
+                                        <ImageView
+                                            android:id="@+id/ivBlurPreviewLogo"
+                                            android:layout_width="76dp"
+                                            android:layout_height="76dp"
+                                            android:layout_marginEnd="12dp"
+                                            android:contentDescription="@string/settings_blur_preview_title"
+                                            android:scaleType="fitCenter"
+                                            android:src="@drawable/prime_logo"
+                                            android:tag="do_not_tint" />
+
+                                        <LinearLayout
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:orientation="vertical">
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="@string/settings_blur_preview_title"
+                                                android:textColor="@color/prime_text_primary"
+                                                android:textSize="18sp" />
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="2dp"
+                                                android:maxLines="2"
+                                                android:text="@string/settings_blur_preview_sub"
+                                                android:textColor="@color/prime_text_secondary"
+                                                android:textSize="13sp" />
+                                        </LinearLayout>
+                                    </LinearLayout>
+                                </LinearLayout>
+
+                                <!-- Строка ввода поверх картинки и текста -->
+                                <eightbitlab.com.blurview.BlurView
+                                    android:id="@+id/blurPreviewInputBar"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="48dp"
+                                    android:layout_gravity="center"
+                                    android:layout_marginHorizontal="16dp"
+                                    android:background="@drawable/bg_blur_preview_input"
+                                    android:elevation="0dp"
+                                    android:outlineProvider="background">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="match_parent"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal"
+                                        android:paddingHorizontal="12dp">
+
+                                        <ImageView
+                                            android:id="@+id/ivBlurPreviewEmoji"
+                                            android:layout_width="20dp"
+                                            android:layout_height="20dp"
+                                            android:importantForAccessibility="no"
+                                            android:src="@drawable/ic_emoji"
+                                            app:tint="@color/prime_brand" />
+
+                                        <TextView
+                                            android:id="@+id/tvBlurPreviewHint"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginStart="10dp"
+                                            android:layout_weight="1"
+                                            android:alpha="0.75"
+                                            android:text="@string/settings_blur_preview_hint"
+                                            android:textColor="@color/prime_text_primary"
+                                            android:textSize="14sp" />
+
+                                        <ImageView
+                                            android:id="@+id/ivBlurPreviewAttach"
+                                            android:layout_width="20dp"
+                                            android:layout_height="20dp"
+                                            android:layout_marginEnd="12dp"
+                                            android:importantForAccessibility="no"
+                                            android:src="@drawable/ic_add"
+                                            app:tint="@color/prime_brand" />
+
+                                        <ImageView
+                                            android:id="@+id/ivBlurPreviewSend"
+                                            android:layout_width="20dp"
+                                            android:layout_height="20dp"
+                                            android:importantForAccessibility="no"
+                                            android:src="@drawable/ic_send"
+                                            app:tint="@color/prime_brand" />
+                                    </LinearLayout>
+                                </eightbitlab.com.blurview.BlurView>
+                            </FrameLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderBlurIntensity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="-10dp"
+                            android:layout_marginTop="-4dp"
+                            android:stepSize="1"
+                            android:value="100"
+                            android:valueFrom="0"
+                            android:valueTo="100"
+                            app:labelBehavior="gone"
+                            app:thumbColor="@color/prime_brand"
+                            app:trackColorActive="@color/prime_brand" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="-4dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/settings_blur_label_glass"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_blur_label_full"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- 6. Живой фон -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardLavaBg"
                     android:layout_width="match_parent"
@@ -2511,9 +3040,11 @@
                         <com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="84dp"
+                            app:cardBackgroundColor="@color/prime_base"
                             app:cardCornerRadius="16dp"
                             app:cardElevation="0dp"
-                            app:strokeWidth="0dp">
+                            app:strokeColor="@color/prime_divider"
+                            app:strokeWidth="1dp">
 
                             <androidx.compose.ui.platform.ComposeView
                                 android:id="@+id/composeLavaPreview"

@@ -6,7 +6,6 @@ import android.view.HapticFeedbackConstants
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.graphics.toColorInt
 import com.messenger.prime.databinding.ActivitySettingsLanguageBinding
 import com.messenger.prime.shapes.M3EShapes
 
@@ -59,11 +58,11 @@ class SettingsLanguageActivity : BaseSettingsDetailActivity() {
         SettingsSupport.applyM3EBadgeIcon(b.ivLangRussianBadge, accentColor, M3EShapes.cookie6Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivLangEnglishBadge, accentColor, M3EShapes.circle, isDark)
 
-        val overlayColor = if (isDark) "#730F172A".toColorInt() else "#99FFFFFF".toColorInt()
+        val overlayColor = getDefaultBlurOverlayColor(this)
         val frameClear = window.decorView.background ?: baseColor.toDrawable()
         b.blurLanguageHeroCard.setupBlur(
             rootView = b.layoutLanguageHeroStage,
-            blurRadius = 20f,
+            blurRadius = 22f,
             tintColor = overlayColor,
             frameClearDrawable = frameClear
         )

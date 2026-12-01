@@ -18,7 +18,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -27,10 +26,16 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -74,6 +79,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 b.cardNavStyleSection,
                 b.cardCategoriesAndNotes,
                 b.cardColorAccent,
+                b.cardBlurIntensity,
                 b.cardLavaBg,
                 b.cardDisableAnimations
             )
@@ -108,9 +114,25 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         setupNavStyleSection()
         setupCategoriesAndNotesSection()
         setupAccentSection()
+        setupBlurIntensitySection()
         setupLavaBackgroundSection()
         setupDisableAnimationsSection()
         updateAccentUi()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::b.isInitialized) {
+            applyBlurIntensity(b.blurPreviewInputBar, baseRadius = 20f)
+            setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = true)
+        }
+    }
+
+    override fun onPause() {
+        if (::b.isInitialized) {
+            setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = false)
+        }
+        super.onPause()
     }
 
     private fun setupThemeSection(currentTheme: String) {
@@ -161,9 +183,11 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         b.rbThemeTetoDark.buttonTintList = radioTintList
 
         val strokeWidthActive = (2.5f * resources.displayMetrics.density).toInt()
+        val strokeWidthInactive = (1f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val inactiveStrokeColor = ContextCompat.getColor(this, R.color.prime_divider)
         fun applyCardState(card: com.google.android.material.card.MaterialCardView, selected: Boolean) {
-            card.strokeWidth = if (selected) strokeWidthActive else 0
-            card.strokeColor = accentColor
+            card.strokeWidth = if (selected) strokeWidthActive else strokeWidthInactive
+            card.strokeColor = if (selected) accentColor else inactiveStrokeColor
             if (!PrimeTransitions.areAnimationsDisabled(this)) {
                 card.animate().cancel()
                 card.animate()
@@ -536,11 +560,16 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             )
 
             val activeStrokePx = (2 * resources.displayMetrics.density).toInt()
-            b.cardStyleIsland.strokeColor = accentColor
-            b.cardStyleIsland.strokeWidth = if (isIsland) activeStrokePx else 0
+            val inactiveStrokePx = (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            val inactiveStrokeColor = ContextCompat.getColor(this, R.color.prime_divider)
+            b.cardStyleIsland.strokeColor = if (isIsland) accentColor else inactiveStrokeColor
+            b.cardStyleIsland.strokeWidth = if (isIsland) activeStrokePx else inactiveStrokePx
 
-            b.cardStyleBottomBar.strokeColor = accentColor
-            b.cardStyleBottomBar.strokeWidth = if (!isIsland) activeStrokePx else 0
+            b.cardStyleBottomBar.strokeColor = if (!isIsland) accentColor else inactiveStrokeColor
+            b.cardStyleBottomBar.strokeWidth = if (!isIsland) activeStrokePx else inactiveStrokePx
+
+            b.vNavIslandPreviewAvatar.backgroundTintList = ColorStateList.valueOf(accentColor)
+            b.ivNavBottomPreviewActiveTab.imageTintList = ColorStateList.valueOf(accentColor)
 
             if (!PrimeTransitions.areAnimationsDisabled(this)) {
                 val decel = DecelerateInterpolator()
@@ -1356,16 +1385,85 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         dialog.show()
     }
 
+    private fun setupBlurIntensitySection() {
+        val previewClearBg = ColorDrawable(ContextCompat.getColor(this, R.color.prime_base))
+        b.blurPreviewInputBar.setupBlur(
+            rootView = b.layoutBlurPreviewStage,
+            blurRadius = 20f,
+            frameClearDrawable = previewClearBg
+        )
+
+        val updateBlurUi = { level: Int ->
+            val clamped = level.coerceIn(0, 100)
+            b.tvBlurIntensityValue.text = getString(R.string.settings_percent_format, clamped)
+            b.tvBlurSummary.text = when {
+                clamped <= 15 -> getString(R.string.settings_blur_level_glass)
+                clamped >= 95 -> getString(R.string.settings_blur_level_full)
+                else -> getString(R.string.settings_blur_level_balanced)
+            }
+            b.btnResetBlurIntensity.visibility = if (clamped != DEFAULT_BLUR_INTENSITY) View.VISIBLE else View.GONE
+            applyBlurIntensity(b.blurPreviewInputBar, baseRadius = 20f, level = clamped)
+        }
+
+        val initialLevel = getBlurIntensity(this)
+        b.sliderBlurIntensity.clearOnChangeListeners()
+        b.sliderBlurIntensity.value = initialLevel.toFloat()
+        updateBlurUi(initialLevel)
+        b.blurPreviewInputBar.doOnLayout {
+            applyBlurIntensity(
+                b.blurPreviewInputBar,
+                baseRadius = 20f,
+                level = b.sliderBlurIntensity.value.toInt()
+            )
+        }
+
+        b.sliderBlurIntensity.addOnChangeListener { _, value, fromUser ->
+            val level = value.toInt().coerceIn(0, 100)
+            updateBlurUi(level)
+            if (fromUser) {
+                setBlurIntensity(this, level)
+            }
+        }
+
+        b.sliderBlurIntensity.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+
+            override fun onStopTrackingTouch(slider: Slider) {
+                sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
+            }
+        })
+
+        b.btnResetBlurIntensity.setOnClickListener {
+            b.sliderBlurIntensity.value = DEFAULT_BLUR_INTENSITY.toFloat()
+            setBlurIntensity(this, DEFAULT_BLUR_INTENSITY)
+            updateBlurUi(DEFAULT_BLUR_INTENSITY)
+            sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
+        }
+    }
+
     private fun setupLavaBackgroundSection() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val isDark = SettingsSupport.isDarkThemeActive(this)
 
         b.composeLavaPreview.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         val renderPreview = {
+            val currentLavaOn = sharedPrefs.getBoolean("settings_lava_bg", true)
+            val animsDisabled = PrimeTransitions.areAnimationsDisabled(this)
             b.composeLavaPreview.setContent {
                 PrimeTheme(darkTheme = isDark) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        AnimatedBackground(darkTheme = isDark, ignoreSettingsToggle = false)
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (currentLavaOn && !animsDisabled) {
+                            AnimatedBackground(darkTheme = isDark, ignoreSettingsToggle = false)
+                        } else {
+                            Text(
+                                text = stringResource(R.string.settings_lava_preview_off),
+                                color = colorResource(R.color.prime_text_secondary),
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
@@ -1375,10 +1473,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val isLavaOn = sharedPrefs.getBoolean("settings_lava_bg", true)
         b.switchLavaBg.isChecked = isLavaOn
         b.btnResetLava.visibility = if (!isLavaOn) View.VISIBLE else View.GONE
-
-        if (isLavaOn) {
-            renderPreview()
-        }
+        renderPreview()
 
         b.btnResetLava.setOnClickListener {
             b.switchLavaBg.isChecked = true
@@ -1416,6 +1511,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         SettingsSupport.applyM3EBadgeIcon(b.ivIconNavStyle, accentColor, M3EShapes.cookie4Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconCategoriesAndNotes, accentColor, M3EShapes.cookie6Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconAccent, accentColor, M3EShapes.verySunny, isDark)
+        SettingsSupport.applyM3EBadgeIcon(b.ivIconBlurIntensity, accentColor, M3EShapes.gem, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconLava, accentColor, M3EShapes.clover4Leaf, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconDisableAnimations, accentColor, M3EShapes.circle, isDark)
 
@@ -1424,12 +1520,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         b.tvTitleNavStyle.setTextColor(accentColor)
         b.tvTitleCategoriesAndNotes.setTextColor(accentColor)
         b.tvTitleAccent.setTextColor(accentColor)
+        b.tvTitleBlurIntensity.setTextColor(accentColor)
         b.tvTitleLava.setTextColor(accentColor)
         b.tvTitleDisableAnimations.setTextColor(accentColor)
 
         val inactiveTrackTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 60))
         val haloTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 32))
         listOf(
+            b.sliderBlurIntensity,
             b.sliderWinterIntensity,
             b.sliderWinterDriftHeight,
             b.sliderWinterSpeed,
@@ -1443,6 +1541,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             slider.haloTintList = haloTint
         }
         listOf(
+            b.tvBlurIntensityValue,
             b.tvWinterIntensityValue,
             b.tvWinterDriftHeightValue,
             b.tvWinterSpeedValue,
@@ -1450,6 +1549,26 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             b.tvWinterWindValue,
             b.tvWinterOpacityValue
         ).forEach { it.setTextColor(accentColor) }
+        listOf(
+            b.ivBlurPreviewEmoji,
+            b.ivBlurPreviewAttach,
+            b.ivBlurPreviewSend
+        ).forEach { it.imageTintList = colorStateList }
+        b.tvBlurPreviewSampleMsg.backgroundTintList = colorStateList
+        b.tvBlurPreviewSampleMsg.setTextColor(ColorAccentManager.getOnAccentColor(accentColor))
+        b.vNavIslandPreviewAvatar.backgroundTintList = colorStateList
+        b.ivNavBottomPreviewActiveTab.imageTintList = colorStateList
+
+        val matchedPreset = ColorAccentManager.PRESET_COLORS.find {
+            it.lightColor == accentColor || it.darkColor == accentColor
+        }
+        val lightPreviewTint = ColorStateList.valueOf(matchedPreset?.lightColor ?: accentColor)
+        val darkPreviewTint = ColorStateList.valueOf(matchedPreset?.darkColor ?: accentColor)
+        b.vThemeSystemBubbleOutLight.backgroundTintList = lightPreviewTint
+        b.vThemeSystemBubbleOutDark.backgroundTintList = darkPreviewTint
+        b.vThemeLightBubbleOut.backgroundTintList = lightPreviewTint
+        b.vThemeDarkBubbleOut.backgroundTintList = darkPreviewTint
+
         styleWinterToggleGroups()
 
         b.tvAccentSummary.text = ColorAccentManager.getAccentSummary(this)
@@ -1486,6 +1605,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
         b.tvHeroThemeBadge.text = SettingsSupport.getThemeDisplayName(this, currentTheme)
         b.tvHeroAccentBadge.text = ColorAccentManager.getAccentSummary(this)
+        b.vAppearanceHeroWallpaper.updateThemeColors(skipImageDecode = true, forcePreviewShapes = true)
 
         val showHeroSnow = currentTheme == WinterThemeManager.THEME_WINTER &&
             (WinterThemeManager.isSnowEnabled(this) || WinterThemeManager.isSnowdriftsEnabled(this))

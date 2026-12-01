@@ -271,9 +271,9 @@ fun GlassCard(
         modifier = modifier,
         blurRadius = blurRadius,
         tint = if (darkTheme) {
-            Color(0xFF1E293B).copy(alpha = 0.6f)
+            Color(0xFF0F172A).copy(alpha = 0.35f)
         } else {
-            Color(0xFFF1F5F9).copy(alpha = 0.6f)
+            Color(0xFFFFFFFF).copy(alpha = 0.42f)
         },
         shape = RoundedCornerShape(32.dp)
     ) {

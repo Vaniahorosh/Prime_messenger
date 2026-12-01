@@ -4502,6 +4502,10 @@ class ChatListActivity : AppCompatActivity() {
             applyPanelHorizontalMargins(navStyle, navView)
             setupCategoryChips()
         }
+        applyBlurIntensity(binding.layoutIslandHeader.islandHeaderItem, 18f)
+        applyBlurIntensity(binding.layoutBottomSelectionMode, 18f)
+        applyBlurIntensity(binding.blurRightPaneEmpty, 18f)
+        (navView as? eightbitlab.com.blurview.BlurView)?.let { applyBlurIntensity(it, 20f) }
     }
 
     private var activeCategoryFilter: String = "ALL"

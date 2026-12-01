@@ -3609,12 +3609,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     int overlayColor = BlurViewKt.getDefaultBlurOverlayColor(this);
                     island.setOverlayColor(overlayColor);
                     island.setBackgroundResource(R.drawable.bg_floating_island);
+                    BlurViewKt.applyBlurIntensity(island, 18f);
                     BlurViewKt.applyM3EShape(island, island == layoutHeaderBack ? com.messenger.prime.shapes.M3EShapes.INSTANCE.getFlower() : com.messenger.prime.shapes.M3EShapes.INSTANCE.getCookie6Sided());
                 } else {
                     island.setBlurEnabled(true);
                     int overlayColor = BlurViewKt.getDefaultBlurOverlayColor(this);
                     island.setOverlayColor(overlayColor);
                     island.setBackgroundResource(R.drawable.bg_floating_island);
+                    BlurViewKt.applyBlurIntensity(island, 18f);
                     island.setElevation(4f * density);
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                         island.setOutlineAmbientShadowColor(Color.BLACK);
@@ -3656,6 +3658,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         for (eightbitlab.com.blurview.BlurView bv : blurViews) {
             if (bv != null) {
+                BlurViewKt.applyBlurIntensity(bv, 18f);
                 if (m3eChatShapesEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     if (bv == blurInputAttach) {
                         BlurViewKt.applyM3EShape(bv, com.messenger.prime.shapes.M3EShapes.INSTANCE.getCookie6Sided());

@@ -172,7 +172,7 @@ class WallpaperEditorActivity : AppCompatActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val accentTint = ColorStateList.valueOf(accentColor)
 
-        setupToolbarBlur(isDark)
+        setupToolbarBlur()
         setupM3EChrome(accentColor, accentTint, isDark)
         setupInsetsAndStageSize()
         setupListeners()
@@ -217,15 +217,15 @@ class WallpaperEditorActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    private fun setupToolbarBlur(isDark: Boolean) {
+    private fun setupToolbarBlur() {
         val baseColor = ContextCompat.getColor(this, R.color.prime_base)
-        val overlayColor = if (isDark) "#730F172A".toColorInt() else "#99FFFFFF".toColorInt()
+        val overlayColor = getDefaultBlurOverlayColor(this)
         val frameClear = window.decorView.background ?: baseColor.toDrawable()
 
         val applyBlur = { blurView: BlurView ->
             blurView.setupBlur(
                 rootView = binding.rootContainer,
-                blurRadius = 20f,
+                blurRadius = 22f,
                 tintColor = overlayColor,
                 frameClearDrawable = frameClear
             )

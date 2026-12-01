@@ -452,8 +452,21 @@
     <string name="settings_custom_category_no_chats">Нет доступных чатов</string>
     <string name="settings_custom_category_name_required">Введите название</string>
 
+    <string name="settings_blur_title">Интенсивность стекла</string>
+    <string name="settings_blur_level_glass">Чистое стекло</string>
+    <string name="settings_blur_level_balanced">Сбалансированное стекло</string>
+    <string name="settings_blur_level_full">Полное размытие (по умолчанию)</string>
+    <string name="settings_blur_label_glass">Стекло</string>
+    <string name="settings_blur_label_full">Полное размытие</string>
+    <string name="settings_blur_preview_title">Prime Messenger</string>
+    <string name="settings_blur_preview_sub">Текст и логотип за строкой ввода</string>
+    <string name="settings_blur_preview_hint">Сообщение</string>
+    <string name="settings_blur_preview_sample_msg">Как смотрится стекло?</string>
+    <string name="settings_blur_reset">Сбросить размытие</string>
+
     <string name="settings_lava_title">Живой фон</string>
     <string name="settings_lava_sub">Анимированные фигуры на фоне</string>
+    <string name="settings_lava_preview_off">Живой фон выключен</string>
     <string name="settings_disable_anims_title">Отключение анимаций</string>
     <string name="settings_disable_anims_sub">Для слабых устройств (отключает все анимации)</string>
     <string name="settings_nav_order_chats">Чаты</string>
