@@ -29,25 +29,25 @@ class WavySeekBar @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
 
-    // Active track (thick line or wavy sine)
+    // Active track (slim wavy sine)
     private val paintActive = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 4.5f * density
+        strokeWidth = 3.0f * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
 
     // Inactive background track line
     private val paintInactive = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#38FFFFFF")
+        color = Color.parseColor("#42FFFFFF")
         style = Paint.Style.STROKE
-        strokeWidth = 2.0f * density
+        strokeWidth = 1.6f * density
         strokeCap = Paint.Cap.ROUND
     }
 
     // End stop dot paint
     private val paintStopDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#60FFFFFF")
+        color = Color.parseColor("#66FFFFFF")
         style = Paint.Style.FILL
     }
 
@@ -92,7 +92,7 @@ class WavySeekBar @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val minHeight = (44 * density).toInt()
+        val minHeight = (40 * density).toInt()
         val h = resolveSize(minHeight, heightMeasureSpec)
         val w = resolveSize((200 * density).toInt(), widthMeasureSpec)
         setMeasuredDimension(w, h)
@@ -113,12 +113,12 @@ class WavySeekBar @JvmOverloads constructor(
         }
         lastFrameTimeNanos = if (isPlaying) now else 0L
 
-        val targetAmplitude = if (isPlaying) (4.5f * density) else 0f
+        val targetAmplitude = if (isPlaying) (3.0f * density) else 0f
         currentAmplitude += (targetAmplitude - currentAmplitude) * (12f * dtSec).coerceIn(0.05f, 0.5f)
 
         if (isPlaying || abs(currentAmplitude - targetAmplitude) > 0.05f) {
             if (isPlaying) {
-                wavePhase += (20f * density) * dtSec
+                wavePhase += (18f * density) * dtSec
             }
             postInvalidateOnAnimation()
         } else {
@@ -144,8 +144,8 @@ class WavySeekBar @JvmOverloads constructor(
             inactivePath.lineTo(endX, centerY)
             canvas.drawPath(inactivePath, paintInactive)
         }
-        paintStopDot.color = Color.parseColor("#80FFFFFF")
-        canvas.drawCircle(endX, centerY, 2.5f * density, paintStopDot)
+        paintStopDot.color = Color.parseColor("#66FFFFFF")
+        canvas.drawCircle(endX, centerY, 2.0f * density, paintStopDot)
 
         // 2. Draw Active M3 Wavy Segment
         val playedLength = splitX - startX
@@ -186,9 +186,9 @@ class WavySeekBar @JvmOverloads constructor(
             canvas.drawPath(activePath, paintActive)
         }
 
-        // 3. Draw Thumb Dot when scrubbing
+        // 3. Draw Thumb Dot when scrubbing or active
         if (isScrubbing || isPlaying || progress in 0.01f..0.99f) {
-            val thumbRadius = if (isScrubbing) 6.5f * density else 4.5f * density
+            val thumbRadius = if (isScrubbing) 5.5f * density else 3.8f * density
             paintThumb.color = accentColor
             canvas.drawCircle(splitX, centerY, thumbRadius, paintThumb)
         }

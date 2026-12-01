@@ -210,8 +210,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         ColorAccentManager.applyAccentToActivity(this)
         super.onCreate(savedInstanceState)
 
-        val localPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
-        initialTheme = localPrefs.getString("app_theme", "system") ?: "system"
+        initialTheme = WinterThemeManager.getEffectiveTheme(this)
         initialAccentColor = ColorAccentManager.getCurrentAccentColor(this)
 
         val isDark = SettingsSupport.isDarkThemeActive(this)
@@ -451,7 +450,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         super.onResume()
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         val localPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
-        val latestTheme = localPrefs.getString("app_theme", "system") ?: "system"
+        val latestTheme = WinterThemeManager.getEffectiveTheme(this)
         val latestAccent = ColorAccentManager.getCurrentAccentColor(this)
         if (latestTheme != initialTheme || latestAccent != initialAccentColor) {
             recreate()

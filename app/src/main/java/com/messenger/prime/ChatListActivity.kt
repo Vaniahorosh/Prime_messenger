@@ -1176,6 +1176,10 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         fun openChat(targetUsername: String, deviceAddress: String?) {
+            val isSameOpenChat = binding != null &&
+                container.visibility == View.VISIBLE &&
+                this.activeTargetUsername == targetUsername &&
+                this.activeDeviceAddress == deviceAddress
             this.activeTargetUsername = targetUsername
             this.activeDeviceAddress = deviceAddress
             PrimeApplication.currentActiveChatAddress = deviceAddress
@@ -1187,7 +1191,8 @@ class ChatListActivity : AppCompatActivity() {
             autoRetryHandler.removeCallbacksAndMessages(null)
             autoRetryHandler.post(autoRetryRunnable)
 
-            if (binding == null) {
+            val wasBindingNull = binding == null
+            if (wasBindingNull) {
                 val inflater = LayoutInflater.from(activity)
                 val view = inflater.inflate(R.layout.activity_chat_person_content, container, false)
                 binding = ActivityChatPersonContentBinding.bind(view)
@@ -1212,8 +1217,11 @@ class ChatListActivity : AppCompatActivity() {
             b.fabScrollToBottom.backgroundTintList = ColorStateList.valueOf(accentColor)
             b.pbSendingProgress.setIndicatorColor(accentColor)
             b.pbSendingProgress.setWaterColor(accentColor)
+            b.vWallpaperBackground.setContactKey(targetUsername)
             b.vWallpaperBackground.updateThemeColors()
-            b.vWallpaperBackground.startEntranceAnimation()
+            if (!wasBindingNull && !isSameOpenChat) {
+                b.vWallpaperBackground.startEntranceAnimation(60L)
+            }
             ColorAccentManager.tintViewTree(b.root, accentColor)
 
             // Ensure bottom input bar is 100% visible
@@ -1778,7 +1786,7 @@ class ChatListActivity : AppCompatActivity() {
             activity.binding.blurRightPaneEmpty.visibility = View.VISIBLE
             activity.binding.vRightPaneWallpaper.visibility = View.VISIBLE
             activity.binding.vRightPaneWallpaper.updateThemeColors()
-            activity.binding.vRightPaneWallpaper.startEntranceAnimation()
+            activity.binding.vRightPaneWallpaper.startEntranceAnimation(60L)
         }
 
         fun onDestroy() {
@@ -3190,6 +3198,18 @@ class ChatListActivity : AppCompatActivity() {
                         }
                         
                         isContentBindingReady.value = true
+                        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                            override fun onViewAttachedToWindow(v: View) {
+                                v.removeOnAttachStateChangeListener(this)
+                                v.post {
+                                    if (!isFinishing && !isDestroyed) {
+                                        WinterThemeManager.attachOrUpdateOverlay(this@ChatListActivity)
+                                    }
+                                }
+                            }
+
+                            override fun onViewDetachedFromWindow(v: View) = Unit
+                        })
                         view
                     },
                     update = { _ ->

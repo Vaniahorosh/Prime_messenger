@@ -374,6 +374,38 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_teto_light">Teto (Light)</string>
     <string name="settings_theme_teto_dark">Teto (Dark)</string>
+    <string name="settings_theme_winter">Winter</string>
+
+    <string name="settings_winter_banner_title">Winter theme</string>
+    <string name="settings_winter_banner_sub_auto">Default active theme from December to February</string>
+    <string name="settings_winter_banner_sub">Optimized for both light and dark modes</string>
+    <string name="settings_winter_snow_title">Falling snow</string>
+    <string name="settings_winter_snow_sub">Subtle animated snowfall behind the UI</string>
+    <string name="settings_winter_style_title">Snowflake shape</string>
+    <string name="settings_winter_style_dots">Dots</string>
+    <string name="settings_winter_style_m3e">M3E shapes</string>
+    <string name="settings_winter_style_mixed">Mixed</string>
+    <string name="settings_winter_intensity_title">Intensity</string>
+    <string name="settings_winter_drifts_title">Bottom snowdrifts</string>
+    <string name="settings_winter_drifts_sub">Layered snow bank along the bottom edge</string>
+    <string name="settings_winter_drift_height_title">Snowdrift height</string>
+    <string name="settings_winter_more_settings">More settings</string>
+    <string name="settings_winter_speed_title">Fall speed</string>
+    <string name="settings_winter_size_title">Snowflake size</string>
+    <string name="settings_winter_wind_title">Wind sway</string>
+    <string name="settings_winter_opacity_title">Snow opacity</string>
+    <string name="settings_winter_show_in_chat_title">Show in chats</string>
+    <string name="settings_winter_show_in_chat_sub">Snow and drifts inside conversations</string>
+    <string name="settings_winter_night_mode_title">Appearance mode</string>
+    <string name="settings_winter_night_auto">Auto</string>
+    <string name="settings_winter_night_light">Light</string>
+    <string name="settings_winter_night_dark">Dark</string>
+    <string name="settings_winter_reset">Reset snow settings</string>
+    <string name="settings_winter_reset_toast">Winter settings reset</string>
+
+    <string name="new_year_greeting_title">Happy New %1$d!</string>
+    <string name="new_year_greeting_subtitle">Warm messages and bright moments ahead</string>
+    <string name="new_year_close">Close</string>
 
     <string name="settings_accent_title">Accent color</string>
     <string name="settings_accent_monet">System color (Monet)</string>

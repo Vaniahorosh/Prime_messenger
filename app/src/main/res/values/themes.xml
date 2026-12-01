@@ -87,6 +87,10 @@
         <item name="android:windowAnimationStyle">@style/Animation.Prime.Swipe</item>
     </style>
 
+    <style name="Theme.Prime.MediaHero" parent="Theme.Prime.Swipe">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <style name="SquareFABShape">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">15dp</item>

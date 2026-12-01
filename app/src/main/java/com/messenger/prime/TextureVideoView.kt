@@ -206,7 +206,10 @@ class TextureVideoView @JvmOverloads constructor(
                 setOnVideoSizeChangedListener { _, w, h ->
                     updateCenterCropMatrix(w, h)
                     if (w > 0 && h > 0) {
-                        ChatAdapter.cacheVideoDimensions(path, w, h)
+                        val rot = getRotationDegrees()
+                        val dispW = if (rot == 90 || rot == 270) h else w
+                        val dispH = if (rot == 90 || rot == 270) w else h
+                        ChatAdapter.cacheVideoDimensions(path, dispW, dispH)
                     }
                 }
                 setOnPreparedListener { mp ->
@@ -216,7 +219,10 @@ class TextureVideoView @JvmOverloads constructor(
                     val vh = mp.videoHeight
                     updateCenterCropMatrix(vw, vh)
                     if (vw > 0 && vh > 0) {
-                        ChatAdapter.cacheVideoDimensions(path, vw, vh)
+                        val rot = getRotationDegrees()
+                        val dispW = if (rot == 90 || rot == 270) vh else vw
+                        val dispH = if (rot == 90 || rot == 270) vw else vh
+                        ChatAdapter.cacheVideoDimensions(path, dispW, dispH)
                     }
                     if (isMuted) {
                         try { mp.setVolume(0f, 0f) } catch (_: Exception) {}

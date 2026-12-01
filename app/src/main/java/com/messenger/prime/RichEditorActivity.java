@@ -6,7 +6,6 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -1105,14 +1104,7 @@ public class RichEditorActivity extends AppCompatActivity {
 
     public static boolean isDarkTheme(Context context) {
         if (context == null) return true;
-        SharedPreferences sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
-        String themePref = sp.getString("app_theme", "system");
-        if ("dark".equalsIgnoreCase(themePref) || "teto_dark".equalsIgnoreCase(themePref)) {
-            return true;
-        } else if ("light".equalsIgnoreCase(themePref) || "teto_light".equalsIgnoreCase(themePref)) {
-            return false;
-        }
-        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        return SettingsSupport.INSTANCE.isDarkThemeActive(context);
     }
 
     @SuppressLint("SetJavaScriptEnabled")

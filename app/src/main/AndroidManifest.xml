@@ -158,7 +158,7 @@
             android:name=".MediaPlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
-            android:theme="@style/Theme.Prime.Swipe" />
+            android:theme="@style/Theme.Prime.MediaHero" />
 
         <activity
             android:name=".PhotoEditorActivity"

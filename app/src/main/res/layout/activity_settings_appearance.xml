@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootAppearanceSettings"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -25,6 +26,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:alpha="0.24" />
+
+            <com.messenger.prime.WinterSnowOverlayView
+                android:id="@+id/vAppearanceHeroSnow"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:tag="do_not_tint"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/layoutAppearanceHeroOverlay"
@@ -423,6 +431,128 @@
 
                                     <RadioButton
                                         android:id="@+id/rbThemeSystem"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:clickable="false"
+                                        android:focusable="false"
+                                        android:minWidth="0dp"
+                                        android:minHeight="0dp" />
+                                </LinearLayout>
+
+                                <!-- Зимняя -->
+                                <LinearLayout
+                                    android:id="@+id/itemThemeWinter"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="4dp"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center_horizontal"
+                                    android:orientation="vertical"
+                                    android:padding="4dp">
+
+                                    <com.google.android.material.card.MaterialCardView
+                                        android:id="@+id/cardThemeWinter"
+                                        android:layout_width="76dp"
+                                        android:layout_height="138dp"
+                                        app:cardCornerRadius="18dp"
+                                        app:cardElevation="0dp"
+                                        app:strokeWidth="0dp">
+
+                                        <FrameLayout
+                                            android:layout_width="match_parent"
+                                            android:layout_height="match_parent"
+                                            android:tag="do_not_tint">
+
+                                            <LinearLayout
+                                                android:layout_width="match_parent"
+                                                android:layout_height="match_parent"
+                                                android:orientation="horizontal">
+
+                                                <LinearLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="match_parent"
+                                                    android:layout_weight="1"
+                                                    android:background="#F0F7FF"
+                                                    android:orientation="vertical"
+                                                    android:paddingTop="12dp">
+
+                                                    <View
+                                                        android:layout_width="22dp"
+                                                        android:layout_height="10dp"
+                                                        android:layout_marginStart="3dp"
+                                                        android:layout_marginTop="12dp"
+                                                        android:background="@drawable/bg_bubble_incoming"
+                                                        android:backgroundTint="#DBEAFE" />
+
+                                                    <View
+                                                        android:layout_width="24dp"
+                                                        android:layout_height="10dp"
+                                                        android:layout_gravity="end"
+                                                        android:layout_marginTop="6dp"
+                                                        android:layout_marginEnd="3dp"
+                                                        android:background="@drawable/bg_bubble_outgoing"
+                                                        android:backgroundTint="#38BDF8" />
+                                                </LinearLayout>
+
+                                                <LinearLayout
+                                                    android:layout_width="0dp"
+                                                    android:layout_height="match_parent"
+                                                    android:layout_weight="1"
+                                                    android:background="#0F172A"
+                                                    android:orientation="vertical"
+                                                    android:paddingTop="12dp">
+
+                                                    <View
+                                                        android:layout_width="22dp"
+                                                        android:layout_height="10dp"
+                                                        android:layout_marginStart="3dp"
+                                                        android:layout_marginTop="12dp"
+                                                        android:background="@drawable/bg_bubble_incoming"
+                                                        android:backgroundTint="#1E293B" />
+
+                                                    <View
+                                                        android:layout_width="24dp"
+                                                        android:layout_height="10dp"
+                                                        android:layout_gravity="end"
+                                                        android:layout_marginTop="6dp"
+                                                        android:layout_marginEnd="3dp"
+                                                        android:background="@drawable/bg_bubble_outgoing"
+                                                        android:backgroundTint="#38BDF8" />
+                                                </LinearLayout>
+                                            </LinearLayout>
+
+                                            <com.messenger.prime.WinterSnowOverlayView
+                                                android:id="@+id/vCardWinterPreviewSnow"
+                                                android:layout_width="match_parent"
+                                                android:layout_height="match_parent"
+                                                android:tag="do_not_tint" />
+
+                                            <View
+                                                android:layout_width="16dp"
+                                                android:layout_height="4dp"
+                                                android:layout_gravity="top|center_horizontal"
+                                                android:layout_marginTop="4dp"
+                                                android:background="@drawable/bg_m3_active_indicator"
+                                                android:backgroundTint="#4038BDF8" />
+                                        </FrameLayout>
+                                    </com.google.android.material.card.MaterialCardView>
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="8dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:gravity="center"
+                                        android:singleLine="true"
+                                        android:text="@string/settings_theme_winter"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="12sp" />
+
+                                    <RadioButton
+                                        android:id="@+id/rbThemeWinter"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:layout_marginTop="2dp"
@@ -957,6 +1087,642 @@
 
                                     <com.google.android.material.materialswitch.MaterialSwitch
                                         android:id="@+id/swTetoIcons"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="8dp"
+                                        android:checked="true" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <!-- Панель настроек Зимней темы -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/cardWinterBanner"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:visibility="gone"
+                            app:cardBackgroundColor="@color/prime_base"
+                            app:cardCornerRadius="20dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:padding="16dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <ImageView
+                                        android:id="@+id/ivWinterBannerIcon"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:src="@drawable/ic_winter_snow"
+                                        app:tint="@color/prime_brand" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="12dp"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:id="@+id/tvWinterBannerTitle"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_winter_banner_title"
+                                            android:textColor="@color/prime_brand"
+                                            android:textSize="14sp" />
+
+                                        <TextView
+                                            android:id="@+id/tvWinterBannerSub"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="2dp"
+                                            android:text="@string/settings_winter_banner_sub"
+                                            android:textColor="@color/prime_text_secondary"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <ImageView
+                                        android:id="@+id/btnResetWinter"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginStart="4dp"
+                                        android:background="?attr/selectableItemBackgroundBorderless"
+                                        android:contentDescription="@string/settings_winter_reset"
+                                        android:padding="10dp"
+                                        android:src="@drawable/ic_refresh"
+                                        android:visibility="gone"
+                                        app:tint="@color/prime_text_secondary" />
+                                </LinearLayout>
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:layout_marginVertical="12dp"
+                                    android:background="@color/prime_divider" />
+
+                                <!-- Падающий снег -->
+                                <LinearLayout
+                                    android:id="@+id/rowWinterSnow"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center_vertical"
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_winter_snow_title"
+                                            android:textColor="@color/prime_text_primary"
+                                            android:textSize="14sp" />
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="2dp"
+                                            android:text="@string/settings_winter_snow_sub"
+                                            android:textColor="@color/prime_text_secondary"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <com.google.android.material.materialswitch.MaterialSwitch
+                                        android:id="@+id/swWinterSnow"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="8dp"
+                                        android:checked="true" />
+                                </LinearLayout>
+
+                                <!-- Форма снежинок -->
+                                <LinearLayout
+                                    android:id="@+id/layoutWinterSnowOptions"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="12dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_winter_style_title"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <com.google.android.material.button.MaterialButtonToggleGroup
+                                        android:id="@+id/toggleGroupWinterStyle"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="8dp"
+                                        android:tag="do_not_tint"
+                                        app:checkedButton="@+id/btnWinterStyleM3e"
+                                        app:selectionRequired="true"
+                                        app:singleSelection="true">
+
+                                        <com.google.android.material.button.MaterialButton
+                                            android:id="@+id/btnWinterStyleDots"
+                                            style="@style/Widget.Material3.Button.OutlinedButton"
+                                            android:layout_width="0dp"
+                                            android:layout_height="48dp"
+                                            android:layout_weight="1"
+                                            android:ellipsize="end"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:insetTop="4dp"
+                                            android:insetBottom="4dp"
+                                            android:maxLines="1"
+                                            android:paddingHorizontal="8dp"
+                                            android:text="@string/settings_winter_style_dots"
+                                            android:textAllCaps="false"
+                                            android:textSize="12sp" />
+
+                                        <com.google.android.material.button.MaterialButton
+                                            android:id="@+id/btnWinterStyleM3e"
+                                            style="@style/Widget.Material3.Button.OutlinedButton"
+                                            android:layout_width="0dp"
+                                            android:layout_height="48dp"
+                                            android:layout_weight="1"
+                                            android:ellipsize="end"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:insetTop="4dp"
+                                            android:insetBottom="4dp"
+                                            android:maxLines="1"
+                                            android:paddingHorizontal="8dp"
+                                            android:text="@string/settings_winter_style_m3e"
+                                            android:textAllCaps="false"
+                                            android:textSize="12sp" />
+
+                                        <com.google.android.material.button.MaterialButton
+                                            android:id="@+id/btnWinterStyleMixed"
+                                            style="@style/Widget.Material3.Button.OutlinedButton"
+                                            android:layout_width="0dp"
+                                            android:layout_height="48dp"
+                                            android:layout_weight="1"
+                                            android:ellipsize="end"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:insetTop="4dp"
+                                            android:insetBottom="4dp"
+                                            android:maxLines="1"
+                                            android:paddingHorizontal="8dp"
+                                            android:text="@string/settings_winter_style_mixed"
+                                            android:textAllCaps="false"
+                                            android:textSize="12sp" />
+                                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                                    <!-- Интенсивность -->
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="12dp"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal">
+
+                                        <TextView
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_winter_intensity_title"
+                                            android:textColor="@color/prime_text_primary"
+                                            android:textSize="13sp" />
+
+                                        <TextView
+                                            android:id="@+id/tvWinterIntensityValue"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:fontFeatureSettings="tnum"
+                                            android:textColor="@color/prime_brand"
+                                            android:textSize="12sp"
+                                            tools:text="55%" />
+                                    </LinearLayout>
+
+                                    <com.google.android.material.slider.Slider
+                                        android:id="@+id/sliderWinterIntensity"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginHorizontal="-10dp"
+                                        android:layout_marginTop="-4dp"
+                                        android:stepSize="5"
+                                        android:value="55"
+                                        android:valueFrom="10"
+                                        android:valueTo="100"
+                                        app:labelBehavior="gone"
+                                        app:thumbColor="@color/prime_brand"
+                                        app:trackColorActive="@color/prime_brand" />
+                                </LinearLayout>
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:layout_marginVertical="12dp"
+                                    android:background="@color/prime_divider" />
+
+                                <!-- Сугробы внизу экрана -->
+                                <LinearLayout
+                                    android:id="@+id/rowWinterDrifts"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center_vertical"
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_winter_drifts_title"
+                                            android:textColor="@color/prime_text_primary"
+                                            android:textSize="14sp" />
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="2dp"
+                                            android:text="@string/settings_winter_drifts_sub"
+                                            android:textColor="@color/prime_text_secondary"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <com.google.android.material.materialswitch.MaterialSwitch
+                                        android:id="@+id/swWinterDrifts"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="8dp"
+                                        android:checked="true" />
+                                </LinearLayout>
+
+                                <!-- Высота сугробов -->
+                                <LinearLayout
+                                    android:id="@+id/layoutWinterDriftHeight"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="vertical">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="8dp"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal">
+
+                                        <TextView
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_winter_drift_height_title"
+                                            android:textColor="@color/prime_text_primary"
+                                            android:textSize="13sp" />
+
+                                        <TextView
+                                            android:id="@+id/tvWinterDriftHeightValue"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:fontFeatureSettings="tnum"
+                                            android:textColor="@color/prime_brand"
+                                            android:textSize="12sp"
+                                            tools:text="45%" />
+                                    </LinearLayout>
+
+                                    <com.google.android.material.slider.Slider
+                                        android:id="@+id/sliderWinterDriftHeight"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginHorizontal="-10dp"
+                                        android:layout_marginTop="-4dp"
+                                        android:stepSize="5"
+                                        android:value="45"
+                                        android:valueFrom="15"
+                                        android:valueTo="100"
+                                        app:labelBehavior="gone"
+                                        app:thumbColor="@color/prime_brand"
+                                        app:trackColorActive="@color/prime_brand" />
+                                </LinearLayout>
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:layout_marginVertical="12dp"
+                                    android:background="@color/prime_divider" />
+
+                                <!-- Другие настройки -->
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/settings_winter_more_settings"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp" />
+
+                                <!-- Режим яркости -->
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/settings_winter_night_mode_title"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="13sp" />
+
+                                <com.google.android.material.button.MaterialButtonToggleGroup
+                                    android:id="@+id/toggleGroupWinterNightMode"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="8dp"
+                                    android:tag="do_not_tint"
+                                    app:checkedButton="@+id/btnWinterNightAuto"
+                                    app:selectionRequired="true"
+                                    app:singleSelection="true">
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnWinterNightAuto"
+                                        style="@style/Widget.Material3.Button.OutlinedButton"
+                                        android:layout_width="0dp"
+                                        android:layout_height="48dp"
+                                        android:layout_weight="1"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:insetTop="4dp"
+                                        android:insetBottom="4dp"
+                                        android:maxLines="1"
+                                        android:paddingHorizontal="8dp"
+                                        android:text="@string/settings_winter_night_auto"
+                                        android:textAllCaps="false"
+                                        android:textSize="12sp" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnWinterNightLight"
+                                        style="@style/Widget.Material3.Button.OutlinedButton"
+                                        android:layout_width="0dp"
+                                        android:layout_height="48dp"
+                                        android:layout_weight="1"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:insetTop="4dp"
+                                        android:insetBottom="4dp"
+                                        android:maxLines="1"
+                                        android:paddingHorizontal="8dp"
+                                        android:text="@string/settings_winter_night_light"
+                                        android:textAllCaps="false"
+                                        android:textSize="12sp" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnWinterNightDark"
+                                        style="@style/Widget.Material3.Button.OutlinedButton"
+                                        android:layout_width="0dp"
+                                        android:layout_height="48dp"
+                                        android:layout_weight="1"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:insetTop="4dp"
+                                        android:insetBottom="4dp"
+                                        android:maxLines="1"
+                                        android:paddingHorizontal="8dp"
+                                        android:text="@string/settings_winter_night_dark"
+                                        android:textAllCaps="false"
+                                        android:textSize="12sp" />
+                                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                                <!-- Скорость падения -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_winter_speed_title"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvWinterSpeedValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:textColor="@color/prime_brand"
+                                        android:textSize="12sp"
+                                        tools:text="45%" />
+                                </LinearLayout>
+
+                                <com.google.android.material.slider.Slider
+                                    android:id="@+id/sliderWinterSpeed"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="-10dp"
+                                    android:layout_marginTop="-4dp"
+                                    android:stepSize="5"
+                                    android:value="45"
+                                    android:valueFrom="10"
+                                    android:valueTo="100"
+                                    app:labelBehavior="gone"
+                                    app:thumbColor="@color/prime_brand"
+                                    app:trackColorActive="@color/prime_brand" />
+
+                                <!-- Размер снежинок -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_winter_size_title"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvWinterSizeValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:textColor="@color/prime_brand"
+                                        android:textSize="12sp"
+                                        tools:text="50%" />
+                                </LinearLayout>
+
+                                <com.google.android.material.slider.Slider
+                                    android:id="@+id/sliderWinterSize"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="-10dp"
+                                    android:layout_marginTop="-4dp"
+                                    android:stepSize="5"
+                                    android:value="30"
+                                    android:valueFrom="10"
+                                    android:valueTo="100"
+                                    app:labelBehavior="gone"
+                                    app:thumbColor="@color/prime_brand"
+                                    app:trackColorActive="@color/prime_brand" />
+
+                                <!-- Ветер и покачивание -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_winter_wind_title"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvWinterWindValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:textColor="@color/prime_brand"
+                                        android:textSize="12sp"
+                                        tools:text="35%" />
+                                </LinearLayout>
+
+                                <com.google.android.material.slider.Slider
+                                    android:id="@+id/sliderWinterWind"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="-10dp"
+                                    android:layout_marginTop="-4dp"
+                                    android:stepSize="5"
+                                    android:value="35"
+                                    android:valueFrom="0"
+                                    android:valueTo="100"
+                                    app:labelBehavior="gone"
+                                    app:thumbColor="@color/prime_brand"
+                                    app:trackColorActive="@color/prime_brand" />
+
+                                <!-- Прозрачность снега -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_winter_opacity_title"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvWinterOpacityValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFeatureSettings="tnum"
+                                        android:textColor="@color/prime_brand"
+                                        android:textSize="12sp"
+                                        tools:text="80%" />
+                                </LinearLayout>
+
+                                <com.google.android.material.slider.Slider
+                                    android:id="@+id/sliderWinterOpacity"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="-10dp"
+                                    android:layout_marginTop="-4dp"
+                                    android:stepSize="5"
+                                    android:value="80"
+                                    android:valueFrom="25"
+                                    android:valueTo="100"
+                                    app:labelBehavior="gone"
+                                    app:thumbColor="@color/prime_brand"
+                                    app:trackColorActive="@color/prime_brand" />
+
+                                <!-- Показывать в чатах -->
+                                <LinearLayout
+                                    android:id="@+id/rowWinterShowInChat"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center_vertical"
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_winter_show_in_chat_title"
+                                            android:textColor="@color/prime_text_primary"
+                                            android:textSize="14sp" />
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="2dp"
+                                            android:text="@string/settings_winter_show_in_chat_sub"
+                                            android:textColor="@color/prime_text_secondary"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <com.google.android.material.materialswitch.MaterialSwitch
+                                        android:id="@+id/swWinterShowInChat"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:layout_marginStart="8dp"

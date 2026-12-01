@@ -252,6 +252,13 @@ object PrimeTransitions {
             }
             return
         }
+        if (activity is MediaPlayerActivity && activity.intent?.hasExtra("EXTRA_RECT") == true) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            }
+            return
+        }
         val isTablet = isTabletOrMultiPane(activity)
         val isEmbedded = isEmbedded(activity)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -360,6 +367,15 @@ object PrimeTransitions {
             }
             return
         }
+        if (activity is MediaPlayerActivity && activity.intent?.hasExtra("EXTRA_RECT") == true) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(0, 0)
+            }
+            return
+        }
         if (activity.isTaskRoot || PrimeApplication.getPreviousActivity() == null) {
             // Root activity exiting to Home: allow system Predictive Back to handle transition
             return
@@ -465,6 +481,21 @@ object PrimeTransitions {
         LavaBackgroundState.onTransitionStart()
         activity.startActivity(intent)
         applyOpenTransition(activity)
+    }
+
+    /**
+     * Starts MediaPlayerActivity with zero window/activity transition so its custom hero
+     * shared-element animation owns the entire open and close choreography without flashes.
+     */
+    @JvmStatic
+    fun startMediaActivityWithHero(activity: Activity, intent: Intent) {
+        LavaBackgroundState.onTransitionStart()
+        val options = android.app.ActivityOptions.makeCustomAnimation(activity, 0, 0)
+        activity.startActivity(intent, options.toBundle())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(0, 0)
+        }
     }
 
     /**

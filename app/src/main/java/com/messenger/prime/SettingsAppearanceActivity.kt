@@ -37,8 +37,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
 import com.messenger.prime.databinding.ActivitySettingsAppearanceBinding
 import com.messenger.prime.databinding.DialogColorPickerBinding
 import com.messenger.prime.shapes.M3EShapes
@@ -55,8 +57,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         b = ActivitySettingsAppearanceBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val currentTheme = sharedPrefs.getString("app_theme", "system") ?: "system"
+        val currentTheme = WinterThemeManager.getEffectiveTheme(this)
 
         setupDetailHeroChrome(
             rootView = b.root,
@@ -87,6 +88,18 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 isAnimated = false
             )
         )
+        b.vAppearanceHeroSnow.setPreviewMode(
+            enabled = true,
+            scale = 0.85f,
+            forceDark = null,
+            ignoreSystemInsets = true
+        )
+        b.vCardWinterPreviewSnow.setPreviewMode(
+            enabled = true,
+            scale = 0.42f,
+            forceDark = null,
+            ignoreSystemInsets = true
+        )
 
         SettingsSupport.applySegmentedGroupShape(b.cardLavaBg, 0, 2)
         SettingsSupport.applySegmentedGroupShape(b.cardDisableAnimations, 1, 2)
@@ -110,19 +123,21 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val isNight = SettingsSupport.isDarkThemeActive(this)
 
         val isSystem = themeStr == "system"
+        val isWinter = themeStr == WinterThemeManager.THEME_WINTER
         val isLight = themeStr == "light"
         val isDark = themeStr == "dark"
         val isTetoLight = themeStr == "teto_light"
         val isTetoDark = themeStr == "teto_dark"
 
-        b.btnResetTheme.visibility = if (!isSystem) View.VISIBLE else View.GONE
+        b.btnResetTheme.visibility = if (!WinterThemeManager.isUsingDefaultTheme(this)) View.VISIBLE else View.GONE
         b.btnResetTheme.setOnClickListener {
             getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
                 .edit().remove("app_theme").apply()
-            applyThemeChange("system")
+            applyThemeChange(WinterThemeManager.getDefaultTheme(), clearSavedExplicitly = true)
         }
 
         b.rbThemeSystem.isChecked = isSystem
+        b.rbThemeWinter.isChecked = isWinter
         b.rbThemeLight.isChecked = isLight
         b.rbThemeDark.isChecked = isDark
         b.rbThemeTetoLight.isChecked = isTetoLight
@@ -139,6 +154,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             )
         )
         b.rbThemeSystem.buttonTintList = radioTintList
+        b.rbThemeWinter.buttonTintList = radioTintList
         b.rbThemeLight.buttonTintList = radioTintList
         b.rbThemeDark.buttonTintList = radioTintList
         b.rbThemeTetoLight.buttonTintList = radioTintList
@@ -161,12 +177,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
 
         applyCardState(b.cardThemeSystem, isSystem)
+        applyCardState(b.cardThemeWinter, isWinter)
         applyCardState(b.cardThemeLight, isLight)
         applyCardState(b.cardThemeDark, isDark)
         applyCardState(b.cardThemeTetoLight, isTetoLight)
         applyCardState(b.cardThemeTetoDark, isTetoDark)
 
         b.itemThemeSystem.setOnClickListener { if (!isSystem) applyThemeChange("system") }
+        b.itemThemeWinter.setOnClickListener { if (!isWinter) applyThemeChange(WinterThemeManager.THEME_WINTER) }
         b.itemThemeLight.setOnClickListener { if (!isLight) applyThemeChange("light") }
         b.itemThemeDark.setOnClickListener { if (!isDark) applyThemeChange("dark") }
         b.itemThemeTetoLight.setOnClickListener { if (!isTetoLight) applyThemeChange("teto_light") }
@@ -209,28 +227,253 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         } else {
             b.cardTetoBanner.visibility = View.GONE
         }
+
+        setupWinterBanner(isWinter)
     }
 
-    private fun applyThemeChange(newTheme: String) {
-        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val currentTheme = sharedPrefs.getString("app_theme", "system")
+    private fun setupWinterBanner(isWinter: Boolean) {
+        if (!isWinter) {
+            b.cardWinterBanner.visibility = View.GONE
+            return
+        }
 
-        if (newTheme != currentTheme) {
-            sharedPrefs.edit().putString("app_theme", newTheme).apply()
+        b.cardWinterBanner.visibility = View.VISIBLE
+        b.tvWinterBannerSub.text = if (WinterThemeManager.isWinterSeasonNow()) {
+            getString(R.string.settings_winter_banner_sub_auto)
+        } else {
+            getString(R.string.settings_winter_banner_sub)
+        }
 
-            val mode = when (newTheme) {
-                "light", "teto_light" -> AppCompatDelegate.MODE_NIGHT_NO
-                "dark", "teto_dark" -> AppCompatDelegate.MODE_NIGHT_YES
-                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        val updateResetWinter = {
+            b.btnResetWinter.visibility =
+                if (WinterThemeManager.hasCustomWinterSettings(this)) View.VISIBLE else View.GONE
+        }
+
+        val syncSnowPreviews = {
+            b.vCardWinterPreviewSnow.reloadConfig()
+            val showHeroSnow = WinterThemeManager.isWinterThemeActive(this) &&
+                (WinterThemeManager.isSnowEnabled(this) || WinterThemeManager.isSnowdriftsEnabled(this))
+            b.vAppearanceHeroSnow.visibility = if (showHeroSnow) View.VISIBLE else View.GONE
+            if (showHeroSnow) {
+                b.vAppearanceHeroSnow.reloadConfig()
             }
+            WinterThemeManager.attachOrUpdateOverlay(this)
+            updateResetWinter()
+        }
+
+        b.swWinterSnow.setOnCheckedChangeListener(null)
+        val snowEnabled = WinterThemeManager.isSnowEnabled(this)
+        b.swWinterSnow.isChecked = snowEnabled
+        b.layoutWinterSnowOptions.visibility = if (snowEnabled) View.VISIBLE else View.GONE
+        b.swWinterSnow.setOnCheckedChangeListener { _, isChecked ->
+            WinterThemeManager.setSnowEnabled(this, isChecked)
+            if (!PrimeTransitions.areAnimationsDisabled(this)) {
+                TransitionManager.beginDelayedTransition(
+                    b.cardWinterBanner,
+                    AutoTransition().apply { duration = 180L }
+                )
+            }
+            b.layoutWinterSnowOptions.visibility = if (isChecked) View.VISIBLE else View.GONE
+            syncSnowPreviews()
+        }
+        b.rowWinterSnow.setOnClickListener { b.swWinterSnow.toggle() }
+
+        b.toggleGroupWinterStyle.clearOnButtonCheckedListeners()
+        val styleBtnId = when (WinterThemeManager.getSnowflakeStyle(this)) {
+            WinterThemeManager.SnowflakeStyle.DOTS -> R.id.btnWinterStyleDots
+            WinterThemeManager.SnowflakeStyle.M3E_SHAPES -> R.id.btnWinterStyleM3e
+            WinterThemeManager.SnowflakeStyle.MIXED -> R.id.btnWinterStyleMixed
+        }
+        b.toggleGroupWinterStyle.check(styleBtnId)
+        b.toggleGroupWinterStyle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val style = when (checkedId) {
+                R.id.btnWinterStyleDots -> WinterThemeManager.SnowflakeStyle.DOTS
+                R.id.btnWinterStyleMixed -> WinterThemeManager.SnowflakeStyle.MIXED
+                else -> WinterThemeManager.SnowflakeStyle.M3E_SHAPES
+            }
+            WinterThemeManager.setSnowflakeStyle(this, style)
+            styleWinterToggleGroups()
+            syncSnowPreviews()
+        }
+
+        fun bindWinterSlider(
+            slider: Slider,
+            label: TextView,
+            initialValue: Int,
+            onSave: (Int) -> Unit
+        ) {
+            slider.clearOnChangeListeners()
+            val clamped = initialValue.toFloat().coerceIn(slider.valueFrom, slider.valueTo)
+            slider.value = clamped
+            label.text = getString(R.string.settings_percent_format, clamped.toInt())
+            slider.addOnChangeListener { _, value, fromUser ->
+                val intVal = value.toInt()
+                label.text = getString(R.string.settings_percent_format, intVal)
+                if (fromUser) {
+                    onSave(intVal)
+                    syncSnowPreviews()
+                }
+            }
+        }
+
+        bindWinterSlider(
+            b.sliderWinterIntensity,
+            b.tvWinterIntensityValue,
+            WinterThemeManager.getSnowIntensity(this)
+        ) { WinterThemeManager.setSnowIntensity(this, it) }
+
+        b.swWinterDrifts.setOnCheckedChangeListener(null)
+        val driftsEnabled = WinterThemeManager.isSnowdriftsEnabled(this)
+        b.swWinterDrifts.isChecked = driftsEnabled
+        b.layoutWinterDriftHeight.visibility = if (driftsEnabled) View.VISIBLE else View.GONE
+        b.swWinterDrifts.setOnCheckedChangeListener { _, isChecked ->
+            WinterThemeManager.setSnowdriftsEnabled(this, isChecked)
+            if (!PrimeTransitions.areAnimationsDisabled(this)) {
+                TransitionManager.beginDelayedTransition(
+                    b.cardWinterBanner,
+                    AutoTransition().apply { duration = 180L }
+                )
+            }
+            b.layoutWinterDriftHeight.visibility = if (isChecked) View.VISIBLE else View.GONE
+            syncSnowPreviews()
+        }
+        b.rowWinterDrifts.setOnClickListener { b.swWinterDrifts.toggle() }
+
+        bindWinterSlider(
+            b.sliderWinterDriftHeight,
+            b.tvWinterDriftHeightValue,
+            WinterThemeManager.getSnowdriftHeight(this)
+        ) { WinterThemeManager.setSnowdriftHeight(this, it) }
+
+        b.toggleGroupWinterNightMode.clearOnButtonCheckedListeners()
+        val nightBtnId = when (WinterThemeManager.getWinterNightMode(this)) {
+            WinterThemeManager.WinterNightMode.AUTO -> R.id.btnWinterNightAuto
+            WinterThemeManager.WinterNightMode.LIGHT -> R.id.btnWinterNightLight
+            WinterThemeManager.WinterNightMode.DARK -> R.id.btnWinterNightDark
+        }
+        b.toggleGroupWinterNightMode.check(nightBtnId)
+        b.toggleGroupWinterNightMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val mode = when (checkedId) {
+                R.id.btnWinterNightLight -> WinterThemeManager.WinterNightMode.LIGHT
+                R.id.btnWinterNightDark -> WinterThemeManager.WinterNightMode.DARK
+                else -> WinterThemeManager.WinterNightMode.AUTO
+            }
+            WinterThemeManager.setWinterNightMode(this, mode)
+            ColorAccentManager.clearCache()
+            AppCompatDelegate.setDefaultNightMode(
+                WinterThemeManager.getNightModeForTheme(this, WinterThemeManager.THEME_WINTER)
+            )
+            styleWinterToggleGroups()
+            setupSwatches()
+            updateAccentUi()
+            syncSnowPreviews()
+            sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
+            sendBroadcast(Intent("com.messenger.prime.ACCENT_CHANGED").setPackage(packageName))
+        }
+
+        bindWinterSlider(
+            b.sliderWinterSpeed,
+            b.tvWinterSpeedValue,
+            WinterThemeManager.getSnowSpeed(this)
+        ) { WinterThemeManager.setSnowSpeed(this, it) }
+
+        bindWinterSlider(
+            b.sliderWinterSize,
+            b.tvWinterSizeValue,
+            WinterThemeManager.getSnowSize(this)
+        ) { WinterThemeManager.setSnowSize(this, it) }
+
+        bindWinterSlider(
+            b.sliderWinterWind,
+            b.tvWinterWindValue,
+            WinterThemeManager.getWindStrength(this)
+        ) { WinterThemeManager.setWindStrength(this, it) }
+
+        bindWinterSlider(
+            b.sliderWinterOpacity,
+            b.tvWinterOpacityValue,
+            WinterThemeManager.getSnowOpacity(this)
+        ) { WinterThemeManager.setSnowOpacity(this, it) }
+
+        b.swWinterShowInChat.setOnCheckedChangeListener(null)
+        b.swWinterShowInChat.isChecked = WinterThemeManager.isShowInChatEnabled(this)
+        b.swWinterShowInChat.setOnCheckedChangeListener { _, isChecked ->
+            WinterThemeManager.setShowInChatEnabled(this, isChecked)
+            updateResetWinter()
+        }
+        b.rowWinterShowInChat.setOnClickListener { b.swWinterShowInChat.toggle() }
+
+        b.btnResetWinter.setOnClickListener {
+            val prevNight = WinterThemeManager.getWinterNightMode(this)
+            WinterThemeManager.resetWinterPreferences(this)
+            if (prevNight != WinterThemeManager.WinterNightMode.AUTO) {
+                ColorAccentManager.clearCache()
+                AppCompatDelegate.setDefaultNightMode(
+                    WinterThemeManager.getNightModeForTheme(this, WinterThemeManager.THEME_WINTER)
+                )
+                setupSwatches()
+                sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
+                sendBroadcast(Intent("com.messenger.prime.ACCENT_CHANGED").setPackage(packageName))
+            }
+            setupWinterBanner(true)
+            updateAccentUi()
+            syncSnowPreviews()
+            PrimeNotification.show(this, getString(R.string.settings_winter_reset_toast))
+        }
+
+        styleWinterToggleGroups()
+        updateResetWinter()
+    }
+
+    private fun styleWinterToggleGroups() {
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
+        val secondaryText = ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val dividerStroke = ContextCompat.getColor(this, R.color.prime_divider)
+        val selectedBg = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, if (isDark) 52 else 28))
+        val unselectedBg = ColorStateList.valueOf(Color.TRANSPARENT)
+        val selectedStroke = ColorStateList.valueOf(accentColor)
+        val unselectedStroke = ColorStateList.valueOf(dividerStroke)
+        val strokePx = (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
+        fun styleGroup(group: MaterialButtonToggleGroup) {
+            val checkedId = group.checkedButtonId
+            for (i in 0 until group.childCount) {
+                val btn = group.getChildAt(i) as? MaterialButton ?: continue
+                btn.tag = "do_not_tint"
+                val isSelected = btn.id == checkedId
+                btn.backgroundTintList = if (isSelected) selectedBg else unselectedBg
+                btn.setTextColor(if (isSelected) accentColor else secondaryText)
+                btn.strokeColor = if (isSelected) selectedStroke else unselectedStroke
+                btn.strokeWidth = strokePx
+            }
+        }
+
+        styleGroup(b.toggleGroupWinterStyle)
+        styleGroup(b.toggleGroupWinterNightMode)
+    }
+
+    private fun applyThemeChange(newTheme: String, clearSavedExplicitly: Boolean = false) {
+        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        val currentTheme = WinterThemeManager.getEffectiveTheme(this)
+
+        if (newTheme != currentTheme || clearSavedExplicitly) {
+            if (!clearSavedExplicitly) {
+                sharedPrefs.edit().putString("app_theme", newTheme).apply()
+            }
+
+            val mode = WinterThemeManager.getNightModeForTheme(this, newTheme)
             AppCompatDelegate.setDefaultNightMode(mode)
 
             if (newTheme == "teto_light" || newTheme == "teto_dark") {
                 val tetoColor = if (newTheme == "teto_light") 0xFFD80032.toInt() else 0xFFFF4D6D.toInt()
                 ColorAccentManager.setAccentCustom(this, tetoColor)
-            } else {
+            } else if (currentTheme == "teto_light" || currentTheme == "teto_dark") {
                 ColorAccentManager.setAccentDefault(this)
             }
+            ColorAccentManager.clearCache()
 
             val displayName = SettingsSupport.getThemeDisplayName(this, newTheme)
             b.tvThemeSummary.text = displayName
@@ -238,6 +481,9 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             updateThemeSelectionUI(newTheme)
             setupSwatches()
             updateAccentUi()
+
+            WinterThemeManager.attachOrUpdateOverlay(this)
+            WinterThemeManager.refreshAllAttachedOverlays()
 
             sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
             sendBroadcast(Intent("com.messenger.prime.ACCENT_CHANGED").setPackage(packageName))
@@ -1163,6 +1409,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val colorStateList = ColorStateList.valueOf(accentColor)
 
         SettingsSupport.applyM3EBadgeIcon(b.ivIconTheme, accentColor, M3EShapes.flower, isDark)
+        SettingsSupport.applyM3EBadgeIcon(b.ivWinterBannerIcon, accentColor, M3EShapes.cookie12Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconNavStyle, accentColor, M3EShapes.cookie4Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconCategoriesAndNotes, accentColor, M3EShapes.cookie6Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconAccent, accentColor, M3EShapes.verySunny, isDark)
@@ -1170,11 +1417,37 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         SettingsSupport.applyM3EBadgeIcon(b.ivIconDisableAnimations, accentColor, M3EShapes.circle, isDark)
 
         b.tvTitleTheme.setTextColor(accentColor)
+        b.tvWinterBannerTitle.setTextColor(accentColor)
         b.tvTitleNavStyle.setTextColor(accentColor)
         b.tvTitleCategoriesAndNotes.setTextColor(accentColor)
         b.tvTitleAccent.setTextColor(accentColor)
         b.tvTitleLava.setTextColor(accentColor)
         b.tvTitleDisableAnimations.setTextColor(accentColor)
+
+        val inactiveTrackTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 60))
+        val haloTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 32))
+        listOf(
+            b.sliderWinterIntensity,
+            b.sliderWinterDriftHeight,
+            b.sliderWinterSpeed,
+            b.sliderWinterSize,
+            b.sliderWinterWind,
+            b.sliderWinterOpacity
+        ).forEach { slider ->
+            slider.thumbTintList = colorStateList
+            slider.trackActiveTintList = colorStateList
+            slider.trackInactiveTintList = inactiveTrackTint
+            slider.haloTintList = haloTint
+        }
+        listOf(
+            b.tvWinterIntensityValue,
+            b.tvWinterDriftHeightValue,
+            b.tvWinterSpeedValue,
+            b.tvWinterSizeValue,
+            b.tvWinterWindValue,
+            b.tvWinterOpacityValue
+        ).forEach { it.setTextColor(accentColor) }
+        styleWinterToggleGroups()
 
         b.tvAccentSummary.text = ColorAccentManager.getAccentSummary(this)
         b.vAccentColorPreview.backgroundTintList = colorStateList
@@ -1194,7 +1467,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
     private fun updateHeroAppearanceShowcase() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val currentTheme = sharedPrefs.getString("app_theme", "system") ?: "system"
+        val currentTheme = WinterThemeManager.getEffectiveTheme(this)
         val currentNavStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val accentTint = ColorStateList.valueOf(accentColor)
@@ -1210,6 +1483,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
         b.tvHeroThemeBadge.text = SettingsSupport.getThemeDisplayName(this, currentTheme)
         b.tvHeroAccentBadge.text = ColorAccentManager.getAccentSummary(this)
+
+        val showHeroSnow = currentTheme == WinterThemeManager.THEME_WINTER &&
+            (WinterThemeManager.isSnowEnabled(this) || WinterThemeManager.isSnowdriftsEnabled(this))
+        b.vAppearanceHeroSnow.visibility = if (showHeroSnow) View.VISIBLE else View.GONE
+        if (showHeroSnow) {
+            b.vAppearanceHeroSnow.reloadConfig()
+        }
+        b.vCardWinterPreviewSnow.reloadConfig()
     }
 }
 

@@ -374,21 +374,32 @@ object ColorAccentManager {
     }
 
     @JvmStatic
+    fun getBubbleRadiusPx(context: Context, percent: Int): Float {
+        val density = context.resources.displayMetrics.density
+        val clamped = percent.coerceIn(0, 100)
+        val minDp = 4f
+        val maxDp = 24f
+        return (minDp + (maxDp - minDp) * (clamped / 100f)) * density
+    }
+
+    @JvmStatic
+    fun getBubbleTailRadiusPx(context: Context, radiusPx: Float): Float {
+        val density = context.resources.displayMetrics.density
+        return minOf(radiusPx, 4f * density)
+    }
+
+    @JvmStatic
     fun getBubbleCornerRadiusPx(context: Context): Float {
         val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val percent = sp.getInt("settings_bubble_radius_percent", 60)
-        val density = context.resources.displayMetrics.density
-        val minDp = 6f
-        val maxDp = 24f
-        val dp = minDp + (maxDp - minDp) * (percent / 100f)
-        return dp * density
+        val percent = sp.getInt("settings_bubble_radius_percent", 50)
+        return getBubbleRadiusPx(context, percent)
     }
 
     @JvmStatic
     fun createIncomingBubbleDrawable(context: Context): GradientDrawable {
         val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val percent = sp.getInt("settings_bubble_radius_percent", 60)
+        val percent = sp.getInt("settings_bubble_radius_percent", 50)
         val density = context.resources.displayMetrics.density
         val key = "$isDark:$percent:$density"
         if (key == cachedIncomingKey) {
@@ -396,8 +407,8 @@ object ColorAccentManager {
             if (cached != null) return cached
         }
 
-        val radiusPx = (6f + 18f * (percent / 100f)) * density
-        val tailRadius = 4 * density
+        val radiusPx = getBubbleRadiusPx(context, percent)
+        val tailRadius = getBubbleTailRadiusPx(context, radiusPx)
         val radii = floatArrayOf(
             radiusPx, radiusPx,
             radiusPx, radiusPx,
@@ -420,7 +431,7 @@ object ColorAccentManager {
     @JvmStatic
     fun createOutgoingBubbleDrawable(context: Context): GradientDrawable {
         val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val percent = sp.getInt("settings_bubble_radius_percent", 60)
+        val percent = sp.getInt("settings_bubble_radius_percent", 50)
         val accentColor = getCurrentAccentColor(context)
         val density = context.resources.displayMetrics.density
         val key = "$accentColor:$percent:$density"
@@ -429,8 +440,8 @@ object ColorAccentManager {
             if (cached != null) return cached
         }
 
-        val radiusPx = (6f + 18f * (percent / 100f)) * density
-        val tailRadius = 4f * density
+        val radiusPx = getBubbleRadiusPx(context, percent)
+        val tailRadius = getBubbleTailRadiusPx(context, radiusPx)
 
         val radii = floatArrayOf(
             radiusPx, radiusPx, // top-left

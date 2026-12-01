@@ -275,7 +275,7 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="2dp">
+                    android:layout_marginEnd="1.5dp">
 
                     <com.google.android.material.imageview.ShapeableImageView
                         android:id="@+id/ivGridTile1"
@@ -302,7 +302,7 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginStart="2dp">
+                    android:layout_marginStart="1.5dp">
 
                     <com.google.android.material.imageview.ShapeableImageView
                         android:id="@+id/ivGridTile2"
@@ -492,14 +492,12 @@
         <!-- Контейнер для Голосовых сообщений (Material 3 Expressive) -->
         <LinearLayout
             android:id="@+id/layoutVoiceContainer"
-            android:layout_width="260dp"
-            android:layout_height="64dp"
-            android:layout_marginBottom="6dp"
-            android:background="@drawable/bg_glass_card"
-            android:elevation="2dp"
+            android:layout_width="256dp"
+            android:layout_height="60dp"
+            android:layout_marginBottom="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
+            android:paddingHorizontal="10dp"
             android:paddingVertical="8dp"
             android:visibility="gone">
 

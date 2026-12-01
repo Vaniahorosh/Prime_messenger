@@ -31,7 +31,7 @@ class VoiceMessageItemView @JvmOverloads constructor(
     // M3 Active Wavy Track Paint
     private val paintActive = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 4.5f * density
+        strokeWidth = 4.0f * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -46,7 +46,7 @@ class VoiceMessageItemView @JvmOverloads constructor(
 
     // M3 Track Stop Dot Paint
     private val paintStopDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#60FFFFFF")
+        color = Color.parseColor("#80FFFFFF")
         style = Paint.Style.FILL
     }
 
@@ -54,6 +54,8 @@ class VoiceMessageItemView @JvmOverloads constructor(
     private val inactivePath = Path()
 
     private var progress: Float = 0f // 0.0 to 1.0
+    private var cachedActiveColor: Int = ColorAccentManager.getCurrentAccentColor(context)
+    private var cachedStopDotColor: Int = Color.parseColor("#80FFFFFF")
 
     var isPlaying: Boolean = false
         set(value) {
@@ -70,13 +72,48 @@ class VoiceMessageItemView @JvmOverloads constructor(
     var onSeekListener: ((Float) -> Unit)? = null
     var onScrubStateChangeListener: ((Boolean) -> Unit)? = null
 
-    fun setWaveform(amps: List<Int>?) {
+    init {
+        paintActive.color = cachedActiveColor
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        paintActive.color = cachedActiveColor
+    }
+
+    fun setBubbleTheme(isOutgoing: Boolean, isDark: Boolean, accentColor: Int, onAccentColor: Int) {
+        if (isOutgoing) {
+            cachedActiveColor = onAccentColor
+            paintInactive.color = androidx.core.graphics.ColorUtils.setAlphaComponent(onAccentColor, 82)
+            cachedStopDotColor = androidx.core.graphics.ColorUtils.setAlphaComponent(onAccentColor, 150)
+        } else {
+            cachedActiveColor = accentColor
+            if (isDark) {
+                paintInactive.color = Color.parseColor("#47FFFFFF")
+                cachedStopDotColor = Color.parseColor("#8CFFFFFF")
+            } else {
+                paintInactive.color = Color.parseColor("#2E0F172A")
+                cachedStopDotColor = Color.parseColor("#660F172A")
+            }
+        }
+        paintActive.color = cachedActiveColor
+        paintStopDot.color = cachedStopDotColor
         invalidate()
     }
 
+    fun setWaveform(amps: List<Int>?) {
+        // Waveform view renders smooth M3 wavy indicator; no redundant invalidation unless attached
+        if (isAttachedToWindow) {
+            invalidate()
+        }
+    }
+
     fun setProgress(prog: Float) {
-        progress = prog.coerceIn(0f, 1f)
-        invalidate()
+        val clamped = prog.coerceIn(0f, 1f)
+        if (abs(progress - clamped) > 0.0005f || clamped == 0f || clamped == 1f) {
+            progress = clamped
+            invalidate()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -94,7 +131,7 @@ class VoiceMessageItemView @JvmOverloads constructor(
         }
         lastFrameTimeNanos = if (isPlaying) now else 0L
 
-        val targetAmplitude = if (isPlaying) (4.5f * density) else 0f
+        val targetAmplitude = if (isPlaying) (4.2f * density) else 0f
         currentAmplitude += (targetAmplitude - currentAmplitude) * (12f * dtSec).coerceIn(0.05f, 0.5f)
 
         if (isPlaying || abs(currentAmplitude - targetAmplitude) > 0.05f) {
@@ -107,9 +144,6 @@ class VoiceMessageItemView @JvmOverloads constructor(
             currentAmplitude = targetAmplitude
             lastFrameTimeNanos = 0L
         }
-
-        val accentColor = ColorAccentManager.getCurrentAccentColor(context)
-        paintActive.color = accentColor
 
         val centerY = paddingTop + usableHeight / 2f
         val startX = paddingLeft + (3f * density)
@@ -126,7 +160,7 @@ class VoiceMessageItemView @JvmOverloads constructor(
             inactivePath.lineTo(endX, centerY)
             canvas.drawPath(inactivePath, paintInactive)
         }
-        paintStopDot.color = Color.parseColor("#80FFFFFF")
+        paintStopDot.color = cachedStopDotColor
         canvas.drawCircle(endX, centerY, 2.5f * density, paintStopDot)
 
         // 2. Draw Active M3 Wavy Segment

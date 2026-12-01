@@ -171,17 +171,44 @@ public class ChatMessage {
         this.messageId = messageId != null && !messageId.isEmpty() ? messageId : (senderLogin + "_" + timestamp + "_" + UUID.randomUUID().toString().substring(0, 4));
         
         if (imagePath != null && !imagePath.isEmpty()) {
-            String lower = imagePath.toLowerCase(Locale.ROOT);
-            if (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.contains("video")) {
-                this.messageType = MessageType.VIDEO;
-            } else if (lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".wav") || lower.endsWith(".ogg") || lower.endsWith(".flac")) {
-                this.messageType = MessageType.MUSIC;
-            } else {
-                this.messageType = MessageType.IMAGE;
-            }
+            this.messageType = inferTypeFromPath(imagePath, this.messageType);
         } else if (imageBitmap != null) {
             this.messageType = MessageType.IMAGE;
         }
+    }
+
+    private static MessageType inferTypeFromPath(String path, MessageType fallback) {
+        if (path == null || path.isEmpty()) return fallback;
+        if (path.startsWith("MULTI:")) {
+            List<MediaItem> parsed = parseMultiMediaString(path);
+            if (!parsed.isEmpty()) {
+                boolean allVideo = true;
+                for (MediaItem mi : parsed) {
+                    if (!mi.isVideo) { allVideo = false; break; }
+                }
+                return allVideo ? MessageType.VIDEO : MessageType.IMAGE;
+            }
+            return MessageType.IMAGE;
+        }
+        String lower = path.toLowerCase(Locale.ROOT);
+        int qIdx = lower.indexOf('?');
+        if (qIdx > 0) lower = lower.substring(0, qIdx);
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif") || lower.endsWith(".heic") || lower.endsWith(".heif") || lower.endsWith(".bmp")) {
+            return MessageType.IMAGE;
+        }
+        if (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi") || lower.endsWith(".m4v")) {
+            return MessageType.VIDEO;
+        }
+        if (lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".wav") || lower.endsWith(".ogg") || lower.endsWith(".flac") || lower.endsWith(".opus") || lower.endsWith(".wma")) {
+            return MessageType.MUSIC;
+        }
+        if (lower.contains("video") && !lower.contains("/images/") && !lower.contains("photo")) {
+            return MessageType.VIDEO;
+        }
+        if (fallback == MessageType.TEXT || fallback == MessageType.FILE || fallback == null) {
+            return MessageType.IMAGE;
+        }
+        return fallback;
     }
 
     private boolean isFirstUnread = false;
@@ -200,6 +227,9 @@ public class ChatMessage {
 
     public void setMessageType(MessageType messageType) {
         this.messageType = messageType;
+        if (this.mediaItems != null && this.mediaItems.size() <= 1) {
+            this.mediaItems = null;
+        }
     }
 
     public String getFileName() {
@@ -224,6 +254,9 @@ public class ChatMessage {
 
     public void setVideoDuration(String videoDuration) {
         this.videoDuration = videoDuration;
+        if (this.mediaItems != null && this.mediaItems.size() == 1) {
+            this.mediaItems.get(0).durationStr = videoDuration != null ? videoDuration : "00:00";
+        }
     }
 
     public int getDownloadProgress() {
@@ -415,7 +448,7 @@ public class ChatMessage {
         if (messageType == MessageType.MUSIC || messageType == MessageType.FILE || messageType == MessageType.VOICE || messageType == MessageType.IMAGE) return false;
         if (imagePath != null && !imagePath.startsWith("MULTI:")) {
             String lower = imagePath.toLowerCase(Locale.US);
-            return lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi");
+            return lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi") || lower.endsWith(".m4v");
         }
         return false;
     }
@@ -479,15 +512,9 @@ public class ChatMessage {
 
     public void setImagePath(String imagePath) {
         this.imagePath = imagePath;
+        this.mediaItems = null;
         if (imagePath != null && !imagePath.isEmpty()) {
-            String lower = imagePath.toLowerCase(Locale.ROOT);
-            if (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.contains("video")) {
-                this.messageType = MessageType.VIDEO;
-            } else if (lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".wav") || lower.endsWith(".ogg") || lower.endsWith(".flac")) {
-                this.messageType = MessageType.MUSIC;
-            } else if (this.messageType == MessageType.TEXT || this.messageType == MessageType.FILE) {
-                this.messageType = MessageType.IMAGE;
-            }
+            this.messageType = inferTypeFromPath(imagePath, this.messageType);
         }
     }
 

@@ -1,5 +1,7 @@
 package com.messenger.prime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.content.Context
@@ -12,14 +14,19 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.LinearInterpolator
 import androidx.core.content.ContextCompat
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.messenger.prime.shapes.M3EShapes
 import java.io.File
+import java.util.EnumMap
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -28,6 +35,14 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
+
+    companion object {
+        private const val WAVE_DURATION_MS = 820L
+        private const val WAVE_WINDOW = 0.45f
+        private const val DEFAULT_ENTRANCE_DELAY_MS = 180L
+        private const val WEAK_ENTRANCE_DELAY_MS = 240L
+        private const val SPRITE_PAD_RATIO = 0.92f
+    }
 
     private enum class ShapeType {
         CIRCLE, SQUARE, TRIANGLE, PENTAGON, GEM, CLAMSHELL,
@@ -44,8 +59,10 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         val x: Float,
         val y: Float,
         val size: Float,
+        val radius: Float,
         val rotation: Float,
-        val alphaMultiplier: Float
+        val alphaMultiplier: Float,
+        val waveStart: Float
     )
 
     private val shapes = mutableListOf<GridShape>()
@@ -64,7 +81,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     private var tetoAvatarDrawable: Drawable? = null
 
     private val matrix3D = Matrix()
-    private val waveInterpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
+    private val linearInterpolator = LinearInterpolator()
 
     private val imageDrawPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val dimPaint = Paint()
@@ -79,6 +96,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     private var animProgress = 0f
     private var animator: ValueAnimator? = null
     private var hasAnimatedEntrance = false
+    private var pendingEntranceAnimation = false
     private var lastGridWidth = 0
     private var lastGridHeight = 0
     private var maxStableHeight = 0
@@ -88,17 +106,58 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
     private var baseColor = Color.TRANSPARENT
     private var baseAlpha = 30
+    private var cachedEffectiveBgColor = Color.parseColor("#0F172A")
+    private var cachedIsTetoTheme = false
+    private var isLowRamDeviceCached = false
+    private var isWeakDeviceCached = false
+
+    private var staticRenderNode: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        RenderNode("MaterialShapesStatic")
+    } else {
+        null
+    }
+    private var staticRenderNodeDirty = true
+
+    private val shapeSprites = EnumMap<ShapeType, Bitmap>(ShapeType::class.java)
+    private var spritesColor = Color.TRANSPARENT
+    private val spriteGenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val spriteDstRect = RectF()
+    private val fullDstRect = RectF()
+
+    private var staticBitmapCache: Bitmap? = null
+    private var staticBitmapDirty = true
+    private val staticBitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private val unitPaths = mutableMapOf<ShapeType, Path>()
 
     init {
-        brandLogoDrawable = ContextCompat.getDrawable(context, R.drawable.ic_prime_statusbar)
-        tetoBaguetteDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_baguette)
-        tetoDrillsDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_drills)
-        tetoHeadsetDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_headset)
-        tetoAvatarDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_avatar)
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        isLowRamDeviceCached = activityManager?.isLowRamDevice == true
+        isWeakDeviceCached = detectWeakDevice(activityManager)
+        brandLogoDrawable = ContextCompat.getDrawable(context, R.drawable.ic_prime_statusbar)?.mutate()
+        tetoBaguetteDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_baguette)?.mutate()
+        tetoDrillsDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_drills)?.mutate()
+        tetoHeadsetDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_headset)?.mutate()
+        tetoAvatarDrawable = ContextCompat.getDrawable(context, R.drawable.ic_teto_avatar)?.mutate()
         initUnitPaths()
         updateThemeColors()
+    }
+
+    private fun detectWeakDevice(activityManager: ActivityManager?): Boolean {
+        if (isLowRamDeviceCached) return true
+        if (Runtime.getRuntime().availableProcessors() <= 4) return true
+        if (activityManager != null) {
+            if (activityManager.memoryClass <= 128) return true
+            try {
+                val memInfo = ActivityManager.MemoryInfo()
+                activityManager.getMemoryInfo(memInfo)
+                if (memInfo.totalMem in 1L..3_600_000_000L) return true
+            } catch (_: Exception) {}
+        }
+        return false
     }
 
     private fun Path.normalizeToUnit(): Path {
@@ -199,10 +258,15 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             animator?.cancel()
             animator = null
             animProgress = 1f
-        } else if (wallpaper.type == "MATERIAL") {
+            hasAnimatedEntrance = true
+            pendingEntranceAnimation = false
+        } else if (wallpaper.type == "MATERIAL" || wallpaper.type == "DEFAULT") {
             animator?.cancel()
             animator = null
             animProgress = 1f
+            hasAnimatedEntrance = true
+            pendingEntranceAnimation = false
+            staticRenderNodeDirty = true
         }
 
         invalidate()
@@ -248,33 +312,28 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
         val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         isLavaEnabled = forcePreviewShapes || sharedPrefs.getBoolean("settings_lava_bg", true)
-        val themePref = sharedPrefs.getString("app_theme", "system") ?: "system"
-        val darkTheme = when {
-            themePref.equals("dark", ignoreCase = true) || themePref.equals("teto_dark", ignoreCase = true) -> true
-            themePref.equals("light", ignoreCase = true) || themePref.equals("teto_light", ignoreCase = true) -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
+        val darkTheme = SettingsSupport.isDarkThemeActive(context)
 
         val customBgHex = wp.backgroundColor
         val isDefaultBg = customBgHex.isNullOrBlank() || customBgHex.equals("#151D2A", ignoreCase = true) || customBgHex.equals("#0F172A", ignoreCase = true)
-        val isTetoTheme = ColorAccentManager.isTetoTheme(context)
+        cachedIsTetoTheme = ColorAccentManager.isTetoTheme(context)
 
-        val effectiveBgColor = when {
+        cachedEffectiveBgColor = when {
             !isDefaultBg -> {
                 try { Color.parseColor(customBgHex) } catch (_: Exception) { if (darkTheme) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9") }
             }
-            isTetoTheme -> if (darkTheme) Color.parseColor("#180D10") else Color.parseColor("#FFF5F6")
+            cachedIsTetoTheme -> if (darkTheme) Color.parseColor("#180D10") else Color.parseColor("#FFF5F6")
             darkTheme -> Color.parseColor("#0F172A")
             else -> Color.parseColor("#F1F5F9")
         }
 
         // Luminance check to detect light vs dark background
-        val red = Color.red(effectiveBgColor)
-        val green = Color.green(effectiveBgColor)
-        val blue = Color.blue(effectiveBgColor)
+        val red = Color.red(cachedEffectiveBgColor)
+        val green = Color.green(cachedEffectiveBgColor)
+        val blue = Color.blue(cachedEffectiveBgColor)
         val isLightBg = (0.299 * red + 0.587 * green + 0.114 * blue) > 160
 
-        if (isTetoTheme) {
+        if (cachedIsTetoTheme) {
             baseColor = if (isLightBg) Color.parseColor("#D80032") else Color.parseColor("#FF4D6D")
             baseAlpha = 36
         } else if (isLightBg) {
@@ -287,6 +346,15 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
         paint.color = baseColor
         strokePaint.color = baseColor
+        brandLogoDrawable?.setTint(baseColor)
+        tetoBaguetteDrawable?.setTint(baseColor)
+        tetoDrillsDrawable?.setTint(baseColor)
+        tetoHeadsetDrawable?.setTint(baseColor)
+        if (spritesColor != baseColor) {
+            clearShapeSprites()
+        }
+        staticRenderNodeDirty = true
+        staticBitmapDirty = true
 
         val isLoopingPattern = wp.type == "PATTERN" && wp.isAnimated && wp.animationEffect in listOf("float", "pulse", "rotate")
         if (isLoopingPattern && (animator == null || !animator!!.isRunning)) {
@@ -294,6 +362,53 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         }
 
         invalidate()
+    }
+
+    private fun clearShapeSprites() {
+        for (bmp in shapeSprites.values) {
+            if (!bmp.isRecycled) bmp.recycle()
+        }
+        shapeSprites.clear()
+        spritesColor = Color.TRANSPARENT
+    }
+
+    private fun clearStaticBitmapCache() {
+        staticBitmapCache?.let {
+            if (!it.isRecycled) it.recycle()
+        }
+        staticBitmapCache = null
+        staticBitmapDirty = true
+    }
+
+    private fun getOrCreateShapeSprite(type: ShapeType): Bitmap? {
+        if (spritesColor == baseColor) {
+            val cached = shapeSprites[type]
+            if (cached != null && !cached.isRecycled) return cached
+        } else {
+            clearShapeSprites()
+            spritesColor = baseColor
+        }
+        val unitPath = unitPaths[type] ?: return null
+        val density = resources.displayMetrics.density
+        val spriteSize = if (isWeakDeviceCached) {
+            (18f * density).roundToInt().coerceIn(28, 44)
+        } else {
+            (24f * density).roundToInt().coerceIn(36, 64)
+        }
+        return try {
+            val bmp = Bitmap.createBitmap(spriteSize, spriteSize, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            spriteGenPaint.color = baseColor
+            spriteGenPaint.alpha = 255
+            c.translate(spriteSize * 0.5f, spriteSize * 0.5f)
+            val r = spriteSize * 0.5f * SPRITE_PAD_RATIO
+            c.scale(r, r)
+            c.drawPath(unitPath, spriteGenPaint)
+            shapeSprites[type] = bmp
+            bmp
+        } catch (_: OutOfMemoryError) {
+            null
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration?) {
@@ -304,10 +419,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0) {
-            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            val isLowRam = activityManager?.isLowRamDevice == true
-
-            if (isLowRam) {
+            if (isLowRamDeviceCached) {
                 shapes.clear()
                 invalidate()
                 return
@@ -326,11 +438,15 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
                 lastGridWidth = w
                 lastGridHeight = targetHeight
                 generateGridShapes(w, targetHeight)
-                if (!hasAnimatedEntrance) {
+                if (!hasAnimatedEntrance || pendingEntranceAnimation) {
                     hasAnimatedEntrance = true
-                    startEntranceAnimation()
-                } else {
+                    pendingEntranceAnimation = false
+                    val delay = if (isWeakDeviceCached) WEAK_ENTRANCE_DELAY_MS else DEFAULT_ENTRANCE_DELAY_MS
+                    startEntranceAnimation(delay)
+                } else if (animator?.isStarted != true && animator?.isRunning != true) {
                     animProgress = 1f
+                    staticRenderNodeDirty = true
+                    staticBitmapDirty = true
                     invalidate()
                 }
             }
@@ -339,12 +455,16 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
     private fun generateGridShapes(w: Int, h: Int) {
         shapes.clear()
+        staticRenderNodeDirty = true
+        staticBitmapDirty = true
         val density = resources.displayMetrics.density
-        val cellSize = (48 * density).toInt()
-        val shapeBaseSize = 16 * density
+        val cellSizeDp = if (isWeakDeviceCached) 66 else 50
+        val cellSize = (cellSizeDp * density).toInt().coerceAtLeast(1)
+        val shapeBaseSize = (if (isWeakDeviceCached) 15.5f else 16f) * density
 
         maxCols = (w / cellSize) + 1
         maxRows = (h / cellSize) + 1
+        val maxColRow = (maxCols + maxRows).coerceAtLeast(1)
 
         val types = when (activeWallpaper?.patternType) {
             "material_geo" -> arrayOf(
@@ -394,38 +514,106 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
                 val rot = random.nextFloat() * 360f
                 val sizeVar = shapeBaseSize * (0.8f + random.nextFloat() * 0.4f)
                 val alphaVar = 0.7f + random.nextFloat() * 0.5f
+                val normDistance = (col + row).toFloat() / maxColRow
+                val waveJitter = (random.nextFloat() - 0.5f) * 0.05f
+                val waveStart = (normDistance * (1f - WAVE_WINDOW) + waveJitter).coerceIn(0f, 1f - WAVE_WINDOW)
 
-                shapes.add(GridShape(type, col, row, cx, cy, sizeVar, rot, alphaVar))
+                shapes.add(GridShape(type, col, row, cx, cy, sizeVar, sizeVar * 0.5f, rot, alphaVar, waveStart))
             }
         }
     }
 
-    fun startEntranceAnimation() {
+    fun skipEntranceAnimation() {
         animator?.cancel()
+        animator = null
+        hasAnimatedEntrance = true
+        pendingEntranceAnimation = false
+        animProgress = 1f
+        staticRenderNodeDirty = true
+        staticBitmapDirty = true
+        invalidate()
+    }
+
+    @JvmOverloads
+    fun startEntranceAnimation(delayMs: Long = DEFAULT_ENTRANCE_DELAY_MS) {
+        animator?.cancel()
+        animator = null
         val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        if (sp.getBoolean("disable_animations", false)) {
+        if (sp.getBoolean("disable_animations", false) || !ValueAnimator.areAnimatorsEnabled()) {
+            hasAnimatedEntrance = true
+            pendingEntranceAnimation = false
+            animProgress = 1f
+            staticRenderNodeDirty = true
+            staticBitmapDirty = true
+            invalidate()
+            return
+        }
+
+        if (width <= 0 || height <= 0) {
+            hasAnimatedEntrance = false
+            pendingEntranceAnimation = true
+            return
+        }
+
+        val wp = activeWallpaper ?: WallpaperManager.getActiveWallpaper(context, contactKey)
+        val isLoopingPatternAnim = wp.type == "PATTERN" && wp.isAnimated && wp.animationEffect in listOf("float", "pulse", "rotate")
+        if (wp.type == "IMAGE") {
+            hasAnimatedEntrance = true
+            pendingEntranceAnimation = false
             animProgress = 1f
             invalidate()
             return
         }
 
+        hasAnimatedEntrance = true
+        pendingEntranceAnimation = false
         animProgress = 0f
-        val wp = activeWallpaper ?: WallpaperManager.getActiveWallpaper(context, contactKey)
-        val isLoopingPatternAnim = wp.type == "PATTERN" && wp.isAnimated && wp.animationEffect in listOf("float", "pulse", "rotate")
+        staticRenderNodeDirty = true
+        staticBitmapDirty = true
+
+        val effectiveDelay = if (isLoopingPatternAnim) {
+            0L
+        } else if (isWeakDeviceCached && delayMs == DEFAULT_ENTRANCE_DELAY_MS) {
+            WEAK_ENTRANCE_DELAY_MS
+        } else {
+            delayMs.coerceAtLeast(0L)
+        }
+        val minFrameIntervalNs = if (isWeakDeviceCached) 32_000_000L else 15_500_000L
+        var lastWaveFrameNs = 0L
 
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (isLoopingPatternAnim) 3000L else 380L
+            duration = if (isLoopingPatternAnim) 3000L else WAVE_DURATION_MS
+            startDelay = effectiveDelay
             repeatCount = if (isLoopingPatternAnim) ValueAnimator.INFINITE else 0
             repeatMode = ValueAnimator.RESTART
-            if (isLoopingPatternAnim) {
-                interpolator = android.view.animation.LinearInterpolator()
-            } else {
-                interpolator = waveInterpolator
-            }
+            interpolator = linearInterpolator
             addUpdateListener { va ->
-                animProgress = va.animatedValue as Float
-                invalidate()
+                val v = va.animatedValue as Float
+                animProgress = v
+                if (isLoopingPatternAnim || v >= 1f || v <= 0f) {
+                    lastWaveFrameNs = System.nanoTime()
+                    invalidate()
+                } else {
+                    val nowNs = System.nanoTime()
+                    if (lastWaveFrameNs == 0L || (nowNs - lastWaveFrameNs) >= minFrameIntervalNs) {
+                        lastWaveFrameNs = nowNs
+                        invalidate()
+                    }
+                }
             }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (animator === animation) {
+                        animator = null
+                    }
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    if (animator === animation) {
+                        animator = null
+                    }
+                }
+            })
             start()
         }
     }
@@ -434,6 +622,12 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         super.onDetachedFromWindow()
         animator?.cancel()
         animator = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            (staticRenderNode as? RenderNode)?.discardDisplayList()
+        }
+        staticRenderNodeDirty = true
+        clearStaticBitmapCache()
+        clearShapeSprites()
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
@@ -485,62 +679,96 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             return
         }
 
-        // MATERIAL / DEFAULT mode: Draw background color if set
-        val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val themePref = sharedPrefs.getString("app_theme", "system") ?: "system"
-        val darkTheme = when {
-            themePref.equals("dark", ignoreCase = true) || themePref.equals("teto_dark", ignoreCase = true) -> true
-            themePref.equals("light", ignoreCase = true) || themePref.equals("teto_light", ignoreCase = true) -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
+        // MATERIAL / DEFAULT mode: Draw cached background color
+        canvas.drawColor(cachedEffectiveBgColor)
 
-        val customBgHex = wp.backgroundColor
-        val isDefaultBg = customBgHex.isNullOrBlank() || customBgHex.equals("#151D2A", ignoreCase = true) || customBgHex.equals("#0F172A", ignoreCase = true)
+        if (!isLavaEnabled || shapes.isEmpty() || animProgress <= 0f) return
 
-        val effectiveBgColor = when {
-            !isDefaultBg -> {
-                try { Color.parseColor(customBgHex) } catch (_: Exception) { if (darkTheme) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9") }
+        val progress = animProgress
+        val targetH = maxOf(height, lastGridHeight).coerceAtLeast(1)
+        if (progress >= 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated) {
+            val node = staticRenderNode as? RenderNode
+            if (node != null) {
+                if (staticRenderNodeDirty || !node.hasDisplayList()) {
+                    node.setPosition(0, 0, width, targetH)
+                    val recordingCanvas = node.beginRecording(width, targetH)
+                    drawShapesToCanvas(recordingCanvas, 1f, allowRotation = true)
+                    node.endRecording()
+                    staticRenderNodeDirty = false
+                }
+                canvas.drawRenderNode(node)
+                return
             }
-            darkTheme -> Color.parseColor("#0F172A")
-            else -> Color.parseColor("#F1F5F9")
         }
 
-        canvas.drawColor(effectiveBgColor)
+        if (progress >= 1f && !isLowRamDeviceCached && width > 0 && targetH > 0) {
+            val cachedBmp = getOrBuildStaticBitmapCache(width, targetH)
+            if (cachedBmp != null && !cachedBmp.isRecycled) {
+                fullDstRect.set(0f, 0f, width.toFloat(), targetH.toFloat())
+                canvas.drawBitmap(cachedBmp, null, fullDstRect, staticBitmapPaint)
+                return
+            }
+        }
 
-        super.onDraw(canvas)
-        if (!isLavaEnabled) return
-        if (shapes.isEmpty() || animProgress <= 0f) return
+        val allowRot = !isWeakDeviceCached || canvas.isHardwareAccelerated
+        drawShapesToCanvas(canvas, progress, allowRotation = allowRot)
+    }
 
-        val maxColRow = (maxCols + maxRows).coerceAtLeast(1)
+    private fun getOrBuildStaticBitmapCache(viewW: Int, viewH: Int): Bitmap? {
+        val cacheScale = if (isWeakDeviceCached) 0.5f else 0.75f
+        val bmpW = (viewW * cacheScale).roundToInt().coerceAtLeast(1)
+        val bmpH = (viewH * cacheScale).roundToInt().coerceAtLeast(1)
+        val current = staticBitmapCache
+        if (!staticBitmapDirty && current != null && !current.isRecycled &&
+            current.width == bmpW && current.height == bmpH
+        ) {
+            return current
+        }
+        clearStaticBitmapCache()
+        return try {
+            val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.scale(cacheScale, cacheScale)
+            drawShapesToCanvas(c, 1f, allowRotation = true)
+            staticBitmapCache = bmp
+            staticBitmapDirty = false
+            bmp
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
 
-        for (shape in shapes) {
-            val normDistance = (shape.col + shape.row).toFloat() / maxColRow
-            val waveWindow = 0.45f
-            val waveStart = normDistance * (1f - waveWindow)
-            val rawProgress = ((animProgress - waveStart) / waveWindow).coerceIn(0f, 1f)
+    private fun drawShapesToCanvas(canvas: Canvas, progress: Float, allowRotation: Boolean) {
+        val isComplete = progress >= 1f
+        val isTeto = cachedIsTetoTheme
+        val alphaBase = baseAlpha
 
-            if (rawProgress <= 0f) continue
+        for (i in 0 until shapes.size) {
+            val shape = shapes[i]
+            val shapeProgress: Float
+            if (isComplete) {
+                shapeProgress = 1f
+            } else {
+                val rawProgress = (progress - shape.waveStart) / WAVE_WINDOW
+                if (rawProgress <= 0f) continue
+                shapeProgress = if (rawProgress >= 1f) {
+                    1f
+                } else {
+                    val inv = 1f - rawProgress
+                    1f - (inv * inv * inv)
+                }
+            }
 
-            val shapeProgress = waveInterpolator.getInterpolation(rawProgress)
-
-            val localScale = 0.2f + (0.8f * shapeProgress)
-            val currentAlpha = (baseAlpha * shape.alphaMultiplier * rawProgress).toInt().coerceIn(0, 255)
-
-            paint.alpha = currentAlpha
-            strokePaint.alpha = currentAlpha
-
-            val radius = shape.size / 2f
+            val localScale = 0.45f + (0.55f * shapeProgress)
+            val currentAlpha = (alphaBase * shape.alphaMultiplier * shapeProgress).toInt().coerceIn(0, 255)
+            if (currentAlpha <= 0) continue
 
             canvas.save()
-
-            // 1. Move canvas to shape position
             canvas.translate(shape.x, shape.y)
+            if (allowRotation && shape.rotation != 0f) {
+                canvas.rotate(shape.rotation)
+            }
 
-            // 2. Apply 2D scale and rotation around local (0,0)
-            canvas.scale(localScale, localScale)
-            canvas.rotate(shape.rotation)
-
-            val isTeto = ColorAccentManager.isTetoTheme(context)
             val isSpecialTetoNode = isTeto && ((shape.col * 7 + shape.row * 13) % 4 == 0)
 
             if (isSpecialTetoNode) {
@@ -552,32 +780,37 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
                     else -> tetoAvatarDrawable
                 }
                 drawableToDraw?.let { drawable ->
-                    val iconSize = (shape.size * 1.3f).toInt()
-                    drawable.setBounds(-iconSize / 2, -iconSize / 2, iconSize / 2, iconSize / 2)
-                    if (tetoIconIndex != 3) { // Don't tint full avatar badge
-                        drawable.setTint(baseColor)
+                    if (!isComplete) {
+                        canvas.scale(localScale, localScale)
                     }
+                    val iconHalf = (shape.size * 0.65f).toInt()
+                    drawable.setBounds(-iconHalf, -iconHalf, iconHalf, iconHalf)
                     drawable.alpha = (currentAlpha * 1.2f).toInt().coerceIn(0, 255)
                     drawable.draw(canvas)
                 }
-            } else {
-                when (shape.type) {
-                    ShapeType.BRAND_LOGO -> {
-                        brandLogoDrawable?.let { drawable ->
-                            val logoSize = (shape.size * 1.2f).toInt()
-                            drawable.setBounds(-logoSize / 2, -logoSize / 2, logoSize / 2, logoSize / 2)
-                            drawable.setTint(baseColor)
-                            drawable.alpha = currentAlpha
-                            drawable.draw(canvas)
-                        }
+            } else if (shape.type == ShapeType.BRAND_LOGO) {
+                brandLogoDrawable?.let { drawable ->
+                    if (!isComplete) {
+                        canvas.scale(localScale, localScale)
                     }
-                    else -> {
-                        unitPaths[shape.type]?.let { unitPath ->
-                            canvas.save()
-                            canvas.scale(radius, radius)
-                            canvas.drawPath(unitPath, paint)
-                            canvas.restore()
-                        }
+                    val logoHalf = (shape.size * 0.6f).toInt()
+                    drawable.setBounds(-logoHalf, -logoHalf, logoHalf, logoHalf)
+                    drawable.alpha = currentAlpha
+                    drawable.draw(canvas)
+                }
+            } else {
+                val sprite = getOrCreateShapeSprite(shape.type)
+                if (sprite != null) {
+                    val halfDst = (localScale * shape.radius) / SPRITE_PAD_RATIO
+                    spriteDstRect.set(-halfDst, -halfDst, halfDst, halfDst)
+                    spritePaint.alpha = currentAlpha
+                    canvas.drawBitmap(sprite, null, spriteDstRect, spritePaint)
+                } else {
+                    unitPaths[shape.type]?.let { unitPath ->
+                        paint.alpha = currentAlpha
+                        val finalScale = localScale * shape.radius
+                        canvas.scale(finalScale, finalScale)
+                        canvas.drawPath(unitPath, paint)
                     }
                 }
             }
@@ -587,26 +820,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     }
 
     private fun drawEmojiPattern(canvas: Canvas, wp: ChatWallpaper) {
-        val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val themePref = sharedPrefs.getString("app_theme", "system") ?: "system"
-        val darkTheme = when {
-            themePref.equals("dark", ignoreCase = true) || themePref.equals("teto_dark", ignoreCase = true) -> true
-            themePref.equals("light", ignoreCase = true) || themePref.equals("teto_light", ignoreCase = true) -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
-
-        val customBgHex = wp.backgroundColor
-        val isDefaultBg = customBgHex.isNullOrBlank() || customBgHex.equals("#151D2A", ignoreCase = true) || customBgHex.equals("#0F172A", ignoreCase = true)
-
-        val effectiveBgColor = when {
-            !isDefaultBg -> {
-                try { Color.parseColor(customBgHex) } catch (_: Exception) { if (darkTheme) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9") }
-            }
-            darkTheme -> Color.parseColor("#0F172A")
-            else -> Color.parseColor("#F1F5F9")
-        }
-
-        canvas.drawColor(effectiveBgColor)
+        canvas.drawColor(cachedEffectiveBgColor)
 
         val emojis = wp.customEmojis.let {
             if (it.isNullOrBlank()) "😎 ⭐ 🌸 🔷" else it

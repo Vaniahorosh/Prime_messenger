@@ -917,6 +917,7 @@ $systemPrompt
 
                 val nightMode = if (newTheme == "dark") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
                 androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(nightMode)
+                WinterThemeManager.refreshAllAttachedOverlays()
                 sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
                 PrimeNotification.show(this, "AI сменил тему на $newTheme")
             }
@@ -1506,6 +1507,7 @@ $systemPrompt
 
                 val nightMode = if (newTheme == "dark") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
                 androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(nightMode)
+                WinterThemeManager.refreshAllAttachedOverlays()
                 sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
             }
             action.startsWith("action:create_chat:") -> {

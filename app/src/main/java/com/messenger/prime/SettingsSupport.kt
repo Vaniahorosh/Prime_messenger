@@ -25,10 +25,10 @@ import java.util.Locale
 object SettingsSupport {
 
     fun isDarkThemeActive(context: Context): Boolean {
-        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        return when (sp.getString("app_theme", "system")) {
+        return when (WinterThemeManager.getEffectiveTheme(context)) {
             "dark", "teto_dark" -> true
             "light", "teto_light" -> false
+            WinterThemeManager.THEME_WINTER -> WinterThemeManager.isDarkThemeForWinter(context)
             else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
     }
@@ -38,6 +38,7 @@ object SettingsSupport {
         "dark" -> context.getString(R.string.settings_theme_dark)
         "teto_light" -> context.getString(R.string.settings_theme_teto_light)
         "teto_dark" -> context.getString(R.string.settings_theme_teto_dark)
+        WinterThemeManager.THEME_WINTER -> context.getString(R.string.settings_theme_winter)
         else -> context.getString(R.string.settings_theme_system)
     }
 
@@ -49,6 +50,7 @@ object SettingsSupport {
             "dark" -> "Тёмная"
             "teto_light" -> "Тето (Светлая)"
             "teto_dark" -> "Тето (Тёмная)"
+            WinterThemeManager.THEME_WINTER -> "Зимняя"
             else -> "Системная"
         }
     }

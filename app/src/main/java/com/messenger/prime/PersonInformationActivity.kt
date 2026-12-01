@@ -616,13 +616,7 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun setupThemeAndBackground() {
-        val sharedPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
-        val themePref = sharedPrefs.getString("app_theme", "system") ?: "system"
-        val darkTheme = when (themePref) {
-            "dark" -> true
-            "light" -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
+        val darkTheme = SettingsSupport.isDarkThemeActive(this)
 
         binding.nestedScrollView.setBackgroundColor(ContextCompat.getColor(this, R.color.prime_base))
         if (isNotes) {

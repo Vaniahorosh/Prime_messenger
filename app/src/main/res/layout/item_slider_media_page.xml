@@ -4,12 +4,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.google.android.material.imageview.ShapeableImageView
+    <ImageView
         android:id="@+id/ivSliderImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        app:shapeAppearanceOverlay="@style/Rounded16dpImageView" />
+        android:scaleType="centerCrop" />
 
     <com.messenger.prime.TextureVideoView
         android:id="@+id/vvSliderVideoPreview"

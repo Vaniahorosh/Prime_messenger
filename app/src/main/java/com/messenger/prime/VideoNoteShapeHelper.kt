@@ -191,6 +191,13 @@ object VideoNoteShapeHelper {
     @JvmOverloads
     fun applyShapeToView(view: View?, tag: String?, radiusPercentFallback: Int = 50) {
         if (view == null) return
+        val cacheKey = "${tag ?: "50"}:$radiusPercentFallback"
+        val existingKey = view.getTag(R.id.tag_video_note_shape_key) as? String
+        if (cacheKey == existingKey && view.outlineProvider != null && view.clipToOutline) {
+            return
+        }
+        view.setTag(R.id.tag_video_note_shape_key, cacheKey)
+
         val isM3E = isM3EShape(tag)
 
         if (isM3E && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

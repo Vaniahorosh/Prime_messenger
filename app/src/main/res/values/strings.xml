@@ -378,6 +378,38 @@
     <string name="settings_theme_dark">Тёмная</string>
     <string name="settings_theme_teto_light">Тето (Светлая)</string>
     <string name="settings_theme_teto_dark">Тето (Тёмная)</string>
+    <string name="settings_theme_winter">Зимняя</string>
+
+    <string name="settings_winter_banner_title">Зимняя тема</string>
+    <string name="settings_winter_banner_sub_auto">Активна по умолчанию с декабря по февраль</string>
+    <string name="settings_winter_banner_sub">Адаптируется под светлую и тёмную тему</string>
+    <string name="settings_winter_snow_title">Падающий снег</string>
+    <string name="settings_winter_snow_sub">Лёгкий снегопад на заднем плане экранов</string>
+    <string name="settings_winter_style_title">Форма снежинок</string>
+    <string name="settings_winter_style_dots">Точки</string>
+    <string name="settings_winter_style_m3e">Фигуры M3E</string>
+    <string name="settings_winter_style_mixed">Смешанный</string>
+    <string name="settings_winter_intensity_title">Интенсивность</string>
+    <string name="settings_winter_drifts_title">Сугробы внизу экрана</string>
+    <string name="settings_winter_drifts_sub">Слоистый снежный край внизу</string>
+    <string name="settings_winter_drift_height_title">Высота сугробов</string>
+    <string name="settings_winter_more_settings">Другие настройки</string>
+    <string name="settings_winter_speed_title">Скорость падения</string>
+    <string name="settings_winter_size_title">Размер снежинок</string>
+    <string name="settings_winter_wind_title">Ветер и покачивание</string>
+    <string name="settings_winter_opacity_title">Прозрачность снега</string>
+    <string name="settings_winter_show_in_chat_title">Показывать в чатах</string>
+    <string name="settings_winter_show_in_chat_sub">Снег и сугробы внутри переписок</string>
+    <string name="settings_winter_night_mode_title">Режим яркости</string>
+    <string name="settings_winter_night_auto">Авто</string>
+    <string name="settings_winter_night_light">Светлая</string>
+    <string name="settings_winter_night_dark">Тёмная</string>
+    <string name="settings_winter_reset">Сбросить настройки снега</string>
+    <string name="settings_winter_reset_toast">Зимние настройки сброшены</string>
+
+    <string name="new_year_greeting_title">С новым %1$d!</string>
+    <string name="new_year_greeting_subtitle">Тёплых сообщений и светлых моментов в новом году</string>
+    <string name="new_year_close">Закрыть</string>
 
     <string name="settings_accent_title">Цветовой акцент</string>
     <string name="settings_accent_monet">Системный цвет (Monet)</string>

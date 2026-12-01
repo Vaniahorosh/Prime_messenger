@@ -186,11 +186,12 @@ object PrimeNotification {
         message: String,
         iconRes: Int = 0,
         iconTint: Int? = null,
-        onUndo: (() -> Unit)? = null
+        onUndo: (() -> Unit)? = null,
+        durationMs: Long = 3200L
     ) {
         val activity = findActivity(context)
         if (activity != null) {
-            showInternal(activity, message, iconRes, iconTint, onUndo)
+            showInternal(activity, message, iconRes, iconTint, onUndo, durationMs)
         } else if (context != null) {
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -201,7 +202,8 @@ object PrimeNotification {
         message: String,
         customIconRes: Int,
         customIconTint: Int?,
-        onUndo: (() -> Unit)?
+        onUndo: (() -> Unit)?,
+        durationMs: Long = 3200L
     ) {
         if (activity == null || activity.isFinishing || activity.isDestroyed) return
         activity.runOnUiThread {
@@ -346,7 +348,7 @@ object PrimeNotification {
 
                 var lastSecond = -1
                 var isCancelled = false
-                val customDuration = if (onUndo != null) DURATION else 3200L
+                val customDuration = if (onUndo != null) DURATION else durationMs.coerceAtLeast(1500L)
 
                 val timerAnimator = ValueAnimator.ofInt(1000, 0).apply {
                     duration = customDuration

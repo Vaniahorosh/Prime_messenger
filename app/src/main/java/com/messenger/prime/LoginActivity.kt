@@ -350,6 +350,18 @@ class LoginActivity : AppCompatActivity() {
                                 }
                             }
 
+                            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                                override fun onViewAttachedToWindow(v: View) {
+                                    v.removeOnAttachStateChangeListener(this)
+                                    v.post {
+                                        if (!isFinishing && !isDestroyed) {
+                                            WinterThemeManager.attachOrUpdateOverlay(this@LoginActivity)
+                                        }
+                                    }
+                                }
+
+                                override fun onViewDetachedFromWindow(v: View) = Unit
+                            })
                             view
                         },
                         modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding()

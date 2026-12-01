@@ -216,7 +216,8 @@ class AndroidPluginBridge(private val context: Context, private val pluginName: 
             
             val mode = if (isDark) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
             androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
-            
+
+            WinterThemeManager.refreshAllAttachedOverlays()
             context.sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(context.packageName))
         } catch (_: Exception) {}
     }

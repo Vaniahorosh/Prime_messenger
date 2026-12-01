@@ -296,7 +296,7 @@ class SettingsActivity : AppCompatActivity() {
         setupEdgeToEdge(isDarkIcons = !darkTheme)
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        initialTheme = sharedPrefs.getString("app_theme", "system") ?: "system"
+        initialTheme = WinterThemeManager.getEffectiveTheme(this)
         initialAccentColor = ColorAccentManager.getCurrentAccentColor(this)
         initialLanguageTag = PrimeLocaleManager.getCurrentLanguageTag(this)
 
@@ -1023,7 +1023,7 @@ class SettingsActivity : AppCompatActivity() {
 
         b.tvHubSubtitleAccount.text = getString(R.string.settings_hub_account_sub_format, savedName)
 
-        val theme = sp.getString("app_theme", "system") ?: "system"
+        val theme = WinterThemeManager.getEffectiveTheme(this)
         b.tvHubSubtitleAppearance.text = getString(
             R.string.settings_hub_appearance_sub_format,
             SettingsSupport.getThemeDisplayName(this, theme),
@@ -1307,7 +1307,7 @@ class SettingsActivity : AppCompatActivity() {
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val latestTheme = sharedPrefs.getString("app_theme", "system") ?: "system"
+        val latestTheme = WinterThemeManager.getEffectiveTheme(this)
         val latestAccent = ColorAccentManager.getCurrentAccentColor(this)
         val latestLanguageTag = PrimeLocaleManager.getCurrentLanguageTag(this)
         if (latestTheme != initialTheme || latestAccent != initialAccentColor || latestLanguageTag != initialLanguageTag) {

@@ -53,7 +53,7 @@ object AccountManager {
     private val IGNORED_PREFIXES = listOf(
         "contact_", "device_", "rec_", "persisted_chats", "my_avatar_history",
         "settings_", "nav_", "ban_", "cleaned_chats_", "ai_", "chat_", "pinned_",
-        "muted_", "draft_", "wallpaper_", "plugin_", "update_"
+        "muted_", "draft_", "wallpaper_", "plugin_", "update_", "winter_", "new_year_"
     )
 
     private val IGNORED_SUFFIXES = listOf(

@@ -3,6 +3,7 @@
 import android.annotation.SuppressLint
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -12,7 +13,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
@@ -25,6 +29,8 @@ import android.view.ScaleGestureDetector
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -76,6 +82,28 @@ import java.util.concurrent.Executors
 class MediaPlayerActivity : AppCompatActivity() {
 
     companion object {
+        const val EXTRA_RECT = "EXTRA_RECT"
+        const val EXTRA_MEDIA_ID = "EXTRA_MEDIA_ID"
+        const val EXTRA_CORNER_RADIUS_PX = "EXTRA_CORNER_RADIUS_PX"
+        const val EXTRA_MEDIA_ASPECT = "EXTRA_MEDIA_ASPECT"
+
+        data class HeroTarget(
+            val rect: Rect,
+            val cornerRadiusPx: Float
+        )
+
+        interface HeroSourceLookup {
+            fun findHeroTarget(mediaItemId: String): HeroTarget?
+            fun setHeroSourceVisible(mediaItemId: String, visible: Boolean)
+        }
+
+        private var heroSourceLookupRef: java.lang.ref.WeakReference<HeroSourceLookup>? = null
+
+        @JvmStatic
+        fun setHeroSourceLookup(lookup: HeroSourceLookup?) {
+            heroSourceLookupRef = if (lookup != null) java.lang.ref.WeakReference(lookup) else null
+        }
+
         var sharedMediaList: List<ChatMessage>? = null
         var sharedStartIndex: Int = 0
 
@@ -107,7 +135,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private var tvMediaCounterBadge: TextView? = null
     private lateinit var tvSenderName: TextView
     private lateinit var tvTimestamp: TextView
-    private lateinit var btnPlayPause: com.google.android.material.floatingactionbutton.FloatingActionButton
+    private lateinit var btnPlayPause: ImageButton
     private lateinit var btnFullscreen: ImageButton
     private lateinit var bottomOverlay: View
     private lateinit var tvCaption: TextView
@@ -137,8 +165,54 @@ class MediaPlayerActivity : AppCompatActivity() {
     private var isZoomed = false
     private var isSpeedingUp = false
     private var sourceRect: Rect? = null
+    private var initialMediaId: String? = null
+    private var sourceCornerRadiusPx: Float = 0f
+    private var initialMediaAspect: Float = 0f
     private var isClosing = false
+    private var activeHeroAnimator: ValueAnimator? = null
+    private var cancelBehindAnimator: ValueAnimator? = null
+    private var hiddenSourceMediaId: String? = null
 
+    private var prevActivityRef: java.lang.ref.WeakReference<android.app.Activity>? = null
+    private var prevContentRef: java.lang.ref.WeakReference<View>? = null
+    private var prevDecorOriginalBg: android.graphics.drawable.Drawable? = null
+    private var prevOriginalOutlineProvider: ViewOutlineProvider? = null
+    private var prevOriginalClipToOutline: Boolean = false
+    private var prevCornerRadiusPx: Float = 0f
+    private var currentBehindDepth: Float = 0f
+    private var isBehindPrepared: Boolean = false
+
+    private val prevRoundedOutlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            if (prevCornerRadiusPx <= 0.5f) {
+                outline.setRect(0, 0, view.width, view.height)
+            } else {
+                outline.setRoundRect(0, 0, view.width, view.height, prevCornerRadiusPx)
+            }
+        }
+    }
+
+    private val heroClipLocalRect = RectF()
+    private var heroClipLocalRadius = 0f
+    private var isHeroClipping = false
+
+    private val heroOutlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            if (!isHeroClipping) {
+                outline.setRect(0, 0, view.width, view.height)
+                return
+            }
+            val l = heroClipLocalRect.left.toInt().coerceIn(0, view.width)
+            val t = heroClipLocalRect.top.toInt().coerceIn(0, view.height)
+            val r = heroClipLocalRect.right.toInt().coerceIn(l, view.width)
+            val b = heroClipLocalRect.bottom.toInt().coerceIn(t, view.height)
+            val maxR = minOf((r - l) / 2f, (b - t) / 2f).coerceAtLeast(0f)
+            outline.setRoundRect(l, t, r, b, heroClipLocalRadius.coerceIn(0f, maxR))
+        }
+    }
+
+    private val heroEnterInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val heroExitInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val emphasizedDecelerate = PathInterpolator(0.05f, 0.7f, 0.1f, 1.0f)
     private val emphasizedAccelerate = PathInterpolator(0.3f, 0.0f, 0.8f, 0.15f)
     private val fastOutSlowIn = FastOutSlowInInterpolator()
@@ -214,6 +288,29 @@ class MediaPlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ColorAccentManager.applyAccentToActivity(this)
         super.onCreate(savedInstanceState)
+
+        sourceRect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(EXTRA_RECT, Rect::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(EXTRA_RECT)
+        }
+        initialMediaId = intent.getStringExtra(EXTRA_MEDIA_ID)
+        sourceCornerRadiusPx = intent.getFloatExtra(EXTRA_CORNER_RADIUS_PX, 16f * resources.displayMetrics.density)
+        initialMediaAspect = intent.getFloatExtra(EXTRA_MEDIA_ASPECT, 0f)
+
+        if (sourceRect != null) {
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try { setTranslucent(true) } catch (_: Throwable) {}
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            }
+        }
+
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_media_player)
 
@@ -257,18 +354,33 @@ class MediaPlayerActivity : AppCompatActivity() {
             }
         })
 
-        sourceRect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra("EXTRA_RECT", Rect::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra("EXTRA_RECT")
-        }
-
         setupListeners()
         updateUIForPage(sharedStartIndex)
 
         if (sourceRect != null && savedInstanceState == null) {
-            viewPager.post { startEnterAnimation() }
+            vMediaBackdrop.alpha = 0f
+            ivBlurredBackground.alpha = 0f
+            topOverlay.animate().cancel()
+            bottomOverlay.animate().cancel()
+            btnPlayPause.animate().cancel()
+            blurMediaCounterBadge?.animate()?.cancel()
+            topOverlay.alpha = 0f
+            bottomOverlay.alpha = 0f
+            btnPlayPause.alpha = 0f
+            blurMediaCounterBadge?.alpha = 0f
+            viewPager.alpha = 0f
+
+            viewPager.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (viewPager.viewTreeObserver.isAlive) {
+                        viewPager.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    if (!isFinishing && !isDestroyed) {
+                        startEnterAnimation()
+                    }
+                    return true
+                }
+            })
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -286,149 +398,545 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     override fun finish() {
+        restoreHiddenSourceView()
+        restoreBehindActivity()
         super.finish()
-        PrimeTransitions.applyCloseTransition(this)
+        if (sourceRect != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                overridePendingTransition(0, 0)
+            }
+        } else {
+            PrimeTransitions.applyCloseTransition(this)
+        }
     }
+
+    private fun prepareBehindActivity() {
+        if (isBehindPrepared || PrimeTransitions.isEmbedded(this)) return
+        val prev = PrimeApplication.getPreviousActivity(this) ?: return
+        if (prev.isFinishing || prev.isDestroyed) return
+        val content = prev.findViewById<View>(android.R.id.content) ?: return
+
+        isBehindPrepared = true
+        prevActivityRef = java.lang.ref.WeakReference(prev)
+        prevContentRef = java.lang.ref.WeakReference(content)
+        prevDecorOriginalBg = prev.window.decorView.background
+        prevOriginalOutlineProvider = content.outlineProvider
+        prevOriginalClipToOutline = content.clipToOutline
+
+        prev.window.decorView.setBackgroundColor(Color.parseColor("#090C12"))
+        if (content.width > 0 && content.height > 0) {
+            content.pivotX = content.width * 0.5f
+            content.pivotY = content.height * 0.5f
+        }
+        content.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+    }
+
+    private fun applyBehindActivityDepth(depth: Float) {
+        val d = depth.coerceIn(0f, 1f)
+        currentBehindDepth = d
+        val content = prevContentRef?.get() ?: return
+        if (content.width > 0 && content.height > 0) {
+            content.pivotX = content.width * 0.5f
+            content.pivotY = content.height * 0.5f
+        }
+        val scale = lerp(1.0f, 0.935f, d)
+        content.scaleX = scale
+        content.scaleY = scale
+        content.alpha = lerp(1.0f, 0.88f, d)
+        prevCornerRadiusPx = 22f * resources.displayMetrics.density * d
+        if (prevCornerRadiusPx > 0.5f) {
+            if (content.outlineProvider !== prevRoundedOutlineProvider) {
+                content.outlineProvider = prevRoundedOutlineProvider
+            }
+            if (!content.clipToOutline) {
+                content.clipToOutline = true
+            }
+            content.invalidateOutline()
+        } else if (content.clipToOutline != prevOriginalClipToOutline) {
+            content.outlineProvider = prevOriginalOutlineProvider
+            content.clipToOutline = prevOriginalClipToOutline
+        }
+    }
+
+    private fun setBehindActivityLayerHardware(enabled: Boolean) {
+        val content = prevContentRef?.get() ?: return
+        val targetLayer = if (enabled) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+        if (content.layerType != targetLayer) {
+            content.setLayerType(targetLayer, null)
+        }
+    }
+
+    private fun restoreBehindActivity() {
+        cancelBehindAnimator?.cancel()
+        cancelBehindAnimator = null
+        if (!isBehindPrepared) return
+        isBehindPrepared = false
+        currentBehindDepth = 0f
+        prevCornerRadiusPx = 0f
+
+        val content = prevContentRef?.get()
+        if (content != null) {
+            content.scaleX = 1f
+            content.scaleY = 1f
+            content.alpha = 1f
+            content.outlineProvider = prevOriginalOutlineProvider
+            content.clipToOutline = prevOriginalClipToOutline
+            content.setLayerType(View.LAYER_TYPE_NONE, null)
+        }
+        val prev = prevActivityRef?.get()
+        if (prev != null && !prev.isDestroyed) {
+            prev.window.decorView.background = prevDecorOriginalBg
+        }
+        prevActivityRef = null
+        prevContentRef = null
+        prevDecorOriginalBg = null
+        prevOriginalOutlineProvider = null
+    }
+
+    private fun restoreHiddenSourceView() {
+        val id = hiddenSourceMediaId ?: return
+        hiddenSourceMediaId = null
+        heroSourceLookupRef?.get()?.setHeroSourceVisible(id, true)
+    }
+
+    private fun setHiddenSourceView(mediaId: String?) {
+        if (hiddenSourceMediaId == mediaId) return
+        restoreHiddenSourceView()
+        if (mediaId != null) {
+            hiddenSourceMediaId = mediaId
+            heroSourceLookupRef?.get()?.setHeroSourceVisible(mediaId, false)
+        }
+    }
+
+    private fun resolveCurrentMediaAspect(fallbackAspect: Float): Float {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        val holder = recyclerView?.findViewHolderForAdapterPosition(viewPager.currentItem) as? MediaViewHolder
+        if (holder != null) {
+            if (holder.playerView.visibility == View.VISIBLE) {
+                if (holder.playerView.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+                    val vpW = viewPager.width.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.widthPixels.toFloat()
+                    val vpH = viewPager.height.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.heightPixels.toFloat()
+                    if (vpW > 0f && vpH > 0f) {
+                        return (vpW / vpH).coerceIn(0.2f, 5.0f)
+                    }
+                }
+                val vs = holder.player?.videoSize
+                if (vs != null && vs.width > 0 && vs.height > 0) {
+                    val ratio = if (vs.pixelWidthHeightRatio > 0f) vs.pixelWidthHeightRatio else 1f
+                    return ((vs.width.toFloat() * ratio) / vs.height.toFloat()).coerceIn(0.2f, 5.0f)
+                }
+            }
+            if (holder.imageView.visibility == View.VISIBLE) {
+                val drawable = holder.imageView.drawable
+                if (drawable != null && drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+                    return (drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight.toFloat()).coerceIn(0.2f, 5.0f)
+                }
+            }
+        }
+        val currentItem = sharedMediaList?.getOrNull(viewPager.currentItem)
+        if (currentItem != null) {
+            if (currentItem.imageBitmap != null && currentItem.imageBitmap.width > 0 && currentItem.imageBitmap.height > 0) {
+                return (currentItem.imageBitmap.width.toFloat() / currentItem.imageBitmap.height.toFloat()).coerceIn(0.2f, 5.0f)
+            }
+            val path = currentItem.imagePath
+            if (!path.isNullOrEmpty()) {
+                val isVid = currentItem.isVideo || currentItem.messageType == ChatMessage.MessageType.VIDEO
+                val dims = ChatAdapter.getMediaDimensions(this, path, isVid)
+                if (dims.size >= 2 && dims[0] > 0 && dims[1] > 0) {
+                    return (dims[0].toFloat() / dims[1].toFloat()).coerceIn(0.2f, 5.0f)
+                }
+            }
+            if (currentItem.messageId != null && currentItem.messageId == initialMediaId && initialMediaAspect > 0f) {
+                return initialMediaAspect.coerceIn(0.2f, 5.0f)
+            }
+        }
+        return fallbackAspect.coerceIn(0.2f, 5.0f)
+    }
+
+    private fun computeFittedMediaRect(vpW: Float, vpH: Float, mediaAspect: Float): RectF {
+        val vpAspect = vpW / vpH.coerceAtLeast(1f)
+        val fittedW: Float
+        val fittedH: Float
+        if (mediaAspect > vpAspect) {
+            fittedW = vpW
+            fittedH = vpW / mediaAspect
+        } else {
+            fittedH = vpH
+            fittedW = vpH * mediaAspect
+        }
+        val left = (vpW - fittedW) * 0.5f
+        val top = (vpH - fittedH) * 0.5f
+        return RectF(left, top, left + fittedW, top + fittedH)
+    }
+
+    private fun toViewPagerLocalRect(screenRect: Rect): RectF {
+        val parent = viewPager.parent as? View
+        val originX: Int
+        val originY: Int
+        if (parent != null) {
+            val pLoc = IntArray(2)
+            parent.getLocationOnScreen(pLoc)
+            originX = pLoc[0] + viewPager.left
+            originY = pLoc[1] + viewPager.top
+        } else {
+            val vpLoc = IntArray(2)
+            viewPager.getLocationOnScreen(vpLoc)
+            originX = vpLoc[0]
+            originY = vpLoc[1]
+        }
+        return RectF(
+            (screenRect.left - originX).toFloat(),
+            (screenRect.top - originY).toFloat(),
+            (screenRect.right - originX).toFloat(),
+            (screenRect.bottom - originY).toFloat()
+        )
+    }
+
+    private fun updateHeroFrame(
+        vpW: Float,
+        vpH: Float,
+        curScale: Float,
+        curTx: Float,
+        curTy: Float,
+        screenBoxLeft: Float,
+        screenBoxTop: Float,
+        screenBoxRight: Float,
+        screenBoxBottom: Float,
+        screenRadiusPx: Float
+    ) {
+        val halfW = vpW * 0.5f
+        val halfH = vpH * 0.5f
+        val safeScale = curScale.coerceAtLeast(0.02f)
+
+        viewPager.pivotX = halfW
+        viewPager.pivotY = halfH
+        viewPager.scaleX = curScale
+        viewPager.scaleY = curScale
+        viewPager.translationX = curTx
+        viewPager.translationY = curTy
+
+        heroClipLocalRect.set(
+            halfW + (screenBoxLeft - halfW - curTx) / safeScale,
+            halfH + (screenBoxTop - halfH - curTy) / safeScale,
+            halfW + (screenBoxRight - halfW - curTx) / safeScale,
+            halfH + (screenBoxBottom - halfH - curTy) / safeScale
+        )
+        heroClipLocalRadius = screenRadiusPx / safeScale
+        isHeroClipping = true
+        if (viewPager.outlineProvider !== heroOutlineProvider) {
+            viewPager.outlineProvider = heroOutlineProvider
+        }
+        viewPager.clipToOutline = true
+        viewPager.invalidateOutline()
+    }
+
+    private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
     private fun startEnterAnimation() {
         val rect = sourceRect ?: return
+        activeHeroAnimator?.cancel()
 
-        val screenWidth = resources.displayMetrics.widthPixels.toFloat()
-        val screenHeight = resources.displayMetrics.heightPixels.toFloat()
-        val startScale = rect.width().toFloat() / screenWidth
+        val vpW = viewPager.width.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.widthPixels.toFloat()
+        val vpH = viewPager.height.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.heightPixels.toFloat()
+
+        val localRect = toViewPagerLocalRect(rect)
+        val thumbAspect = (localRect.width() / localRect.height().coerceAtLeast(1f)).coerceIn(0.2f, 5.0f)
+        val mediaAspect = resolveCurrentMediaAspect(thumbAspect)
+        val fittedRect = computeFittedMediaRect(vpW, vpH, mediaAspect)
+
+        val thumbScale = maxOf(
+            localRect.width() / fittedRect.width().coerceAtLeast(1f),
+            localRect.height() / fittedRect.height().coerceAtLeast(1f)
+        ).coerceIn(0.05f, 2.5f)
+        val thumbTx = localRect.centerX() - vpW * 0.5f
+        val thumbTy = localRect.centerY() - vpH * 0.5f
+
+        setHiddenSourceView(initialMediaId ?: sharedMediaList?.getOrNull(viewPager.currentItem)?.messageId)
+        prepareBehindActivity()
+        applyBehindActivityDepth(0f)
 
         viewPager.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        viewPager.pivotX = 0f
-        viewPager.pivotY = 0f
-        viewPager.scaleX = startScale
-        viewPager.scaleY = startScale
-        viewPager.translationX = rect.left.toFloat()
-        viewPager.translationY = rect.top.toFloat()
-
+        viewPager.alpha = 1f
         vMediaBackdrop.alpha = 0f
         ivBlurredBackground.alpha = 0f
+        topOverlay.animate().cancel()
+        bottomOverlay.animate().cancel()
+        btnPlayPause.animate().cancel()
         topOverlay.alpha = 0f
-        topOverlay.translationY = -40f
+        topOverlay.translationY = -18f
         bottomOverlay.alpha = 0f
-        bottomOverlay.translationY = 40f
+        bottomOverlay.translationY = 18f
+        if (btnPlayPause.visibility == View.VISIBLE) {
+            btnPlayPause.alpha = 0f
+            btnPlayPause.scaleX = 0.8f
+            btnPlayPause.scaleY = 0.8f
+        }
 
-        viewPager.animate()
-            .scaleX(1f)
-            .scaleY(1f)
-            .translationX(0f)
-            .translationY(0f)
-            .setDuration(420)
-            .setInterpolator(emphasizedDecelerate)
-            .withEndAction {
-                viewPager.setLayerType(View.LAYER_TYPE_NONE, null)
-                viewPager.pivotX = screenWidth / 2f
-                viewPager.pivotY = screenHeight / 2f
+        updateHeroFrame(
+            vpW, vpH,
+            thumbScale, thumbTx, thumbTy,
+            localRect.left, localRect.top, localRect.right, localRect.bottom,
+            sourceCornerRadiusPx
+        )
+
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 340L
+            interpolator = heroEnterInterpolator
+            addUpdateListener { va ->
+                if (isClosing) return@addUpdateListener
+                val t = va.animatedValue as Float
+                val curScale = lerp(thumbScale, 1f, t)
+                val curTx = lerp(thumbTx, 0f, t)
+                val curTy = lerp(thumbTy, 0f, t)
+                updateHeroFrame(
+                    vpW, vpH,
+                    curScale, curTx, curTy,
+                    lerp(localRect.left, fittedRect.left, t),
+                    lerp(localRect.top, fittedRect.top, t),
+                    lerp(localRect.right, fittedRect.right, t),
+                    lerp(localRect.bottom, fittedRect.bottom, t),
+                    lerp(sourceCornerRadiusPx, 0f, t)
+                )
+                vMediaBackdrop.alpha = t
+                ivBlurredBackground.alpha = 0.42f * t
+                applyBehindActivityDepth(t)
             }
-            .start()
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    activeHeroAnimator = null
+                    if (isClosing) return
+                    isHeroClipping = false
+                    viewPager.clipToOutline = false
+                    viewPager.outlineProvider = ViewOutlineProvider.BACKGROUND
+                    viewPager.scaleX = 1f
+                    viewPager.scaleY = 1f
+                    viewPager.translationX = 0f
+                    viewPager.translationY = 0f
+                    viewPager.setLayerType(View.LAYER_TYPE_NONE, null)
+                    vMediaBackdrop.alpha = 1f
+                    ivBlurredBackground.alpha = 0.42f
+                    applyBehindActivityDepth(1f)
+                    setBehindActivityLayerHardware(false)
+                    restoreHiddenSourceView()
+                }
+            })
+        }
+        activeHeroAnimator = anim
+        anim.start()
 
-        vMediaBackdrop.animate()
-            .alpha(1f)
-            .setDuration(420)
-            .setInterpolator(emphasizedDecelerate)
-            .start()
-
-        ivBlurredBackground.animate()
-            .alpha(0.6f)
-            .setDuration(420)
-            .setInterpolator(emphasizedDecelerate)
-            .start()
-
+        val chromeDelay = 80L
         topOverlay.animate()
             .alpha(1f)
             .translationY(0f)
-            .setDuration(320)
-            .setStartDelay(100)
-            .setInterpolator(emphasizedDecelerate)
+            .setDuration(240)
+            .setStartDelay(chromeDelay)
+            .setInterpolator(heroEnterInterpolator)
             .start()
 
-        bottomOverlay.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(320)
-            .setStartDelay(100)
-            .setInterpolator(emphasizedDecelerate)
-            .start()
+        if (bottomOverlay.visibility == View.VISIBLE) {
+            bottomOverlay.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(240)
+                .setStartDelay(chromeDelay)
+                .setInterpolator(heroEnterInterpolator)
+                .start()
+        }
+
+        if (isCurrentVideo && btnPlayPause.visibility == View.VISIBLE) {
+            btnPlayPause.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(240)
+                .setStartDelay(chromeDelay)
+                .setInterpolator(heroEnterInterpolator)
+                .start()
+        }
+
+        if (blurMediaCounterBadge?.visibility == View.VISIBLE) {
+            blurMediaCounterBadge?.animate()?.cancel()
+            blurMediaCounterBadge?.alpha = 0f
+            blurMediaCounterBadge?.animate()
+                ?.alpha(1f)
+                ?.setDuration(240)
+                ?.setStartDelay(chromeDelay)
+                ?.setInterpolator(heroEnterInterpolator)
+                ?.start()
+        }
     }
 
     private fun startExitAnimation() {
         if (isClosing) return
         isClosing = true
+        activeHeroAnimator?.cancel()
+        cancelBehindAnimator?.cancel()
+        cancelBehindAnimator = null
+        handler.removeCallbacks(autoHideControlsRunnable)
 
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        val holder = recyclerView?.findViewHolderForAdapterPosition(viewPager.currentItem) as? MediaViewHolder
+        if (holder != null && holder.scaleFactor > 1.02f) {
+            holder.resetViewZoom()
+        }
+
+        prepareBehindActivity()
+        setBehindActivityLayerHardware(true)
         viewPager.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
+        topOverlay.animate().cancel()
         topOverlay.animate()
             .alpha(0f)
-            .translationY(-50f)
-            .setDuration(220)
-            .setInterpolator(emphasizedAccelerate)
+            .translationY(-20f)
+            .setDuration(160)
+            .setInterpolator(heroExitInterpolator)
             .start()
 
+        bottomOverlay.animate().cancel()
         bottomOverlay.animate()
             .alpha(0f)
-            .translationY(50f)
-            .setDuration(220)
-            .setInterpolator(emphasizedAccelerate)
+            .translationY(20f)
+            .setDuration(160)
+            .setInterpolator(heroExitInterpolator)
             .start()
 
         if (btnPlayPause.visibility == View.VISIBLE) {
-            btnPlayPause.animate().alpha(0f).setDuration(180).start()
+            btnPlayPause.animate().cancel()
+            btnPlayPause.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).start()
+        }
+        if (blurMediaCounterBadge?.visibility == View.VISIBLE) {
+            blurMediaCounterBadge?.animate()?.cancel()
+            blurMediaCounterBadge?.animate()?.alpha(0f)?.setDuration(150)?.start()
         }
 
-        val rect = sourceRect
-        val screenWidth = resources.displayMetrics.widthPixels.toFloat()
+        val currentItem = sharedMediaList?.getOrNull(viewPager.currentItem)
+        val currentMediaId = currentItem?.messageId
+        val lookup = heroSourceLookupRef?.get()
+        val liveHeroTarget = if (!currentMediaId.isNullOrEmpty()) lookup?.findHeroTarget(currentMediaId) else null
 
-        if (rect != null) {
-            val targetScale = rect.width().toFloat() / screenWidth
+        val targetRect: Rect?
+        val targetRadiusPx: Float
+        val targetHideId: String?
 
-            viewPager.pivotX = 0f
-            viewPager.pivotY = 0f
-
-            viewPager.animate()
-                .scaleX(targetScale)
-                .scaleY(targetScale)
-                .translationX(rect.left.toFloat())
-                .translationY(rect.top.toFloat())
-                .setDuration(360)
-                .setInterpolator(emphasizedAccelerate)
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        viewPager.setLayerType(View.LAYER_TYPE_NONE, null)
-                        finish()
-                        overridePendingTransition(0, 0)
-                    }
-                })
-                .start()
+        if (liveHeroTarget != null) {
+            targetRect = liveHeroTarget.rect
+            targetRadiusPx = liveHeroTarget.cornerRadiusPx
+            targetHideId = currentMediaId
+        } else if (sourceRect != null && (currentMediaId == null || currentMediaId == initialMediaId)) {
+            targetRect = sourceRect
+            targetRadiusPx = sourceCornerRadiusPx
+            targetHideId = initialMediaId
         } else {
-            viewPager.animate()
-                .alpha(0f)
-                .setDuration(250)
-                .setInterpolator(emphasizedAccelerate)
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        viewPager.setLayerType(View.LAYER_TYPE_NONE, null)
-                        finish()
-                        overridePendingTransition(0, 0)
-                    }
-                })
-                .start()
+            targetRect = null
+            targetRadiusPx = 0f
+            targetHideId = null
         }
 
-        ivBlurredBackground.animate()
-            .alpha(0f)
-            .setDuration(360)
-            .setInterpolator(emphasizedAccelerate)
-            .start()
+        val vpW = viewPager.width.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.widthPixels.toFloat()
+        val vpH = viewPager.height.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.heightPixels.toFloat()
 
-        vMediaBackdrop.animate()
-            .alpha(0f)
-            .setDuration(360)
-            .setInterpolator(emphasizedAccelerate)
-            .start()
+        viewPager.pivotX = vpW * 0.5f
+        viewPager.pivotY = vpH * 0.5f
+
+        val startScale = viewPager.scaleX
+        val startTx = viewPager.translationX
+        val startTy = viewPager.translationY
+        val startBackdropAlpha = vMediaBackdrop.alpha
+        val startBlurAlpha = ivBlurredBackground.alpha
+        val startBehindDepth = currentBehindDepth
+
+        if (targetRect != null && targetRect.width() > 0 && targetRect.height() > 0) {
+            val localRect = toViewPagerLocalRect(targetRect)
+            val thumbAspect = (localRect.width() / localRect.height().coerceAtLeast(1f)).coerceIn(0.2f, 5.0f)
+            val mediaAspect = resolveCurrentMediaAspect(thumbAspect)
+            val fittedRect = computeFittedMediaRect(vpW, vpH, mediaAspect)
+
+            val endScale = maxOf(
+                localRect.width() / fittedRect.width().coerceAtLeast(1f),
+                localRect.height() / fittedRect.height().coerceAtLeast(1f)
+            ).coerceIn(0.05f, 2.5f)
+            val endTx = localRect.centerX() - vpW * 0.5f
+            val endTy = localRect.centerY() - vpH * 0.5f
+
+            val halfW = vpW * 0.5f
+            val halfH = vpH * 0.5f
+            val startBoxLeft = halfW + startTx + (fittedRect.left - halfW) * startScale
+            val startBoxTop = halfH + startTy + (fittedRect.top - halfH) * startScale
+            val startBoxRight = halfW + startTx + (fittedRect.right - halfW) * startScale
+            val startBoxBottom = halfH + startTy + (fittedRect.bottom - halfH) * startScale
+
+            setHiddenSourceView(targetHideId)
+            viewPager.alpha = 1f
+
+            val exitAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 300L
+                interpolator = heroExitInterpolator
+                addUpdateListener { va ->
+                    val t = va.animatedValue as Float
+                    val curScale = lerp(startScale, endScale, t)
+                    val curTx = lerp(startTx, endTx, t)
+                    val curTy = lerp(startTy, endTy, t)
+                    updateHeroFrame(
+                        vpW, vpH,
+                        curScale, curTx, curTy,
+                        lerp(startBoxLeft, localRect.left, t),
+                        lerp(startBoxTop, localRect.top, t),
+                        lerp(startBoxRight, localRect.right, t),
+                        lerp(startBoxBottom, localRect.bottom, t),
+                        lerp(0f, targetRadiusPx, t)
+                    )
+                    val fade = 1f - t
+                    vMediaBackdrop.alpha = startBackdropAlpha * fade
+                    ivBlurredBackground.alpha = startBlurAlpha * fade
+                    applyBehindActivityDepth(lerp(startBehindDepth, 0f, t))
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        activeHeroAnimator = null
+                        viewPager.setLayerType(View.LAYER_TYPE_NONE, null)
+                        restoreHiddenSourceView()
+                        restoreBehindActivity()
+                        finish()
+                    }
+                })
+            }
+            activeHeroAnimator = exitAnim
+            exitAnim.start()
+        } else {
+            val endTy = if (Math.abs(startTy) > 12f) startTy + Math.signum(startTy) * (vpH * 0.14f) else vpH * 0.08f
+            val startAlpha = viewPager.alpha
+            val exitAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 240L
+                interpolator = heroExitInterpolator
+                addUpdateListener { va ->
+                    val t = va.animatedValue as Float
+                    val fade = 1f - t
+                    val s = lerp(startScale, startScale * 0.88f, t)
+                    viewPager.scaleX = s
+                    viewPager.scaleY = s
+                    viewPager.translationX = lerp(startTx, 0f, t)
+                    viewPager.translationY = lerp(startTy, endTy, t)
+                    viewPager.alpha = startAlpha * fade
+                    vMediaBackdrop.alpha = startBackdropAlpha * fade
+                    ivBlurredBackground.alpha = startBlurAlpha * fade
+                    applyBehindActivityDepth(lerp(startBehindDepth, 0f, t))
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        activeHeroAnimator = null
+                        viewPager.setLayerType(View.LAYER_TYPE_NONE, null)
+                        restoreHiddenSourceView()
+                        restoreBehindActivity()
+                        finish()
+                    }
+                })
+            }
+            activeHeroAnimator = exitAnim
+            exitAnim.start()
+        }
     }
 
     private fun initViews() {
@@ -460,7 +968,6 @@ class MediaPlayerActivity : AppCompatActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val colorStateList = android.content.res.ColorStateList.valueOf(accentColor)
         navBarProgressBar.progressTintList = colorStateList
-        btnPlayPause.backgroundTintList = colorStateList
     }
 
     @SuppressLint("InternalInsetResource", "Discouraged")
@@ -473,9 +980,14 @@ class MediaPlayerActivity : AppCompatActivity() {
         setupEdgeToEdge()
         val density = resources.displayMetrics.density
         val fallbackTop = getStatusBarHeight()
-        (topOverlay.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-            lp.topMargin = fallbackTop + (8 * density).toInt()
-            topOverlay.layoutParams = lp
+        val initialTopPad = fallbackTop + (4 * density).toInt()
+        if (topOverlay.paddingTop != initialTopPad) {
+            topOverlay.setPadding(
+                topOverlay.paddingLeft,
+                initialTopPad,
+                topOverlay.paddingRight,
+                topOverlay.paddingBottom
+            )
         }
 
         val mediaRoot = findViewById<View>(R.id.mediaRoot)
@@ -493,22 +1005,18 @@ class MediaPlayerActivity : AppCompatActivity() {
             val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val safeTop = maxOf(sysBars.top, cutout.top).takeIf { it > 0 } ?: fallbackTop
-            val lp = view.layoutParams as ViewGroup.MarginLayoutParams
-            val targetTop = safeTop + (8 * density).toInt()
-            if (lp.topMargin != targetTop) {
-                lp.topMargin = targetTop
-                view.layoutParams = lp
+            val targetTop = safeTop + (4 * density).toInt()
+            if (view.paddingTop != targetTop) {
+                view.setPadding(view.paddingLeft, targetTop, view.paddingRight, view.paddingBottom)
             }
             windowInsets
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(bottomOverlay) { view, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val lp = view.layoutParams as ViewGroup.MarginLayoutParams
             val targetBottom = insets.bottom + (8 * density).toInt()
-            if (lp.bottomMargin != targetBottom) {
-                lp.bottomMargin = targetBottom
-                view.layoutParams = lp
+            if (view.paddingBottom != targetBottom) {
+                view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, targetBottom)
             }
             windowInsets
         }
@@ -524,15 +1032,11 @@ class MediaPlayerActivity : AppCompatActivity() {
             ?: window.decorView.findViewById<ViewGroup>(android.R.id.content)
             ?: window.decorView as ViewGroup
         val windowBg = window.decorView.background
-        val overlayColor = getDefaultBlurOverlayColor(this)
+        val overlayColor = Color.parseColor("#780B0F17")
 
-        val topBlur = findViewById<BlurView>(R.id.topOverlay)
-        val bottomBlur = findViewById<BlurView>(R.id.bottomOverlay)
         val speedBlur = findViewById<BlurView>(R.id.blurSpeedIndicator)
         val counterBlur = findViewById<BlurView>(R.id.blurMediaCounterBadge)
 
-        topBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
-        bottomBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
         speedBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
         counterBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
     }
@@ -1091,7 +1595,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private fun updateDurationText(currentMs: Long, totalMs: Long) {
         val curStr = formatMs(currentMs)
         val totalStr = formatMs(totalMs)
-        val res = "$curStr/$totalStr"
+        val res = "$curStr / $totalStr"
         tvDuration.text = res
     }
 
@@ -1171,14 +1675,14 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (areControlsVisible) {
             areControlsVisible = false
 
-            topOverlay.animate().alpha(0f).translationY(-40f).setDuration(240).setInterpolator(emphasizedAccelerate)
+            topOverlay.animate().alpha(0f).translationY(-24f).setDuration(220).setInterpolator(emphasizedAccelerate)
                 .setListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
                         if (!areControlsVisible) topOverlay.visibility = View.GONE
                     }
                 }).start()
 
-            btnPlayPause.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(240).setInterpolator(emphasizedAccelerate)
+            btnPlayPause.animate().alpha(0f).scaleX(0.76f).scaleY(0.76f).setDuration(220).setInterpolator(emphasizedAccelerate)
                 .setListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
                         if (!areControlsVisible) btnPlayPause.visibility = View.GONE
@@ -1186,7 +1690,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 }).start()
 
             if (bottomOverlay.visibility == View.VISIBLE) {
-                bottomOverlay.animate().alpha(0f).translationY(40f).setDuration(240).setInterpolator(emphasizedAccelerate)
+                bottomOverlay.animate().alpha(0f).translationY(24f).setDuration(220).setInterpolator(emphasizedAccelerate)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
                             if (!areControlsVisible) bottomOverlay.visibility = View.GONE
@@ -1200,13 +1704,13 @@ class MediaPlayerActivity : AppCompatActivity() {
             wavyProgressIndicator.animate().cancel()
             wavyProgressIndicator.animate()
                 .scaleY(0.2f)
-                .setDuration(240)
+                .setDuration(220)
                 .setInterpolator(android.view.animation.DecelerateInterpolator())
                 .start()
 
             val counterContainer = blurMediaCounterBadge
             if (counterContainer != null && counterContainer.visibility == View.VISIBLE) {
-                counterContainer.animate().alpha(0f).translationY(40f).setDuration(240).setInterpolator(emphasizedAccelerate)
+                counterContainer.animate().alpha(0f).translationY(24f).setDuration(220).setInterpolator(emphasizedAccelerate)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
                             if (!areControlsVisible) counterContainer.visibility = View.GONE
@@ -1216,7 +1720,7 @@ class MediaPlayerActivity : AppCompatActivity() {
 
             if (isCurrentVideo) {
                 navBarProgressBar.visibility = View.VISIBLE
-                navBarProgressBar.animate().alpha(0.85f).setDuration(240).start()
+                navBarProgressBar.animate().alpha(0.65f).setDuration(220).start()
             }
         }
     }
@@ -1260,15 +1764,11 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        setBlurAutoUpdateSafe(topOverlay, true)
-        setBlurAutoUpdateSafe(bottomOverlay, true)
         setBlurAutoUpdateSafe(blurSpeedIndicator, true)
         setBlurAutoUpdateSafe(blurMediaCounterBadge, true)
     }
 
     override fun onPause() {
-        setBlurAutoUpdateSafe(topOverlay, false)
-        setBlurAutoUpdateSafe(bottomOverlay, false)
         setBlurAutoUpdateSafe(blurSpeedIndicator, false)
         setBlurAutoUpdateSafe(blurMediaCounterBadge, false)
         super.onPause()
@@ -1277,6 +1777,12 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        activeHeroAnimator?.cancel()
+        activeHeroAnimator = null
+        cancelBehindAnimator?.cancel()
+        cancelBehindAnimator = null
+        restoreHiddenSourceView()
+        restoreBehindActivity()
         super.onDestroy()
         try {
             unregisterReceiver(deletionReceiver)
@@ -1465,6 +1971,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 }
             })
 
+            var startRawX = 0f
             var startRawY = 0f
 
             itemView.setOnTouchListener { v, event ->
@@ -1512,6 +2019,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                     MotionEvent.ACTION_DOWN -> {
                         startX = event.x
                         startY = event.y
+                        startRawX = event.rawX
                         startRawY = event.rawY
                         isDraggingToDismiss = false
                         isHolding = false
@@ -1521,6 +2029,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                     MotionEvent.ACTION_MOVE -> {
                         val dx = Math.abs(event.x - startX)
                         val dy = Math.abs(event.y - startY)
+                        val rawDragX = event.rawX - startRawX
                         val rawDragY = event.rawY - startRawY
 
                         if (dx > 20 || dy > 20) {
@@ -1529,26 +2038,42 @@ class MediaPlayerActivity : AppCompatActivity() {
                             }
                         }
 
-                        // Fast, smooth vertical drag-to-dismiss gesture
-                        if (!isScrubbing && !isClosing && scaleFactor <= 1.05f && (isDraggingToDismiss || (dy > dx * 1.3f && dy > 25f))) {
-                            isDraggingToDismiss = true
-                            viewPager.isUserInputEnabled = false
+                        // Smooth vertical drag-to-dismiss gesture with subtle horizontal follow
+                        if (!isScrubbing && !isClosing && scaleFactor <= 1.05f && (isDraggingToDismiss || (dy > dx * 1.25f && dy > 24f))) {
+                            if (!isDraggingToDismiss) {
+                                isDraggingToDismiss = true
+                                viewPager.isUserInputEnabled = false
+                                prepareBehindActivity()
+                                setBehindActivityLayerHardware(true)
+                                cancelBehindAnimator?.cancel()
+                                cancelBehindAnimator = null
+                            }
+
+                            val vpW = viewPager.width.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.widthPixels.toFloat()
+                            val vpH = viewPager.height.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.heightPixels.toFloat()
+                            viewPager.pivotX = vpW * 0.5f
+                            viewPager.pivotY = vpH * 0.5f
 
                             val screenH = resources.displayMetrics.heightPixels.toFloat()
                             val progress = (Math.abs(rawDragY) / screenH).coerceIn(0f, 1f)
-                            val dampingFactor = 0.55f
-                            val dragY = rawDragY * dampingFactor
+                            val dragX = rawDragX * 0.25f
+                            val dragY = rawDragY * 0.60f
 
+                            viewPager.translationX = dragX
                             viewPager.translationY = dragY
-                            val dragScale = (1.0f - progress * 0.25f).coerceIn(0.7f, 1.0f)
+                            val dragScale = (1.0f - progress * 0.22f).coerceIn(0.75f, 1.0f)
                             viewPager.scaleX = dragScale
                             viewPager.scaleY = dragScale
 
-                            val bgAlpha = (0.6f * (1.0f - progress * 1.4f)).coerceIn(0f, 0.6f)
-                            ivBlurredBackground.alpha = bgAlpha
-                            vMediaBackdrop.alpha = (1.0f - progress * 1.4f).coerceIn(0f, 1.0f)
-                            topOverlay.alpha = (1.0f - progress * 2.5f).coerceIn(0f, 1.0f)
-                            bottomOverlay.alpha = (1.0f - progress * 2.5f).coerceIn(0f, 1.0f)
+                            val fade = (1.0f - progress * 1.35f).coerceIn(0f, 1f)
+                            val uiFade = (1.0f - progress * 2.5f).coerceIn(0f, 1f)
+                            ivBlurredBackground.alpha = 0.42f * fade
+                            vMediaBackdrop.alpha = fade
+                            topOverlay.alpha = uiFade
+                            bottomOverlay.alpha = uiFade
+                            if (btnPlayPause.visibility == View.VISIBLE) btnPlayPause.alpha = uiFade
+                            if (blurMediaCounterBadge?.visibility == View.VISIBLE) blurMediaCounterBadge?.alpha = uiFade
+                            applyBehindActivityDepth(fade)
                         }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -1561,16 +2086,17 @@ class MediaPlayerActivity : AppCompatActivity() {
                         } else if (isDraggingToDismiss) {
                             isDraggingToDismiss = false
                             val screenH = resources.displayMetrics.heightPixels.toFloat()
-                            if (Math.abs(viewPager.translationY) > screenH * 0.10f && !isClosing) {
+                            if (Math.abs(viewPager.translationY) > screenH * 0.09f && !isClosing) {
                                 startExitAnimation()
                             } else {
                                 viewPager.animate().cancel()
                                 viewPager.animate()
+                                    .translationX(0f)
                                     .translationY(0f)
                                     .scaleX(1.0f)
                                     .scaleY(1.0f)
                                     .setDuration(240)
-                                    .setInterpolator(FastOutSlowInInterpolator())
+                                    .setInterpolator(heroEnterInterpolator)
                                     .start()
 
                                 vMediaBackdrop.animate().cancel()
@@ -1581,15 +2107,44 @@ class MediaPlayerActivity : AppCompatActivity() {
 
                                 ivBlurredBackground.animate().cancel()
                                 ivBlurredBackground.animate()
-                                    .alpha(0.6f)
+                                    .alpha(0.42f)
                                     .setDuration(240)
                                     .start()
+
+                                val startDepth = currentBehindDepth
+                                cancelBehindAnimator?.cancel()
+                                cancelBehindAnimator = ValueAnimator.ofFloat(startDepth, 1f).apply {
+                                    duration = 240L
+                                    interpolator = heroEnterInterpolator
+                                    addUpdateListener { va ->
+                                        if (!isClosing && !isDraggingToDismiss) {
+                                            applyBehindActivityDepth(va.animatedValue as Float)
+                                        }
+                                    }
+                                    addListener(object : AnimatorListenerAdapter() {
+                                        override fun onAnimationEnd(animation: Animator) {
+                                            cancelBehindAnimator = null
+                                            if (!isClosing && !isDraggingToDismiss) {
+                                                setBehindActivityLayerHardware(false)
+                                            }
+                                        }
+                                    })
+                                    start()
+                                }
 
                                 if (areControlsVisible) {
                                     topOverlay.animate().cancel()
                                     topOverlay.animate().alpha(1f).translationY(0f).setDuration(200).start()
                                     bottomOverlay.animate().cancel()
                                     bottomOverlay.animate().alpha(1f).translationY(0f).setDuration(200).start()
+                                    if (isCurrentVideo && btnPlayPause.visibility == View.VISIBLE) {
+                                        btnPlayPause.animate().cancel()
+                                        btnPlayPause.animate().alpha(1f).setDuration(200).start()
+                                    }
+                                    if (blurMediaCounterBadge?.visibility == View.VISIBLE) {
+                                        blurMediaCounterBadge?.animate()?.cancel()
+                                        blurMediaCounterBadge?.animate()?.alpha(1f)?.setDuration(200)?.start()
+                                    }
                                 }
                             }
                         } else {
@@ -1660,6 +2215,12 @@ class MediaPlayerActivity : AppCompatActivity() {
                     }
 
                     player!!.addListener(object : Player.Listener {
+                        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                            if (videoSize.width > 0 && videoSize.height > 0) {
+                                ChatAdapter.cacheVideoDimensions(uriStr, videoSize.width, videoSize.height)
+                            }
+                        }
+
                         override fun onPlaybackStateChanged(playbackState: Int) {
                             if (bindingAdapterPosition == viewPager.currentItem) {
                                 if (playbackState == Player.STATE_READY) {

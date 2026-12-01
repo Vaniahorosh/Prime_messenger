@@ -2238,6 +2238,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
         }
         tvChatName.setText(formatDisplayName(targetUsername));
+        MaterialShapesWallpaperView initWallpaper = findViewById(R.id.vWallpaperBackground);
+        if (initWallpaper != null) {
+            initWallpaper.setContactKey(targetUsername);
+            if (savedInstanceState != null) {
+                initWallpaper.skipEntranceAnimation();
+            }
+        }
         setupPinnedMessageBar();
 
         boolean isCurrentlyConnected = isConnectionActive();
@@ -3691,8 +3698,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     wallpaperView.refreshWallpaper();
                 }
                 applyAccentToChatUi();
-                if (chatAdapter != null && !"com.messenger.prime.AVATAR_CHANGED".equals(action) && !"com.messenger.prime.NAME_CHANGED".equals(action)) {
-                    chatAdapter.notifyDataSetChanged();
+                if (chatAdapter != null) {
+                    boolean isAvatarChange = "com.messenger.prime.AVATAR_CHANGED".equals(action);
+                    chatAdapter.invalidateAppearanceCache(isAvatarChange);
+                    if (!isAvatarChange && !"com.messenger.prime.NAME_CHANGED".equals(action)) {
+                        chatAdapter.notifyDataSetChanged();
+                    }
                 }
             } else if (BluetoothDevice.ACTION_FOUND.equals(action) || BluetoothDevice.ACTION_UUID.equals(action)) {
                 BluetoothDevice dev = null;
@@ -3860,6 +3871,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     attachmentDialog.dismiss();
                 }
 
+                String prevTarget = this.targetUsername;
+                String prevAddress = this.deviceAddress;
+
                 String newTarget = intent.getStringExtra("EXTRA_CHAT_NAME");
                 String newAddress = intent.getStringExtra("EXTRA_DEVICE_ADDRESS");
                 pendingTargetMessageId = intent.getStringExtra("EXTRA_TARGET_MESSAGE_ID");
@@ -3894,11 +3908,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (contactAvatar == null) contactAvatar = remoteAvatarUri;
                 updateAvatarUi(contactAvatar, this.targetUsername);
 
+                boolean chatSwitched = !Objects.equals(prevTarget, this.targetUsername) || !Objects.equals(prevAddress, this.deviceAddress);
                 MaterialShapesWallpaperView vWallpaper = findViewById(R.id.vWallpaperBackground);
                 if (vWallpaper != null) {
                     vWallpaper.setContactKey(this.targetUsername);
                     vWallpaper.refreshWallpaper();
-                    vWallpaper.startEntranceAnimation();
+                    if (chatSwitched) {
+                        vWallpaper.startEntranceAnimation(60L);
+                    }
                 }
 
                 setupPinnedMessageBar();
@@ -4043,6 +4060,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         isOpeningSubActivity = false;
 
         if (!wasSubActivity) {
+            if (chatAdapter != null) {
+                chatAdapter.invalidateAppearanceCache(false);
+            }
             applyAccentToChatUi();
             applyChatUiCornerRadius();
         }
@@ -4115,7 +4135,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             if (vWallpaper != null) {
                 vWallpaper.setContactKey(targetUsername);
                 vWallpaper.refreshWallpaper();
-                vWallpaper.startEntranceAnimation();
             }
         }
 

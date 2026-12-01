@@ -88,6 +88,9 @@ object PrimePredictiveBack {
             // Do not attach custom gesture, allow system to handle "Back to Home".
             return
         }
+        if (activity is MediaPlayerActivity && activity.intent.hasExtra("EXTRA_RECT")) {
+            return
+        }
         val isMultiPane = isMultiPaneLayout(activity)
         if (!isMultiPane) {
             ensureWindowTranslucent(activity)
@@ -132,8 +135,14 @@ object PrimePredictiveBack {
                 }
 
                 val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
+                val winterOverlay = contentGroup?.findViewById<View>(R.id.winter_snow_overlay)
+                    ?.takeIf { it.parent === contentGroup }
+                val newYearOverlay = contentGroup?.findViewById<View>(R.id.winter_new_year_overlay)
+                    ?.takeIf { it.parent === contentGroup }
+                winterOverlay?.alpha = 0f
+                newYearOverlay?.alpha = 0f
                 val rootContent = targetView
-                    ?: contentGroup?.getChildAt(0)
+                    ?: WinterThemeManager.findRealRootContent(contentGroup)
                     ?: contentGroup
                     ?: decorView
 
@@ -253,6 +262,8 @@ object PrimePredictiveBack {
                     rootContent.translationY = 0f
                     rootContent.translationZ = 0f
                     rootContent.alpha = 1.0f
+                    winterOverlay?.alpha = 1.0f
+                    newYearOverlay?.alpha = 1.0f
                     rootContent.outlineProvider = originalOutlineProvider
                     rootContent.clipToOutline = originalClipToOutline
                     rootContent.setLayerType(View.LAYER_TYPE_NONE, null)
@@ -294,10 +305,13 @@ object PrimePredictiveBack {
         val onBackCompleted: (() -> Unit)?
     ) {
         private val rootContent: View
-            get() = targetView
-                ?: (activity.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0))
-                ?: activity.findViewById(android.R.id.content)
-                ?: activity.window.decorView
+            get() {
+                val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
+                return targetView
+                    ?: WinterThemeManager.findRealRootContent(contentGroup)
+                    ?: contentGroup
+                    ?: activity.window.decorView
+            }
 
         val density = activity.resources.displayMetrics.density
         val screenWidth = activity.resources.displayMetrics.widthPixels.toFloat()
@@ -576,6 +590,13 @@ object PrimePredictiveBack {
             if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent)) return
             currentSwipeEdge = edge
             activeEnterAnimators.remove(activity)?.cancel()
+            val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
+            contentGroup?.findViewById<View>(R.id.winter_snow_overlay)
+                ?.takeIf { it.parent === contentGroup }
+                ?.alpha = 0f
+            contentGroup?.findViewById<View>(R.id.winter_new_year_overlay)
+                ?.takeIf { it.parent === contentGroup }
+                ?.alpha = 0f
 
             // Keep the current window background transparent and surface format translucent
             // so the previous activity stays visible behind rootContent (never null decorView background).
@@ -775,6 +796,13 @@ object PrimePredictiveBack {
             currentCornerRadiusPx = 0f
             rootContent.outlineProvider = originalOutlineProvider
             rootContent.clipToOutline = originalClipToOutline
+            val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
+            contentGroup?.findViewById<View>(R.id.winter_snow_overlay)
+                ?.takeIf { it.parent === contentGroup }
+                ?.alpha = 1.0f
+            contentGroup?.findViewById<View>(R.id.winter_new_year_overlay)
+                ?.takeIf { it.parent === contentGroup }
+                ?.alpha = 1.0f
             rootContent.post {
                 rootContent.setLayerType(View.LAYER_TYPE_NONE, null)
             }

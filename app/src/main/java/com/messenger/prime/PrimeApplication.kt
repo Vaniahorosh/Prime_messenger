@@ -61,13 +61,8 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         PrimeTransitions.applyGlobalAnimationScale(this)
         registerActivityLifecycleCallbacks(this)
         sanitizeLocalUserProfile(this)
-        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val theme = sharedPrefs.getString("app_theme", "system")
-        when (theme) {
-            "light", "teto_light" -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-            "dark", "teto_dark" -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-            else -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-        }
+        val theme = WinterThemeManager.getEffectiveTheme(this)
+        AppCompatDelegate.setDefaultNightMode(WinterThemeManager.getNightModeForTheme(this, theme))
         
         // Auto-apply Kasane Teto accent globally on app start if the theme is active
         if (theme == "teto_light" || theme == "teto_dark") {
@@ -400,8 +395,16 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
                 ColorAccentManager.tintViewTree(contentView, accentColor)
             }
         } catch (_: Exception) {}
+        try {
+            WinterThemeManager.attachOrUpdateOverlay(activity)
+            WinterThemeManager.attachOrUpdateNewYearCelebration(activity)
+        } catch (_: Exception) {}
     }
     override fun onActivityPaused(activity: Activity) {
+        try {
+            WinterThemeManager.pauseOverlay(activity)
+            WinterThemeManager.pauseNewYearCelebration(activity)
+        } catch (_: Exception) {}
         if (currentActivityRef?.get() == activity) {
             currentActivityRef?.clear()
             currentActivityRef = null
@@ -415,6 +418,10 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
     }
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
     override fun onActivityDestroyed(activity: Activity) {
+        try {
+            WinterThemeManager.detachOverlay(activity)
+            WinterThemeManager.detachNewYearCelebration(activity)
+        } catch (_: Exception) {}
         activityStack.removeAll { it.get() == null || it.get() == activity }
     }
 
