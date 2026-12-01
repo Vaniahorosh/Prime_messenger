@@ -115,7 +115,7 @@ object PrimePredictiveBack {
             ensureWindowTranslucent(activity)
         } else {
             // Embedded splits and fullscreen tablet screens already have crisp window/embedding transitions
-            if (activity !is PersonInformationActivity) return
+            return
         }
 
         if (PrimeTransitions.areAnimationsDisabled(activity)) return

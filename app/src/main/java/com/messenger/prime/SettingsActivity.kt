@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -372,6 +373,9 @@ class SettingsActivity : AppCompatActivity() {
             val compactPadding = (4 * sDensity).toInt()
             val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
             latestBottomInset = maxOf(systemBars.bottom, cutout.bottom)
+            latestSystemBarsLeft = systemBars.left
+            latestCutoutLeft = cutout.left
+            latestTopInset = topInset
 
             b.root.setPadding(cutout.left, 0, cutout.right, 0)
             b.headerStaticBlock.updatePadding(top = 0, bottom = 0)
@@ -409,21 +413,40 @@ class SettingsActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, backCallback)
     }
 
+    private var latestSystemBarsLeft = 0
+    private var latestCutoutLeft = 0
+    private var latestTopInset = 0
+
     private fun applyBottomBarInsets(b: ActivitySettingsContentBinding) {
         val density = resources.displayMetrics.density
         val navView = b.root.findViewById<View>(R.id.blurBottomNav)
         val isNavVisible = navView != null && navView.visibility == View.VISIBLE
+        val isRail = isNavVisible && PrimeBottomNavHelper.isRailMode(navView)
+        val railClearance = if (isRail) PrimeBottomNavHelper.getRailClearancePx(navView) else 0
+
         if (isNavVisible && navView != null) {
-            (navView.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                val targetMargin = latestBottomInset + (12 * density).toInt()
-                if (lp.bottomMargin != targetMargin) {
-                    lp.bottomMargin = targetMargin
-                    navView.layoutParams = lp
-                }
+            if (isRail) {
+                PrimeBottomNavHelper.applyRailPositionAndMargins(
+                    navView = navView,
+                    leftInsetPx = maxOf(0, latestSystemBarsLeft - latestCutoutLeft),
+                    topInsetPx = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight(),
+                    bottomInsetPx = latestBottomInset
+                )
+            } else {
+                PrimeBottomNavHelper.applyBottomMargin(navView, latestBottomInset)
             }
-            b.nestedScrollView.updatePadding(bottom = latestBottomInset + (92 * density).toInt())
-        } else {
-            b.nestedScrollView.updatePadding(bottom = latestBottomInset + (24 * density).toInt())
+        }
+
+        (b.nestedScrollView.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            if (lp.marginStart != railClearance) {
+                lp.marginStart = railClearance
+                b.nestedScrollView.layoutParams = lp
+            }
+        }
+
+        val bottomPad = latestBottomInset + if (isNavVisible && !isRail) (92 * density).toInt() else (24 * density).toInt()
+        if (b.nestedScrollView.paddingBottom != bottomPad) {
+            b.nestedScrollView.updatePadding(bottom = bottomPad)
         }
     }
 
@@ -456,11 +479,13 @@ class SettingsActivity : AppCompatActivity() {
         val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
         val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
 
+        val navView = b.root.findViewById<View>(R.id.blurBottomNav)
+        val railClearance = PrimeBottomNavHelper.getRailClearancePx(navView)
         val profile = SettingsAdaptiveHelper.computeWindowProfile(
             activity = this,
             safeTopPx = systemBars.top,
             safeBottomPx = systemBars.bottom,
-            cutoutLeftPx = cutout.left,
+            cutoutLeftPx = maxOf(systemBars.left, cutout.left) + railClearance,
             cutoutRightPx = cutout.right,
             imeBottomPx = ime.bottom,
             imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
@@ -1390,7 +1415,7 @@ class SettingsActivity : AppCompatActivity() {
                 binding?.nestedScrollView?.smoothScrollTo(0, 0)
             },
             onTabClickOverride = { tab ->
-                if (tab == PrimeBottomNavHelper.NavTab.CHATS && checkTabletOrEmbedded()) {
+                if (tab == PrimeBottomNavHelper.NavTab.CHATS && checkTabletOrEmbedded() && !isTaskRoot) {
                     finish()
                     PrimeTransitions.applyCloseTransition(this)
                     true
@@ -1400,6 +1425,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
         applyBottomBarInsets(bindingRef)
+        ViewCompat.requestApplyInsets(bindingRef.root)
     }
 
     override fun onResume() {
@@ -1468,6 +1494,15 @@ class SettingsActivity : AppCompatActivity() {
             unregisterReceiver(chatDeletedReceiver)
         } catch (_: Exception) {}
         stopWobbling()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        setupBottomNav()
+        binding?.let { b ->
+            ViewCompat.requestApplyInsets(b.root)
+        }
     }
 
     override fun finish() {

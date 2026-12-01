@@ -246,9 +246,12 @@ public class RichEditorActivity extends AppCompatActivity {
                 int desiredBottomPad;
 
                 if (isTabletLayout) {
+                    int rootWidth = root.getWidth() > 0
+                            ? root.getWidth()
+                            : getResources().getDisplayMetrics().widthPixels;
                     int availableWidth = Math.max(
                             0,
-                            getResources().getDisplayMetrics().widthPixels - cutout.left - cutout.right
+                            rootWidth - cutout.left - cutout.right
                     );
                     int maxModalWidth = (int) (720f * density);
                     int sideClearance = (int) (48f * density);
@@ -1084,6 +1087,31 @@ public class RichEditorActivity extends AppCompatActivity {
                 return false;
             }
         });
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        View root = findViewById(R.id.layoutRichRoot);
+        if (root != null) {
+            ViewCompat.requestApplyInsets(root);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!isClosing) {
+            if (blurTopHeader != null) BlurViewKt.setBlurAutoUpdateSafe(blurTopHeader, true);
+            if (blurBottomIsland != null) BlurViewKt.setBlurAutoUpdateSafe(blurBottomIsland, true);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (blurTopHeader != null) BlurViewKt.setBlurAutoUpdateSafe(blurTopHeader, false);
+        if (blurBottomIsland != null) BlurViewKt.setBlurAutoUpdateSafe(blurBottomIsland, false);
+        super.onPause();
     }
 
     @Override

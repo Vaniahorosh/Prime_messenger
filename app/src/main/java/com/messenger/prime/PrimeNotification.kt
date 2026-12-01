@@ -292,7 +292,7 @@ object PrimeNotification {
                     val height = if (bottomSelection.height > 0) bottomSelection.height else (72 * density).toInt()
                     val params2 = bottomSelection.layoutParams as? ViewGroup.MarginLayoutParams
                     height + (params2?.bottomMargin ?: 0) + (12 * density).toInt() + sysNavBarHeight
-                } else if (bottomNav != null && bottomNav.visibility == View.VISIBLE) {
+                } else if (bottomNav != null && bottomNav.visibility == View.VISIBLE && !PrimeBottomNavHelper.isRailMode(bottomNav)) {
                     val height = if (bottomNav.height > 0) bottomNav.height else (72 * density).toInt()
                     val params2 = bottomNav.layoutParams as? ViewGroup.MarginLayoutParams
                     height + (params2?.bottomMargin ?: 0) + (12 * density).toInt() + sysNavBarHeight

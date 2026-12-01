@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.media.MediaScannerConnection
@@ -29,20 +30,27 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.AnimationUtils
 import android.view.animation.OvershootInterpolator
 import android.webkit.MimeTypeMap
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.TooltipCompat
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -81,9 +89,29 @@ class PersonInformationActivity : AppCompatActivity() {
 
     private var currentTabIndex: Int = 0
     private var activeHistoryKey: String = ""
+    private var topSystemInset: Int = 0
     private var bottomSystemInset: Int = 0
     private var baseScrollBottomPadding: Int = 0
     private var isSelectionBarVisible: Boolean = false
+    private var isTwoPaneActive: Boolean = false
+    private var currentTwoPaneLeftWidthPx: Int = 0
+    private var currentSafeWidthPx: Int = 0
+    private var leftButtonsInitialized: Boolean = false
+    private var lastDisplayedStatusText: CharSequence? = null
+    private var lastDisplayedStatusConnected: Boolean? = null
+    private var lastDisplayedStickyText: CharSequence? = null
+    private var lastDisplayedStickyOnline: Boolean? = null
+    private var currentMediaSpanCount: Int = 3
+    private var isModalDismissing: Boolean = false
+
+    private val isFloatingModal: Boolean
+        get() = ::binding.isInitialized && binding.personModalWindow != null
+
+    private val modalBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            dismissModalWindow()
+        }
+    }
 
     private var mediaAdapter: PersonMediaAdapter? = null
     private var filesAdapter: PersonFilesAdapter? = null
@@ -168,21 +196,34 @@ class PersonInformationActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val config = resources.configuration
-        val isFoldableOrTablet = config.screenWidthDp >= 600
-        if (isFoldableOrTablet) {
-            val density = resources.displayMetrics.density
-            val targetWidth = (380 * density).toInt()
-            window.setLayout(targetWidth, ViewGroup.LayoutParams.MATCH_PARENT)
-            window.setGravity(Gravity.START or Gravity.TOP)
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            window.setDimAmount(0.25f)
-        }
-
         val isDark = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val isTabletModal = PrimeTransitions.isTabletFloatingModal(this)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setupEdgeToEdge(isDarkIcons = !isDark)
+        if (isTabletModal) {
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    setTranslucent(true)
+                } catch (_: Throwable) {}
+            }
+        } else {
+            PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        }
 
         binding = ActivityPersonInformationBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        if (isFloatingModal) {
+            binding.vPersonModalBackdrop?.setBackgroundColor(
+                if (isDark) 0x7A000000.toInt() else 0x520F172A.toInt()
+            )
+            binding.vPersonModalBackdrop?.setOnClickListener {
+                dismissModalWindow()
+            }
+            modalBackCallback.isEnabled = true
+        }
 
         targetUsername = intent.getStringExtra("EXTRA_CHAT_NAME") ?: "Пользователь"
         deviceAddress = intent.getStringExtra("EXTRA_DEVICE_ADDRESS")
@@ -191,12 +232,14 @@ class PersonInformationActivity : AppCompatActivity() {
         isNotes = intent.getBooleanExtra("EXTRA_IS_NOTES", false) || targetUsername.equals("Заметки", ignoreCase = true)
 
         val fallbackDensity = resources.displayMetrics.density
-        val fallbackTop = getStatusBarHeight()
+        val fallbackTop = if (isFloatingModal) 0 else getStatusBarHeight()
+        topSystemInset = fallbackTop
         if (isNotes) {
-            binding.blurStickyToolbar.setPadding(0, fallbackTop, 0, 0)
+            val stickyTopPad = if (isFloatingModal) (8 * fallbackDensity).toInt() else fallbackTop
+            binding.blurStickyToolbar.setPadding(0, stickyTopPad, 0, 0)
             binding.nestedScrollView.setPadding(
                 binding.nestedScrollView.paddingLeft,
-                fallbackTop + (108 * fallbackDensity).toInt(),
+                stickyTopPad + (108 * fallbackDensity).toInt(),
                 binding.nestedScrollView.paddingRight,
                 binding.nestedScrollView.paddingBottom
             )
@@ -219,63 +262,63 @@ class PersonInformationActivity : AppCompatActivity() {
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val density = resources.displayMetrics.density
             val extraPadding = (12 * density).toInt()
-            val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
 
-            binding.root.setPadding(cutout.left, 0, cutout.right, 0)
-
-            binding.layoutWithPhoto.setPadding(
-                binding.layoutWithPhoto.paddingLeft,
-                topInset + extraPadding,
-                binding.layoutWithPhoto.paddingRight,
-                extraPadding
-            )
-
-            bottomSystemInset = maxOf(systemBars.bottom, cutout.bottom)
-            baseScrollBottomPadding = if (isSelectionBarVisible) {
-                bottomSystemInset + (88 * density).toInt()
-            } else {
-                bottomSystemInset
-            }
-
-            val lp = binding.blurStickyToolbar.layoutParams as? ViewGroup.MarginLayoutParams
-            if (lp != null && lp.topMargin != 0) {
-                lp.topMargin = 0
-                binding.blurStickyToolbar.layoutParams = lp
-            }
-            binding.blurStickyToolbar.setPadding(0, topInset, 0, 0)
-
-            if (isNotes) {
-                val toolbarHeight = binding.blurStickyToolbar.height.takeIf { it > 0 }
-                    ?: (topInset + (108 * density).toInt())
-                binding.nestedScrollView.setPadding(
-                    binding.nestedScrollView.paddingLeft,
-                    toolbarHeight,
-                    binding.nestedScrollView.paddingRight,
-                    baseScrollBottomPadding
-                )
-            } else {
-                binding.nestedScrollView.setPadding(
-                    binding.nestedScrollView.paddingLeft,
-                    binding.nestedScrollView.paddingTop,
-                    binding.nestedScrollView.paddingRight,
-                    baseScrollBottomPadding
-                )
-            }
-
-            val selectionLp = binding.layoutPersonSelectionBar.layoutParams as? ViewGroup.MarginLayoutParams
-            if (selectionLp != null) {
-                val targetBottomMargin = bottomSystemInset + (14 * density).toInt()
-                if (selectionLp.bottomMargin != targetBottomMargin) {
-                    selectionLp.bottomMargin = targetBottomMargin
-                    binding.layoutPersonSelectionBar.layoutParams = selectionLp
+            if (isFloatingModal) {
+                topSystemInset = 0
+                bottomSystemInset = 0
+                baseScrollBottomPadding = if (isSelectionBarVisible) {
+                    (88 * density).toInt()
+                } else {
+                    (24 * density).toInt()
                 }
+                binding.layoutWithPhoto.setPadding(
+                    binding.layoutWithPhoto.paddingLeft,
+                    extraPadding,
+                    binding.layoutWithPhoto.paddingRight,
+                    extraPadding
+                )
+            } else {
+                val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
+                topSystemInset = topInset
+
+                binding.root.setPadding(cutout.left, 0, cutout.right, 0)
+
+                binding.layoutWithPhoto.setPadding(
+                    binding.layoutWithPhoto.paddingLeft,
+                    topInset + extraPadding,
+                    binding.layoutWithPhoto.paddingRight,
+                    extraPadding
+                )
+
+                bottomSystemInset = maxOf(systemBars.bottom, cutout.bottom)
+                baseScrollBottomPadding = if (isSelectionBarVisible) {
+                    bottomSystemInset + (88 * density).toInt()
+                } else {
+                    bottomSystemInset + (24 * density).toInt()
+                }
+
+                val lp = binding.blurStickyToolbar.layoutParams as? ViewGroup.MarginLayoutParams
+                if (lp != null && lp.topMargin != 0) {
+                    lp.topMargin = 0
+                    binding.blurStickyToolbar.layoutParams = lp
+                }
+                binding.blurStickyToolbar.setPadding(0, topInset, 0, 0)
             }
+
+            applyAdaptiveLayout(insets)
+            updateScrollContainersPadding()
+            updateSelectionBarLayout()
 
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
 
+        onBackPressedDispatcher.addCallback(this, modalBackCallback)
         onBackPressedDispatcher.addCallback(this, selectionBackCallback)
+
+        if (isFloatingModal && savedInstanceState == null && !PrimeTransitions.areAnimationsDisabled(this)) {
+            playModalEnterAnimation()
+        }
 
         // PrimePredictiveBack is now attached centrally in PrimeApplication
 
@@ -298,9 +341,20 @@ class PersonInformationActivity : AppCompatActivity() {
         setupLeftColumnButtons()
         setupCategoryTabs()
         updateLiveStatus()
-        PrimeTransitions.protectHorizontalScrollViews(binding.root as android.view.ViewGroup)
+        PrimeTransitions.protectHorizontalScrollViews(binding.root as ViewGroup)
         PrimeMusicManager.addListener(playerListener)
         loadSharedMediaAndFiles()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        if (::binding.isInitialized) {
+            ViewCompat.requestApplyInsets(binding.root)
+            binding.root.post {
+                updateMediaGridSpans()
+            }
+        }
     }
 
     private val liveStatusHandler = Handler(Looper.getMainLooper())
@@ -315,8 +369,11 @@ class PersonInformationActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         if (::binding.isInitialized) {
             ColorAccentManager.tintViewTree(binding.root, ColorAccentManager.getCurrentAccentColor(this))
+            setBlurAutoUpdateSafe(binding.blurStickyToolbar, isToolbarVisible || isNotes)
+            setBlurAutoUpdateSafe(binding.layoutPersonSelectionBar, isSelectionBarVisible)
         }
         setupHeaderUi()
         updateLiveStatus()
@@ -325,6 +382,10 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
+            setBlurAutoUpdateSafe(binding.layoutPersonSelectionBar, false)
+        }
         super.onPause()
         liveStatusHandler.removeCallbacks(liveStatusRunnable)
     }
@@ -427,10 +488,11 @@ class PersonInformationActivity : AppCompatActivity() {
 
         val transitionSet = android.transition.TransitionSet()
             .addTransition(android.transition.Fade())
-            .addTransition(android.transition.ChangeBounds())
-        transitionSet.duration = 200L
+        transitionSet.duration = 150L
         transitionSet.interpolator = FastOutSlowInInterpolator()
-        android.transition.TransitionManager.beginDelayedTransition(binding.cardSharedContent as ViewGroup, transitionSet)
+        if (!PrimeTransitions.areAnimationsDisabled(this)) {
+            android.transition.TransitionManager.beginDelayedTransition(binding.cardSharedContent as ViewGroup, transitionSet)
+        }
 
         when (index) {
             0 -> {
@@ -532,25 +594,24 @@ class PersonInformationActivity : AppCompatActivity() {
     private var isToolbarVisible = false
 
     private fun setupStickyBlurToolbar(darkTheme: Boolean) {
-        val config = resources.configuration
-        val isTabletOrFoldable = config.screenWidthDp >= 600 || PrimeTransitions.isEmbedded(this)
-
-        if (isTabletOrFoldable && !isNotes) {
-            binding.blurStickyToolbar.visibility = View.GONE
-            return
-        }
-
         val overlayColor = getDefaultBlurOverlayColor(this)
-        val targetRootView = (binding.personInfoRoot as? ViewGroup)
+        val targetRootView = (binding.personModalContentHost as? ViewGroup)
+            ?: (binding.personInfoRoot as? ViewGroup)
             ?: (window.decorView.findViewById<ViewGroup>(android.R.id.content))
             ?: (window.decorView as ViewGroup)
+        val clearDrawable = if (isFloatingModal) {
+            ColorDrawable(ContextCompat.getColor(this, R.color.prime_base))
+        } else {
+            window.decorView.background
+        }
 
         binding.blurStickyToolbar.setupBlur(
             rootView = targetRootView,
             blurRadius = 18f,
             tintColor = overlayColor,
-            frameClearDrawable = window.decorView.background
+            frameClearDrawable = clearDrawable
         )
+        setBlurAutoUpdateSafe(binding.blurStickyToolbar, isNotes)
 
         binding.btnStickyBack.setOnClickListener {
             onBackPressedDispatcher.onBackPressed()
@@ -568,29 +629,453 @@ class PersonInformationActivity : AppCompatActivity() {
 
         updateStickyHeaderData()
 
-        binding.nestedScrollView.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
-            val photoCard = binding.photoCard
-            if (!photoCard.isAttachedToWindow) return@OnScrollChangeListener
-
-            val shouldShow = hasAnySharedMedia && (scrollY > 250)
-
+        val setToolbarShown = { shouldShow: Boolean ->
             if (shouldShow != isToolbarVisible) {
                 isToolbarVisible = shouldShow
                 binding.blurStickyToolbar.animate().cancel()
                 if (shouldShow) {
+                    setBlurAutoUpdateSafe(binding.blurStickyToolbar, true)
                     binding.blurStickyToolbar.visibility = View.VISIBLE
-                    binding.blurStickyToolbar.animate().alpha(1f).setDuration(200).setListener(null).start()
+                    binding.blurStickyToolbar.animate()
+                        .alpha(1f)
+                        .setDuration(180)
+                        .setInterpolator(FastOutSlowInInterpolator())
+                        .setListener(null)
+                        .start()
                 } else {
-                    binding.blurStickyToolbar.animate().alpha(0f).setDuration(180).setListener(object : android.animation.AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: android.animation.Animator) {
-                            if (!isToolbarVisible) {
-                                binding.blurStickyToolbar.visibility = View.GONE
+                    binding.blurStickyToolbar.animate()
+                        .alpha(0f)
+                        .setDuration(160)
+                        .setInterpolator(FastOutSlowInInterpolator())
+                        .setListener(object : android.animation.AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: android.animation.Animator) {
+                                if (!isToolbarVisible) {
+                                    binding.blurStickyToolbar.visibility = View.GONE
+                                    setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
+                                }
                             }
-                        }
-                    }).start()
+                        }).start()
                 }
             }
+        }
+
+        binding.nestedScrollView.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+            if (isTwoPaneActive) return@OnScrollChangeListener
+            val photoCard = binding.photoCard
+            if (!photoCard.isAttachedToWindow) return@OnScrollChangeListener
+            val threshold = if (binding.personRightPaneScroll != null) 220 else 250
+            setToolbarShown(scrollY > threshold)
         })
+
+        binding.personRightPaneScroll?.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+            if (!isTwoPaneActive) return@OnScrollChangeListener
+            setToolbarShown(hasAnySharedMedia && scrollY > 72)
+        })
+    }
+
+    private fun applyAdaptiveLayout(insets: WindowInsetsCompat) {
+        val adaptiveRoot = binding.personAdaptiveRoot ?: return
+        val scrollRoot = binding.personScrollRoot ?: return
+        val rightScroll = binding.personRightPaneScroll ?: return
+        val rightContainer = binding.personRightPaneContainer ?: return
+
+        val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val d = resources.displayMetrics.density
+
+        val modalWindow = binding.personModalWindow
+        val safeWidthPx: Int
+        val innerTopInset: Int
+        val wantTwoPane: Boolean
+
+        if (modalWindow != null) {
+            val dm = resources.displayMetrics
+            val leftInset = maxOf(systemBars.left, cutout.left)
+            val rightInset = maxOf(systemBars.right, cutout.right)
+            val topOuterInset = maxOf(systemBars.top, cutout.top)
+            val bottomOuterInset = maxOf(systemBars.bottom, cutout.bottom)
+            val availW = (dm.widthPixels - leftInset - rightInset).coerceAtLeast((320 * d).toInt())
+            val availH = (dm.heightPixels - topOuterInset - bottomOuterInset).coerceAtLeast((420 * d).toInt())
+            val availWDp = availW / d
+
+            val modalW = when {
+                availWDp >= 920f -> minOf(availW - (64 * d).toInt(), (920 * d).toInt())
+                availWDp >= 720f -> minOf(availW - (56 * d).toInt(), (820 * d).toInt())
+                else -> minOf(availW - (40 * d).toInt(), (600 * d).toInt())
+            }.coerceAtLeast((300 * d).toInt())
+
+            val modalH = minOf((availH * 0.88f).toInt(), availH - (56 * d).toInt(), (840 * d).toInt())
+                .coerceAtLeast(minOf(availH, (480 * d).toInt()))
+
+            (modalWindow.layoutParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)?.let { mlp ->
+                var changed = false
+                if (mlp.width != modalW) {
+                    mlp.width = modalW
+                    changed = true
+                }
+                if (mlp.height != modalH) {
+                    mlp.height = modalH
+                    changed = true
+                }
+                if (mlp.gravity != Gravity.CENTER) {
+                    mlp.gravity = Gravity.CENTER
+                    changed = true
+                }
+                val targetLeftMargin = leftInset
+                val targetRightMargin = rightInset
+                val targetTopMargin = topOuterInset
+                val targetBottomMargin = bottomOuterInset
+                if (mlp.leftMargin != targetLeftMargin || mlp.rightMargin != targetRightMargin ||
+                    mlp.topMargin != targetTopMargin || mlp.bottomMargin != targetBottomMargin
+                ) {
+                    mlp.setMargins(targetLeftMargin, targetTopMargin, targetRightMargin, targetBottomMargin)
+                    changed = true
+                }
+                if (changed) {
+                    modalWindow.layoutParams = mlp
+                }
+            }
+
+            safeWidthPx = modalW
+            innerTopInset = 0
+            wantTwoPane = !isNotes && (modalW / d) >= 680f
+        } else {
+            val profile = SettingsAdaptiveHelper.computeWindowProfile(
+                activity = this,
+                safeTopPx = systemBars.top,
+                safeBottomPx = systemBars.bottom,
+                cutoutLeftPx = cutout.left,
+                cutoutRightPx = cutout.right,
+                imeBottomPx = ime.bottom,
+                imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            )
+            safeWidthPx = profile.safeWidthPx
+            innerTopInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
+            wantTwoPane = !isNotes && profile.isTwoPaneHub
+        }
+
+        isTwoPaneActive = wantTwoPane
+        currentSafeWidthPx = safeWidthPx
+
+        val constraintSet = ConstraintSet()
+        constraintSet.clone(adaptiveRoot)
+
+        val scrollConstraints = ConstraintSet()
+        scrollConstraints.clone(scrollRoot)
+
+        if (wantTwoPane) {
+            val leftWidthPx = if (modalWindow != null) {
+                (safeWidthPx * 0.38f).toInt().coerceIn((296 * d).toInt(), (356 * d).toInt())
+            } else {
+                (safeWidthPx * 0.38f).toInt().coerceIn((304 * d).toInt(), (396 * d).toInt())
+            }
+            currentTwoPaneLeftWidthPx = leftWidthPx
+
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            constraintSet.clear(binding.nestedScrollView.id, ConstraintSet.END)
+            constraintSet.constrainWidth(binding.nestedScrollView.id, leftWidthPx)
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+
+            constraintSet.setVisibility(rightScroll.id, View.VISIBLE)
+            constraintSet.connect(rightScroll.id, ConstraintSet.START, binding.nestedScrollView.id, ConstraintSet.END)
+            constraintSet.connect(rightScroll.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            constraintSet.constrainWidth(rightScroll.id, ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.connect(rightScroll.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+            constraintSet.connect(rightScroll.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+            constraintSet.applyTo(adaptiveRoot)
+
+            val coverHeight = innerTopInset + (184 * d).toInt()
+            scrollConstraints.connect(binding.composeHeaderBackground.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            scrollConstraints.connect(binding.composeHeaderBackground.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            scrollConstraints.constrainWidth(binding.composeHeaderBackground.id, ConstraintSet.MATCH_CONSTRAINT)
+            scrollConstraints.constrainMaxWidth(binding.composeHeaderBackground.id, 0)
+            scrollConstraints.constrainHeight(binding.composeHeaderBackground.id, coverHeight)
+
+            scrollConstraints.connect(binding.ivProfileCover.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            scrollConstraints.connect(binding.ivProfileCover.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            scrollConstraints.constrainWidth(binding.ivProfileCover.id, ConstraintSet.MATCH_CONSTRAINT)
+            scrollConstraints.constrainMaxWidth(binding.ivProfileCover.id, 0)
+            scrollConstraints.constrainHeight(binding.ivProfileCover.id, coverHeight)
+
+            val headerTopMargin = if (modalWindow != null) (56 * d).toInt() else innerTopInset + (68 * d).toInt()
+            scrollConstraints.setMargin(binding.headerStaticBlock.id, ConstraintSet.TOP, headerTopMargin)
+
+            if (binding.layoutContentSection.parent !== rightContainer) {
+                (binding.layoutContentSection.parent as? ViewGroup)?.removeView(binding.layoutContentSection)
+                rightContainer.addView(binding.layoutContentSection)
+            }
+            scrollConstraints.applyTo(scrollRoot)
+
+            val rightAvailPx = (safeWidthPx - leftWidthPx - (40 * d).toInt()).coerceAtLeast((280 * d).toInt())
+            val maxRightContentPx = minOf(rightAvailPx, (820 * d).toInt())
+            binding.layoutContentSection.layoutParams = FrameLayout.LayoutParams(
+                maxRightContentPx,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL
+            )
+            binding.layoutContentSection.setPadding(0, (4 * d).toInt(), 0, 0)
+
+            setCoverRoundedOutline(binding.composeHeaderBackground, roundLeft = false, roundRight = true, radiusPx = 20f * d)
+            setCoverRoundedOutline(binding.ivProfileCover, roundLeft = false, roundRight = true, radiusPx = 20f * d)
+
+            val leftDp = leftWidthPx / d
+            val photoSizePx = when {
+                leftDp < 340f -> (156 * d).toInt()
+                leftDp < 375f -> (172 * d).toInt()
+                else -> (184 * d).toInt()
+            }
+            binding.photoCard.layoutParams?.let { lp ->
+                if (lp.width != photoSizePx || lp.height != photoSizePx) {
+                    lp.width = photoSizePx
+                    lp.height = photoSizePx
+                    binding.photoCard.layoutParams = lp
+                }
+            }
+
+            binding.layoutStickyUserRow?.visibility = View.GONE
+            (binding.blurStickyToolbar.layoutParams as? FrameLayout.LayoutParams)?.let { blp ->
+                blp.gravity = Gravity.TOP or Gravity.START
+                blp.marginStart = leftWidthPx
+                blp.width = (safeWidthPx - leftWidthPx).coerceAtLeast(1)
+                binding.blurStickyToolbar.layoutParams = blp
+            }
+            val stickyTopPad = if (modalWindow != null) (8 * d).toInt() else (4 * d).toInt()
+            binding.layoutStickyToolbarInner?.setPadding((20 * d).toInt(), stickyTopPad, (20 * d).toInt(), (10 * d).toInt())
+
+            val shouldShowStickyTabs = hasAnySharedMedia && rightScroll.scrollY > 72
+            if (!shouldShowStickyTabs && isToolbarVisible) {
+                isToolbarVisible = false
+                binding.blurStickyToolbar.animate().cancel()
+                binding.blurStickyToolbar.visibility = View.GONE
+                binding.blurStickyToolbar.alpha = 0f
+                setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
+            }
+        } else {
+            currentTwoPaneLeftWidthPx = 0
+
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            constraintSet.constrainWidth(binding.nestedScrollView.id, ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+            constraintSet.connect(binding.nestedScrollView.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+            constraintSet.setVisibility(rightScroll.id, View.GONE)
+            constraintSet.applyTo(adaptiveRoot)
+
+            if (binding.layoutContentSection.parent !== scrollRoot) {
+                (binding.layoutContentSection.parent as? ViewGroup)?.removeView(binding.layoutContentSection)
+                scrollRoot.addView(binding.layoutContentSection)
+            }
+
+            val maxWideCoverPx = if (modalWindow == null && (safeWidthPx / d) >= 600f) (640 * d).toInt() else 0
+            val coverHeight = if (modalWindow != null) (208 * d).toInt() else (240 * d).toInt()
+            scrollConstraints.connect(binding.composeHeaderBackground.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            scrollConstraints.connect(binding.composeHeaderBackground.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            scrollConstraints.constrainWidth(binding.composeHeaderBackground.id, ConstraintSet.MATCH_CONSTRAINT)
+            scrollConstraints.constrainMaxWidth(binding.composeHeaderBackground.id, maxWideCoverPx)
+            scrollConstraints.constrainHeight(binding.composeHeaderBackground.id, coverHeight)
+
+            scrollConstraints.connect(binding.ivProfileCover.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            scrollConstraints.connect(binding.ivProfileCover.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            scrollConstraints.constrainWidth(binding.ivProfileCover.id, ConstraintSet.MATCH_CONSTRAINT)
+            scrollConstraints.constrainMaxWidth(binding.ivProfileCover.id, maxWideCoverPx)
+            scrollConstraints.constrainHeight(binding.ivProfileCover.id, coverHeight)
+
+            scrollConstraints.setMargin(binding.headerStaticBlock.id, ConstraintSet.TOP, if (modalWindow != null) (72 * d).toInt() else (96 * d).toInt())
+
+            val maxContentWidthPx = if (isNotes) (760 * d).toInt() else (640 * d).toInt()
+            scrollConstraints.connect(binding.layoutContentSection.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+            scrollConstraints.connect(binding.layoutContentSection.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            scrollConstraints.connect(binding.layoutContentSection.id, ConstraintSet.TOP, binding.layoutProfileInfoBlocks.id, ConstraintSet.BOTTOM)
+            scrollConstraints.constrainWidth(binding.layoutContentSection.id, ConstraintSet.MATCH_CONSTRAINT)
+            scrollConstraints.constrainMaxWidth(binding.layoutContentSection.id, maxContentWidthPx)
+            scrollConstraints.applyTo(scrollRoot)
+
+            binding.layoutContentSection.setPadding((16 * d).toInt(), (4 * d).toInt(), (16 * d).toInt(), 0)
+
+            val shouldRoundSides = modalWindow == null && maxWideCoverPx > 0 && safeWidthPx > maxWideCoverPx
+            setCoverRoundedOutline(binding.composeHeaderBackground, roundLeft = shouldRoundSides, roundRight = shouldRoundSides, radiusPx = 24f * d)
+            setCoverRoundedOutline(binding.ivProfileCover, roundLeft = shouldRoundSides, roundRight = shouldRoundSides, radiusPx = 24f * d)
+
+            val safeWidthDp = safeWidthPx / d
+            val photoSizePx = if (safeWidthDp < 440f) (168 * d).toInt() else (188 * d).toInt()
+            binding.photoCard.layoutParams?.let { lp ->
+                if (lp.width != photoSizePx || lp.height != photoSizePx) {
+                    lp.width = photoSizePx
+                    lp.height = photoSizePx
+                    binding.photoCard.layoutParams = lp
+                }
+            }
+
+            binding.layoutStickyUserRow?.visibility = View.VISIBLE
+            (binding.blurStickyToolbar.layoutParams as? FrameLayout.LayoutParams)?.let { blp ->
+                blp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                blp.marginStart = 0
+                blp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                binding.blurStickyToolbar.layoutParams = blp
+            }
+            val stickyExtraSide = if (safeWidthPx > maxContentWidthPx) {
+                ((safeWidthPx - maxContentWidthPx) / 2) + (16 * d).toInt()
+            } else {
+                (16 * d).toInt()
+            }
+            binding.layoutStickyToolbarInner?.setPadding(stickyExtraSide, (8 * d).toInt(), stickyExtraSide, (8 * d).toInt())
+
+            if (!isNotes && binding.nestedScrollView.scrollY <= 220 && isToolbarVisible) {
+                isToolbarVisible = false
+                binding.blurStickyToolbar.animate().cancel()
+                binding.blurStickyToolbar.visibility = View.GONE
+                binding.blurStickyToolbar.alpha = 0f
+                setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
+            }
+        }
+
+        binding.root.post {
+            updateMediaGridSpans()
+        }
+    }
+
+    private fun updateScrollContainersPadding() {
+        val density = resources.displayMetrics.density
+        val selectionExtra = if (isSelectionBarVisible) (88 * density).toInt() else (24 * density).toInt()
+        baseScrollBottomPadding = bottomSystemInset + selectionExtra
+
+        if (isTwoPaneActive) {
+            binding.nestedScrollView.setPadding(
+                binding.nestedScrollView.paddingLeft,
+                0,
+                binding.nestedScrollView.paddingRight,
+                bottomSystemInset + (24 * density).toInt()
+            )
+            binding.personRightPaneScroll?.let { rScroll ->
+                val rightTopPad = topSystemInset + (8 * density).toInt()
+                rScroll.setPadding(
+                    rScroll.paddingLeft,
+                    rightTopPad,
+                    rScroll.paddingRight,
+                    baseScrollBottomPadding
+                )
+            }
+        } else if (isNotes) {
+            val toolbarHeight = binding.blurStickyToolbar.height.takeIf { it > 0 }
+                ?: (topSystemInset + (108 * density).toInt())
+            binding.nestedScrollView.setPadding(
+                binding.nestedScrollView.paddingLeft,
+                toolbarHeight,
+                binding.nestedScrollView.paddingRight,
+                baseScrollBottomPadding
+            )
+        } else {
+            binding.nestedScrollView.setPadding(
+                binding.nestedScrollView.paddingLeft,
+                0,
+                binding.nestedScrollView.paddingRight,
+                baseScrollBottomPadding
+            )
+        }
+    }
+
+    private fun updateSelectionBarLayout() {
+        val density = resources.displayMetrics.density
+        val lp = binding.layoutPersonSelectionBar.layoutParams as? FrameLayout.LayoutParams ?: return
+        val bottomMargin = bottomSystemInset + (14 * density).toInt()
+        val maxBarWidthPx = (560 * density).toInt()
+        val horizontalMargin = (16 * density).toInt()
+
+        if (binding.personAdaptiveRoot != null && currentSafeWidthPx > 0) {
+            if (isTwoPaneActive && currentTwoPaneLeftWidthPx > 0) {
+                val rightPaneW = (currentSafeWidthPx - currentTwoPaneLeftWidthPx).coerceAtLeast((280 * density).toInt())
+                val barWidth = minOf(rightPaneW - horizontalMargin * 2, maxBarWidthPx).coerceAtLeast((240 * density).toInt())
+                lp.gravity = Gravity.BOTTOM or Gravity.START
+                lp.width = barWidth
+                lp.marginStart = currentTwoPaneLeftWidthPx + ((rightPaneW - barWidth) / 2)
+                lp.marginEnd = horizontalMargin
+                lp.bottomMargin = bottomMargin
+            } else {
+                val barWidth = minOf(currentSafeWidthPx - horizontalMargin * 2, maxBarWidthPx).coerceAtLeast((240 * density).toInt())
+                lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                lp.width = barWidth
+                lp.marginStart = horizontalMargin
+                lp.marginEnd = horizontalMargin
+                lp.bottomMargin = bottomMargin
+            }
+        } else {
+            lp.bottomMargin = bottomMargin
+        }
+        binding.layoutPersonSelectionBar.layoutParams = lp
+    }
+
+    private fun setCoverRoundedOutline(
+        view: View,
+        roundLeft: Boolean,
+        roundRight: Boolean,
+        radiusPx: Float
+    ) {
+        if (!roundLeft && !roundRight) {
+            view.outlineProvider = ViewOutlineProvider.BACKGROUND
+            view.clipToOutline = false
+            return
+        }
+        val rInt = radiusPx.toInt().coerceAtLeast(1)
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(target: View, outline: android.graphics.Outline) {
+                if (target.width <= 0 || target.height <= 0) return
+                val left = if (roundLeft) 0 else -rInt
+                val right = if (roundRight) target.width else target.width + rInt
+                outline.setRoundRect(left, 0, right, target.height, radiusPx)
+            }
+        }
+        view.clipToOutline = true
+        view.invalidateOutline()
+    }
+
+    private fun computeMediaSpanCount(): Int {
+        val density = resources.displayMetrics.density
+        val measuredW = binding.cardSharedContent?.width?.takeIf { it > 0 }
+            ?: binding.layoutContentSection.width.takeIf { it > 0 }
+            ?: run {
+                val fallbackSafe = if (currentSafeWidthPx > 0) currentSafeWidthPx else resources.displayMetrics.widthPixels
+                if (isTwoPaneActive && currentTwoPaneLeftWidthPx > 0) {
+                    minOf(fallbackSafe - currentTwoPaneLeftWidthPx - (40 * density).toInt(), (820 * density).toInt())
+                } else {
+                    minOf(fallbackSafe, (640 * density).toInt())
+                }
+            }
+        val widthDp = measuredW / density
+        return when {
+            widthDp >= 700f -> 6
+            widthDp >= 520f -> 5
+            widthDp >= 380f -> 4
+            else -> 3
+        }
+    }
+
+    private fun updateMediaGridSpans() {
+        val spanCount = computeMediaSpanCount()
+        currentMediaSpanCount = spanCount
+        (binding.rvSharedMedia.layoutManager as? GridLayoutManager)?.let { glm ->
+            if (glm.spanCount != spanCount) {
+                glm.spanCount = spanCount
+                glm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int {
+                        return if (mediaAdapter?.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) spanCount else 1
+                    }
+                }
+                mediaAdapter?.notifyDataSetChanged()
+            }
+        }
+        (binding.rvSharedGifs.layoutManager as? GridLayoutManager)?.let { glm ->
+            if (glm.spanCount != spanCount) {
+                glm.spanCount = spanCount
+                glm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int {
+                        return if (gifsAdapter?.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) spanCount else 1
+                    }
+                }
+                gifsAdapter?.notifyDataSetChanged()
+            }
+        }
     }
 
     @SuppressLint("InternalInsetResource", "Discouraged")
@@ -606,13 +1091,21 @@ class PersonInformationActivity : AppCompatActivity() {
             binding.tvStickyStatus.text = "Собранные медиафайлы"
             return
         }
-        binding.tvStickyName.text = binding.tvUserNameWP.text
-        binding.tvStickyStatus.animateSlideDownText(binding.tvStatusWP.text)
+        val nameText = binding.tvUserNameWP.text
+        if (binding.tvStickyName.text?.toString() != nameText?.toString()) {
+            binding.tvStickyName.text = nameText
+        }
+        val statusText = binding.tvStatusWP.text
         val isGreen = binding.tvStatusWP.currentTextColor == ContextCompat.getColor(this, R.color.prime_success)
-        binding.tvStickyStatus.setTextColor(
-            if (isGreen) ContextCompat.getColor(this, R.color.prime_success)
-            else ContextCompat.getColor(this, R.color.prime_text_secondary)
-        )
+        if (lastDisplayedStickyText?.toString() != statusText?.toString() || lastDisplayedStickyOnline != isGreen) {
+            lastDisplayedStickyText = statusText
+            lastDisplayedStickyOnline = isGreen
+            binding.tvStickyStatus.animateSlideDownText(statusText)
+            binding.tvStickyStatus.setTextColor(
+                if (isGreen) ContextCompat.getColor(this, R.color.prime_success)
+                else ContextCompat.getColor(this, R.color.prime_text_secondary)
+            )
+        }
     }
 
     private fun setupThemeAndBackground() {
@@ -721,15 +1214,21 @@ class PersonInformationActivity : AppCompatActivity() {
 
     private fun setupSelectionBar() {
         val overlayColor = getDefaultBlurOverlayColor(this)
-        val targetRootView = (binding.personInfoRoot as? ViewGroup)
+        val targetRootView = (binding.personModalContentHost as? ViewGroup)
+            ?: (binding.personInfoRoot as? ViewGroup)
             ?: (window.decorView.findViewById<ViewGroup>(android.R.id.content))
             ?: (window.decorView as ViewGroup)
+        val clearDrawable = if (isFloatingModal) {
+            ColorDrawable(ContextCompat.getColor(this, R.color.prime_base))
+        } else {
+            window.decorView.background
+        }
 
         binding.layoutPersonSelectionBar.setupBlur(
             rootView = targetRootView,
             blurRadius = 20f,
             tintColor = overlayColor,
-            frameClearDrawable = window.decorView.background
+            frameClearDrawable = clearDrawable
         )
         setBlurAutoUpdateSafe(binding.layoutPersonSelectionBar, false)
 
@@ -1168,11 +1667,15 @@ class PersonInformationActivity : AppCompatActivity() {
             else -> "в сети"
         }
 
-        binding.tvStatusWP.animateSlideDownText(statusText)
-        binding.tvStatusWP.setTextColor(
-            if (isConnected) ContextCompat.getColor(this, R.color.prime_success)
-            else ContextCompat.getColor(this, R.color.prime_text_secondary)
-        )
+        if (lastDisplayedStatusText?.toString() != statusText || lastDisplayedStatusConnected != isConnected) {
+            lastDisplayedStatusText = statusText
+            lastDisplayedStatusConnected = isConnected
+            binding.tvStatusWP.animateSlideDownText(statusText)
+            binding.tvStatusWP.setTextColor(
+                if (isConnected) ContextCompat.getColor(this, R.color.prime_success)
+                else ContextCompat.getColor(this, R.color.prime_text_secondary)
+            )
+        }
 
         val isDesktop = AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)
         val remoteVersion = maxOf(
@@ -1216,7 +1719,7 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.btnReaderMode.addBounceTouchEffect()
         binding.btnDeleteChat.addBounceTouchEffect()
 
-        // Apply dynamic M3E shapes and pop-in animation to left column buttons
+        // Apply deterministic M3E shapes and pop-in animation to action buttons
         val leftButtons = listOf(
             binding.btnBack,
             binding.btnViewPhoto,
@@ -1233,6 +1736,8 @@ class PersonInformationActivity : AppCompatActivity() {
         val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val btnBgColor = if (isNight) ContextCompat.getColor(this, R.color.glass_white_20) else ContextCompat.getColor(this, R.color.prime_search_bg)
         val iconColor = if (isNight) Color.WHITE else ContextCompat.getColor(this, R.color.prime_text_primary)
+        val disableAnimations = PrimeTransitions.areAnimationsDisabled(this) || leftButtonsInitialized
+        leftButtonsInitialized = true
 
         for ((index, btn) in leftButtons.withIndex()) {
             btn.tag = "do_not_tint"
@@ -1241,7 +1746,7 @@ class PersonInformationActivity : AppCompatActivity() {
             btn.clipToOutline = false
             btn.elevation = 0f
             btn.background = com.messenger.prime.shapes.M3EDrawable(
-                shape = shapes.random(),
+                shape = shapes[index % shapes.size],
                 color = btnBgColor
             )
             if (btn == binding.btnDeleteChat) {
@@ -1250,17 +1755,23 @@ class PersonInformationActivity : AppCompatActivity() {
                 btn.iconTint = ColorStateList.valueOf(iconColor)
             }
 
-            btn.scaleX = 0.5f
-            btn.scaleY = 0.5f
-            btn.alpha = 0f
-            btn.animate()
-                .scaleX(1f)
-                .scaleY(1f)
-                .alpha(1f)
-                .setDuration(350)
-                .setStartDelay((index % 4) * 40L)
-                .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
-                .start()
+            if (!disableAnimations) {
+                btn.scaleX = 0.5f
+                btn.scaleY = 0.5f
+                btn.alpha = 0f
+                btn.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setDuration(260)
+                    .setStartDelay((index % 4) * 35L)
+                    .setInterpolator(OvershootInterpolator(1.15f))
+                    .start()
+            } else {
+                btn.scaleX = 1f
+                btn.scaleY = 1f
+                btn.alpha = 1f
+            }
         }
 
         // 1. Назад
@@ -1404,6 +1915,57 @@ class PersonInformationActivity : AppCompatActivity() {
         startActivity(mainIntent)
         PrimeTransitions.applyOpenTransition(this)
         finish()
+    }
+
+    private fun playModalEnterAnimation() {
+        val backdrop = binding.vPersonModalBackdrop ?: return
+        val modal = binding.personModalWindow ?: return
+        backdrop.alpha = 0f
+        modal.alpha = 0f
+        modal.scaleX = 0.94f
+        modal.scaleY = 0.94f
+        backdrop.animate()
+            .alpha(1f)
+            .setDuration(180L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
+        modal.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(220L)
+            .setInterpolator(androidx.core.view.animation.PathInterpolatorCompat.create(0.05f, 0.7f, 0.1f, 1.0f))
+            .start()
+    }
+
+    private fun dismissModalWindow() {
+        if (isModalDismissing) return
+        isModalDismissing = true
+        val backdrop = binding.vPersonModalBackdrop
+        val modal = binding.personModalWindow
+        if (backdrop == null || modal == null || PrimeTransitions.areAnimationsDisabled(this)) {
+            finish()
+            return
+        }
+        backdrop.animate().cancel()
+        modal.animate().cancel()
+        backdrop.animate()
+            .alpha(0f)
+            .setDuration(160L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
+        modal.animate()
+            .alpha(0f)
+            .scaleX(0.94f)
+            .scaleY(0.94f)
+            .setDuration(160L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .withEndAction {
+                if (!isFinishing && !isDestroyed) {
+                    finish()
+                }
+            }
+            .start()
     }
 
     override fun finish() {
@@ -1615,6 +2177,9 @@ class PersonInformationActivity : AppCompatActivity() {
                     binding.blurStickyToolbar.alpha = 0f
                 }
 
+                val spanCount = computeMediaSpanCount()
+                currentMediaSpanCount = spanCount
+
                 if (finalMediaCount == 0) {
                     mediaAdapter = null
                     binding.rvSharedMedia.adapter = null
@@ -1631,12 +2196,14 @@ class PersonInformationActivity : AppCompatActivity() {
                         }
                     )
                     mediaAdapter = adapter
-                    val gridManager = GridLayoutManager(this, 3)
+                    val gridManager = GridLayoutManager(this, spanCount)
                     gridManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                         override fun getSpanSize(position: Int): Int {
-                            return if (adapter.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) 3 else 1
+                            return if (adapter.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) gridManager.spanCount else 1
                         }
                     }
+                    binding.rvSharedMedia.itemAnimator = null
+                    binding.rvSharedMedia.setItemViewCacheSize(24)
                     binding.rvSharedMedia.layoutManager = gridManager
                     binding.rvSharedMedia.adapter = adapter
                 }
@@ -1657,6 +2224,8 @@ class PersonInformationActivity : AppCompatActivity() {
                         }
                     )
                     filesAdapter = adapter
+                    binding.rvSharedFiles.itemAnimator = null
+                    binding.rvSharedFiles.setItemViewCacheSize(24)
                     binding.rvSharedFiles.layoutManager = LinearLayoutManager(this)
                     binding.rvSharedFiles.adapter = adapter
                 }
@@ -1677,12 +2246,14 @@ class PersonInformationActivity : AppCompatActivity() {
                         }
                     )
                     gifsAdapter = adapter
-                    val gridManager = GridLayoutManager(this, 3)
+                    val gridManager = GridLayoutManager(this, spanCount)
                     gridManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                         override fun getSpanSize(position: Int): Int {
-                            return if (adapter.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) 3 else 1
+                            return if (adapter.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) gridManager.spanCount else 1
                         }
                     }
+                    binding.rvSharedGifs.itemAnimator = null
+                    binding.rvSharedGifs.setItemViewCacheSize(24)
                     binding.rvSharedGifs.layoutManager = gridManager
                     binding.rvSharedGifs.adapter = adapter
                 }
@@ -1727,6 +2298,8 @@ class PersonInformationActivity : AppCompatActivity() {
                         }
                     )
                     musicAdapter = adapter
+                    binding.rvSharedMusic.itemAnimator = null
+                    binding.rvSharedMusic.setItemViewCacheSize(24)
                     binding.rvSharedMusic.layoutManager = LinearLayoutManager(this)
                     binding.rvSharedMusic.adapter = adapter
                 }
@@ -1838,12 +2411,7 @@ class PersonInformationActivity : AppCompatActivity() {
                         }
                     }
                     .start()
-                binding.nestedScrollView.setPadding(
-                    binding.nestedScrollView.paddingLeft,
-                    binding.nestedScrollView.paddingTop,
-                    binding.nestedScrollView.paddingRight,
-                    bottomSystemInset
-                )
+                updateScrollContainersPadding()
             }
             return
         }
@@ -1922,6 +2490,7 @@ class PersonInformationActivity : AppCompatActivity() {
             binding.layoutPersonSelectionBar.alpha = 0f
             binding.layoutPersonSelectionBar.scaleX = 0.94f
             binding.layoutPersonSelectionBar.scaleY = 0.94f
+            updateSelectionBarLayout()
             binding.layoutPersonSelectionBar.animate()
                 .translationY(0f)
                 .alpha(1f)
@@ -1931,12 +2500,7 @@ class PersonInformationActivity : AppCompatActivity() {
                 .setInterpolator(FastOutSlowInInterpolator())
                 .start()
 
-            binding.nestedScrollView.setPadding(
-                binding.nestedScrollView.paddingLeft,
-                binding.nestedScrollView.paddingTop,
-                binding.nestedScrollView.paddingRight,
-                bottomSystemInset + (88 * density).toInt()
-            )
+            updateScrollContainersPadding()
         }
     }
 

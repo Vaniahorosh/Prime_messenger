@@ -127,6 +127,25 @@ fun applyBottomNavLabelsVisibility(
     val disableAnims = PrimeTransitions.areAnimationsDisabled(navView.context) || !animate
     val smoothInterpolator = PathInterpolatorCompat.create(0.22f, 0.0f, 0.1f, 1.0f)
 
+    if (PrimeBottomNavHelper.isRailMode(navView)) {
+        orderedItems.forEach { item ->
+            val wrap = navView.findViewById<View>(item.wrapId) ?: return@forEach
+            val label = navView.findViewById<TextView>(item.labelId) ?: return@forEach
+            val contentView = (wrap as? ViewGroup)?.getChildAt(0) ?: label
+            (wrap.tag as? ValueAnimator)?.cancel()
+            contentView.animate().cancel()
+            contentView.translationX = 0f
+            contentView.alpha = 1f
+            contentView.visibility = View.VISIBLE
+            label.visibility = View.VISIBLE
+            wrap.visibility = if (showLabels) View.VISIBLE else View.GONE
+            wrap.layoutParams = wrap.layoutParams.apply {
+                width = ViewGroup.LayoutParams.MATCH_PARENT
+            }
+        }
+        return
+    }
+
     orderedItems.forEach { item ->
         val btn = navView.findViewById<View>(item.btnId)
         val wrap = navView.findViewById<View>(item.wrapId) ?: return@forEach

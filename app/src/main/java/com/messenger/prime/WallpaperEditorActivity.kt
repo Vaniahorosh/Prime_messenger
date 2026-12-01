@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -12,21 +13,23 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.transition.ChangeBounds
 import android.transition.Fade
 import android.transition.TransitionManager
-import android.transition.TransitionSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintSet
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
@@ -193,6 +196,27 @@ class WallpaperEditorActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        ViewCompat.requestApplyInsets(binding.rootContainer)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        setBlurAutoUpdateSafe(binding.blurEditorBack, true)
+        setBlurAutoUpdateSafe(binding.blurEditorTitle, true)
+        setBlurAutoUpdateSafe(binding.blurEditorSave, true)
+    }
+
+    override fun onPause() {
+        setBlurAutoUpdateSafe(binding.blurEditorBack, false)
+        setBlurAutoUpdateSafe(binding.blurEditorTitle, false)
+        setBlurAutoUpdateSafe(binding.blurEditorSave, false)
+        super.onPause()
+    }
+
     private fun setupToolbarBlur(isDark: Boolean) {
         val baseColor = ContextCompat.getColor(this, R.color.prime_base)
         val overlayColor = if (isDark) "#730F172A".toColorInt() else "#99FFFFFF".toColorInt()
@@ -247,32 +271,177 @@ class WallpaperEditorActivity : AppCompatActivity() {
 
     private fun setupInsetsAndStageSize() {
         val density = resources.displayMetrics.density
-        val screenHeight = resources.displayMetrics.heightPixels
-        val defaultStageHeight = (screenHeight * 0.40f).toInt()
-            .coerceIn((256 * density).toInt(), (368 * density).toInt())
-        val imeStageHeight = (screenHeight * 0.24f).toInt()
-            .coerceIn((184 * density).toInt(), (240 * density).toInt())
+        val stageContainer = binding.layoutPreviewStage.parent as? ConstraintLayout
+        val origOverlayPadL = binding.layoutPreviewChatOverlay.paddingLeft
+        val origOverlayPadR = binding.layoutPreviewChatOverlay.paddingRight
+        val origOverlayPadB = binding.layoutPreviewChatOverlay.paddingBottom
 
         val initialTopMargin = getFallbackStatusBarHeight() + (8 * density).toInt()
         (binding.layoutEditorToolbarRow.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
             lp.topMargin = initialTopMargin
             binding.layoutEditorToolbarRow.layoutParams = lp
         }
-        binding.layoutPreviewStage.layoutParams = binding.layoutPreviewStage.layoutParams.apply {
-            height = defaultStageHeight
-        }
 
+        var latestSafeTop = getFallbackStatusBarHeight()
         var latestTopMargin = initialTopMargin
-        val syncPreviewOverlayTopPadding = {
+        var latestBottomInset = 0
+        var latestTwoPane: Boolean? = null
+        var latestProfile = SettingsAdaptiveHelper.computeWindowProfile(
+            activity = this,
+            safeTopPx = latestSafeTop,
+            safeBottomPx = 0,
+            cutoutLeftPx = 0,
+            cutoutRightPx = 0,
+            imeBottomPx = 0,
+            imeVisible = false
+        )
+
+        val syncAdaptiveStage = {
+            val profile = latestProfile
+            val isTwoPane = profile.isTwoPaneDetail && stageContainer != null
+            val bleedPx = (24 * density).toInt()
             val toolbarHeight = binding.layoutEditorToolbarRow.height.takeIf { it > 0 } ?: (52 * density).toInt()
             val topPad = latestTopMargin + toolbarHeight + (10 * density).toInt()
-            if (binding.layoutPreviewChatOverlay.paddingTop != topPad) {
-                binding.layoutPreviewChatOverlay.updatePadding(top = topPad)
+
+            if (profile.isTwoPaneDetail && stageContainer != null) {
+                val leftWidthPx = SettingsAdaptiveHelper.computeTwoPaneLeftWidthPx(
+                    profile = profile,
+                    minDp = 304,
+                    maxDp = 428
+                )
+
+                val constraintSet = ConstraintSet()
+                constraintSet.clone(stageContainer)
+
+                constraintSet.connect(binding.layoutPreviewStage.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                constraintSet.clear(binding.layoutPreviewStage.id, ConstraintSet.END)
+                constraintSet.constrainWidth(binding.layoutPreviewStage.id, leftWidthPx + bleedPx)
+                constraintSet.connect(binding.layoutPreviewStage.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                constraintSet.connect(binding.layoutPreviewStage.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+                constraintSet.constrainHeight(binding.layoutPreviewStage.id, ConstraintSet.MATCH_CONSTRAINT)
+
+                constraintSet.setVisibility(binding.vSheetOverlapAnchor.id, View.GONE)
+
+                constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                constraintSet.setMargin(binding.layoutEditorSheet.id, ConstraintSet.START, leftWidthPx)
+                constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+                constraintSet.constrainWidth(binding.layoutEditorSheet.id, ConstraintSet.MATCH_CONSTRAINT)
+                constraintSet.constrainHeight(binding.layoutEditorSheet.id, ConstraintSet.MATCH_CONSTRAINT)
+
+                constraintSet.applyTo(stageContainer)
+
+                if (latestTwoPane != true) {
+                    binding.layoutEditorSheet.background = SettingsAdaptiveHelper.createTwoPaneSheetBackground(this, 28f)
+                    binding.layoutEditorSheet.outlineProvider = ViewOutlineProvider.BACKGROUND
+                    binding.layoutEditorSheet.clipToOutline = true
+                }
+
+                (binding.layoutEditorToolbarHost.layoutParams as? CoordinatorLayout.LayoutParams)?.let { tlp ->
+                    if (tlp.width != leftWidthPx || tlp.gravity != (Gravity.TOP or Gravity.START)) {
+                        tlp.width = leftWidthPx
+                        tlp.gravity = Gravity.TOP or Gravity.START
+                        binding.layoutEditorToolbarHost.layoutParams = tlp
+                    }
+                }
+
+                val targetOverlayRight = origOverlayPadR + bleedPx
+                val targetOverlayBottom = latestBottomInset + (24 * density).toInt()
+                if (binding.layoutPreviewChatOverlay.paddingTop != topPad ||
+                    binding.layoutPreviewChatOverlay.paddingRight != targetOverlayRight ||
+                    binding.layoutPreviewChatOverlay.paddingBottom != targetOverlayBottom
+                ) {
+                    binding.layoutPreviewChatOverlay.updatePadding(
+                        left = origOverlayPadL,
+                        top = topPad,
+                        right = targetOverlayRight,
+                        bottom = targetOverlayBottom
+                    )
+                }
+
+                binding.nestedScrollView.updatePadding(
+                    top = latestSafeTop + (16 * density).toInt(),
+                    bottom = latestBottomInset + (28 * density).toInt()
+                )
+            } else {
+                if (stageContainer != null && latestTwoPane != false) {
+                    val constraintSet = ConstraintSet()
+                    constraintSet.clone(stageContainer)
+
+                    constraintSet.connect(binding.layoutPreviewStage.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                    constraintSet.connect(binding.layoutPreviewStage.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                    constraintSet.constrainWidth(binding.layoutPreviewStage.id, ConstraintSet.MATCH_CONSTRAINT)
+                    constraintSet.connect(binding.layoutPreviewStage.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                    constraintSet.clear(binding.layoutPreviewStage.id, ConstraintSet.BOTTOM)
+
+                    constraintSet.setVisibility(binding.vSheetOverlapAnchor.id, View.VISIBLE)
+                    constraintSet.connect(binding.vSheetOverlapAnchor.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                    constraintSet.connect(binding.vSheetOverlapAnchor.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                    constraintSet.connect(binding.vSheetOverlapAnchor.id, ConstraintSet.BOTTOM, binding.layoutPreviewStage.id, ConstraintSet.BOTTOM)
+
+                    constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                    constraintSet.setMargin(binding.layoutEditorSheet.id, ConstraintSet.START, 0)
+                    constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                    constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.TOP, binding.vSheetOverlapAnchor.id, ConstraintSet.TOP)
+                    constraintSet.connect(binding.layoutEditorSheet.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+                    constraintSet.constrainWidth(binding.layoutEditorSheet.id, ConstraintSet.MATCH_CONSTRAINT)
+                    constraintSet.constrainHeight(binding.layoutEditorSheet.id, ConstraintSet.MATCH_CONSTRAINT)
+
+                    constraintSet.applyTo(stageContainer)
+
+                    binding.layoutEditorSheet.setBackgroundResource(R.drawable.bg_editor_sheet_top)
+                    binding.layoutEditorSheet.outlineProvider = ViewOutlineProvider.BACKGROUND
+                    binding.layoutEditorSheet.clipToOutline = true
+                }
+
+                (binding.layoutEditorToolbarHost.layoutParams as? CoordinatorLayout.LayoutParams)?.let { tlp ->
+                    if (tlp.width != ViewGroup.LayoutParams.MATCH_PARENT || tlp.gravity != Gravity.TOP) {
+                        tlp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                        tlp.gravity = Gravity.TOP
+                        binding.layoutEditorToolbarHost.layoutParams = tlp
+                    }
+                }
+
+                val desiredStageHeight = SettingsAdaptiveHelper.computeSinglePaneHeroHeightPx(
+                    profile = profile,
+                    heroHeightFraction = 0.40f,
+                    heroMinDp = 256,
+                    heroMaxDp = 368,
+                    imeHeroHeightFraction = 0.24f,
+                    imeHeroMinDp = 184,
+                    imeHeroMaxDp = 240
+                )
+                binding.layoutPreviewStage.layoutParams?.let { lp ->
+                    if (lp.height != desiredStageHeight) {
+                        lp.height = desiredStageHeight
+                        binding.layoutPreviewStage.layoutParams = lp
+                    }
+                }
+
+                if (binding.layoutPreviewChatOverlay.paddingTop != topPad ||
+                    binding.layoutPreviewChatOverlay.paddingRight != origOverlayPadR ||
+                    binding.layoutPreviewChatOverlay.paddingBottom != origOverlayPadB
+                ) {
+                    binding.layoutPreviewChatOverlay.updatePadding(
+                        left = origOverlayPadL,
+                        top = topPad,
+                        right = origOverlayPadR,
+                        bottom = origOverlayPadB
+                    )
+                }
+
+                binding.nestedScrollView.updatePadding(
+                    top = (16 * density).toInt(),
+                    bottom = latestBottomInset + (28 * density).toInt()
+                )
             }
+
+            latestTwoPane = isTwoPane
         }
 
         binding.layoutEditorToolbarRow.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            syncPreviewOverlayTopPadding()
+            syncAdaptiveStage()
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { _, insets ->
@@ -284,7 +453,9 @@ class WallpaperEditorActivity : AppCompatActivity() {
             binding.rootContainer.setPadding(cutout.left, 0, cutout.right, 0)
 
             val safeTop = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getFallbackStatusBarHeight()
+            latestSafeTop = safeTop
             latestTopMargin = safeTop + (8 * density).toInt()
+            latestBottomInset = maxOf(systemBars.bottom, cutout.bottom, ime.bottom)
 
             (binding.layoutEditorToolbarRow.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 if (lp.topMargin != latestTopMargin) {
@@ -293,20 +464,16 @@ class WallpaperEditorActivity : AppCompatActivity() {
                 }
             }
 
-            val desiredStageHeight = if (imeVisible) imeStageHeight else defaultStageHeight
-            binding.layoutPreviewStage.layoutParams.let { lp ->
-                if (lp.height != desiredStageHeight) {
-                    lp.height = desiredStageHeight
-                    binding.layoutPreviewStage.layoutParams = lp
-                }
-            }
-
-            val bottomInset = maxOf(systemBars.bottom, cutout.bottom, ime.bottom)
-            binding.nestedScrollView.updatePadding(
-                top = (16 * density).toInt(),
-                bottom = bottomInset + (28 * density).toInt()
+            latestProfile = SettingsAdaptiveHelper.computeWindowProfile(
+                activity = this,
+                safeTopPx = safeTop,
+                safeBottomPx = systemBars.bottom,
+                cutoutLeftPx = cutout.left,
+                cutoutRightPx = cutout.right,
+                imeBottomPx = ime.bottom,
+                imeVisible = imeVisible
             )
-            syncPreviewOverlayTopPadding()
+            syncAdaptiveStage()
             insets
         }
         ViewCompat.requestApplyInsets(binding.rootContainer)
@@ -777,13 +944,11 @@ class WallpaperEditorActivity : AppCompatActivity() {
         binding.tvValuePhotoDim.text = "${(photoDimOpacity * 100).toInt()}%"
 
         if (animateTransition && !PrimeTransitions.areAnimationsDisabled(this)) {
-            val transitionSet = TransitionSet().apply {
-                addTransition(Fade())
-                addTransition(ChangeBounds())
-                duration = 180L
+            val fadeTransition = Fade().apply {
+                duration = 160L
                 interpolator = FastOutSlowInInterpolator()
             }
-            TransitionManager.beginDelayedTransition(binding.layoutEditorCardsContainer, transitionSet)
+            TransitionManager.beginDelayedTransition(binding.layoutEditorCardsContainer, fadeTransition)
         }
 
         when (selectedMode) {

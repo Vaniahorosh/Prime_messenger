@@ -8,17 +8,15 @@
         window:splitRatio="0.38"
         window:splitLayoutDirection="ltr"
         window:splitMinWidthDp="600"
+        window:splitMinSmallestWidthDp="600"
         window:animationBackgroundColor="@color/prime_base"
         window:finishPrimaryWithPlaceholder="adjacent">
         <ActivityFilter
             window:activityName="com.messenger.prime.ChatListActivity" />
         <DividerAttributes
-            window:embeddingDividerType="draggable"
+            window:embeddingDividerType="fixed"
             window:embeddingDividerWidthDp="1"
-            window:embeddingDividerColor="@color/prime_divider"
-            window:dragRangeMinRatio="0.28"
-            window:dragRangeMaxRatio="0.52"
-            window:isDraggingToFullscreenAllowed="false" />
+            window:embeddingDividerColor="@color/prime_divider" />
     </SplitPlaceholderRule>
 
     <!-- 2. Split Pair Rule: Primary Left Pane (ChatListActivity) + Secondary Right Pane (ChatPersonActivity, AiChatActivity) -->
@@ -30,6 +28,7 @@
         window:splitRatio="0.38"
         window:splitLayoutDirection="ltr"
         window:splitMinWidthDp="600"
+        window:splitMinSmallestWidthDp="600"
         window:animationBackgroundColor="@color/prime_base">
         <SplitPairFilter
             window:primaryActivityName="com.messenger.prime.ChatListActivity"
@@ -38,12 +37,9 @@
             window:primaryActivityName="com.messenger.prime.ChatListActivity"
             window:secondaryActivityName="com.messenger.prime.AiChatActivity" />
         <DividerAttributes
-            window:embeddingDividerType="draggable"
+            window:embeddingDividerType="fixed"
             window:embeddingDividerWidthDp="1"
-            window:embeddingDividerColor="@color/prime_divider"
-            window:dragRangeMinRatio="0.28"
-            window:dragRangeMaxRatio="0.52"
-            window:isDraggingToFullscreenAllowed="false" />
+            window:embeddingDividerColor="@color/prime_divider" />
     </SplitPairRule>
 
     <!-- 3. Full Screen / Always Expand Rules for Auth, Media, Editor and Modal-like activities -->

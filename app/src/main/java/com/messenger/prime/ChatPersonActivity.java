@@ -930,7 +930,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
 
 
-            boolean isMultiPaneSupported = getResources().getConfiguration().screenWidthDp >= 600;
+            Configuration cfg = getResources().getConfiguration();
+            boolean isMultiPaneSupported = cfg.smallestScreenWidthDp >= 600 && cfg.screenWidthDp >= 600;
             boolean alreadyRedirected = getIntent().getBooleanExtra("EXTRA_EMBEDDING_REDIRECTED", false);
             if (isMultiPaneSupported && !alreadyRedirected) {
                 boolean isEmbedded = false;
@@ -953,6 +954,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
             setContentView(R.layout.activity_chat_person_content);
             PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this);
+            SplitDividerManager.attach(this, false);
 
         try {
         } catch (Exception ignored) {}
@@ -1142,6 +1144,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (v.getPaddingLeft() != cutout.left || v.getPaddingRight() != cutout.right) {
                     v.setPadding(cutout.left, 0, cutout.right, 0);
                 }
+                applyAdaptiveTabletChatLayout(v);
 
                 View vTopGradient = findViewById(R.id.vTopGradient);
                 if (vTopGradient != null) {
@@ -4054,6 +4057,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     @Override
     protected void onResume() {
         super.onResume();
+        setChatBlurAutoUpdate(true);
         boolean wasSubActivity = isOpeningSubActivity;
         boolean isInitialResume = skipInitialResumeReload;
         skipInitialResumeReload = false;
@@ -4191,6 +4195,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     @Override
     @SuppressLint("MissingPermission")
     protected void onPause() {
+        setChatBlurAutoUpdate(false);
         super.onPause();
         if (videoMessageRecorder != null) {
             videoMessageRecorder.cancelRecording();
@@ -4279,22 +4284,97 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         super.onConfigurationChanged(newConfig);
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this);
         updateEmbeddedCloseButton();
+        int photoSpan = getPhotoGridSpanCount();
         if (rvGalleryGrid != null && rvGalleryGrid.getLayoutManager() instanceof GridLayoutManager) {
-            ((GridLayoutManager) rvGalleryGrid.getLayoutManager()).setSpanCount(getPhotoGridSpanCount());
+            GridLayoutManager gm = (GridLayoutManager) rvGalleryGrid.getLayoutManager();
+            if (gm.getSpanCount() != photoSpan) gm.setSpanCount(photoSpan);
         }
         if (rvFilesGrid != null && rvFilesGrid.getLayoutManager() instanceof GridLayoutManager) {
-            ((GridLayoutManager) rvFilesGrid.getLayoutManager()).setSpanCount(getPhotoGridSpanCount());
+            GridLayoutManager gm = (GridLayoutManager) rvFilesGrid.getLayoutManager();
+            if (gm.getSpanCount() != photoSpan) gm.setSpanCount(photoSpan);
         }
+        int gifSpan = getGifGridSpanCount();
         if (rvTenorGifs != null && rvTenorGifs.getLayoutManager() instanceof GridLayoutManager) {
-            ((GridLayoutManager) rvTenorGifs.getLayoutManager()).setSpanCount(getGifGridSpanCount());
-        }
-        if (chatAdapter != null) {
-            chatAdapter.notifyDataSetChanged();
+            GridLayoutManager gm = (GridLayoutManager) rvTenorGifs.getLayoutManager();
+            if (gm.getSpanCount() != gifSpan) gm.setSpanCount(gifSpan);
         }
         View chatRoot = findViewById(R.id.chatRoot);
         if (chatRoot != null) {
-            ViewCompat.requestApplyInsets(chatRoot);
-            chatRoot.post(this::updateMessageListPadding);
+            applyAdaptiveTabletChatLayout(chatRoot);
+            chatRoot.post(() -> {
+                applyAdaptiveTabletChatLayout(chatRoot);
+                updateMessageListPadding();
+            });
+        }
+    }
+
+    private void applyAdaptiveTabletChatLayout(@androidx.annotation.Nullable View chatRoot) {
+        if (chatRoot == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        int rawWidth = chatRoot.getWidth() > 0 ? chatRoot.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int availWidth = Math.max(0, rawWidth - chatRoot.getPaddingLeft() - chatRoot.getPaddingRight());
+        boolean isWideStandalone = availWidth >= (int) (840f * density) && !PrimeTransitions.isEmbedded(this);
+        int maxChromeWidth = isWideStandalone ? (int) (820f * density) : androidx.constraintlayout.widget.ConstraintSet.UNSET;
+
+        int[] chromeIds = new int[]{
+                R.id.layoutHeader,
+                R.id.layoutTopBannersStack,
+                R.id.layoutActionIsland,
+                R.id.bottomContainer
+        };
+        for (int id : chromeIds) {
+            View target = findViewById(id);
+            if (target != null && target.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                        (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) target.getLayoutParams();
+                if (lp.matchConstraintMaxWidth != maxChromeWidth) {
+                    lp.matchConstraintMaxWidth = maxChromeWidth;
+                    target.setLayoutParams(lp);
+                }
+            }
+        }
+
+        if (rvMessages != null) {
+            int baseSidePad = (int) (8f * density);
+            int extraSidePad = isWideStandalone ? Math.max(0, (availWidth - (int) (840f * density)) / 2) : 0;
+            int targetSidePad = baseSidePad + extraSidePad;
+            if (rvMessages.getPaddingLeft() != targetSidePad || rvMessages.getPaddingRight() != targetSidePad) {
+                rvMessages.setPadding(
+                        targetSidePad,
+                        rvMessages.getPaddingTop(),
+                        targetSidePad,
+                        rvMessages.getPaddingBottom()
+                );
+            }
+        }
+    }
+
+    private void setChatBlurAutoUpdate(boolean enabled) {
+        SharedPreferences sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
+        boolean isNoBlock = "no_block".equals(sp.getString("settings_chat_header_style", "block"));
+        int[] blurIds = new int[]{
+                R.id.layoutHeaderBackIsland,
+                R.id.layoutHeaderInfoIsland,
+                R.id.layoutHeaderNotesIsland,
+                R.id.blurInputEt,
+                R.id.blurInputAttach,
+                R.id.blurInputSend,
+                R.id.layoutActionIsland,
+                R.id.layoutPinnedMessageBar,
+                R.id.layoutInChatSearchBar,
+                R.id.layoutReplyBar,
+                R.id.layoutEditBar,
+                R.id.layoutMusicIsland,
+                R.id.layoutVideoNoteIsland
+        };
+        for (int id : blurIds) {
+            if (isNoBlock && (id == R.id.layoutHeaderBackIsland || id == R.id.layoutHeaderInfoIsland)) {
+                continue;
+            }
+            View v = findViewById(id);
+            if (v != null) {
+                BlurViewKt.setBlurAutoUpdateSafe(v, enabled);
+            }
         }
     }
 
@@ -6074,7 +6154,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         PrimeTransitions.startActivityWithTransition(this, intent);
         SharedPreferences sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
         String openMode = sp.getString("settings_partner_info_open_mode", "drag");
-        if ("swipe".equals(openMode)) {
+        if ("swipe".equals(openMode) && getResources().getConfiguration().smallestScreenWidthDp < 600) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.prime_open_enter, R.anim.prime_open_exit);
             } else {

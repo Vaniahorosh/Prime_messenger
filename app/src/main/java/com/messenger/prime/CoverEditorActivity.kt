@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
@@ -45,6 +46,7 @@ class CoverEditorActivity : AppCompatActivity() {
     private val start = PointF()
     private val mid = PointF()
     private var oldDist = 1f
+    private var hasUserTransformed = false
 
     private lateinit var scaleGestureDetector: ScaleGestureDetector
 
@@ -131,8 +133,24 @@ class CoverEditorActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        ViewCompat.requestApplyInsets(binding.coverEditorRoot)
+        if (!hasUserTransformed) {
+            loadedBitmap?.let { bmp ->
+                binding.ivCoverPreview.post {
+                    if (!isFinishing && !isDestroyed) {
+                        resetMatrixForBitmap(bmp)
+                    }
+                }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         setBlurAutoUpdateSafe(binding.blurHeader, true)
         setBlurAutoUpdateSafe(binding.layoutBottomBar, true)
     }
@@ -185,6 +203,7 @@ class CoverEditorActivity : AppCompatActivity() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 val scaleFactor = detector.scaleFactor
                 if (!scaleFactor.isFinite() || scaleFactor <= 0f) return false
+                hasUserTransformed = true
                 matrix.postScale(scaleFactor, scaleFactor, detector.focusX, detector.focusY)
                 binding.ivCoverPreview.imageMatrix = matrix
                 return true
@@ -216,6 +235,9 @@ class CoverEditorActivity : AppCompatActivity() {
                         matrix.set(savedMatrix)
                         val dx = event.x - start.x
                         val dy = event.y - start.y
+                        if (kotlin.math.abs(dx) > 2f || kotlin.math.abs(dy) > 2f) {
+                            hasUserTransformed = true
+                        }
                         matrix.postTranslate(dx, dy)
                         binding.ivCoverPreview.imageMatrix = matrix
                     }
@@ -240,6 +262,7 @@ class CoverEditorActivity : AppCompatActivity() {
     }
 
     private fun loadPreview(uri: Uri) {
+        hasUserTransformed = false
         Glide.with(this)
             .asBitmap()
             .load(uri)
@@ -254,9 +277,36 @@ class CoverEditorActivity : AppCompatActivity() {
     }
 
     private fun resetMatrixForBitmap(bitmap: Bitmap) {
-        val viewWidth = binding.ivCoverPreview.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val viewHeight = binding.ivCoverPreview.height.takeIf { it > 0 } ?: (240 * resources.displayMetrics.density).toInt()
+        val currentWidth = binding.ivCoverPreview.width
+        val currentHeight = binding.ivCoverPreview.height
+        if (currentWidth <= 0 || currentHeight <= 0) {
+            binding.ivCoverPreview.post {
+                if (!isFinishing && !isDestroyed && loadedBitmap === bitmap) {
+                    applyFitMatrix(
+                        bitmap = bitmap,
+                        viewWidth = binding.ivCoverPreview.width.takeIf { it > 0 }
+                            ?: fallbackPreviewWidthPx(),
+                        viewHeight = binding.ivCoverPreview.height.takeIf { it > 0 }
+                            ?: (240 * resources.displayMetrics.density).toInt()
+                    )
+                }
+            }
+            return
+        }
+        applyFitMatrix(bitmap, currentWidth, currentHeight)
+    }
 
+    private fun fallbackPreviewWidthPx(): Int {
+        val density = resources.displayMetrics.density
+        val displayW = resources.displayMetrics.widthPixels
+        return if (resources.configuration.screenWidthDp >= 600) {
+            minOf(displayW, (600 * density).toInt())
+        } else {
+            displayW
+        }
+    }
+
+    private fun applyFitMatrix(bitmap: Bitmap, viewWidth: Int, viewHeight: Int) {
         val scale: Float
         val dx: Float
         val dy: Float

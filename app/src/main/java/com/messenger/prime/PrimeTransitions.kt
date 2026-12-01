@@ -63,18 +63,30 @@ object PrimeTransitions {
     }
 
     @JvmStatic
+    fun isTabletFloatingModal(activity: Activity): Boolean {
+        return activity is PersonInformationActivity &&
+            activity.resources.configuration.smallestScreenWidthDp >= 600
+    }
+
+    @JvmStatic
     fun enforceOpaqueWindowIfSplitOrTablet(activity: Activity) {
         if (PrimePredictiveBack.isBottomSheetOrDialog(activity)) return
+        if (isTabletFloatingModal(activity)) return
         if (activity is RichEditorActivity || activity is PhotoEditorActivity) return
-        if (activity is PersonInformationActivity && isTabletOrMultiPane(activity)) return
         if (activity is MediaPlayerActivity && activity.intent?.hasExtra("EXTRA_RECT") == true) return
         if (!isEmbedded(activity) && !isTabletOrMultiPane(activity)) return
+
+        val nightMask = activity.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val decor = activity.window?.decorView
+        if (decor?.getTag(R.id.tag_opaque_enforced) == nightMask) return
 
         try {
             activity.window.setBackgroundDrawableResource(R.color.prime_base)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 activity.setTranslucent(false)
             }
+            decor?.setTag(R.id.tag_opaque_enforced, nightMask)
         } catch (_: Throwable) {}
     }
 
@@ -259,6 +271,13 @@ object PrimeTransitions {
             }
             return
         }
+        if (isTabletFloatingModal(activity)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            }
+            return
+        }
         val isTablet = isTabletOrMultiPane(activity)
         val isEmbedded = isEmbedded(activity)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -286,7 +305,7 @@ object PrimeTransitions {
             applyNavBarSlideOpenOnCreated(activity)
             return
         }
-        if (areAnimationsDisabled(activity)) {
+        if (areAnimationsDisabled(activity) || isTabletFloatingModal(activity)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
                 activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
@@ -384,7 +403,7 @@ object PrimeTransitions {
             // Skip playing close transition animation if activity was already swiped off screen by Slidr
             return
         }
-        if (areAnimationsDisabled(activity)) {
+        if (areAnimationsDisabled(activity) || isTabletFloatingModal(activity)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
             } else {

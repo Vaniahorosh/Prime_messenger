@@ -25,13 +25,16 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
 
     private var onDrawingStateListener: ((Boolean) -> Unit)? = null
     private var onUndoAvailableListener: ((Boolean) -> Unit)? = null
+    private var onRedoAvailableListener: ((Boolean) -> Unit)? = null
 
     private var lastWidth = 0
     private var lastHeight = 0
 
-    // История для Undo
+    // История для Undo / Redo
     private val paths = mutableListOf<Path>()
     private val paints = mutableListOf<Paint>()
+    private val redoPaths = mutableListOf<Path>()
+    private val redoPaints = mutableListOf<Paint>()
 
     init {
         setupDrawing()
@@ -108,8 +111,11 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
                 drawCanvas?.drawPath(drawPath, drawPaint)
                 paths.add(Path(drawPath))
                 paints.add(Paint(drawPaint))
+                redoPaths.clear()
+                redoPaints.clear()
                 drawPath.reset()
                 onUndoAvailableListener?.invoke(true)
+                onRedoAvailableListener?.invoke(false)
                 onDrawingStateListener?.invoke(false)
                 performClick()
             }
@@ -130,13 +136,27 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
 
     fun undo() {
         if (paths.isNotEmpty()) {
-            paths.removeAt(paths.size - 1)
-            paints.removeAt(paints.size - 1)
+            redoPaths.add(paths.removeAt(paths.size - 1))
+            redoPaints.add(paints.removeAt(paints.size - 1))
             redrawOnBitmap()
             invalidate()
             onUndoAvailableListener?.invoke(paths.isNotEmpty())
+            onRedoAvailableListener?.invoke(redoPaths.isNotEmpty())
         }
     }
+
+    fun redo() {
+        if (redoPaths.isNotEmpty()) {
+            paths.add(redoPaths.removeAt(redoPaths.size - 1))
+            paints.add(redoPaints.removeAt(redoPaints.size - 1))
+            redrawOnBitmap()
+            invalidate()
+            onUndoAvailableListener?.invoke(paths.isNotEmpty())
+            onRedoAvailableListener?.invoke(redoPaths.isNotEmpty())
+        }
+    }
+
+    fun canRedo(): Boolean = redoPaths.isNotEmpty()
 
     private fun redrawOnBitmap() {
         if (canvasBitmap == null) return
@@ -180,6 +200,10 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
         onUndoAvailableListener = listener
     }
 
+    fun setOnRedoAvailableListener(listener: (Boolean) -> Unit) {
+        onRedoAvailableListener = listener
+    }
+
     fun setOnDrawingStateListener(listener: (Boolean) -> Unit) {
         onDrawingStateListener = listener
     }
@@ -199,10 +223,13 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
     fun clear() {
         paths.clear()
         paints.clear()
+        redoPaths.clear()
+        redoPaints.clear()
         drawPath.reset()
         canvasBitmap?.eraseColor(Color.TRANSPARENT)
         invalidate()
         onUndoAvailableListener?.invoke(false)
+        onRedoAvailableListener?.invoke(false)
     }
 
     override fun onDetachedFromWindow() {

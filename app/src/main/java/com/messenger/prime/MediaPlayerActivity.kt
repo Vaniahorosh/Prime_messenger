@@ -968,6 +968,23 @@ class MediaPlayerActivity : AppCompatActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val colorStateList = android.content.res.ColorStateList.valueOf(accentColor)
         navBarProgressBar.progressTintList = colorStateList
+        applyTabletTouchTargets()
+    }
+
+    private fun applyTabletTouchTargets() {
+        val minTargetPx = if (resources.configuration.screenWidthDp >= 600) {
+            (48 * resources.displayMetrics.density).toInt()
+        } else {
+            (44 * resources.displayMetrics.density).toInt()
+        }
+        listOf(btnBack, btnMoreMenu, btnFullscreen).forEach { btn ->
+            val lp = btn.layoutParams ?: return@forEach
+            if (lp.width != minTargetPx || lp.height != minTargetPx) {
+                lp.width = minTargetPx
+                lp.height = minTargetPx
+                btn.layoutParams = lp
+            }
+        }
     }
 
     @SuppressLint("InternalInsetResource", "Discouraged")
@@ -1121,11 +1138,20 @@ class MediaPlayerActivity : AppCompatActivity() {
                 showControls()
 
                 val density = resources.displayMetrics.density
-                val screenW = resources.displayMetrics.widthPixels.toFloat()
-                val cardW = 120f * density
+                val mediaRoot = findViewById<View>(R.id.mediaRoot) ?: bottomOverlay
+                val rootW = mediaRoot.width.toFloat().takeIf { it > 0f }
+                    ?: resources.displayMetrics.widthPixels.toFloat()
+                val cardW = cardScrubPreview.width.toFloat().takeIf { it > 0f } ?: (120f * density)
                 val seekBarW = wavyProgressIndicator.width.toFloat().coerceAtLeast(1f)
-                val rawX = (wavyProgressIndicator.left + (prog * seekBarW)) - (seekBarW / 2f)
-                val clampedX = rawX.coerceIn(-(screenW / 2f) + (cardW / 2f) + (16f * density), (screenW / 2f) - (cardW / 2f) - (16f * density))
+                val seekLoc = IntArray(2)
+                val rootLoc = IntArray(2)
+                wavyProgressIndicator.getLocationInWindow(seekLoc)
+                mediaRoot.getLocationInWindow(rootLoc)
+                val thumbWindowX = seekLoc[0] + (prog * seekBarW)
+                val rootCenterWindowX = rootLoc[0] + (rootW / 2f)
+                val rawX = thumbWindowX - rootCenterWindowX
+                val maxOffset = ((rootW / 2f) - (cardW / 2f) - (16f * density)).coerceAtLeast(0f)
+                val clampedX = rawX.coerceIn(-maxOffset, maxOffset)
                 cardScrubPreview.translationX = clampedX
 
                 val videoPath = getCurrentVideoPath()
@@ -1732,8 +1758,9 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
 
         val density = resources.displayMetrics.density
-        val screenWidthPx = resources.displayMetrics.widthPixels
-        val edgeWidthPx = (36f * density).coerceIn(28f * density, screenWidthPx * 0.09f)
+        val baseEdgeDp = if (resources.configuration.screenWidthDp >= 600) 48f else 36f
+        val maxEdgePx = (viewWidth * 0.10f).coerceAtLeast(28f * density)
+        val edgeWidthPx = (baseEdgeDp * density).coerceIn(28f * density, maxEdgePx)
 
         if (tapX <= edgeWidthPx) {
             val currentPos = viewPager.currentItem
@@ -1759,6 +1786,7 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        applyTabletTouchTargets()
         setupInsets()
     }
 

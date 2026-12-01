@@ -68,13 +68,16 @@
 
         <activity
             android:name=".HiActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".LoginActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:theme="@style/Theme.Prime.Swipe"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
 
 
@@ -99,6 +102,7 @@
 
         <activity
             android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Prime"
             android:exported="false"
@@ -106,48 +110,56 @@
 
         <activity
             android:name=".SettingsAccountActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsAppearanceActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsChatActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsBrowserActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsStorageActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsPluginsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsAboutActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsLanguageActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
@@ -168,6 +180,7 @@
 
         <activity
             android:name=".BanActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe" />
 
@@ -181,6 +194,7 @@
 
         <activity
             android:name=".PersonInformationActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe" />
 
@@ -194,12 +208,14 @@
 
         <activity
             android:name=".WallpaperEditorActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.Swipe"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".RichEditorActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.Prime.RichEditor"
             android:windowSoftInputMode="adjustResize" />
@@ -279,6 +295,7 @@
 
         <activity
             android:name=".CoverEditorActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Prime.Swipe" />

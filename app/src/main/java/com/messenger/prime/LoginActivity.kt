@@ -3,6 +3,7 @@ package com.messenger.prime
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -789,8 +790,15 @@ class LoginActivity : AppCompatActivity() {
         return super.dispatchTouchEvent(event)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        binding?.root?.let { ViewCompat.requestApplyInsets(it) }
+    }
+
     override fun onResume() {
         super.onResume()
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         LavaBackgroundState.onActivityResumed()
         binding?.let { b ->
             ColorAccentManager.tintViewTree(b.root, ColorAccentManager.getCurrentAccentColor(this))

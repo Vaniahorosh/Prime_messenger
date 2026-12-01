@@ -29,6 +29,7 @@ import android.text.TextWatcher
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +42,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -92,6 +94,11 @@ class PhotoEditorActivity : AppCompatActivity() {
     private var currentToolIndex = -1
     private var isOriginalLayoutDismissed = false
     private var isImeCurrentlyVisible = false
+    private var isTabletSideInspectorActive = false
+    private var lastSafeBottomPx = 0
+
+    private val isTabletLayout: Boolean
+        get() = binding?.tabletNavRail != null
 
     private var isProfilePhoto = false
     private var isStickerMode = false
@@ -157,7 +164,11 @@ class PhotoEditorActivity : AppCompatActivity() {
             if (b.groupSlidersContainer.visibility != View.VISIBLE) return
             val eased = backInterpolator.getInterpolation(backEvent.progress.coerceIn(0f, 1f))
             val density = resources.displayMetrics.density
-            b.groupSlidersContainer.translationY = 56f * density * eased
+            if (isTabletSideInspectorActive) {
+                b.groupSlidersContainer.translationX = -56f * density * eased
+            } else {
+                b.groupSlidersContainer.translationY = 56f * density * eased
+            }
             b.groupSlidersContainer.alpha = 1f - (0.55f * eased)
         }
 
@@ -165,6 +176,7 @@ class PhotoEditorActivity : AppCompatActivity() {
             val b = binding ?: return
             if (b.groupSlidersContainer.visibility == View.VISIBLE) {
                 b.groupSlidersContainer.animate()
+                    .translationX(0f)
                     .translationY(0f)
                     .alpha(1f)
                     .setDuration(180L)
@@ -307,15 +319,15 @@ class PhotoEditorActivity : AppCompatActivity() {
         val overlayPanel = "#B30E131D".toColorInt()
         val bg = window.decorView.background
 
-        val pills = listOf(
-            b.blurTopBack,
-            b.blurTopTitle,
-            b.blurTopPick,
-            b.topActionsLayout,
-            b.blurSetOriginal,
-            b.blurCaptionBox,
-            b.toolsLayout
-        )
+        val pills = buildList {
+            add(b.blurTopBack)
+            add(b.blurTopTitle)
+            add(b.blurTopPick)
+            add(b.topActionsLayout)
+            add(b.blurSetOriginal)
+            add(b.blurCaptionBox)
+            if (!isTabletLayout) add(b.toolsLayout)
+        }
         pills.forEach { blurView ->
             blurView.setupBlur(b.photoEditorRoot, 20f, overlayDark, bg)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -323,6 +335,7 @@ class PhotoEditorActivity : AppCompatActivity() {
             }
         }
 
+        b.tabletNavRail?.setupBlur(b.photoEditorRoot, 22f, overlayPanel, bg)
         b.groupSlidersContainer.setupBlur(b.photoEditorRoot, 22f, overlayPanel, bg)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             b.btnDone.applyM3EPathProvider(M3EShapes::pill)
@@ -330,25 +343,89 @@ class PhotoEditorActivity : AppCompatActivity() {
     }
 
     private fun toggleChromeBlurAutoUpdate(b: ActivityPhotoEditorContentBinding, enabled: Boolean) {
-        listOf<BlurView>(
-            b.blurTopBack,
-            b.blurTopTitle,
-            b.blurTopPick,
-            b.topActionsLayout,
-            b.blurSetOriginal,
-            b.groupSlidersContainer,
-            b.blurCaptionBox,
-            b.toolsLayout
-        ).forEach { setBlurAutoUpdateSafe(it, enabled) }
+        buildList<BlurView> {
+            add(b.blurTopBack)
+            add(b.blurTopTitle)
+            add(b.blurTopPick)
+            add(b.topActionsLayout)
+            add(b.blurSetOriginal)
+            add(b.groupSlidersContainer)
+            add(b.blurCaptionBox)
+            b.tabletNavRail?.let { add(it) }
+            if (!isTabletLayout) add(b.toolsLayout)
+        }.forEach { setBlurAutoUpdateSafe(it, enabled) }
+    }
+
+    private fun updateTabletInspectorPlacement(b: ActivityPhotoEditorContentBinding) {
+        if (!isTabletLayout) return
+        val density = resources.displayMetrics.density
+        val widthPx = b.photoEditorRoot.width
+        val widthDp = if (widthPx > 0) (widthPx / density) else resources.configuration.screenWidthDp.toFloat()
+        val sideInspector = widthDp >= 760f
+        if (sideInspector == isTabletSideInspectorActive && b.groupSlidersContainer.tag != null) return
+
+        isTabletSideInspectorActive = sideInspector
+        b.groupSlidersContainer.tag = sideInspector
+        val lp = b.groupSlidersContainer.layoutParams as? ConstraintLayout.LayoutParams ?: return
+        if (sideInspector) {
+            lp.width = (304 * density).toInt()
+            lp.matchConstraintMaxWidth = 0
+            lp.height = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            lp.constrainedHeight = true
+            lp.startToEnd = R.id.tabletNavRail
+            lp.startToStart = ConstraintLayout.LayoutParams.UNSET
+            lp.endToEnd = ConstraintLayout.LayoutParams.UNSET
+            lp.topToBottom = R.id.topBar
+            lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            lp.bottomToTop = ConstraintLayout.LayoutParams.UNSET
+            lp.verticalBias = 0.42f
+            lp.marginStart = (12 * density).toInt()
+            lp.marginEnd = 0
+            lp.topMargin = (12 * density).toInt()
+            lp.bottomMargin = lastSafeBottomPx + (16 * density).toInt()
+        } else {
+            lp.width = 0
+            lp.matchConstraintMaxWidth = (520 * density).toInt()
+            lp.height = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            lp.constrainedHeight = true
+            lp.startToEnd = R.id.tabletNavRail
+            lp.startToStart = ConstraintLayout.LayoutParams.UNSET
+            lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            lp.topToBottom = ConstraintLayout.LayoutParams.UNSET
+            lp.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+            lp.bottomToTop = R.id.bottomStackContainer
+            lp.verticalBias = 1.0f
+            lp.marginStart = (12 * density).toInt()
+            lp.marginEnd = (16 * density).toInt()
+            lp.topMargin = (8 * density).toInt()
+            lp.bottomMargin = (10 * density).toInt()
+        }
+        b.groupSlidersContainer.layoutParams = lp
     }
 
     private fun setupInsetsAndHeights(b: ActivityPhotoEditorContentBinding) {
         val density = resources.displayMetrics.density
-        b.topBar.updatePadding(top = getStatusBarHeight() + (8 * density).toInt())
-        val maxPanelHeight = (resources.displayMetrics.heightPixels * 0.34f).toInt()
-            .coerceIn((200 * density).toInt(), (320 * density).toInt())
+        b.topBar.updatePadding(top = getStatusBarHeight() + (if (isTabletLayout) 12 else 8) * density.toInt())
+
+        if (isTabletLayout) {
+            updateTabletInspectorPlacement(b)
+            b.photoEditorRoot.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if ((right - left) != (oldRight - oldLeft)) {
+                    b.photoEditorRoot.post {
+                        updateTabletInspectorPlacement(b)
+                    }
+                }
+            }
+        }
 
         b.scrollToolControls.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val maxPanelHeight = if (isTabletLayout && isTabletSideInspectorActive) {
+                (resources.displayMetrics.heightPixels * 0.66f).toInt()
+                    .coerceIn((280 * density).toInt(), (580 * density).toInt())
+            } else {
+                (resources.displayMetrics.heightPixels * 0.34f).toInt()
+                    .coerceIn((200 * density).toInt(), (320 * density).toInt())
+            }
             if (v.height > maxPanelHeight && v.layoutParams.height != maxPanelHeight) {
                 v.post {
                     if (v.height > maxPanelHeight) {
@@ -365,16 +442,55 @@ class PhotoEditorActivity : AppCompatActivity() {
             val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
 
             val safeTop = maxOf(sysBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
-            val safeBottom = maxOf(sysBars.bottom, cutout.bottom, ime.bottom)
+            val safeNavBottom = maxOf(sysBars.bottom, cutout.bottom)
+            val safeBottom = maxOf(safeNavBottom, ime.bottom)
+            lastSafeBottomPx = safeNavBottom
 
             b.photoEditorRoot.updatePadding(left = cutout.left, right = cutout.right)
-            b.topBar.updatePadding(top = safeTop + (8 * density).toInt())
-            b.bottomStackContainer.updatePadding(bottom = safeBottom + (12 * density).toInt())
+            b.topBar.updatePadding(top = safeTop + (if (isTabletLayout) 12 else 8) * density.toInt())
+            b.bottomStackContainer.updatePadding(bottom = safeBottom + (if (isTabletLayout) 16 else 12) * density.toInt())
+
+            if (isTabletLayout) {
+                (b.blurTopBack.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    val targetTop = safeTop + (12 * density).toInt()
+                    if (lp.topMargin != targetTop) {
+                        lp.topMargin = targetTop
+                        b.blurTopBack.layoutParams = lp
+                    }
+                }
+                (b.tabletNavRail?.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    val targetBottom = safeNavBottom + (16 * density).toInt()
+                    if (lp.bottomMargin != targetBottom) {
+                        lp.bottomMargin = targetBottom
+                        b.tabletNavRail.layoutParams = lp
+                    }
+                }
+                (b.canvasWorkspace?.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    val targetTop = safeTop + (80 * density).toInt()
+                    val targetBottom = safeNavBottom + (88 * density).toInt()
+                    if (lp.topMargin != targetTop || lp.bottomMargin != targetBottom) {
+                        lp.topMargin = targetTop
+                        lp.bottomMargin = targetBottom
+                        b.canvasWorkspace.layoutParams = lp
+                    }
+                }
+                if (isTabletSideInspectorActive) {
+                    (b.groupSlidersContainer.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                        val targetBottom = safeNavBottom + (16 * density).toInt()
+                        if (lp.bottomMargin != targetBottom) {
+                            lp.bottomMargin = targetBottom
+                            b.groupSlidersContainer.layoutParams = lp
+                        }
+                    }
+                }
+            }
 
             if (isImeCurrentlyVisible != imeVisible) {
                 isImeCurrentlyVisible = imeVisible
                 if (imeVisible) {
-                    b.toolsRow.visibility = View.GONE
+                    if (!isTabletLayout) {
+                        b.toolsRow.visibility = View.GONE
+                    }
                     b.layoutSetOriginal.visibility = View.GONE
                     b.groupSlidersContainer.visibility = View.GONE
                 } else {
@@ -408,6 +524,7 @@ class PhotoEditorActivity : AppCompatActivity() {
             b.toolsRow.visibility = View.GONE
             b.toolsLayout.visibility = View.GONE
             b.toolsScroll.visibility = View.GONE
+            b.tabletNavRail?.visibility = View.GONE
             b.groupSlidersContainer.visibility = View.GONE
             b.aspectSelectorContainer.visibility = View.GONE
             b.cropFrame.visibility = View.GONE
@@ -445,9 +562,16 @@ class PhotoEditorActivity : AppCompatActivity() {
             b.drawingView.clear()
             updateNumericLabels(b)
 
-            b.toolsRow.visibility = if (isImeCurrentlyVisible) View.GONE else View.VISIBLE
-            b.toolsLayout.visibility = View.VISIBLE
-            b.toolsScroll.visibility = View.VISIBLE
+            b.toolsRow.visibility = if (!isTabletLayout && isImeCurrentlyVisible) View.GONE else View.VISIBLE
+            if (isTabletLayout) {
+                b.toolsLayout.visibility = View.GONE
+                b.toolsScroll.visibility = View.GONE
+                b.tabletNavRail?.visibility = View.VISIBLE
+                b.tabletRailToolsGroup?.visibility = View.VISIBLE
+            } else {
+                b.toolsLayout.visibility = View.VISIBLE
+                b.toolsScroll.visibility = View.VISIBLE
+            }
             b.tsEditorTitle.setText(defaultTitle())
             b.btnSetOriginal.text = when {
                 isProfilePhoto -> "Поставить без редактирования"
@@ -474,14 +598,27 @@ class PhotoEditorActivity : AppCompatActivity() {
                     b.tvMediaInfo.visibility = View.VISIBLE
 
                     b.ivEditorPreview.setImageBitmap(bmp)
-                    b.ivEditorPreview.post {
-                        if (b.ivEditorPreview.width > 0 && b.ivEditorPreview.height > 0) {
-                            centerImage(b)
+                    val targetLayoutView = b.canvasWorkspace ?: b.ivEditorPreview
+                    targetLayoutView.post {
+                        val ready = b.ivEditorPreview.width > 0 && b.ivEditorPreview.height > 0 &&
+                            (b.canvasWorkspace == null || (b.canvasWorkspace!!.width > 0 && b.canvasWorkspace!!.height > 0))
+                        if (ready) {
+                            if (isCropFrameActive) {
+                                val ratios = listOf("1:1", "16:9", "4:3", "Full")
+                                applyAspectRatio(b, ratios[selectedAspectIndex])
+                            } else {
+                                centerImage(b)
+                            }
                         } else {
-                            b.ivEditorPreview.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+                            targetLayoutView.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
                                 override fun onGlobalLayout() {
-                                    b.ivEditorPreview.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                                    centerImage(b)
+                                    targetLayoutView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                                    if (isCropFrameActive) {
+                                        val ratios = listOf("1:1", "16:9", "4:3", "Full")
+                                        applyAspectRatio(b, ratios[selectedAspectIndex])
+                                    } else {
+                                        centerImage(b)
+                                    }
                                 }
                             })
                         }
@@ -709,6 +846,20 @@ class PhotoEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun getCanvasPivot(b: ActivityPhotoEditorContentBinding): PointF {
+        val ws = b.canvasWorkspace
+        if (isTabletLayout && ws != null && ws.width > 0 && ws.height > 0) {
+            val pivotX = (ws.left + ws.width / 2f) - b.ivEditorPreview.left
+            val pivotY = (ws.top + ws.height / 2f) - b.ivEditorPreview.top
+            return PointF(pivotX, pivotY)
+        }
+        val viewWidth = b.ivEditorPreview.width.toFloat().takeIf { it > 0f }
+            ?: resources.displayMetrics.widthPixels.toFloat()
+        val viewHeight = b.ivEditorPreview.height.toFloat().takeIf { it > 0f }
+            ?: resources.displayMetrics.heightPixels.toFloat()
+        return PointF(viewWidth / 2f, viewHeight / 2f)
+    }
+
     private fun centerImage(b: ActivityPhotoEditorContentBinding) {
         val bitmap = originalBitmap ?: return
         var viewWidth = b.ivEditorPreview.width.toFloat()
@@ -718,17 +869,23 @@ class PhotoEditorActivity : AppCompatActivity() {
             viewHeight = resources.displayMetrics.heightPixels.toFloat()
         }
         val density = resources.displayMetrics.density
+        val ws = b.canvasWorkspace
+        val pivot = getCanvasPivot(b)
         val scale = if (isCropFrameActive) {
             val cropWidth = b.cropFrame.width.toFloat().takeIf { it > 0 } ?: (300 * density)
             val cropHeight = b.cropFrame.height.toFloat().takeIf { it > 0 } ?: (300 * density)
             max(cropWidth / bitmap.width, cropHeight / bitmap.height)
+        } else if (isTabletLayout && ws != null && ws.width > 0 && ws.height > 0) {
+            val availW = (ws.width - 48f * density).coerceAtLeast(160f)
+            val availH = (ws.height - 32f * density).coerceAtLeast(160f)
+            minOf(availW / bitmap.width, availH / bitmap.height)
         } else {
             val availW = (viewWidth - 24f * density).coerceAtLeast(120f)
             val availH = (viewHeight - 230f * density).coerceAtLeast(180f)
             minOf(availW / bitmap.width, availH / bitmap.height)
         }
         mainMatrix.setScale(scale, scale)
-        mainMatrix.postTranslate((viewWidth - bitmap.width * scale) / 2f, (viewHeight - bitmap.height * scale) / 2f)
+        mainMatrix.postTranslate(pivot.x - (bitmap.width * scale) / 2f, pivot.y - (bitmap.height * scale) / 2f)
         baselineMatrix.set(mainMatrix)
 
         isSyncingScaleSlider = true
@@ -801,6 +958,35 @@ class PhotoEditorActivity : AppCompatActivity() {
             toggleToolGroup(b, b.layoutGroupBrush, "Рисование")
         }
 
+        // Планшетная навигационная панель (клик по всей ячейке с иконкой и подписью)
+        b.railItemAutoEnhance?.setOnClickListener { b.toolAutoEnhance.performClick() }
+        b.railItemLight?.setOnClickListener { b.toolLight.performClick() }
+        b.railItemGeometry?.setOnClickListener { b.toolGeometry.performClick() }
+        b.railItemBrush?.setOnClickListener { b.toolBrushGroup.performClick() }
+        b.btnTabletClosePanel?.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            closeActiveToolPanel(b)
+        }
+        b.btnRedoTop?.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            b.drawingView.redo()
+        }
+        b.btnRotateLeft90?.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            rotateBy90(b, -90f)
+        }
+        b.btnRotateRight90?.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            rotateBy90(b, 90f)
+        }
+        b.btnPipetteQuick?.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            mode = PIPETTE
+            updateBackCallbackState()
+            b.drawingView.visibility = View.GONE
+            PrimeNotification.show(this, "Выберите цвет на фото")
+        }
+
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val isBrightAccent = ColorUtils.calculateLuminance(accentColor) > 0.45
         val updateHdQualityUi = {
@@ -868,7 +1054,8 @@ class PhotoEditorActivity : AppCompatActivity() {
             if (currentScale.isFinite() && currentScale > 0.001f) {
                 val scaleFactor = value / currentScale
                 if (scaleFactor.isFinite() && scaleFactor > 0f) {
-                    mainMatrix.postScale(scaleFactor, scaleFactor, b.ivEditorPreview.width / 2f, b.ivEditorPreview.height / 2f)
+                    val pivot = getCanvasPivot(b)
+                    mainMatrix.postScale(scaleFactor, scaleFactor, pivot.x, pivot.y)
                 }
             }
             updateNumericLabels(b)
@@ -939,6 +1126,10 @@ class PhotoEditorActivity : AppCompatActivity() {
             b.btnUndoTop.visibility = if (available) View.VISIBLE else View.GONE
             updateTopActionVisibility(b)
         }
+        b.drawingView.setOnRedoAvailableListener { available ->
+            b.btnRedoTop?.visibility = if (available) View.VISIBLE else View.GONE
+            updateTopActionVisibility(b)
+        }
 
         b.drawingView.setOnDrawingStateListener { isDrawing ->
             val targetPanelAlpha = if (isDrawing) 0f else 1f
@@ -951,20 +1142,79 @@ class PhotoEditorActivity : AppCompatActivity() {
 
         val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (b.groupSlidersContainer.visibility == View.VISIBLE) {
-                    val activeId = when {
-                        b.layoutGroupLight.visibility == View.VISIBLE -> R.id.toolLight
-                        b.layoutGroupGeometry.visibility == View.VISIBLE -> R.id.toolGeometry
-                        b.layoutGroupBrush.visibility == View.VISIBLE -> R.id.toolBrushGroup
-                        else -> -1
-                    }
-                    if (activeId != -1) {
-                        b.root.findViewById<View>(activeId)?.performClick()
-                    }
+                if (b.groupSlidersContainer.visibility == View.VISIBLE && !(isTabletLayout && isTabletSideInspectorActive)) {
+                    closeActiveToolPanel(b)
                 }
                 return true
             }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (!isTabletLayout || isGifMode || b.drawingView.visibility == View.VISIBLE || mode == PIPETTE) {
+                    return false
+                }
+                val values = FloatArray(9)
+                mainMatrix.getValues(values)
+                val baseValues = FloatArray(9)
+                baselineMatrix.getValues(baseValues)
+                val currentScale = values[Matrix.MSCALE_X]
+                val baseScale = baseValues[Matrix.MSCALE_X].takeIf { it > 0.01f } ?: 1f
+
+                if (kotlin.math.abs(currentScale - baseScale) > 0.15f) {
+                    mainMatrix.set(baselineMatrix)
+                } else {
+                    val targetScale = (baseScale * 2.0f).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                    val factor = targetScale / currentScale.coerceAtLeast(0.01f)
+                    mainMatrix.postScale(factor, factor, e.x, e.y)
+                }
+
+                val updatedValues = FloatArray(9)
+                mainMatrix.getValues(updatedValues)
+                val updatedScale = updatedValues[Matrix.MSCALE_X]
+                if (updatedScale.isFinite()) {
+                    isSyncingScaleSlider = true
+                    try {
+                        b.sliderScale.value = updatedScale.coerceIn(MIN_ZOOM, MAX_ZOOM)
+                    } finally {
+                        isSyncingScaleSlider = false
+                    }
+                    b.tvValScale.text = String.format(Locale.US, "%.2f×", b.sliderScale.value)
+                }
+                updatePreview(b)
+                return true
+            }
         })
+
+        if (isTabletLayout) {
+            b.ivEditorPreview.setOnGenericMotionListener { _, event ->
+                if (event.action == MotionEvent.ACTION_SCROLL &&
+                    (event.source and android.view.InputDevice.SOURCE_CLASS_POINTER) != 0 &&
+                    !isGifMode && b.drawingView.visibility != View.VISIBLE
+                ) {
+                    val vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                    if (vScroll != 0f) {
+                        val values = FloatArray(9)
+                        mainMatrix.getValues(values)
+                        val currentScale = values[Matrix.MSCALE_X]
+                        if (currentScale.isFinite() && currentScale > 0.001f) {
+                            val rawFactor = if (vScroll > 0f) 1.12f else 0.89f
+                            val clampedTarget = (currentScale * rawFactor).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                            val finalFactor = clampedTarget / currentScale
+                            mainMatrix.postScale(finalFactor, finalFactor, event.x, event.y)
+                            isSyncingScaleSlider = true
+                            try {
+                                b.sliderScale.value = clampedTarget
+                            } finally {
+                                isSyncingScaleSlider = false
+                            }
+                            b.tvValScale.text = String.format(Locale.US, "%.2f×", b.sliderScale.value)
+                            updatePreview(b)
+                            return@setOnGenericMotionListener true
+                        }
+                    }
+                }
+                false
+            }
+        }
 
         b.ivEditorPreview.setOnTouchListener { _, event ->
             gestureDetector.onTouchEvent(event)
@@ -991,6 +1241,80 @@ class PhotoEditorActivity : AppCompatActivity() {
             it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             saveAndFinish(b)
         }
+    }
+
+    private fun closeActiveToolPanel(b: ActivityPhotoEditorContentBinding) {
+        if (b.groupSlidersContainer.visibility != View.VISIBLE) return
+        val activeId = when {
+            b.layoutGroupLight.visibility == View.VISIBLE -> R.id.toolLight
+            b.layoutGroupGeometry.visibility == View.VISIBLE -> R.id.toolGeometry
+            b.layoutGroupBrush.visibility == View.VISIBLE -> R.id.toolBrushGroup
+            else -> -1
+        }
+        if (activeId != -1) {
+            b.root.findViewById<View>(activeId)?.performClick()
+        }
+    }
+
+    private fun rotateBy90(b: ActivityPhotoEditorContentBinding, deltaDeg: Float) {
+        val next = ((rotationAngle + deltaDeg) % 360f + 360f) % 360f
+        rotationAngle = next
+        isSyncingScaleSlider = true
+        try {
+            b.sliderRotate.value = next.coerceIn(0f, 360f)
+        } finally {
+            isSyncingScaleSlider = false
+        }
+        updateNumericLabels(b)
+        updatePreview(b)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val b = binding
+        if (isTabletLayout && b != null && !b.etCaption.hasFocus() && event != null) {
+            val isCtrl = event.isCtrlPressed || event.isMetaPressed
+            when (keyCode) {
+                KeyEvent.KEYCODE_Z -> if (isCtrl) {
+                    if (event.isShiftPressed) b.drawingView.redo() else b.drawingView.undo()
+                    return true
+                }
+                KeyEvent.KEYCODE_Y -> if (isCtrl) {
+                    b.drawingView.redo()
+                    return true
+                }
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (isCtrl) {
+                    saveAndFinish(b)
+                    return true
+                }
+                KeyEvent.KEYCODE_ESCAPE -> {
+                    if (mode == PIPETTE || currentToolIndex != -1) {
+                        onBackPressedDispatcher.onBackPressed()
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_R -> if (!isGifMode) {
+                    rotateBy90(b, 90f)
+                    return true
+                }
+                KeyEvent.KEYCODE_LEFT_BRACKET -> if (currentToolIndex == 2) {
+                    val nextSize = (brushSize - 5f).coerceIn(5f, 100f)
+                    brushSize = nextSize
+                    b.sliderBrushSize.value = nextSize
+                    b.drawingView.setBrushSize(nextSize)
+                    updateNumericLabels(b)
+                    return true
+                }
+                KeyEvent.KEYCODE_RIGHT_BRACKET -> if (currentToolIndex == 2) {
+                    val nextSize = (brushSize + 5f).coerceIn(5f, 100f)
+                    brushSize = nextSize
+                    b.sliderBrushSize.value = nextSize
+                    b.drawingView.setBrushSize(nextSize)
+                    updateNumericLabels(b)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun updateNumericLabels(b: ActivityPhotoEditorContentBinding) {
@@ -1022,6 +1346,18 @@ class PhotoEditorActivity : AppCompatActivity() {
             val isActive = currentToolIndex == idx
             btn.backgroundTintList = ColorStateList.valueOf(if (isActive) accentColor else Color.TRANSPARENT)
             btn.imageTintList = ColorStateList.valueOf(if (isActive) activeIconColor else Color.WHITE)
+        }
+
+        if (isTabletLayout) {
+            val railLabels = listOf(
+                0 to b.tvRailLightLabel,
+                1 to b.tvRailGeometryLabel,
+                2 to b.tvRailBrushLabel
+            )
+            railLabels.forEach { (idx, tv) ->
+                val isActive = currentToolIndex == idx
+                tv?.setTextColor(if (isActive) Color.WHITE else "#94A3B8".toColorInt())
+            }
         }
     }
 
@@ -1065,11 +1401,38 @@ class PhotoEditorActivity : AppCompatActivity() {
     private fun setCropFrameSize(b: ActivityPhotoEditorContentBinding, w: Int, h: Int) {
         val density = resources.displayMetrics.density
         val params = b.cropFrame.layoutParams
-        val view = b.photoEditorRoot
-        val maxW = (view.width - 40).coerceAtLeast((200 * density).toInt())
-        val maxH = (view.height - (260 * density).toInt()).coerceAtLeast((200 * density).toInt())
-        params.width = (w * density).toInt().coerceAtMost(maxW)
-        params.height = (h * density).toInt().coerceAtMost(maxH)
+        val ws = b.canvasWorkspace
+        if (isTabletLayout && ws != null && ws.width > 0 && ws.height > 0) {
+            val availW = (ws.width - 48f * density).coerceAtLeast(220f * density)
+            val availH = (ws.height - 48f * density).coerceAtLeast(220f * density)
+            val ratio = w.toFloat() / h.toFloat().coerceAtLeast(1f)
+            val targetBox = minOf(availW, availH) * 0.78f
+            var outW: Float
+            var outH: Float
+            if (ratio >= 1f) {
+                outW = (targetBox * 1.15f).coerceAtMost(availW * 0.85f)
+                outH = outW / ratio
+                if (outH > availH * 0.82f) {
+                    outH = availH * 0.82f
+                    outW = outH * ratio
+                }
+            } else {
+                outH = (targetBox * 1.15f).coerceAtMost(availH * 0.85f)
+                outW = outH * ratio
+                if (outW > availW * 0.82f) {
+                    outW = availW * 0.82f
+                    outH = outW / ratio
+                }
+            }
+            params.width = outW.toInt()
+            params.height = outH.toInt()
+        } else {
+            val view = b.photoEditorRoot
+            val maxW = (view.width - 40).coerceAtLeast((200 * density).toInt())
+            val maxH = (view.height - (260 * density).toInt()).coerceAtLeast((200 * density).toInt())
+            params.width = (w * density).toInt().coerceAtMost(maxW)
+            params.height = (h * density).toInt().coerceAtMost(maxH)
+        }
         b.cropFrame.layoutParams = params
     }
 
@@ -1107,6 +1470,7 @@ class PhotoEditorActivity : AppCompatActivity() {
                     height = ViewGroup.LayoutParams.WRAP_CONTENT
                 }
             }
+            b.tvTabletPanelTitle?.text = title
             if (activeGroup != null) {
                 val isForward = newIndex > currentToolIndex
                 b.groupSlidersContainer.alpha = 1f
@@ -1135,6 +1499,38 @@ class PhotoEditorActivity : AppCompatActivity() {
     }
 
     private fun animateHorizontalTransition(b: ActivityPhotoEditorContentBinding, oldView: View, newView: View, isForward: Boolean) {
+        if (isTabletLayout && isTabletSideInspectorActive) {
+            val density = resources.displayMetrics.density
+            val offset = 36f * density
+            val outY = if (isForward) -offset else offset
+            val inY = if (isForward) offset else -offset
+
+            newView.translationX = 0f
+            newView.translationY = inY
+            newView.visibility = View.VISIBLE
+            newView.alpha = 0f
+
+            oldView.animate()
+                .translationY(outY)
+                .alpha(0f)
+                .setDuration(200)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .withEndAction {
+                    oldView.visibility = View.GONE
+                    oldView.translationY = 0f
+                    oldView.alpha = 1f
+                }
+                .start()
+
+            newView.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(200)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .start()
+            return
+        }
+
         val screenWidth = b.photoEditorRoot.width.toFloat().takeIf { it > 0f } ?: resources.displayMetrics.widthPixels.toFloat()
         val outTranslation = if (isForward) -screenWidth else screenWidth
         val inTranslation = if (isForward) screenWidth else -screenWidth
@@ -1164,37 +1560,68 @@ class PhotoEditorActivity : AppCompatActivity() {
     private fun animateShowToolGroup(b: ActivityPhotoEditorContentBinding) {
         b.groupSlidersContainer.clearAnimation()
         b.groupSlidersContainer.alpha = 0f
-        b.groupSlidersContainer.translationY = 60f
-        b.groupSlidersContainer.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(240)
-            .setInterpolator(DecelerateInterpolator())
-            .start()
+        if (isTabletLayout && isTabletSideInspectorActive) {
+            val density = resources.displayMetrics.density
+            b.groupSlidersContainer.translationY = 0f
+            b.groupSlidersContainer.translationX = -40f * density
+            b.groupSlidersContainer.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(220)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .start()
+        } else {
+            b.groupSlidersContainer.translationX = 0f
+            b.groupSlidersContainer.translationY = 60f
+            b.groupSlidersContainer.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(240)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
     }
 
     private fun animateHideToolGroup(b: ActivityPhotoEditorContentBinding, onEnd: () -> Unit) {
         b.groupSlidersContainer.clearAnimation()
-        b.groupSlidersContainer.animate()
-            .alpha(0f)
-            .translationY(60f)
-            .setDuration(200)
-            .withEndAction {
-                onEnd()
-                b.groupSlidersContainer.translationY = 0f
-                b.groupSlidersContainer.alpha = 1f
-            }
-            .start()
+        if (isTabletLayout && isTabletSideInspectorActive) {
+            val density = resources.displayMetrics.density
+            b.groupSlidersContainer.animate()
+                .alpha(0f)
+                .translationX(-40f * density)
+                .setDuration(180)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .withEndAction {
+                    onEnd()
+                    b.groupSlidersContainer.translationX = 0f
+                    b.groupSlidersContainer.translationY = 0f
+                    b.groupSlidersContainer.alpha = 1f
+                }
+                .start()
+        } else {
+            b.groupSlidersContainer.animate()
+                .alpha(0f)
+                .translationY(60f)
+                .setDuration(200)
+                .withEndAction {
+                    onEnd()
+                    b.groupSlidersContainer.translationX = 0f
+                    b.groupSlidersContainer.translationY = 0f
+                    b.groupSlidersContainer.alpha = 1f
+                }
+                .start()
+        }
     }
 
     private fun updateTopActionVisibility(b: ActivityPhotoEditorContentBinding) {
         val hasTransform = brightness != 0f || contrast != 1f || rotationAngle != 0f ||
             perspectiveFactor != 0f || isMirrored || saturation != 1f || temperature != 0f || tint != 0f
         val hasDrawing = b.drawingView.hasHistory()
+        val hasRedo = b.drawingView.canRedo()
         val matrixChanged = mainMatrix != baselineMatrix
 
         b.btnReset.visibility = if (hasTransform || hasDrawing || matrixChanged) View.VISIBLE else View.GONE
-        val anyVisible = b.btnReset.visibility == View.VISIBLE || b.btnUndoTop.visibility == View.VISIBLE
+        val anyVisible = b.btnReset.visibility == View.VISIBLE || b.btnUndoTop.visibility == View.VISIBLE || (isTabletLayout && hasRedo)
         if (anyVisible) {
             if (b.topActionsLayout.visibility != View.VISIBLE) {
                 b.topActionsLayout.visibility = View.VISIBLE
@@ -1202,7 +1629,7 @@ class PhotoEditorActivity : AppCompatActivity() {
             b.topActionsLayout.animate().alpha(1f).setDuration(200).start()
         } else {
             b.topActionsLayout.animate().alpha(0f).setDuration(180).withEndAction {
-                if (b.btnReset.visibility != View.VISIBLE && b.btnUndoTop.visibility != View.VISIBLE) {
+                if (b.btnReset.visibility != View.VISIBLE && b.btnUndoTop.visibility != View.VISIBLE && !(isTabletLayout && b.drawingView.canRedo())) {
                     b.topActionsLayout.visibility = View.GONE
                 }
             }.start()
@@ -1594,9 +2021,10 @@ class PhotoEditorActivity : AppCompatActivity() {
 
     private fun updatePreview(b: ActivityPhotoEditorContentBinding) {
         val displayMatrix = Matrix(mainMatrix)
-        displayMatrix.postRotate(rotationAngle, b.ivEditorPreview.width / 2f, b.ivEditorPreview.height / 2f)
-        if (isMirrored) displayMatrix.postScale(-1f, 1f, b.ivEditorPreview.width / 2f, b.ivEditorPreview.height / 2f)
-        displayMatrix.postSkew(perspectiveFactor, 0f, b.ivEditorPreview.width / 2f, b.ivEditorPreview.height / 2f)
+        val pivot = getCanvasPivot(b)
+        displayMatrix.postRotate(rotationAngle, pivot.x, pivot.y)
+        if (isMirrored) displayMatrix.postScale(-1f, 1f, pivot.x, pivot.y)
+        displayMatrix.postSkew(perspectiveFactor, 0f, pivot.x, pivot.y)
         b.ivEditorPreview.imageMatrix = displayMatrix
         b.ivEditorPreview.colorFilter = ColorMatrixColorFilter(getCurrentColorMatrix())
         updateTopActionVisibility(b)
@@ -1682,6 +2110,7 @@ class PhotoEditorActivity : AppCompatActivity() {
         val mirrored = isMirrored
         val perspFactor = perspectiveFactor
         val hdQuality = isHdQuality
+        val pivot = getCanvasPivot(b)
 
         val executor = Executors.newSingleThreadExecutor()
         executor.execute {
@@ -1705,9 +2134,9 @@ class PhotoEditorActivity : AppCompatActivity() {
                     resultBitmapToRecycle = resultBitmap
                     val canvas = Canvas(resultBitmap)
                     val finalMatrix = Matrix(matrixCopy)
-                    finalMatrix.postRotate(rotAngle, viewWidth / 2f, viewHeight / 2f)
-                    if (mirrored) finalMatrix.postScale(-1f, 1f, viewWidth / 2f, viewHeight / 2f)
-                    finalMatrix.postSkew(perspFactor, 0f, viewWidth / 2f, viewHeight / 2f)
+                    finalMatrix.postRotate(rotAngle, pivot.x, pivot.y)
+                    if (mirrored) finalMatrix.postScale(-1f, 1f, pivot.x, pivot.y)
+                    finalMatrix.postSkew(perspFactor, 0f, pivot.x, pivot.y)
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                     paint.colorFilter = ColorMatrixColorFilter(currentMatrix)
                     canvas.drawBitmap(bitmap, finalMatrix, paint)

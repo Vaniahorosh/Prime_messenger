@@ -6,13 +6,19 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.animation.PathInterpolatorCompat
@@ -39,22 +45,58 @@ object PrimeBottomNavHelper {
         val userVisible: Boolean
     )
 
+    fun isTabletDevice(context: Context): Boolean {
+        return context.resources.configuration.smallestScreenWidthDp >= 600
+    }
+
+    fun isRailMode(navView: View?): Boolean {
+        val container = navView?.findViewById<ViewGroup>(R.id.llNavContainer) as? LinearLayout
+        return container?.orientation == LinearLayout.VERTICAL
+    }
+
+    @JvmOverloads
+    fun getRailRightEdgePx(navView: View?, ignoreVisibility: Boolean = false): Int {
+        if (navView == null || !isRailMode(navView)) return 0
+        if (!ignoreVisibility && navView.visibility != View.VISIBLE) return 0
+        val density = navView.resources.displayMetrics.density
+        val lp = navView.layoutParams as? ViewGroup.MarginLayoutParams
+        val startMargin = lp?.marginStart ?: (12 * density).toInt()
+        val railWidth = navView.layoutParams?.width?.takeIf { it > 0 }
+            ?: navView.width.takeIf { it > 0 }
+            ?: (72 * density).toInt()
+        return startMargin + railWidth
+    }
+
+    fun getRailClearancePx(navView: View?): Int {
+        if (navView == null || navView.visibility != View.VISIBLE || !isRailMode(navView)) return 0
+        val density = navView.resources.displayMetrics.density
+        // Rail right edge + 8dp gap (on 4dp grid), honoring any left systemBar/cutout margin
+        return maxOf((92 * density).toInt(), getRailRightEdgePx(navView) + (8 * density).toInt())
+    }
+
     fun isBottomBarEnabled(activity: Activity, hideOnTabletOrEmbedded: Boolean = false): Boolean {
         val sharedPrefs = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
         if (navStyle != "bottom_bar") return false
         if (!hideOnTabletOrEmbedded) return true
 
-        val isWideWindow = activity.resources.configuration.screenWidthDp >= 600
         val isEmbedded = try {
             ActivityEmbeddingController.getInstance(activity).isActivityEmbedded(activity)
         } catch (_: Exception) {
             false
         }
-        return !isWideWindow && !isEmbedded
+        if (isEmbedded) return false
+        if (isTabletDevice(activity)) return true
+
+        val isWideWindow = activity.resources.configuration.screenWidthDp >= 600
+        return !isWideWindow
     }
 
     fun applyBottomMargin(navView: View, bottomInsetPx: Int, extraDp: Int = 12) {
+        if (isRailMode(navView)) {
+            applyRailPositionAndMargins(navView = navView, bottomInsetPx = bottomInsetPx)
+            return
+        }
         val density = navView.resources.displayMetrics.density
         val lp = navView.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         val targetMargin = bottomInsetPx + (extraDp * density).toInt()
@@ -64,11 +106,123 @@ object PrimeBottomNavHelper {
         }
     }
 
+    fun applyWindowInsetsMargins(
+        navView: View,
+        systemBars: Insets,
+        cutout: Insets,
+        parentAlreadyAppliesCutout: Boolean = false
+    ) {
+        if (isRailMode(navView)) {
+            val leftInset = if (parentAlreadyAppliesCutout) {
+                maxOf(0, systemBars.left - cutout.left)
+            } else {
+                maxOf(systemBars.left, cutout.left)
+            }
+            applyRailPositionAndMargins(
+                navView = navView,
+                leftInsetPx = leftInset,
+                topInsetPx = maxOf(systemBars.top, cutout.top),
+                bottomInsetPx = maxOf(systemBars.bottom, cutout.bottom)
+            )
+        } else {
+            applyBottomMargin(navView, maxOf(systemBars.bottom, cutout.bottom))
+        }
+    }
+
+    fun applyRailPositionAndMargins(
+        navView: View,
+        leftInsetPx: Int = 0,
+        topInsetPx: Int = 0,
+        bottomInsetPx: Int = 0
+    ) {
+        if (!isRailMode(navView)) return
+        val density = navView.resources.displayMetrics.density
+        val startMargin = leftInsetPx + (12 * density).toInt()
+        val topMargin = topInsetPx + (12 * density).toInt()
+        val bottomMargin = bottomInsetPx + (12 * density).toInt()
+
+        var changed = false
+        val lp = navView.layoutParams ?: return
+        when (lp) {
+            is ConstraintLayout.LayoutParams -> {
+                if (lp.startToStart != ConstraintLayout.LayoutParams.PARENT_ID) {
+                    lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                    changed = true
+                }
+                if (lp.endToEnd != ConstraintLayout.LayoutParams.UNSET) {
+                    lp.endToEnd = ConstraintLayout.LayoutParams.UNSET
+                    changed = true
+                }
+                if (lp.topToTop != ConstraintLayout.LayoutParams.PARENT_ID) {
+                    lp.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                    changed = true
+                }
+                if (lp.bottomToBottom != ConstraintLayout.LayoutParams.PARENT_ID) {
+                    lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                    changed = true
+                }
+                if (lp.verticalBias != 0.5f) {
+                    lp.verticalBias = 0.5f
+                    changed = true
+                }
+                if (lp.constrainedWidth) {
+                    lp.constrainedWidth = false
+                    changed = true
+                }
+            }
+            is FrameLayout.LayoutParams -> {
+                val targetGravity = Gravity.START or Gravity.CENTER_VERTICAL
+                if (lp.gravity != targetGravity) {
+                    lp.gravity = targetGravity
+                    changed = true
+                }
+            }
+            is CoordinatorLayout.LayoutParams -> {
+                val targetGravity = Gravity.START or Gravity.CENTER_VERTICAL
+                if (lp.gravity != targetGravity) {
+                    lp.gravity = targetGravity
+                    changed = true
+                }
+            }
+        }
+        if (lp is ViewGroup.MarginLayoutParams) {
+            if (lp.marginStart != startMargin) {
+                lp.marginStart = startMargin
+                changed = true
+            }
+            if (lp.marginEnd != 0) {
+                lp.marginEnd = 0
+                changed = true
+            }
+            if (lp.topMargin != topMargin) {
+                lp.topMargin = topMargin
+                changed = true
+            }
+            if (lp.bottomMargin != bottomMargin) {
+                lp.bottomMargin = bottomMargin
+                changed = true
+            }
+        }
+        if (changed) {
+            navView.layoutParams = lp
+        }
+    }
+
     fun updateForIme(navView: View?, isImeVisible: Boolean, shouldShowWhenClosed: Boolean) {
         if (navView == null) return
         if (!shouldShowWhenClosed) {
             navView.visibility = View.GONE
             setBlurAutoUpdateSafe(navView, false)
+            return
+        }
+        if (isRailMode(navView)) {
+            navView.animate().cancel()
+            navView.alpha = 1f
+            navView.translationY = 0f
+            if (navView.visibility != View.VISIBLE) {
+                navView.visibility = View.VISIBLE
+            }
+            setBlurAutoUpdateSafe(navView, true)
             return
         }
         if (isImeVisible) {
@@ -110,6 +264,7 @@ object PrimeBottomNavHelper {
         }
 
         val sharedPrefs = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        val railMode = isRailMode(navView)
         navView.visibility = View.VISIBLE
         navView.translationY = 0f
         navView.alpha = 1f
@@ -117,9 +272,11 @@ object PrimeBottomNavHelper {
 
         val rootInsets = ViewCompat.getRootWindowInsets(navView) ?: ViewCompat.getRootWindowInsets(activity.window.decorView)
         if (rootInsets != null) {
-            val sysBottom = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            val cutoutBottom = rootInsets.getInsets(WindowInsetsCompat.Type.displayCutout()).bottom
-            applyBottomMargin(navView, maxOf(sysBottom, cutoutBottom))
+            val sysBars = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = rootInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            applyWindowInsetsMargins(navView, sysBars, cutout)
+        } else if (railMode) {
+            applyRailPositionAndMargins(navView)
         }
 
         val btnNavChats = navView.findViewById<View>(R.id.btnNavChats)
@@ -220,10 +377,10 @@ object PrimeBottomNavHelper {
         val ivNavHubIcon = navView.findViewById<ImageView>(R.id.ivNavHubIcon)
 
         val disableAnims = PrimeTransitions.areAnimationsDisabled(activity)
-        updateTabState(activity, activeTab == NavTab.CHATS, vNavChatsIndicator, ivNavChatsIcon, tvNavChatsLabel, pillColors, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.AI, vNavAiIndicator, ivNavAiIcon, tvNavAiLabel, pillColors, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.HUB, vNavHubIndicator, ivNavHubIcon, tvNavHubLabel, pillColors, isDark, disableAnims)
-        updateTabState(activity, activeTab == NavTab.PROFILE, vNavProfileIndicator, null, tvNavProfileLabel, pillColors, isDark, disableAnims)
+        updateTabState(activity, activeTab == NavTab.CHATS, vNavChatsIndicator, ivNavChatsIcon, tvNavChatsLabel, pillColors, accentColor, isDark, railMode, disableAnims)
+        updateTabState(activity, activeTab == NavTab.AI, vNavAiIndicator, ivNavAiIcon, tvNavAiLabel, pillColors, accentColor, isDark, railMode, disableAnims)
+        updateTabState(activity, activeTab == NavTab.HUB, vNavHubIndicator, ivNavHubIcon, tvNavHubLabel, pillColors, accentColor, isDark, railMode, disableAnims)
+        updateTabState(activity, activeTab == NavTab.PROFILE, vNavProfileIndicator, null, tvNavProfileLabel, pillColors, accentColor, isDark, railMode, disableAnims)
 
         val profileAvatarIv = navView.findViewById<ImageView>(R.id.ivNavProfileAvatar)
         if (profileAvatarIv != null) {
@@ -337,6 +494,52 @@ object PrimeBottomNavHelper {
         showLabels: Boolean
     ) {
         val density = navView.resources.displayMetrics.density
+        if (isRailMode(navView)) {
+            val parentHeight = (navView.parent as? View)?.height?.takeIf { it > 0 }
+                ?: navView.resources.displayMetrics.heightPixels
+            val navMarginsV = (navView.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+                it.topMargin + it.bottomMargin
+            } ?: (24 * density).toInt()
+            val containerPaddingV = navContainer.paddingTop + navContainer.paddingBottom
+            val safetyBuffer = (8 * density).toInt()
+            val maxContentHeight = (parentHeight - navMarginsV - containerPaddingV - safetyBuffer)
+                .coerceAtLeast((56 * density).toInt())
+
+            val itemHeightPx = if (showLabels) (64 * density).toInt() else (48 * density).toInt()
+            val kept = entries.filter { it.userVisible }.toMutableList()
+            var totalHeight = kept.size * itemHeightPx
+            if (totalHeight > maxContentHeight && kept.size > 1) {
+                var idx = kept.lastIndex
+                while (totalHeight > maxContentHeight && kept.size > 1 && idx >= 0) {
+                    val candidate = kept[idx]
+                    if (candidate.tab != activeTab && candidate.id != "chats" && candidate.id != "profile") {
+                        kept.removeAt(idx)
+                        totalHeight -= itemHeightPx
+                    }
+                    idx--
+                }
+                if (totalHeight > maxContentHeight && kept.size > 1) {
+                    idx = kept.lastIndex
+                    while (totalHeight > maxContentHeight && kept.size > 1 && idx >= 0) {
+                        val candidate = kept[idx]
+                        if (candidate.tab != activeTab) {
+                            kept.removeAt(idx)
+                            totalHeight -= itemHeightPx
+                        }
+                        idx--
+                    }
+                }
+            }
+            val keptSet = kept.toSet()
+            for (entry in entries) {
+                val targetVis = if (entry.userVisible && entry in keptSet) View.VISIBLE else View.GONE
+                if (entry.view.visibility != targetVis) {
+                    entry.view.visibility = targetVis
+                }
+            }
+            return
+        }
+
         val parentWidth = (navView.parent as? View)?.width?.takeIf { it > 0 }
             ?: navView.resources.displayMetrics.widthPixels
         val navMargins = (navView.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
@@ -433,10 +636,20 @@ object PrimeBottomNavHelper {
     private fun resolveEffectiveShowLabels(
         navView: View,
         showLabels: Boolean,
-        explicitParentWidthPx: Int = -1
+        explicitParentWidthPx: Int = -1,
+        explicitParentHeightPx: Int = -1
     ): Boolean {
         if (!showLabels) return false
         val density = navView.resources.displayMetrics.density
+        if (isRailMode(navView)) {
+            val parentHeight = if (explicitParentHeightPx > 0) {
+                explicitParentHeightPx
+            } else {
+                (navView.parent as? View)?.height?.takeIf { it > 0 }
+                    ?: navView.resources.displayMetrics.heightPixels
+            }
+            return parentHeight >= (300 * density).toInt()
+        }
         val parentWidth = if (explicitParentWidthPx > 0) {
             explicitParentWidthPx
         } else {
@@ -461,16 +674,32 @@ object PrimeBottomNavHelper {
             parentView.removeOnLayoutChangeListener(existingListener)
         }
         var lastParentWidth = parentView.width
-        val listener = View.OnLayoutChangeListener { v, left, _, right, _, _, _, _, _ ->
+        var lastParentHeight = parentView.height
+        var lastEffectiveLabels = resolveEffectiveShowLabels(navView, showLabels, lastParentWidth, lastParentHeight)
+        val minDeltaPx = (8 * navView.resources.displayMetrics.density).toInt()
+        val listener = View.OnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
             val newWidth = right - left
-            if (newWidth > 0 && newWidth != lastParentWidth) {
+            val newHeight = bottom - top
+            val newEffectiveLabels = resolveEffectiveShowLabels(navView, showLabels, newWidth, newHeight)
+            val labelsChanged = newEffectiveLabels != lastEffectiveLabels
+            val sizeChanged = if (isRailMode(navView)) {
+                newHeight > 0 && (labelsChanged || kotlin.math.abs(newHeight - lastParentHeight) >= minDeltaPx)
+            } else {
+                newWidth > 0 && (labelsChanged || kotlin.math.abs(newWidth - lastParentWidth) >= minDeltaPx)
+            }
+            if (sizeChanged) {
                 lastParentWidth = newWidth
+                lastParentHeight = newHeight
                 v.post {
                     if (navView.isAttachedToWindow) {
-                        val effectiveLabels = resolveEffectiveShowLabels(navView, showLabels, newWidth)
+                        val effectiveLabels = resolveEffectiveShowLabels(navView, showLabels, newWidth, newHeight)
+                        val labelStateChanged = effectiveLabels != lastEffectiveLabels
+                        lastEffectiveLabels = effectiveLabels
                         navView.setTag(R.id.tvNavChatsUnreadBadge, activeTab to effectiveLabels)
-                        applyBottomNavLabelsVisibility(navView, effectiveLabels, activeTab = activeTab, animate = false)
-                        updateNavUnreadBadge(navView.context, navView, activeTab, effectiveLabels, pillColors, isDark)
+                        if (labelStateChanged) {
+                            applyBottomNavLabelsVisibility(navView, effectiveLabels, activeTab = activeTab, animate = false)
+                            updateNavUnreadBadge(navView.context, navView, activeTab, effectiveLabels, pillColors, isDark)
+                        }
                         applySmartOverflowLayout(navView, navContainer, entries, activeTab, effectiveLabels)
                     }
                 }
@@ -532,7 +761,7 @@ object PrimeBottomNavHelper {
 
         val badgeText = if (totalUnread > 99) "99+" else totalUnread.toString()
         val density = context.resources.displayMetrics.density
-        val useInline = (activeTab == NavTab.CHATS) && showLabels && tvInlineBadge != null
+        val useInline = !isRailMode(navView) && (activeTab == NavTab.CHATS) && showLabels && tvInlineBadge != null
 
         if (useInline) {
             tvIconBadge?.visibility = View.GONE
@@ -611,6 +840,20 @@ object PrimeBottomNavHelper {
         return NavPillColors(fillColor = fillColor, contentColor = contentColor)
     }
 
+    private fun resolveRailActiveLabelColor(accentColor: Int, isDark: Boolean): Int {
+        val surface = if (isDark) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9")
+        var candidate = ColorUtils.setAlphaComponent(accentColor, 255)
+        if (ColorUtils.calculateContrast(candidate, surface) >= 4.5) return candidate
+        val pole = if (isDark) Color.WHITE else Color.parseColor("#0F172A")
+        var ratio = 0.15f
+        while (ratio <= 0.85f) {
+            candidate = ColorUtils.blendARGB(candidate, pole, ratio)
+            if (ColorUtils.calculateContrast(candidate, surface) >= 4.5) return candidate
+            ratio += 0.1f
+        }
+        return pole
+    }
+
     private fun updateTabState(
         context: Context,
         isActive: Boolean,
@@ -618,7 +861,9 @@ object PrimeBottomNavHelper {
         iconView: ImageView?,
         labelView: TextView?,
         pillColors: NavPillColors,
+        accentColor: Int,
         isDark: Boolean,
+        isRailMode: Boolean,
         disableAnims: Boolean
     ) {
         if (indicatorView == null) return
@@ -654,7 +899,12 @@ object PrimeBottomNavHelper {
                     ?.start()
             }
             iconView?.setColorFilter(pillColors.contentColor)
-            labelView?.setTextColor(pillColors.contentColor)
+            val activeLabelColor = if (isRailMode) {
+                resolveRailActiveLabelColor(accentColor, isDark)
+            } else {
+                pillColors.contentColor
+            }
+            labelView?.setTextColor(activeLabelColor)
         } else {
             if (disableAnims) {
                 iconView?.scaleX = 1.0f

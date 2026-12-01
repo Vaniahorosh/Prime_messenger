@@ -1,390 +1,439 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/personInfoRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/prime_base"
+    android:background="@android:color/transparent"
     tools:context=".PersonInformationActivity">
 
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    android:layout_width="0dp"
-    android:layout_height="match_parent"
-    app:layout_constraintWidth_max="600dp"
-    app:layout_constraintStart_toStartOf="parent"
-    app:layout_constraintEnd_toEndOf="parent"
-    android:background="@android:color/transparent">
-
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/nestedScrollView"
+    <!-- Translucent Dimmed Backdrop: shows previous split/chat activities behind -->
+    <View
+        android:id="@+id/vPersonModalBackdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:background="@android:color/transparent"
-        android:clipToPadding="false"
-        android:clipChildren="false"
-        android:overScrollMode="never">
+        android:background="#66000000"
+        android:clickable="true"
+        android:focusable="true" />
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+    <!-- Centered Floating M3E Modal Window Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/personModalWindow"
+        android:layout_width="860dp"
+        android:layout_height="760dp"
+        android:layout_gravity="center"
+        android:clickable="true"
+        android:clipToOutline="true"
+        android:focusable="true"
+        app:cardBackgroundColor="@color/prime_base"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="16dp"
+        app:cardPreventCornerOverlap="false"
+        app:strokeColor="@color/chat_island_stroke"
+        app:strokeWidth="1dp">
+
+        <FrameLayout
+            android:id="@+id/personModalContentHost"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
+            android:clipChildren="true"
+            android:clipToPadding="true">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/personAdaptiveRoot"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@android:color/transparent">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/nestedScrollView"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="@android:color/transparent"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:paddingBottom="40dp">
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
 
-            <!-- Live Wallpaper Background (Underneath) -->
-            <androidx.compose.ui.platform.ComposeView
-                android:id="@+id/composeHeaderBackground"
-                android:layout_width="match_parent"
-                android:layout_height="240dp"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
-
-            <!-- Profile Cover Image (Renders ON TOP of Live Wallpaper) -->
-            <ImageView
-                android:id="@+id/ivProfileCover"
-                android:layout_width="match_parent"
-                android:layout_height="240dp"
-                android:contentDescription="@string/settings_cover_dialog_title"
-                android:scaleType="centerCrop"
-                android:visibility="gone"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
-
-            <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
-            <View
-                android:id="@+id/vProfileSheetOverlapAnchor"
-                android:layout_width="0dp"
-                android:layout_height="24dp"
-                app:layout_constraintBottom_toBottomOf="@id/composeHeaderBackground"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent" />
-
-            <!-- Скруглённый верхний лист под обложкой -->
-            <View
-                android:id="@+id/vProfileSheetBackground"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:background="@drawable/bg_editor_sheet_top"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="@id/vProfileSheetOverlapAnchor" />
-
-            <!-- Content with Photo and Buttons -->
             <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/headerStaticBlock"
+                android:id="@+id/personScrollRoot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="96dp"
-                android:elevation="4dp"
-                android:paddingBottom="16dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
+                android:paddingBottom="40dp">
 
+                <!-- Live Wallpaper Background (Underneath) -->
+                <androidx.compose.ui.platform.ComposeView
+                    android:id="@+id/composeHeaderBackground"
+                    android:layout_width="0dp"
+                    android:layout_height="240dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <!-- Profile Cover Image (Renders ON TOP of Live Wallpaper) -->
+                <ImageView
+                    android:id="@+id/ivProfileCover"
+                    android:layout_width="0dp"
+                    android:layout_height="240dp"
+                    android:contentDescription="@string/settings_cover_dialog_title"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
+                <View
+                    android:id="@+id/vProfileSheetOverlapAnchor"
+                    android:layout_width="0dp"
+                    android:layout_height="24dp"
+                    app:layout_constraintBottom_toBottomOf="@id/composeHeaderBackground"
+                    app:layout_constraintEnd_toEndOf="@id/composeHeaderBackground"
+                    app:layout_constraintStart_toStartOf="@id/composeHeaderBackground" />
+
+                <!-- Скруглённый верхний лист под обложкой -->
+                <View
+                    android:id="@+id/vProfileSheetBackground"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:background="@drawable/bg_editor_sheet_top"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="@id/composeHeaderBackground"
+                    app:layout_constraintStart_toStartOf="@id/composeHeaderBackground"
+                    app:layout_constraintTop_toTopOf="@id/vProfileSheetOverlapAnchor" />
+
+                <!-- Content with Photo and Actions -->
                 <androidx.constraintlayout.widget.ConstraintLayout
-                    android:id="@+id/layoutWithPhoto"
+                    android:id="@+id/headerStaticBlock"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="96dp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    app:layout_constraintWidth_max="640dp"
-                    app:layout_constraintStart_toStartOf="parent"
+                    android:elevation="4dp"
+                    android:paddingBottom="16dp"
                     app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent">
 
-                    <!-- Avatar card in center (Extra Large 208dp, 50/50 overlap) -->
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/photoCard"
-                        android:layout_width="208dp"
-                        android:layout_height="208dp"
-                        app:cardBackgroundColor="@color/glass_white_10"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Expressive.ExtraLarge"
-                        app:cardElevation="0dp"
-                        app:strokeWidth="0dp"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent">
-
-                        <androidx.constraintlayout.widget.ConstraintLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent">
-
-                            <ImageView
-                                android:id="@+id/ivPhotoCard"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:scaleType="centerCrop"
-                                android:transitionName="transition_avatar"
-                                android:contentDescription="Фото собеседника" />
-
-                            <TextView
-                                android:id="@+id/tvAvatarCounter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:background="@drawable/bg_date_bubble"
-                                android:textColor="@color/white"
-                                android:textSize="12sp"
-                                android:fontFamily="sans-serif-medium"
-                                android:paddingHorizontal="12dp"
-                                android:paddingVertical="4dp"
-                                android:elevation="10dp"
-                                android:alpha="0"
-                                android:translationY="-30dp"
-                                android:visibility="gone"
-                                app:layout_constraintTop_toTopOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                tools:text="1 из 3"
-                                tools:visibility="visible"
-                                tools:alpha="1"
-                                tools:translationY="0dp" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <TextView
-                        android:id="@+id/tvUserNameWP"
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/layoutWithPhoto"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:layout_marginHorizontal="80dp"
-                        android:textColor="@color/prime_text_primary"
-                        android:textSize="24sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:singleLine="true"
-                        android:ellipsize="end"
-                        android:gravity="center"
-                        android:transitionName="transition_name"
-                        tools:text="Имя Собеседника"
-                        app:layout_constraintTop_toBottomOf="@id/photoCard"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent" />
-
-                    <LinearLayout
-                        android:id="@+id/layoutStatusWPContainer"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        app:layout_constraintTop_toBottomOf="@id/tvUserNameWP"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent">
-
-                        <TextView
-                            android:id="@+id/tvStatusWP"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="в сети"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="14sp" />
-
-                        <ImageView
-                            android:id="@+id/ivVersionStatusBadge"
-                            android:layout_width="14dp"
-                            android:layout_height="14dp"
-                            android:layout_marginStart="6dp"
-                            android:visibility="gone"
-                            android:contentDescription="Статус версии"
-                            android:src="@drawable/ic_prime_warning"
-                            app:tint="@color/prime_warning" />
-                    </LinearLayout>
-
-                    <!-- Левая колонка кнопок -->
-                    <LinearLayout
-                        android:id="@+id/layoutLeftColumn"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:elevation="16dp"
-                        android:paddingHorizontal="4dp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
+                        android:paddingHorizontal="16dp"
+                        app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toStartOf="@id/photoCard"
-                        app:layout_constraintTop_toTopOf="@id/photoCard"
-                        app:layout_constraintBottom_toBottomOf="@id/photoCard">
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintWidth_max="640dp">
 
-                        <!-- 1. Кнопка Назад -->
+                        <!-- Centered Avatar Card (Zero overlap with action buttons) -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/photoCard"
+                            android:layout_width="184dp"
+                            android:layout_height="184dp"
+                            app:cardBackgroundColor="@color/glass_white_10"
+                            app:cardElevation="0dp"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Expressive.ExtraLarge"
+                            app:strokeWidth="0dp">
+
+                            <androidx.constraintlayout.widget.ConstraintLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent">
+
+                                <ImageView
+                                    android:id="@+id/ivPhotoCard"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:contentDescription="Фото собеседника"
+                                    android:scaleType="centerCrop"
+                                    android:transitionName="transition_avatar" />
+
+                                <TextView
+                                    android:id="@+id/tvAvatarCounter"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:alpha="0"
+                                    android:background="@drawable/bg_date_bubble"
+                                    android:elevation="10dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:fontFeatureSettings="tnum"
+                                    android:paddingHorizontal="12dp"
+                                    android:paddingVertical="4dp"
+                                    android:textColor="@color/white"
+                                    android:textSize="12sp"
+                                    android:translationY="-30dp"
+                                    android:visibility="gone"
+                                    app:layout_constraintEnd_toEndOf="parent"
+                                    app:layout_constraintStart_toStartOf="parent"
+                                    app:layout_constraintTop_toTopOf="parent"
+                                    tools:alpha="1"
+                                    tools:text="1 из 3"
+                                    tools:translationY="0dp"
+                                    tools:visibility="visible" />
+                            </androidx.constraintlayout.widget.ConstraintLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <TextView
+                            android:id="@+id/tvUserNameWP"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="16dp"
+                            android:layout_marginTop="16dp"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="center"
+                            android:singleLine="true"
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="22sp"
+                            android:transitionName="transition_name"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@id/photoCard"
+                            tools:text="Имя Собеседника" />
+
                         <LinearLayout
-                            android:id="@+id/btnBackLayout"
+                            android:id="@+id/layoutStatusWPContainer"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:gravity="center"
-                            android:orientation="vertical">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnBack"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:backgroundTint="@color/glass_white_20"
-                                android:padding="0dp"
-                                android:insetLeft="0dp"
-                                android:insetTop="0dp"
-                                android:insetRight="0dp"
-                                android:insetBottom="0dp"
-                                android:transitionName="transition_back_btn"
-                                app:cornerRadius="16dp"
-                                app:icon="@drawable/ic_arrow_back"
-                                app:iconGravity="textStart"
-                                app:iconPadding="0dp"
-                                app:iconSize="24dp"
-                                app:iconTint="@color/prime_text_primary" />
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@id/tvUserNameWP">
 
                             <TextView
+                                android:id="@+id/tvStatusWP"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Назад"
-                                android:textColor="@color/prime_text_primary"
-                                android:alpha="0.8"
-                                android:textSize="10sp"
-                                android:fontFamily="sans-serif-medium" />
+                                android:text="в сети"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="14sp" />
+
+                            <ImageView
+                                android:id="@+id/ivVersionStatusBadge"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
+                                android:layout_marginStart="6dp"
+                                android:contentDescription="Статус версии"
+                                android:src="@drawable/ic_prime_warning"
+                                android:visibility="gone"
+                                app:tint="@color/prime_warning" />
                         </LinearLayout>
 
-                        <!-- 2. Кнопка Просмотр фото -->
+                        <!-- Горизонтальная M3E панель действий (без наложения на аватар и без обрезки текста) -->
                         <LinearLayout
-                            android:id="@+id/btnViewPhotoLayout"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/layoutLeftColumn"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                            android:layout_marginTop="16dp"
+                            android:baselineAligned="false"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
+                            android:elevation="8dp"
+                            android:gravity="center_horizontal|top"
+                            android:orientation="horizontal"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@id/layoutStatusWPContainer"
+                            app:layout_constraintWidth_max="420dp">
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnViewPhoto"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:backgroundTint="@color/glass_white_20"
-                                android:padding="0dp"
-                                android:insetLeft="0dp"
-                                android:insetTop="0dp"
-                                android:insetRight="0dp"
-                                android:insetBottom="0dp"
-                                app:cornerRadius="16dp"
-                                app:icon="@drawable/ic_photo"
-                                app:iconGravity="textStart"
-                                app:iconPadding="0dp"
-                                app:iconSize="24dp"
-                                app:iconTint="@color/prime_text_primary" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
+                            <!-- 1. Назад -->
+                            <LinearLayout
+                                android:id="@+id/btnBackLayout"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:text="Просмотр фото"
-                                android:textColor="@color/prime_text_primary"
-                                android:alpha="0.8"
-                                android:textSize="10sp"
-                                android:fontFamily="sans-serif-medium" />
-                        </LinearLayout>
+                                android:layout_weight="1"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="2dp">
 
-                        <!-- 3. Кнопка Режим читателя -->
-                        <LinearLayout
-                            android:id="@+id/btnReaderModeLayout"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnBack"
+                                    style="@style/Widget.MaterialComponents.Button.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Назад"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    android:transitionName="transition_back_btn"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_arrow_back"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="22dp"
+                                    app:iconTint="@color/prime_text_primary" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnReaderMode"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:backgroundTint="@color/glass_white_20"
-                                android:padding="0dp"
-                                android:insetLeft="0dp"
-                                android:insetTop="0dp"
-                                android:insetRight="0dp"
-                                android:insetBottom="0dp"
-                                app:cornerRadius="16dp"
-                                app:icon="@drawable/ic_book"
-                                app:iconGravity="textStart"
-                                app:iconPadding="0dp"
-                                app:iconSize="24dp"
-                                app:iconTint="@color/prime_text_primary" />
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:maxLines="1"
+                                    android:text="Назад"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
 
-                            <TextView
-                                android:id="@+id/tvReaderModeLabel"
-                                android:layout_width="wrap_content"
+                            <!-- 2. Просмотр фото -->
+                            <LinearLayout
+                                android:id="@+id/btnViewPhotoLayout"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:text="Читатель"
-                                android:textColor="@color/prime_text_primary"
-                                android:alpha="0.8"
-                                android:textSize="10sp"
-                                android:fontFamily="sans-serif-medium" />
-                        </LinearLayout>
+                                android:layout_weight="1"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="2dp">
 
-                        <!-- 4. Кнопка Удалить чат -->
-                        <LinearLayout
-                            android:id="@+id/btnDeleteChatLayout"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnViewPhoto"
+                                    style="@style/Widget.MaterialComponents.Button.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Просмотр фото"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_photo"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="22dp"
+                                    app:iconTint="@color/prime_text_primary" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnDeleteChat"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:backgroundTint="@color/glass_white_20"
-                                android:padding="0dp"
-                                android:insetLeft="0dp"
-                                android:insetTop="0dp"
-                                android:insetRight="0dp"
-                                android:insetBottom="0dp"
-                                app:cornerRadius="16dp"
-                                app:icon="@drawable/ic_trash"
-                                app:iconGravity="textStart"
-                                app:iconPadding="0dp"
-                                app:iconSize="24dp"
-                                app:iconTint="@color/prime_danger" />
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:maxLines="1"
+                                    android:text="Фото"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
 
-                            <TextView
-                                android:layout_width="wrap_content"
+                            <!-- 3. Режим читателя -->
+                            <LinearLayout
+                                android:id="@+id/btnReaderModeLayout"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:text="Удалить чат"
-                                android:textColor="@color/prime_danger"
-                                android:textSize="10sp"
-                                android:fontFamily="sans-serif-medium" />
+                                android:layout_weight="1"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="2dp">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnReaderMode"
+                                    style="@style/Widget.MaterialComponents.Button.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Читатель"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_book"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="22dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:id="@+id/tvReaderModeLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:maxLines="1"
+                                    android:text="Читатель"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <!-- 4. Удалить чат -->
+                            <LinearLayout
+                                android:id="@+id/btnDeleteChatLayout"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="2dp">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnDeleteChat"
+                                    style="@style/Widget.MaterialComponents.Button.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Удалить чат"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_trash"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="22dp"
+                                    app:iconTint="@color/prime_danger" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:maxLines="1"
+                                    android:text="Удалить"
+                                    android:textColor="@color/prime_danger"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
                         </LinearLayout>
-                    </LinearLayout>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
                 </androidx.constraintlayout.widget.ConstraintLayout>
-            </androidx.constraintlayout.widget.ConstraintLayout>
 
-            <!-- Сетка медиафайлов и список файлов -->
-            <LinearLayout
-                android:id="@+id/layoutContentSection"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="4dp"
-                app:layout_constraintWidth_max="640dp"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/headerStaticBlock">
-
-                <!-- M3E блоки: О себе и Юзернейм -->
+                <!-- M3E блоки: О себе и Юзернейм (в Two-Pane остаются в левой панели!) -->
                 <LinearLayout
                     android:id="@+id/layoutProfileInfoBlocks"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginTop="4dp"
                     android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingBottom="16dp"
                     android:visibility="gone"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/headerStaticBlock"
+                    app:layout_constraintWidth_max="640dp"
                     tools:visibility="visible">
 
                     <!-- Блок 1: О себе -->
@@ -431,7 +480,7 @@
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Блок 2: Юзернейм (копируется нажатием, без иконок) -->
+                    <!-- Блок 2: Юзернейм (копируется нажатием) -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardPersonUsername"
                         android:layout_width="match_parent"
@@ -479,301 +528,357 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
-                <!-- Горизонтальный переключатель категорий (Фото и видео | Файлы | GIF | Музыка) -->
-                <HorizontalScrollView
-                    android:id="@+id/scrollCategoryTabs"
-                    android:layout_width="match_parent"
+                <!-- Сетка медиафайлов и список файлов (в Two-Pane переезжает в правую скролл-панель) -->
+                <LinearLayout
+                    android:id="@+id/layoutContentSection"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:scrollbars="none"
-                    android:fillViewport="true">
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="4dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/layoutProfileInfoBlocks"
+                    app:layout_constraintWidth_max="640dp">
 
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingVertical="2dp">
-
-                        <!-- Вкладка 1: Фото и видео -->
-                        <LinearLayout
-                            android:id="@+id/tabPhotoVideo"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:background="@drawable/bg_date_bubble"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="14dp"
-                            android:paddingVertical="8dp">
-
-                            <ImageView
-                                android:id="@+id/ivTabPhotoIcon"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:contentDescription="Фото и видео"
-                                android:src="@drawable/ic_photo"
-                                app:tint="@color/prime_brand" />
-
-                            <TextView
-                                android:id="@+id/tvTabPhotoTitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:text="Фото и видео"
-                                android:textColor="@color/prime_brand"
-                                android:textSize="13sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvTabPhotoCount"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
-                                android:textColor="@color/prime_brand"
-                                android:textSize="12sp"
-                                android:textStyle="bold"
-                                tools:text="0" />
-                        </LinearLayout>
-
-                        <!-- Вкладка 2: Файлы -->
-                        <LinearLayout
-                            android:id="@+id/tabFiles"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:background="@drawable/bg_date_bubble"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="14dp"
-                            android:paddingVertical="8dp">
-
-                            <ImageView
-                                android:id="@+id/ivTabFilesIcon"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:contentDescription="Файлы"
-                                android:src="@drawable/ic_file"
-                                app:tint="@color/prime_text_secondary" />
-
-                            <TextView
-                                android:id="@+id/tvTabFilesTitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:text="Файлы"
-                                android:textColor="@color/prime_text_secondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tvTabFilesCount"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
-                                android:textColor="@color/prime_text_secondary"
-                                android:textSize="12sp"
-                                tools:text="0" />
-                        </LinearLayout>
-
-                        <!-- Вкладка 3: GIF -->
-                        <LinearLayout
-                            android:id="@+id/tabGifs"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:background="@drawable/bg_date_bubble"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="14dp"
-                            android:paddingVertical="8dp">
-
-                            <ImageView
-                                android:id="@+id/ivTabGifsIcon"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:contentDescription="GIF"
-                                android:src="@drawable/ic_gif"
-                                app:tint="@color/prime_text_secondary" />
-
-                            <TextView
-                                android:id="@+id/tvTabGifsTitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:text="GIF"
-                                android:textColor="@color/prime_text_secondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tvTabGifsCount"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
-                                android:textColor="@color/prime_text_secondary"
-                                android:textSize="12sp"
-                                tools:text="0" />
-                        </LinearLayout>
-
-                        <!-- Вкладка 4: Музыка -->
-                        <LinearLayout
-                            android:id="@+id/tabMusic"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_date_bubble"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="14dp"
-                            android:paddingVertical="8dp">
-
-                            <ImageView
-                                android:id="@+id/ivTabMusicIcon"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:contentDescription="Музыка"
-                                android:src="@drawable/ic_music"
-                                app:tint="@color/prime_text_secondary" />
-
-                            <TextView
-                                android:id="@+id/tvTabMusicTitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:text="Музыка"
-                                android:textColor="@color/prime_text_secondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tvTabMusicCount"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
-                                android:textColor="@color/prime_text_secondary"
-                                android:textSize="12sp"
-                                tools:text="0" />
-                        </LinearLayout>
-                    </LinearLayout>
-                </HorizontalScrollView>
-
-                <!-- Блок контента выбранного раздела -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardSharedContent"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:cardCornerRadius="24dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="0dp"
-                    app:cardBackgroundColor="@color/prime_surface">
-
-                    <LinearLayout
+                    <!-- Горизонтальный переключатель категорий (Фото и видео | Файлы | GIF | Музыка) -->
+                    <HorizontalScrollView
+                        android:id="@+id/scrollCategoryTabs"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                        android:layout_marginBottom="12dp"
+                        android:fillViewport="true"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingVertical="2dp">
+
+                            <!-- Вкладка 1: Фото и видео -->
+                            <LinearLayout
+                                android:id="@+id/tabPhotoVideo"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_date_bubble"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:minHeight="40dp"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="16dp"
+                                android:paddingVertical="8dp">
+
+                                <ImageView
+                                    android:id="@+id/ivTabPhotoIcon"
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:contentDescription="Фото и видео"
+                                    android:src="@drawable/ic_photo"
+                                    app:tint="@color/prime_brand" />
+
+                                <TextView
+                                    android:id="@+id/tvTabPhotoTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="Фото и видео"
+                                    android:textColor="@color/prime_brand"
+                                    android:textSize="13sp" />
+
+                                <TextView
+                                    android:id="@+id/tvTabPhotoCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:fontFeatureSettings="tnum"
+                                    android:textColor="@color/prime_brand"
+                                    android:textSize="12sp"
+                                    tools:text="0" />
+                            </LinearLayout>
+
+                            <!-- Вкладка 2: Файлы -->
+                            <LinearLayout
+                                android:id="@+id/tabFiles"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_date_bubble"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:minHeight="40dp"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="16dp"
+                                android:paddingVertical="8dp">
+
+                                <ImageView
+                                    android:id="@+id/ivTabFilesIcon"
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:contentDescription="Файлы"
+                                    android:src="@drawable/ic_file"
+                                    app:tint="@color/prime_text_secondary" />
+
+                                <TextView
+                                    android:id="@+id/tvTabFilesTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="Файлы"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="13sp" />
+
+                                <TextView
+                                    android:id="@+id/tvTabFilesCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:fontFeatureSettings="tnum"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp"
+                                    tools:text="0" />
+                            </LinearLayout>
+
+                            <!-- Вкладка 3: GIF -->
+                            <LinearLayout
+                                android:id="@+id/tabGifs"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_date_bubble"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:minHeight="40dp"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="16dp"
+                                android:paddingVertical="8dp">
+
+                                <ImageView
+                                    android:id="@+id/ivTabGifsIcon"
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:contentDescription="GIF"
+                                    android:src="@drawable/ic_gif"
+                                    app:tint="@color/prime_text_secondary" />
+
+                                <TextView
+                                    android:id="@+id/tvTabGifsTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="GIF"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="13sp" />
+
+                                <TextView
+                                    android:id="@+id/tvTabGifsCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:fontFeatureSettings="tnum"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp"
+                                    tools:text="0" />
+                            </LinearLayout>
+
+                            <!-- Вкладка 4: Музыка -->
+                            <LinearLayout
+                                android:id="@+id/tabMusic"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_date_bubble"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:minHeight="40dp"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="16dp"
+                                android:paddingVertical="8dp">
+
+                                <ImageView
+                                    android:id="@+id/ivTabMusicIcon"
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:contentDescription="Музыка"
+                                    android:src="@drawable/ic_music"
+                                    app:tint="@color/prime_text_secondary" />
+
+                                <TextView
+                                    android:id="@+id/tvTabMusicTitle"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="Музыка"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="13sp" />
+
+                                <TextView
+                                    android:id="@+id/tvTabMusicCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:fontFeatureSettings="tnum"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp"
+                                    tools:text="0" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </HorizontalScrollView>
+
+                    <!-- Блок контента выбранного раздела -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardSharedContent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:orientation="vertical"
+                            android:padding="16dp">
 
-                            <ImageView
-                                android:id="@+id/ivSectionHeaderIcon"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:contentDescription="Иконка раздела"
-                                android:src="@drawable/ic_photo"
-                                app:tint="@color/prime_brand" />
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:minHeight="48dp"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:id="@+id/ivSectionHeaderIcon"
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:contentDescription="Иконка раздела"
+                                    android:src="@drawable/ic_photo"
+                                    app:tint="@color/prime_brand" />
+
+                                <TextView
+                                    android:id="@+id/tvSectionHeaderTitle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="10dp"
+                                    android:layout_weight="1"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="Фото и видео"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="16sp" />
+
+                                <TextView
+                                    android:id="@+id/tvSectionHeaderCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFeatureSettings="tnum"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="13sp"
+                                    tools:text="0" />
+
+                                <ImageButton
+                                    android:id="@+id/btnSectionSelect"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:layout_marginStart="4dp"
+                                    android:background="?attr/selectableItemBackgroundBorderless"
+                                    android:contentDescription="Выбрать вложения"
+                                    android:padding="12dp"
+                                    android:scaleType="centerInside"
+                                    android:src="@drawable/ic_done_all"
+                                    android:visibility="gone"
+                                    app:tint="@color/prime_text_secondary" />
+                            </LinearLayout>
 
                             <TextView
-                                android:id="@+id/tvSectionHeaderTitle"
-                                android:layout_width="0dp"
+                                android:id="@+id/tvEmptySection"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_marginStart="8dp"
-                                android:text="Фото и видео"
-                                android:textColor="@color/prime_text_primary"
-                                android:textSize="16sp"
-                                android:fontFamily="sans-serif-medium" />
-
-                            <TextView
-                                android:id="@+id/tvSectionHeaderCount"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:gravity="center"
+                                android:padding="16dp"
+                                android:text="Нет сохраненных файлов"
                                 android:textColor="@color/prime_text_secondary"
                                 android:textSize="13sp"
-                                tools:text="0" />
+                                android:visibility="gone" />
 
-                            <ImageButton
-                                android:id="@+id/btnSectionSelect"
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:layout_marginStart="6dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="Выбрать вложения"
-                                android:padding="6dp"
-                                android:scaleType="centerInside"
-                                android:src="@drawable/ic_done_all"
-                                android:visibility="gone"
-                                app:tint="@color/prime_text_secondary" />
+                            <androidx.recyclerview.widget.RecyclerView
+                                android:id="@+id/rvSharedMedia"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:nestedScrollingEnabled="false"
+                                android:visibility="gone" />
+
+                            <androidx.recyclerview.widget.RecyclerView
+                                android:id="@+id/rvSharedFiles"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:nestedScrollingEnabled="false"
+                                android:visibility="gone" />
+
+                            <androidx.recyclerview.widget.RecyclerView
+                                android:id="@+id/rvSharedGifs"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:nestedScrollingEnabled="false"
+                                android:visibility="gone" />
+
+                            <androidx.recyclerview.widget.RecyclerView
+                                android:id="@+id/rvSharedMusic"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:nestedScrollingEnabled="false"
+                                android:visibility="gone" />
                         </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.core.widget.NestedScrollView>
 
-                        <TextView
-                            android:id="@+id/tvEmptySection"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:gravity="center"
-                            android:padding="16dp"
-                            android:text="Нет сохраненных файлов"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="13sp"
-                            android:visibility="gone" />
+        <!-- Правая скролл-панель для Two-Pane режима на планшете -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/personRightPaneScroll"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="@android:color/transparent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/nestedScrollView"
+            app:layout_constraintTop_toTopOf="parent">
 
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvSharedMedia"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:visibility="gone"
-                            android:nestedScrollingEnabled="false" />
-
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvSharedFiles"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:visibility="gone"
-                            android:nestedScrollingEnabled="false" />
-
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvSharedGifs"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:visibility="gone"
-                            android:nestedScrollingEnabled="false" />
-
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvSharedMusic"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:visibility="gone"
-                            android:nestedScrollingEnabled="false" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-            </LinearLayout>
-        </androidx.constraintlayout.widget.ConstraintLayout>
-    </androidx.core.widget.NestedScrollView>
+            <FrameLayout
+                android:id="@+id/personRightPaneContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="32dp" />
+        </androidx.core.widget.NestedScrollView>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Sticky Floating Blur Toolbar for Person Information -->
     <eightbitlab.com.blurview.BlurView
@@ -781,11 +886,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:visibility="gone"
         android:alpha="0"
-        android:elevation="12dp">
+        android:elevation="12dp"
+        android:visibility="gone">
 
         <LinearLayout
+            android:id="@+id/layoutStickyToolbarInner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -795,6 +901,7 @@
 
             <!-- Верхняя строчка: Кнопка назад | Имя пользователя + Статус -->
             <LinearLayout
+                android:id="@+id/layoutStickyUserRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
@@ -806,14 +913,14 @@
                     style="@style/Widget.MaterialComponents.Button.Icon"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    app:backgroundTint="@android:color/transparent"
-                    app:elevation="0dp"
-                    android:padding="0dp"
                     android:insetLeft="0dp"
                     android:insetTop="0dp"
                     android:insetRight="0dp"
                     android:insetBottom="0dp"
+                    android:padding="0dp"
+                    app:backgroundTint="@android:color/transparent"
                     app:cornerRadius="14dp"
+                    app:elevation="0dp"
                     app:icon="@drawable/ic_arrow_back"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
@@ -823,19 +930,19 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:layout_marginStart="8dp"
+                    android:layout_weight="1"
                     android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/tvStickyName"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/prime_text_primary"
-                        android:textSize="16sp"
+                        android:ellipsize="marquee"
                         android:fontFamily="sans-serif-medium"
                         android:singleLine="true"
-                        android:ellipsize="marquee"
+                        android:textColor="@color/prime_text_primary"
+                        android:textSize="16sp"
                         tools:text="Имя Собеседника" />
 
                     <TextView
@@ -854,14 +961,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:scrollbars="none"
-                android:fillViewport="true">
+                android:fillViewport="true"
+                android:scrollbars="none">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
                     android:gravity="center_vertical"
+                    android:orientation="horizontal"
                     android:paddingVertical="2dp">
 
                     <!-- Вкладка 1: Фото и видео -->
@@ -874,6 +981,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
+                        android:minHeight="40dp"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="6dp">
@@ -891,19 +999,20 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
                             android:text="Фото и видео"
                             android:textColor="@color/prime_brand"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:textSize="12sp" />
 
                         <TextView
                             android:id="@+id/tvTabPhotoCountSticky"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:textColor="@color/prime_brand"
                             android:textSize="11sp"
-                            android:textStyle="bold"
                             tools:text="0" />
                     </LinearLayout>
 
@@ -917,6 +1026,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
+                        android:minHeight="40dp"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="6dp">
@@ -934,6 +1044,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
                             android:text="Файлы"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="12sp" />
@@ -943,6 +1054,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
+                            android:fontFeatureSettings="tnum"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="11sp"
                             tools:text="0" />
@@ -958,6 +1070,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
+                        android:minHeight="40dp"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="6dp">
@@ -975,6 +1088,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
                             android:text="GIF"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="12sp" />
@@ -984,6 +1098,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
+                            android:fontFeatureSettings="tnum"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="11sp"
                             tools:text="0" />
@@ -998,6 +1113,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
+                        android:minHeight="40dp"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="6dp">
@@ -1015,6 +1131,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
                             android:text="Музыка"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="12sp" />
@@ -1024,6 +1141,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
+                            android:fontFeatureSettings="tnum"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="11sp"
                             tools:text="0" />
@@ -1038,7 +1156,7 @@
         android:id="@+id/layoutPersonSelectionBar"
         android:layout_width="match_parent"
         android:layout_height="68dp"
-        android:layout_gravity="bottom"
+        android:layout_gravity="bottom|center_horizontal"
         android:layout_marginHorizontal="16dp"
         android:layout_marginBottom="16dp"
         android:background="@drawable/bg_floating_island_outlined"
@@ -1050,12 +1168,12 @@
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:paddingHorizontal="6dp">
+            android:paddingHorizontal="8dp">
 
             <ImageButton
                 android:id="@+id/btnSelectionCancel"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Отменить выбор"
                 android:src="@drawable/ic_cancel"
@@ -1095,7 +1213,7 @@
             <LinearLayout
                 android:id="@+id/layoutSelectionActions"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
+                android:layout_height="48dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 app:layout_constraintBottom_toBottomOf="parent"
@@ -1104,8 +1222,8 @@
 
                 <ImageButton
                     android:id="@+id/btnSelectionSelectAll"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Выбрать все"
                     android:src="@drawable/ic_done_all"
@@ -1113,8 +1231,8 @@
 
                 <ImageButton
                     android:id="@+id/btnSelectionPlay"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Воспроизвести"
                     android:src="@drawable/ic_media_play"
@@ -1123,8 +1241,8 @@
 
                 <ImageButton
                     android:id="@+id/btnSelectionSave"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Сохранить"
                     android:src="@drawable/ic_download"
@@ -1132,8 +1250,8 @@
 
                 <ImageButton
                     android:id="@+id/btnSelectionForward"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Переслать"
                     android:src="@drawable/ic_forward"
@@ -1141,8 +1259,8 @@
 
                 <ImageButton
                     android:id="@+id/btnSelectionShare"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Поделиться"
                     android:src="@drawable/ic_share"
@@ -1150,8 +1268,8 @@
 
                 <ImageButton
                     android:id="@+id/btnSelectionDelete"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Удалить"
                     android:src="@drawable/ic_trash"
@@ -1159,5 +1277,6 @@
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
     </eightbitlab.com.blurview.BlurView>
+        </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>

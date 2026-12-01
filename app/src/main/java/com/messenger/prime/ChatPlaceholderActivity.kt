@@ -28,7 +28,9 @@ class ChatPlaceholderActivity : AppCompatActivity() {
 
         binding = ActivityChatPlaceholderBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        SplitDividerManager.attach(this, isPrimaryPane = false)
 
         val wallpaper = binding.vRightPaneWallpaper
         wallpaper.updateThemeColors()
@@ -50,6 +52,8 @@ class ChatPlaceholderActivity : AppCompatActivity() {
         }
     }
 
+    private var lastNightModeMask: Int = -1
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val isEmbedded = PrimeTransitions.isEmbedded(this)
@@ -58,7 +62,9 @@ class ChatPlaceholderActivity : AppCompatActivity() {
             return
         }
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
-        if (::binding.isInitialized) {
+        val nightMask = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (lastNightModeMask != nightMask && ::binding.isInitialized) {
+            lastNightModeMask = nightMask
             binding.vRightPaneWallpaper.updateThemeColors()
             val overlayColor = getDefaultBlurOverlayColor(this)
             binding.blurRightPaneEmpty.setupBlur(binding.root, 16f, overlayColor, binding.vRightPaneWallpaper.background)

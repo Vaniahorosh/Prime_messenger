@@ -207,6 +207,7 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             try {
                 RuleController.getInstance(context)
                     .setRules(RuleController.parseRules(context, R.xml.main_split_config))
+                SplitDividerManager.registerSplitAttributesCalculator(context)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -229,22 +230,23 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         
         if (!isExcluded) {
             val isBottomSheet = PrimePredictiveBack.isBottomSheetOrDialog(activity)
+            val isModalTablet = PrimeTransitions.isTabletFloatingModal(activity)
             val isRootActivity = activity.isTaskRoot || getPreviousActivity(activity) == null
             val isNavBarSlide = PrimeTransitions.isNavBarSlideActivity(activity)
             val isTabletOrMultiPane = PrimeTransitions.isTabletOrMultiPane(activity)
             val isEmbedded = PrimeTransitions.isEmbedded(activity)
 
-            if (isNavBarSlide && !isBottomSheet && !isRootActivity) {
+            if (isNavBarSlide && !isBottomSheet && !isRootActivity && !isModalTablet) {
                 PrimeTransitions.applyNavBarSlideOpenOnCreated(activity)
             } else {
-                if (activity is ComponentActivity && !isBottomSheet && !isRootActivity) {
+                if (activity is ComponentActivity && !isBottomSheet && !isRootActivity && !isModalTablet) {
                     // Attach predictive back & touch swiper on phones, and subtle multi-pane support on tablets
                     PrimePredictiveBack.attach(activity, playEnterTransition = savedInstanceState == null)
                 }
 
-                // Disable system transitions ONLY for phone custom swiper OR embedded split windows (so ActivityEmbedding animates splits cleanly).
+                // Disable system transitions ONLY for phone custom swiper, embedded split windows, OR tablet floating modals.
                 // Fullscreen tablet screens keep setupActivityTransitions() so native tablet open/close animations & predictive back work cleanly.
-                if (!isBottomSheet && !isRootActivity && (!isTabletOrMultiPane || isEmbedded)) {
+                if (!isBottomSheet && !isRootActivity && (!isTabletOrMultiPane || isEmbedded || isModalTablet)) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
                         activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)

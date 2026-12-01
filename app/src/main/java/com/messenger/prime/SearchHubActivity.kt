@@ -314,8 +314,17 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             val navView = findViewById<View>(R.id.blurBottomNav)
             val navEnabled = PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = true)
             PrimeBottomNavHelper.updateForIme(navView, isImeVisible, navEnabled)
-            if (navView != null && navEnabled && !isImeVisible) {
-                PrimeBottomNavHelper.applyBottomMargin(navView, lastSafeBottom)
+            val isRail = navView != null && navEnabled && PrimeBottomNavHelper.isRailMode(navView)
+            if (navView != null && navEnabled && (isRail || !isImeVisible)) {
+                PrimeBottomNavHelper.applyWindowInsetsMargins(navView, systemBars, cutout, parentAlreadyAppliesCutout = true)
+            }
+
+            val railClearance = if (isRail) PrimeBottomNavHelper.getRailClearancePx(navView) else 0
+            val colView = findViewById<View>(R.id.layoutHubColumn)
+            val colLp = colView?.layoutParams as? ViewGroup.MarginLayoutParams
+            if (colLp != null && colLp.marginStart != railClearance) {
+                colLp.marginStart = railClearance
+                colView.layoutParams = colLp
             }
 
             updateRecyclerViewPadding()
@@ -540,8 +549,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
     private fun updateRecyclerViewPadding() {
         val density = resources.displayMetrics.density
         val navEnabled = PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = true)
+        val navView = findViewById<View>(R.id.blurBottomNav)
+        val isRail = navView != null && navEnabled && PrimeBottomNavHelper.isRailMode(navView)
 
-        val baseBottomPadding = if (navEnabled) {
+        val baseBottomPadding = if (navEnabled && !isRail) {
             lastSafeBottom + (88 * density).toInt()
         } else {
             lastSafeBottom + (24 * density).toInt()
@@ -714,9 +725,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             btnHubViewMode.setImageResource(R.drawable.ic_format_table)
             btnHubViewMode.contentDescription = getString(R.string.hub_view_list)
             val screenWidthDp = resources.configuration.screenWidthDp
+            val navView = findViewById<View>(R.id.blurBottomNav)
+            val isRail = navView != null && PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = true) &&
+                PrimeBottomNavHelper.isRailMode(navView)
+            val railDp = if (isRail) 92 else 0
+            val contentWidthDp = (screenWidthDp - railDp).coerceAtMost(640)
             val gridSpanCount = when {
-                screenWidthDp >= 840 -> 4
-                screenWidthDp >= 560 -> 3
+                contentWidthDp >= 560 -> 3
                 else -> 2
             }
             val gridLayoutManager = GridLayoutManager(this, gridSpanCount)

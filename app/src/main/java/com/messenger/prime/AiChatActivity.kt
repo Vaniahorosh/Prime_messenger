@@ -71,6 +71,7 @@ class AiChatActivity : AppCompatActivity() {
 
         // Window & Transitions
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        SplitDividerManager.attach(this, isPrimaryPane = false)
         WallpaperManager.applyToView(binding.ivAiChatWallpaper)
 
         // Setup Insets, Fog, Blur & Listeners
@@ -94,16 +95,24 @@ class AiChatActivity : AppCompatActivity() {
         ContextCompat.registerReceiver(this, wallpaperReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
+    private var lastAiWidthBucket: Boolean? = null
+    private var lastAiHideBottomNav: Boolean? = null
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         updateEmbeddedNavigationIcon()
-        setupBottomNav()
+        val shouldHideNav = shouldHideBottomNavForSplit()
+        if (lastAiHideBottomNav != shouldHideNav) {
+            lastAiHideBottomNav = shouldHideNav
+            setupBottomNav()
+        }
         if (::binding.isInitialized) {
-            ViewCompat.requestApplyInsets(binding.rootAiChatContainer)
-            if (::adapter.isInitialized) {
+            val wideBucket = newConfig.screenWidthDp >= 520
+            if (lastAiWidthBucket != null && lastAiWidthBucket != wideBucket && ::adapter.isInitialized) {
                 adapter.notifyDataSetChanged()
             }
+            lastAiWidthBucket = wideBucket
         }
     }
 
@@ -297,6 +306,9 @@ class AiChatActivity : AppCompatActivity() {
     }
 
     private fun shouldHideBottomNavForSplit(): Boolean {
+        if (PrimeBottomNavHelper.isTabletDevice(this)) {
+            return isEmbeddedInSplitPane()
+        }
         return isEmbeddedInSplitPane() || resources.configuration.screenWidthDp >= 600
     }
 
@@ -348,14 +360,6 @@ class AiChatActivity : AppCompatActivity() {
             val navBottomInset = maxOf(systemBars.bottom, cutout.bottom)
             val bottomInset = if (isImeVisible) imeInsets.bottom else navBottomInset
 
-            val availableWidthPx = (resources.displayMetrics.widthPixels - cutout.left - cutout.right).coerceAtLeast(0)
-            val maxContentWidthPx = (760 * density).toInt()
-            val extraSidePaddingPx = if (availableWidthPx > maxContentWidthPx) {
-                (availableWidthPx - maxContentWidthPx) / 2
-            } else {
-                0
-            }
-
             val navView = findViewById<View>(R.id.blurBottomNav)
             val navShouldBeEnabled = PrimeBottomNavHelper.isBottomBarEnabled(
                 this,
@@ -363,19 +367,30 @@ class AiChatActivity : AppCompatActivity() {
             )
             PrimeBottomNavHelper.updateForIme(navView, isImeVisible, navShouldBeEnabled)
 
-            val navHeight = if (navView != null && navShouldBeEnabled && !isImeVisible) {
+            val isRail = navView != null && navShouldBeEnabled && PrimeBottomNavHelper.isRailMode(navView)
+            val railClearance = if (isRail) PrimeBottomNavHelper.getRailClearancePx(navView) else 0
+            val navHeight = if (navView != null && navShouldBeEnabled && !isImeVisible && !isRail) {
                 (68 * density).toInt()
             } else {
                 0
             }
 
-            if (navView != null && navShouldBeEnabled && !isImeVisible) {
-                PrimeBottomNavHelper.applyBottomMargin(navView, navBottomInset)
+            if (navView != null && navShouldBeEnabled && (isRail || !isImeVisible)) {
+                PrimeBottomNavHelper.applyWindowInsetsMargins(navView, systemBars, cutout, parentAlreadyAppliesCutout = true)
             }
+
+            val availableWidthPx = (resources.displayMetrics.widthPixels - cutout.left - cutout.right - railClearance).coerceAtLeast(0)
+            val maxContentWidthPx = (760 * density).toInt()
+            val extraSidePaddingPx = if (availableWidthPx > maxContentWidthPx) {
+                (availableWidthPx - maxContentWidthPx) / 2
+            } else {
+                0
+            }
+            val leftOffsetPx = railClearance + extraSidePaddingPx
 
             val baseHeaderPaddingPx = (16 * density).toInt()
             binding.topHeaderBar.setPadding(
-                baseHeaderPaddingPx + extraSidePaddingPx,
+                baseHeaderPaddingPx + leftOffsetPx,
                 binding.topHeaderBar.paddingTop,
                 baseHeaderPaddingPx + extraSidePaddingPx,
                 binding.topHeaderBar.paddingBottom
@@ -402,21 +417,30 @@ class AiChatActivity : AppCompatActivity() {
 
             val bottomLp = binding.bottomInputPanel.layoutParams as? ViewGroup.MarginLayoutParams
             val targetBottomMargin = bottomInset + navHeight + (12 * density).toInt()
-            val targetBottomHorizontalMargin = (16 * density).toInt() + extraSidePaddingPx
-            if (bottomLp != null && (bottomLp.bottomMargin != targetBottomMargin || bottomLp.leftMargin != targetBottomHorizontalMargin || bottomLp.rightMargin != targetBottomHorizontalMargin)) {
+            val targetBottomLeftMargin = (16 * density).toInt() + leftOffsetPx
+            val targetBottomRightMargin = (16 * density).toInt() + extraSidePaddingPx
+            if (bottomLp != null && (bottomLp.bottomMargin != targetBottomMargin || bottomLp.leftMargin != targetBottomLeftMargin || bottomLp.rightMargin != targetBottomRightMargin)) {
                 bottomLp.bottomMargin = targetBottomMargin
-                bottomLp.leftMargin = targetBottomHorizontalMargin
-                bottomLp.rightMargin = targetBottomHorizontalMargin
+                bottomLp.leftMargin = targetBottomLeftMargin
+                bottomLp.rightMargin = targetBottomRightMargin
                 binding.bottomInputPanel.layoutParams = bottomLp
             }
 
             val topPadding = topInset + (72 * density).toInt()
             val bottomPadding = bottomInset + navHeight + (75 * density).toInt()
             binding.rvAiMessages.setPadding(
-                extraSidePaddingPx,
+                leftOffsetPx,
                 topPadding,
                 extraSidePaddingPx,
                 bottomPadding
+            )
+
+            val emptySideBase = (32 * density).toInt()
+            binding.layoutAiEmptyState.setPadding(
+                emptySideBase + leftOffsetPx,
+                binding.layoutAiEmptyState.paddingTop,
+                emptySideBase + extraSidePaddingPx,
+                binding.layoutAiEmptyState.paddingBottom
             )
 
             if (isImeVisible && messages.isNotEmpty()) {
