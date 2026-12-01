@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>Prime Messenger — Всегда будь в прайме</title>
+  <meta name="description" content="Prime Messenger для Android — современный мессенджер в стиле Material 3 Expressive с Prime Hub, Prime AI, голосовыми и видеокружками и локальным обменом. Всегда будь в прайме!" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient M3E Background Blobs -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <!-- Floating M3E Top Island -->
+  <header class="top-island-wrap">
+    <nav class="top-island glass-surface" aria-label="Навигация">
+      <a href="#top" class="brand-pill">
+        <img src="assets/logo.svg" alt="Prime Messenger" class="brand-icon" width="32" height="32" />
+        <span class="brand-name">Prime</span>
+        <span class="version-chip" id="nav-version">v0.65</span>
+      </a>
+      <div class="nav-actions">
+        <a href="#install" class="nav-link">Установка</a>
+        <a href="#features" class="nav-link">Фишки</a>
+        <a href="#changelog" class="nav-link">Что нового</a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Переключить тему" title="Переключить тему">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top" class="container">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-badge-row">
+        <span class="m3e-pill pill-teal">
+          <span class="pulse-dot"></span>
+          Android • Material 3 Expressive
+        </span>
+        <span class="m3e-pill pill-blue" id="hero-version-pill">Релиз 0.65</span>
+      </div>
+
+      <div class="hero-logo-wrap">
+        <div class="hero-logo-ring"></div>
+        <img src="assets/logo.svg" alt="Логотип Prime Messenger" class="hero-logo" width="96" height="96" />
+      </div>
+
+      <h1 class="hero-title">Prime Messenger</h1>
+      <p class="hero-slogan">«Всегда будь в прайме»</p>
+      <p class="hero-subtitle">
+        Быстрый и выразительный мессенджер для Android с живым стеклом BlurView,
+        Prime Hub, встроенным ИИ, волнообразным медиаплеером и локальным обменом по Wi-Fi и Bluetooth.
+      </p>
+
+      <!-- Quick Install Card -->
+      <div id="install" class="install-card glass-surface">
+        <div class="install-card-top">
+          <div class="install-meta">
+            <span class="install-label">Быстрая установка APK</span>
+            <h2 class="install-title">Prime Messenger <span id="card-version">0.65</span></h2>
+            <p class="install-specs" id="apk-specs">app-release.apk • 9.2 МБ • Android</p>
+          </div>
+          <div class="install-actions">
+            <a id="download-btn"
+               href="https://github.com/Vaniahorosh/Prime_messenger/releases/download/v0.65/app-release.apk"
+               class="btn-m3e-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Скачать APK</span>
+            </a>
+            <a id="release-page-btn"
+               href="https://github.com/Vaniahorosh/Prime_messenger/releases/tag/v0.65"
+               target="_blank" rel="noopener noreferrer"
+               class="btn-m3e-tonal">
+              <span>Страница релиза</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Urgent Warning Banner -->
+        <div class="urgent-banner" role="alert">
+          <div class="urgent-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          </div>
+          <div class="urgent-text">
+            <strong>Важно перед установкой 0.65: срочно удалите старую версию!</strong>
+            <p>
+              В версии 0.65 обновлена система безопасности и внутренняя сборка приложения, поэтому обновление поверх старой версии не установится.
+              Сначала полностью удалите предыдущую версию Prime Messenger, а затем установите новый APK.
+            </p>
+          </div>
+        </div>
+
+        <!-- 3-Step Visual Guide -->
+        <div class="steps-grid">
+          <div class="step-item">
+            <span class="step-num">1</span>
+            <div>
+              <h3>Удалите старую версию</h3>
+              <p>Удерживайте иконку старого Prime Messenger и нажмите «Удалить».</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">2</span>
+            <div>
+              <h3>Скачайте APK 0.65</h3>
+              <p>Нажмите кнопку «Скачать APK» выше и откройте загруженный файл.</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">3</span>
+            <div>
+              <h3>Установите и войдите</h3>
+              <p>Подтвердите установку на Android — и вы снова в прайме!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive M3E Wavy Player Preview Strip -->
+    <section class="wave-showcase glass-surface" aria-label="Демонстрация M3E стиля">
+      <div class="wave-info">
+        <span class="m3e-pill pill-teal">M3E WavySeekBar</span>
+        <h3>Живая волна и плавный отклик</h3>
+        <p>Волнообразный индикатор голосовых сообщений и медиаплеера из версии 0.65.</p>
+      </div>
+      <div class="wave-player">
+        <button id="wave-play-btn" class="wave-play-btn" type="button" aria-label="Воспроизвести анимацию волны">
+          <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <div class="wave-track" id="wave-track" aria-hidden="true">
+          <svg viewBox="0 0 320 36" preserveAspectRatio="none" class="wave-svg">
+            <path class="wave-bg" d="M0,18 Q10,6 20,18 T40,18 T60,18 T80,18 T100,18 T120,18 T140,18 T160,18 T180,18 T200,18 T220,18 T240,18 T260,18 T280,18 T300,18 T320,18" />
+            <path class="wave-fg" d="M0,18 Q10,6 20,18 T40,18 T60,18 T80,18 T100,18 T120,18 T140,18 T160,18 T180,18 T200,18 T220,18 T240,18 T260,18 T280,18 T300,18 T320,18" />
+          </svg>
+        </div>
+        <span class="wave-time" id="wave-time">0:14</span>
+      </div>
+    </section>
+
+    <!-- Bento Features Grid -->
+    <section id="features" class="section">
+      <div class="section-head">
+        <span class="m3e-pill pill-blue">Возможности</span>
+        <h2>Создан в стиле Material 3 Expressive</h2>
+        <p>Каждая деталь интерфейса ощущается живой, плавной и продуманной.</p>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card glass-surface bento-wide">
+          <div class="bento-icon icon-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+          </div>
+          <h3>Стекло BlurView и M3E</h3>
+          <p>Тональные стеклянные острова, настраиваемая интенсивность размытия, свайп-закрытие экранов и плавные переходы без мерцания.</p>
+        </article>
+
+        <article class="bento-card glass-surface">
+          <div class="bento-icon icon-teal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          </div>
+          <h3>Видеокружки и медиа</h3>
+          <p>Плавные круглые видеосообщения, предпросмотр кадра при перемотке и волновая шкала для голоса.</p>
+        </article>
+
+        <article class="bento-card glass-surface">
+          <div class="bento-icon icon-amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4Z"/><circle cx="12" cy="14" r="2"/></svg>
+          </div>
+          <h3>Prime Hub и Prime AI</h3>
+          <p>Единый центр обновлений с резервными зеркалами, умный поиск, ключевые моменты и встроенный ИИ-чат.</p>
+        </article>
+
+        <article class="bento-card glass-surface">
+          <div class="bento-icon icon-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          </div>
+          <h3>Wi-Fi и Bluetooth</h3>
+          <p>Локальный обмен сообщениями, офлайн-заметки и стабильная работа даже при слабой сети.</p>
+        </article>
+
+        <article class="bento-card glass-surface bento-wide">
+          <div class="bento-icon icon-teal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><line x1="10" y1="4" x2="10" y2="20"/></svg>
+          </div>
+          <h3>Планшеты, мультиаккаунт и языки</h3>
+          <p>Разделённый экран (split-pane) с перетаскиваемым разделителем, несколько аккаунтов, редактор обложки профиля и поддержка русского и английского языков.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Changelog Section -->
+    <section id="changelog" class="section">
+      <div class="section-head">
+        <span class="m3e-pill pill-teal">Список изменений</span>
+        <h2>Что нового в 0.65 по сравнению с 0.64</h2>
+      </div>
+
+      <div class="changelog-card glass-surface">
+        <div class="changelog-group">
+          <h4>Дизайн и интерфейс</h4>
+          <ul>
+            <li>Обновлённый стиль Material 3 Expressive и настройка интенсивности размытия стекла (BlurView).</li>
+            <li>Новый верхний остров заголовка, иконка Hub, режим выделения сообщений и закрытие свайпом.</li>
+            <li>Редизайн настроек, редактора фото и текстового редактора с плавными переходами.</li>
+            <li>Зимние / новогодние эффекты и оптимизированные обои без мерцания.</li>
+          </ul>
+        </div>
+
+        <div class="changelog-group">
+          <h4>Чаты, медиа и сообщения</h4>
+          <ul>
+            <li>Волнообразная шкала перемотки (WavySeekBar) и плавная карточка предпросмотра кадра при перемотке видео.</li>
+            <li>Улучшенная анимация и кадрирование круглых видеосообщений, обновлённые пузыри голосовых.</li>
+            <li>Мультивыбор вложений, современный экран пересылки, двустороннее удаление чатов и синхронизация удалений.</li>
+          </ul>
+        </div>
+
+        <div class="changelog-group">
+          <h4>Prime Hub, ИИ, планшеты и стабильность</h4>
+          <ul>
+            <li>Карточка доступного обновления в Prime Hub, загрузка через Hub с зеркалами и ключевые моменты.</li>
+            <li>Встроенный Prime AI Chat, Центр загрузок с живым прогрессом и сеткой.</li>
+            <li>Оптимизация для планшетов (split-pane с перетаскиваемым разделителем), мультиаккаунт и английская локализация.</li>
+            <li>Ускорен запуск чатов, улучшена офлайн-работа заметок и устранены сбои.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <div class="footer-card glass-surface">
+      <div class="footer-left">
+        <img src="assets/logo.svg" alt="Prime" width="28" height="28" />
+        <div>
+          <strong>Prime Messenger</strong>
+          <span>Всегда будь в прайме</span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/Vaniahorosh/Prime_messenger/releases" target="_blank" rel="noopener noreferrer">Все релизы</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
