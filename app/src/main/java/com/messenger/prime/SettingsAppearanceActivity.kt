@@ -13,6 +13,7 @@ import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -21,6 +22,7 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
@@ -172,7 +174,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
         if (isTetoLight || isTetoDark) {
             b.cardTetoBanner.visibility = View.VISIBLE
+            val tetoColor = if (isTetoDark) 0xFFFF4D6D.toInt() else 0xFFD80032.toInt()
+            b.tvTetoBannerTitle.setTextColor(tetoColor)
             b.btnTetoSoundEasterEgg.tag = "do_not_tint"
+            b.btnTetoSoundEasterEgg.setTextColor(tetoColor)
+            b.btnTetoSoundEasterEgg.iconTint = ColorStateList.valueOf(tetoColor)
+            b.btnTetoSoundEasterEgg.backgroundTintList = ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(tetoColor, if (isNight) 44 else 24)
+            )
 
             b.swTetoSound.setOnCheckedChangeListener(null)
             b.swTetoSound.isChecked = ColorAccentManager.isTetoSoundEnabled(this)
@@ -182,6 +191,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                     TetoVoiceSynthesizer.playTetoMicroChime()
                 }
             }
+            b.rowTetoSound.setOnClickListener { b.swTetoSound.toggle() }
 
             b.swTetoIcons.setOnCheckedChangeListener(null)
             b.swTetoIcons.isChecked = ColorAccentManager.isTetoCustomIconsEnabled(this)
@@ -189,6 +199,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 ColorAccentManager.setTetoCustomIconsEnabled(this, isChecked)
                 sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
             }
+            b.rowTetoIcons.setOnClickListener { b.swTetoIcons.toggle() }
 
             b.btnTetoSoundEasterEgg.setOnClickListener { v ->
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -323,6 +334,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             sharedPrefs.edit().putBoolean("ai_chat_contact_enabled", isChecked).apply()
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
         }
+        b.rowAiContactIsland.setOnClickListener { b.switchAiContactIsland.toggle() }
 
         b.switchIslandPullToSettings.setOnCheckedChangeListener(null)
         b.switchIslandPullToSettings.isChecked = sharedPrefs.getBoolean("island_pull_to_settings_enabled", true)
@@ -330,6 +342,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             sharedPrefs.edit().putBoolean("island_pull_to_settings_enabled", isChecked).apply()
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
         }
+        b.rowIslandPullToSettings.setOnClickListener { b.switchIslandPullToSettings.toggle() }
 
         b.switchNavShowLabels.setOnCheckedChangeListener(null)
         b.switchNavShowLabels.isChecked = sharedPrefs.getBoolean("nav_show_labels", false)
@@ -337,6 +350,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             sharedPrefs.edit().putBoolean("nav_show_labels", isChecked).apply()
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
         }
+        b.rowNavShowLabels.setOnClickListener { b.switchNavShowLabels.toggle() }
 
         updateNavStyleUi(false)
 
@@ -417,7 +431,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             }
         }
 
-        val adapter = NavButtonsAdapter(buttonConfigs) {
+        val commitNavConfig = {
             val newOrder = buttonConfigs.joinToString(",") { it.id }
             val editor = sharedPrefs.edit()
             editor.putString("nav_buttons_order", newOrder)
@@ -435,10 +449,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
         }
 
-        b.rvNavButtons.layoutManager = LinearLayoutManager(this)
-        b.rvNavButtons.adapter = adapter
+        lateinit var touchHelper: ItemTouchHelper
+        val adapter = NavButtonsAdapter(
+            items = buttonConfigs,
+            onConfigChanged = { commitNavConfig() },
+            onStartDrag = { holder -> touchHelper.startDrag(holder) }
+        )
 
-        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+        touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN,
             0
         ) {
@@ -447,12 +465,24 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 viewHolder: RecyclerView.ViewHolder,
                 target: RecyclerView.ViewHolder
             ): Boolean {
-                adapter.moveItem(viewHolder.adapterPosition, target.adapterPosition)
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                adapter.moveItem(from, to)
                 return true
             }
 
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                commitNavConfig()
+            }
+
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
-        }).attachToRecyclerView(b.rvNavButtons)
+        })
+
+        b.rvNavButtons.layoutManager = LinearLayoutManager(this)
+        b.rvNavButtons.adapter = adapter
+        touchHelper.attachToRecyclerView(b.rvNavButtons)
     }
 
     private fun setupCategoriesAndNotesSection() {
@@ -464,6 +494,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             sharedPrefs.edit().putBoolean("category_chips_enabled", isChecked).apply()
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
         }
+        b.rowCategoryChips.setOnClickListener { b.switchCategoryChips.toggle() }
 
         b.switchNotesChat.setOnCheckedChangeListener(null)
         b.switchNotesChat.isChecked = sharedPrefs.getBoolean("notes_chat_enabled", true)
@@ -471,6 +502,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             sharedPrefs.edit().putBoolean("notes_chat_enabled", isChecked).apply()
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
         }
+        b.rowNotesChat.setOnClickListener { b.switchNotesChat.toggle() }
 
         b.btnAddCustomCategory.setOnClickListener {
             showAddCustomCategoryDialog()
@@ -518,6 +550,11 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val density = resources.displayMetrics.density
         val pad = (8 * density).toInt()
+        val btnSize = (40 * density).toInt()
+        val btnPad = (10 * density).toInt()
+        val typedArray = obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
+        val borderlessRes = typedArray.getResourceId(0, 0)
+        typedArray.recycle()
 
         for (index in customCats.indices) {
             val (catId, catName, catChats) = customCats[index]
@@ -525,19 +562,22 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             val itemRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (48 * density).toInt()
                 setPadding(0, pad, 0, pad)
             }
 
             val textLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = pad
+                }
             }
 
             val tvTitle = TextView(this).apply {
                 text = catName
                 setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_primary))
                 textSize = 14f
-                setTypeface(null, Typeface.BOLD)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
 
             val chatsSummary = if (catChats.isEmpty()) {
@@ -548,7 +588,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             val tvSubtitle = TextView(this).apply {
                 text = chatsSummary
                 setTextColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_secondary))
-                textSize = 11f
+                textSize = 12f
             }
 
             textLayout.addView(tvTitle)
@@ -556,20 +596,24 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             itemRow.addView(textLayout)
 
             val btnEdit = ImageButton(this).apply {
+                layoutParams = LinearLayout.LayoutParams(btnSize, btnSize)
                 setImageResource(R.drawable.ic_edit)
-                setBackgroundResource(android.R.color.transparent)
+                setBackgroundResource(borderlessRes)
                 imageTintList = ColorStateList.valueOf(accentColor)
-                setPadding(pad, pad, pad, pad)
+                setPadding(btnPad, btnPad, btnPad, btnPad)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
                 setOnClickListener { showEditCustomCategoryDialog(catId, catName, catChats) }
             }
             itemRow.addView(btnEdit)
 
             if (index > 0) {
                 val btnUp = ImageButton(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(btnSize, btnSize)
                     setImageResource(R.drawable.ic_arrow_up)
-                    setBackgroundResource(android.R.color.transparent)
+                    setBackgroundResource(borderlessRes)
                     imageTintList = ColorStateList.valueOf(accentColor)
-                    setPadding(pad, pad, pad, pad)
+                    setPadding(btnPad, btnPad, btnPad, btnPad)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
                     setOnClickListener { moveCategory(index, index - 1) }
                 }
                 itemRow.addView(btnUp)
@@ -577,22 +621,26 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
             if (index < customCats.size - 1) {
                 val btnDown = ImageButton(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(btnSize, btnSize)
                     setImageResource(R.drawable.ic_expand_more)
-                    setBackgroundResource(android.R.color.transparent)
+                    setBackgroundResource(borderlessRes)
                     imageTintList = ColorStateList.valueOf(accentColor)
-                    setPadding(pad, pad, pad, pad)
+                    setPadding(btnPad, btnPad, btnPad, btnPad)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
                     setOnClickListener { moveCategory(index, index + 1) }
                 }
                 itemRow.addView(btnDown)
             }
 
             val btnDelete = ImageButton(this).apply {
+                layoutParams = LinearLayout.LayoutParams(btnSize, btnSize)
                 setImageResource(R.drawable.ic_trash)
-                setBackgroundResource(android.R.color.transparent)
+                setBackgroundResource(borderlessRes)
                 imageTintList = ColorStateList.valueOf(
                     ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_danger)
                 )
-                setPadding(pad, pad, pad, pad)
+                setPadding(btnPad, btnPad, btnPad, btnPad)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
                 setOnClickListener {
                     deleteCustomCategory(catId)
                     renderCategoriesList()
@@ -654,6 +702,16 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             }
             container.addView(tvLabel)
 
+            val maxHeightPx = (240 * density).toInt()
+            val scrollView = object : ScrollView(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val cappedSpec = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+                    super.onMeasure(widthMeasureSpec, cappedSpec)
+                }
+            }
+            val listContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
             for (chatName in chatNames) {
                 val cb = CheckBox(this).apply {
                     text = chatName
@@ -665,8 +723,10 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                         if (isChecked) selectedChats.add(chatName) else selectedChats.remove(chatName)
                     }
                 }
-                container.addView(cb)
+                listContainer.addView(cb)
             }
+            scrollView.addView(listContainer)
+            container.addView(scrollView)
         }
 
         PrimeBlurDialog.show(
@@ -713,6 +773,16 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             }
             container.addView(tvLabel)
 
+            val maxHeightPx = (240 * density).toInt()
+            val scrollView = object : ScrollView(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val cappedSpec = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+                    super.onMeasure(widthMeasureSpec, cappedSpec)
+                }
+            }
+            val listContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
             for (chatName in chatNames) {
                 val cb = CheckBox(this).apply {
                     text = chatName
@@ -723,8 +793,10 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                         if (isChecked) selectedChats.add(chatName) else selectedChats.remove(chatName)
                     }
                 }
-                container.addView(cb)
+                listContainer.addView(cb)
             }
+            scrollView.addView(listContainer)
+            container.addView(scrollView)
         }
 
         PrimeBlurDialog.show(
@@ -841,6 +913,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             onAccentColorChanged()
             updateResetAccentVisibility()
         }
+        b.rowMonetAccent.setOnClickListener { b.switchMonetAccent.toggle() }
 
         setupSwatches()
         b.btnCustomPicker.setOnClickListener { showCustomColorSpectrumPicker() }
@@ -850,8 +923,11 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val isDark = SettingsSupport.isDarkThemeActive(this)
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val accentType = ColorAccentManager.getAccentType(this)
-        val dp36 = (36 * resources.displayMetrics.density).toInt()
-        val dp8 = (8 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val dp40 = (40 * density).toInt()
+        val dp8 = (8 * density).toInt()
+        val strokeColorDefault = ContextCompat.getColor(this, R.color.chat_island_stroke)
+        val activeRingLight = ContextCompat.getColor(this, R.color.prime_text_primary)
 
         b.layoutSwatches.tag = "do_not_tint"
         b.layoutSwatches.removeAllViews()
@@ -868,16 +944,18 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
             val btn = MaterialButton(this).apply {
                 tag = "do_not_tint"
-                layoutParams = LinearLayout.LayoutParams(dp36, dp36).apply { marginEnd = dp8 }
+                layoutParams = LinearLayout.LayoutParams(dp40, dp40).apply { marginEnd = dp8 }
                 insetTop = 0
                 insetBottom = 0
-                cornerRadius = dp36 / 2
+                cornerRadius = dp40 / 2
                 backgroundTintList = ColorStateList.valueOf(swatchColor)
                 if (isSelected) {
-                    strokeColor = ColorStateList.valueOf(Color.WHITE)
-                    strokeWidth = (2.5f * resources.displayMetrics.density).toInt()
+                    val ringColor = if (ColorUtils.calculateLuminance(swatchColor) > 0.6) activeRingLight else Color.WHITE
+                    strokeColor = ColorStateList.valueOf(ringColor)
+                    strokeWidth = (2.5f * density).toInt()
                 } else {
-                    strokeWidth = 0
+                    strokeColor = ColorStateList.valueOf(strokeColorDefault)
+                    strokeWidth = (1 * density).toInt()
                 }
                 setOnClickListener {
                     if (index == 0) {
@@ -1076,6 +1154,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             PrimeTransitions.applyGlobalAnimationScale(this)
             sendBroadcast(Intent("com.messenger.prime.ANIMATIONS_TOGGLED").setPackage(packageName))
         }
+        b.rowDisableAnimations.setOnClickListener { b.switchDisableAnimations.toggle() }
     }
 
     private fun updateAccentUi() {
@@ -1144,7 +1223,8 @@ data class BottomBarButtonConfig(
 
 class NavButtonsAdapter(
     private val items: MutableList<BottomBarButtonConfig>,
-    private val onOrderChanged: () -> Unit
+    private val onConfigChanged: () -> Unit,
+    private val onStartDrag: (RecyclerView.ViewHolder) -> Unit
 ) : RecyclerView.Adapter<NavButtonsAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -1156,6 +1236,7 @@ class NavButtonsAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val context = parent.context
+        val scale = context.resources.displayMetrics.density
         val view = LinearLayout(context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1163,10 +1244,14 @@ class NavButtonsAdapter(
             )
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (48 * scale).toInt()
 
-            val scale = context.resources.displayMetrics.density
-            val paddingV = (12 * scale).toInt()
+            val paddingV = (8 * scale).toInt()
             setPadding(0, paddingV, 0, paddingV)
+
+            val typedArray = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground))
+            setBackgroundResource(typedArray.getResourceId(0, 0))
+            typedArray.recycle()
 
             val icon = ImageView(context).apply {
                 id = android.R.id.icon
@@ -1193,11 +1278,15 @@ class NavButtonsAdapter(
             }
             addView(switch)
 
+            val dragHandleSize = (40 * scale).toInt()
+            val dragHandlePad = (8 * scale).toInt()
             val dragHandle = ImageView(context).apply {
                 id = android.R.id.icon2
-                layoutParams = LinearLayout.LayoutParams((24 * scale).toInt(), (24 * scale).toInt()).apply {
-                    marginStart = (16 * scale).toInt()
+                layoutParams = LinearLayout.LayoutParams(dragHandleSize, dragHandleSize).apply {
+                    marginStart = (8 * scale).toInt()
                 }
+                setPadding(dragHandlePad, dragHandlePad, dragHandlePad, dragHandlePad)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
                 setImageResource(R.drawable.ic_drag_handle)
                 imageTintList = ColorStateList.valueOf(
                     ContextCompat.getColor(context, R.color.prime_text_secondary)
@@ -1222,7 +1311,21 @@ class NavButtonsAdapter(
 
         holder.switchVisibility.setOnCheckedChangeListener { _, isChecked ->
             item.isVisible = isChecked
-            onOrderChanged()
+            onConfigChanged()
+        }
+
+        holder.itemView.isClickable = !item.isMandatory
+        holder.itemView.setOnClickListener {
+            if (!item.isMandatory) {
+                holder.switchVisibility.toggle()
+            }
+        }
+
+        holder.ivDragHandle.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                onStartDrag(holder)
+            }
+            false
         }
     }
 
@@ -1232,6 +1335,5 @@ class NavButtonsAdapter(
         val item = items.removeAt(fromPosition)
         items.add(toPosition, item)
         notifyItemMoved(fromPosition, toPosition)
-        onOrderChanged()
     }
 }

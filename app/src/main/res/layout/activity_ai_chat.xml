@@ -137,81 +137,115 @@
         android:clickable="false"
         android:focusable="false" />
 
-    <!-- Transparent Top Header Bar -->
+    <!-- Floating Split M3E + BlurView Top Header Bar -->
     <LinearLayout
         android:id="@+id/topHeaderBar"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="top"
+        android:layout_marginTop="8dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="16dp"
+        android:elevation="8dp">
 
-        <ImageView
-            android:id="@+id/btnAiBack"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="12dp"
-            android:src="@drawable/ic_arrow_back"
-            app:tint="@color/prime_text_primary" />
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurAiHeaderBack"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_blur_glass_panel"
+            android:elevation="4dp"
+            android:outlineProvider="background">
 
-        <LinearLayout
+            <ImageView
+                android:id="@+id/btnAiBack"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_back"
+                android:padding="14dp"
+                android:src="@drawable/ic_arrow_back"
+                app:tint="@color/prime_text_primary" />
+        </eightbitlab.com.blurview.BlurView>
+
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurAiHeaderInfo"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginHorizontal="8dp"
             android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical">
+            android:background="@drawable/bg_blur_glass_panel"
+            android:elevation="4dp"
+            android:outlineProvider="background">
 
             <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="2dp">
 
-                <ImageView
-                    android:id="@+id/ivAiLogoHeader"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="8dp"
-                    android:src="@drawable/ic_prime_ai"
-                    app:tint="@color/prime_brand" />
-
-                <TextView
-                    android:id="@+id/tvAiHeaderTitle"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Новый чат"
-                    android:textColor="@color/prime_text_primary"
-                    android:textSize="16sp"
-                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/ivAiLogoHeader"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="6dp"
+                        android:src="@drawable/ic_prime_ai"
+                        app:tint="@color/prime_brand" />
+
+                    <TextView
+                        android:id="@+id/tvAiHeaderTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
+                        android:text="Новый чат"
+                        android:textColor="@color/prime_text_primary"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvAiHeaderSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:textColor="@color/prime_text_secondary"
+                    android:textSize="11sp"
+                    tools:text="В сети • Gemini 1.5 Flash • 0%" />
             </LinearLayout>
+        </eightbitlab.com.blurview.BlurView>
 
-            <TextView
-                android:id="@+id/tvAiHeaderSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:fontFeatureSettings="tnum"
-                android:maxLines="1"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="12sp"
-                tools:text="В сети • Gemini 1.5 Flash • 0%" />
-        </LinearLayout>
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurAiHeaderHistory"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_blur_glass_panel"
+            android:elevation="4dp"
+            android:outlineProvider="background">
 
-        <ImageView
-            android:id="@+id/btnAiHistory"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="12dp"
-            android:src="@drawable/ic_clock"
-            app:tint="@color/prime_text_primary"
-            android:contentDescription="История чатов" />
+            <ImageView
+                android:id="@+id/btnAiHistory"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="История чатов"
+                android:padding="14dp"
+                android:src="@drawable/ic_clock"
+                app:tint="@color/prime_text_primary" />
+        </eightbitlab.com.blurview.BlurView>
     </LinearLayout>
 
     <!-- Bottom Input Bar: BlurView for Input Field + Separate Action Button -->

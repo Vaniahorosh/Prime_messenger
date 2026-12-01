@@ -14,16 +14,16 @@ class ChatPlaceholderActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val config = resources.configuration
-        val isTablet = config.smallestScreenWidthDp >= 600
+        val isLargeScreen = config.screenWidthDp >= 600 || config.smallestScreenWidthDp >= 600
         val isEmbedded = try {
             androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this)
         } catch (_: Exception) {
             false
         }
 
-        // Safety guard: ChatPlaceholderActivity must ONLY exist as a secondary (right-pane) embedded window on tablets.
+        // Safety guard: ChatPlaceholderActivity must ONLY exist as a secondary (right-pane) embedded window on tablets/foldables.
         // If it is ever brought to the front standalone or as primary on the left side, finish it immediately!
-        if (!isTablet || !isEmbedded) {
+        if (!isLargeScreen || !isEmbedded) {
             finish()
             return
         }

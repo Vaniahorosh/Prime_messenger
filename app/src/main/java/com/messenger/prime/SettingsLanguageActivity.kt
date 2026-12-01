@@ -39,6 +39,16 @@ class SettingsLanguageActivity : BaseSettingsDetailActivity() {
         b.cardLangEnglish.setOnClickListener { selectLanguage(PrimeLocaleManager.LANG_EN) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        setBlurAutoUpdateSafe(b.blurLanguageHeroCard, true)
+    }
+
+    override fun onPause() {
+        setBlurAutoUpdateSafe(b.blurLanguageHeroCard, false)
+        super.onPause()
+    }
+
     private fun setupHeroBlurAndBadges() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val isDark = SettingsSupport.isDarkThemeActive(this)

@@ -102,7 +102,7 @@
                     android:id="@+id/layoutThemeChatPreviewBg"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:gravity="bottom"
                     android:orientation="vertical"
                     android:paddingTop="8dp"
@@ -277,7 +277,7 @@
                                         android:id="@+id/ivIconWallpaper"
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
-                                        android:layout_marginEnd="14dp"
+                                        android:layout_marginEnd="16dp"
                                         android:src="@drawable/ic_photo"
                                         app:tint="@color/prime_brand" />
 
@@ -370,11 +370,12 @@
 
                                     <ImageView
                                         android:id="@+id/btnResetBubbleRadius"
-                                        android:layout_width="24dp"
-                                        android:layout_height="24dp"
-                                        android:layout_marginStart="8dp"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginStart="4dp"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:padding="2dp"
+                                        android:contentDescription="Сбросить"
+                                        android:padding="10dp"
                                         android:src="@drawable/ic_refresh"
                                         android:visibility="gone"
                                         app:tint="@color/prime_text_secondary" />
@@ -428,11 +429,12 @@
 
                                     <ImageView
                                         android:id="@+id/btnResetAvatarRadius"
-                                        android:layout_width="24dp"
-                                        android:layout_height="24dp"
-                                        android:layout_marginStart="8dp"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginStart="4dp"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:padding="2dp"
+                                        android:contentDescription="Сбросить"
+                                        android:padding="10dp"
                                         android:src="@drawable/ic_refresh"
                                         android:visibility="gone"
                                         app:tint="@color/prime_text_secondary" />
@@ -549,7 +551,7 @@
                                     <LinearLayout
                                         android:layout_width="match_parent"
                                         android:layout_height="48dp"
-                                        android:layout_marginTop="10dp"
+                                        android:layout_marginTop="12dp"
                                         android:background="@drawable/bg_editor_input_box"
                                         android:orientation="horizontal"
                                         android:padding="4dp">
@@ -611,8 +613,13 @@
                                     android:id="@+id/cardPartnerInfoSection"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -648,11 +655,17 @@
                                 </LinearLayout>
 
                                 <LinearLayout
+                                    android:id="@+id/rowM3EShapesChat"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="16dp"
+                                    android:layout_marginTop="12dp"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -689,7 +702,7 @@
                                 <LinearLayout
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="20dp"
+                                    android:layout_marginTop="16dp"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal">
 
@@ -715,11 +728,12 @@
 
                                     <ImageView
                                         android:id="@+id/btnResetBottomBarRadius"
-                                        android:layout_width="24dp"
-                                        android:layout_height="24dp"
-                                        android:layout_marginStart="8dp"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginStart="4dp"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:padding="2dp"
+                                        android:contentDescription="Сбросить"
+                                        android:padding="10dp"
                                         android:src="@drawable/ic_refresh"
                                         android:visibility="gone"
                                         app:tint="@color/prime_text_secondary" />
@@ -866,7 +880,7 @@
                                         android:id="@+id/ivIconVideoNotes"
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
-                                        android:layout_marginEnd="14dp"
+                                        android:layout_marginEnd="16dp"
                                         android:src="@drawable/ic_camera"
                                         app:tint="@color/prime_brand" />
 
@@ -924,11 +938,12 @@
 
                                     <ImageView
                                         android:id="@+id/btnResetVideoCorner"
-                                        android:layout_width="24dp"
-                                        android:layout_height="24dp"
-                                        android:layout_marginStart="8dp"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginStart="4dp"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:padding="2dp"
+                                        android:contentDescription="Сбросить"
+                                        android:padding="10dp"
                                         android:src="@drawable/ic_refresh"
                                         android:visibility="gone"
                                         app:tint="@color/prime_text_secondary" />
@@ -951,8 +966,8 @@
                                 <LinearLayout
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="10dp"
-                                    android:layout_marginBottom="6dp"
+                                    android:layout_marginTop="12dp"
+                                    android:layout_marginBottom="8dp"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal">
 
@@ -1020,11 +1035,12 @@
 
                                     <ImageView
                                         android:id="@+id/btnResetVideoSize"
-                                        android:layout_width="24dp"
-                                        android:layout_height="24dp"
-                                        android:layout_marginStart="8dp"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginStart="4dp"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:padding="2dp"
+                                        android:contentDescription="Сбросить"
+                                        android:padding="10dp"
                                         android:src="@drawable/ic_refresh"
                                         android:visibility="gone"
                                         app:tint="@color/prime_text_secondary" />
@@ -1138,7 +1154,7 @@
                                     android:foreground="?attr/selectableItemBackground"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal"
-                                    android:paddingHorizontal="14dp"
+                                    android:paddingHorizontal="16dp"
                                     android:tag="do_not_tint">
 
                                     <TextView
@@ -1162,7 +1178,7 @@
                                     <ImageView
                                         android:layout_width="18dp"
                                         android:layout_height="18dp"
-                                        android:layout_marginStart="6dp"
+                                        android:layout_marginStart="8dp"
                                         android:src="@drawable/ic_expand_more"
                                         app:tint="@color/prime_text_secondary" />
                                 </LinearLayout>
@@ -1178,7 +1194,7 @@
                                     android:foreground="?attr/selectableItemBackground"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal"
-                                    android:paddingHorizontal="14dp"
+                                    android:paddingHorizontal="16dp"
                                     android:tag="do_not_tint">
 
                                     <TextView
@@ -1203,17 +1219,23 @@
                                     <ImageView
                                         android:layout_width="18dp"
                                         android:layout_height="18dp"
-                                        android:layout_marginStart="6dp"
+                                        android:layout_marginStart="8dp"
                                         android:src="@drawable/ic_expand_more"
                                         app:tint="@color/prime_text_secondary" />
                                 </LinearLayout>
 
                                 <LinearLayout
+                                    android:id="@+id/rowVideoStabilization"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="14dp"
+                                    android:layout_marginTop="12dp"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -1248,14 +1270,14 @@
                                     android:id="@+id/rowCameraApi"
                                     android:layout_width="match_parent"
                                     android:layout_height="48dp"
-                                    android:layout_marginTop="14dp"
+                                    android:layout_marginTop="12dp"
                                     android:background="@drawable/bg_editor_input_box"
                                     android:clickable="true"
                                     android:focusable="true"
                                     android:foreground="?attr/selectableItemBackground"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal"
-                                    android:paddingHorizontal="14dp"
+                                    android:paddingHorizontal="16dp"
                                     android:tag="do_not_tint">
 
                                     <TextView
@@ -1279,7 +1301,7 @@
                                     <ImageView
                                         android:layout_width="18dp"
                                         android:layout_height="18dp"
-                                        android:layout_marginStart="6dp"
+                                        android:layout_marginStart="8dp"
                                         android:src="@drawable/ic_expand_more"
                                         app:tint="@color/prime_text_secondary" />
                                 </LinearLayout>

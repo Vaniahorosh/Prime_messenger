@@ -365,7 +365,9 @@ object PrimePredictiveBack {
                         return originalWindowCallback.dispatchTouchEvent(event)
                     }
                     
-                    if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent)) {
+                    if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent) ||
+                        (activity is ChatPersonActivity && activity.hasActiveBackIntercept())
+                    ) {
                         return originalWindowCallback.dispatchTouchEvent(event)
                     }
 

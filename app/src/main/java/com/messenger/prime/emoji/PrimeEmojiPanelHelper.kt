@@ -98,6 +98,11 @@ class PrimeEmojiPanelHelper(
 
     private val handoffTimeoutRunnable = Runnable {
         if (isHandoffToKeyboardPending) {
+            val liveIme = getLiveImeBottomPx()
+            if (liveIme > 0) {
+                completeHandoffToKeyboard(liveIme)
+                return@Runnable
+            }
             isHandoffToKeyboardPending = false
             // IME did not appear (e.g. hardware keyboard) — close cleanly
             if (panelContainer.visibility == View.VISIBLE) {
@@ -131,10 +136,10 @@ class PrimeEmojiPanelHelper(
 
     /**
      * Height currently occupied by the emoji panel (including its top margin) inside bottomContainer.
-     * Returns 0 while closing without keyboard so message list padding transitions cleanly.
+     * Returns 0 while closing without keyboard or during predictive back so message list padding transitions cleanly.
      */
     fun getOccupyingHeightWithMargin(): Int {
-        if ((isPanelOpen || isHandoffToKeyboardPending || isClosingWithoutKeyboard) && panelContainer.visibility == View.VISIBLE) {
+        if ((isPanelOpen || isHandoffToKeyboardPending) && !isClosingWithoutKeyboard && !isPredictiveBackStarted && panelContainer.visibility == View.VISIBLE) {
             val lpH = panelContainer.layoutParams?.height ?: 0
             val h = when {
                 panelContainer.height > 0 -> panelContainer.height
@@ -389,6 +394,8 @@ class PrimeEmojiPanelHelper(
         cancelActiveAnimator()
         isHandoffToKeyboardPending = false
         isClosingWithoutKeyboard = false
+        isPredictiveBackStarted = false
+        predictiveBackProgress = 0f
 
         val density = activity.resources.displayMetrics.density
         val minH = (180 * density).toInt()
@@ -544,7 +551,7 @@ class PrimeEmojiPanelHelper(
             isHandoffToKeyboardPending = true
             etMessage.requestFocus()
             imm.showSoftInput(etMessage, InputMethodManager.SHOW_IMPLICIT)
-            panelContainer.postDelayed(handoffTimeoutRunnable, 450)
+            panelContainer.postDelayed(handoffTimeoutRunnable, 550)
         } else {
             isHandoffToKeyboardPending = false
             startSmoothCloseWithoutKeyboard()
@@ -674,13 +681,13 @@ class PrimeEmojiPanelHelper(
 
     fun handleOnBackCancelled() {
         if (!isPanelOpen || isClosingWithoutKeyboard || !isPredictiveBackStarted) return
-        isPredictiveBackStarted = false
         val height = (panelContainer.height.takeIf { it > 0 } ?: currentPanelHeightPx) + getPanelTopMarginPx()
         val startProgress = predictiveBackProgress.coerceIn(0f, 1f)
         val host = animationHost
 
         cancelActiveAnimator()
         if (host == null || host.isAnimationsDisabled() || startProgress <= 0.001f || height <= 0) {
+            isPredictiveBackStarted = false
             predictiveBackProgress = 0f
             panelContainer.translationY = 0f
             host?.onPanelCloseAnimationCancelled()
@@ -705,6 +712,7 @@ class PrimeEmojiPanelHelper(
                 override fun onAnimationEnd(animation: Animator) {
                     if (!cancelled) {
                         currentAnimator = null
+                        isPredictiveBackStarted = false
                         predictiveBackProgress = 0f
                         panelContainer.translationY = 0f
                         host.onPanelCloseAnimationCancelled()

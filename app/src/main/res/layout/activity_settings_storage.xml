@@ -46,7 +46,7 @@
                         android:id="@+id/tvTitleStorage"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
+                        android:layout_marginStart="12dp"
                         android:fontFamily="sans-serif-medium"
                         android:text="@string/settings_storage_hero_brand"
                         android:textColor="@color/prime_brand"
@@ -191,12 +191,12 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:orientation="vertical"
-                                android:padding="18dp">
+                                android:padding="20dp">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginBottom="10dp"
+                                    android:layout_marginBottom="12dp"
                                     android:gravity="center_vertical"
                                     android:orientation="horizontal">
 
@@ -217,7 +217,9 @@
                                         android:clickable="true"
                                         android:focusable="true"
                                         android:fontFamily="sans-serif-medium"
-                                        android:paddingHorizontal="14dp"
+                                        android:gravity="center"
+                                        android:minHeight="40dp"
+                                        android:paddingHorizontal="16dp"
                                         android:paddingVertical="8dp"
                                         android:text="@string/settings_storage_deselect_all"
                                         android:textColor="@color/prime_brand"
@@ -258,7 +260,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_marginEnd="12dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">
@@ -318,7 +320,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_marginEnd="12dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">
@@ -378,7 +380,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_marginEnd="12dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">
@@ -438,7 +440,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_marginEnd="12dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">
@@ -498,7 +500,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_marginEnd="12dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">
@@ -558,7 +560,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_marginEnd="12dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">

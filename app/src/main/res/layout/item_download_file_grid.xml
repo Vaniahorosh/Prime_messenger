@@ -27,7 +27,7 @@
                 android:id="@+id/ivFileThumbnail"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Превью файла"
+                android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
 
@@ -36,7 +36,7 @@
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:layout_gravity="center"
-                android:contentDescription="Иконка типа файла"
+                android:contentDescription="@null"
                 android:src="@drawable/ic_file"
                 app:tint="@color/prime_brand" />
 
@@ -48,7 +48,7 @@
                 android:layout_gravity="top|start"
                 android:layout_marginStart="8dp"
                 android:layout_marginTop="8dp"
-                android:layout_marginEnd="44dp"
+                android:layout_marginEnd="48dp"
                 android:background="@drawable/bg_date_bubble"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
@@ -61,12 +61,14 @@
 
             <ImageButton
                 android:id="@+id/btnMore"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:layout_gravity="top|end"
-                android:layout_margin="6dp"
+                android:layout_margin="8dp"
                 android:background="@drawable/bg_date_bubble"
-                android:contentDescription="Еще"
+                android:contentDescription="@string/hub_action_more"
+                android:padding="8dp"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_more_vert"
                 app:tint="@color/prime_text_primary" />
         </FrameLayout>
@@ -120,7 +122,7 @@
                     android:minWidth="0dp"
                     android:minHeight="0dp"
                     android:paddingHorizontal="8dp"
-                    android:text="Открыть"
+                    android:text="@string/hub_action_open"
                     android:textAllCaps="false"
                     android:textSize="12sp"
                     app:cornerRadius="12dp" />
@@ -131,7 +133,7 @@
                     android:layout_height="40dp"
                     android:layout_marginStart="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Поделиться"
+                    android:contentDescription="@string/hub_action_share"
                     android:padding="8dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_share"

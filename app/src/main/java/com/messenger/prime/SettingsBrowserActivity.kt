@@ -77,6 +77,26 @@ class SettingsBrowserActivity : BaseSettingsDetailActivity() {
                 b.root,
                 if (enabled) engineDisplay else getString(R.string.settings_browser_external_mode)
             )
+
+            val internalAlpha = if (enabled) 1.0f else 0.45f
+            b.rowSearchEngine.isEnabled = enabled
+            b.rowSearchEngine.isClickable = enabled
+            b.rowSearchEngine.alpha = internalAlpha
+
+            b.rowBrowserJs.isEnabled = enabled
+            b.rowBrowserJs.isClickable = enabled
+            b.rowBrowserJs.alpha = internalAlpha
+            b.switchBrowserJs.isEnabled = enabled
+
+            b.rowBrowserCookies.isEnabled = enabled
+            b.rowBrowserCookies.isClickable = enabled
+            b.rowBrowserCookies.alpha = internalAlpha
+            b.switchBrowserCookies.isEnabled = enabled
+
+            b.rowBrowserDesktopMode.isEnabled = enabled
+            b.rowBrowserDesktopMode.isClickable = enabled
+            b.rowBrowserDesktopMode.alpha = internalAlpha
+            b.switchBrowserDesktopMode.isEnabled = enabled
         }
 
         b.switchUseInternalBrowser.isChecked = BrowserPreferences.isInternalBrowserEnabled(this)
@@ -85,6 +105,7 @@ class SettingsBrowserActivity : BaseSettingsDetailActivity() {
             sendBroadcast(android.content.Intent("com.messenger.prime.BROWSER_CHANGED").setPackage(packageName))
             refreshHeroStatus()
         }
+        b.rowUseInternalBrowser.setOnClickListener { b.switchUseInternalBrowser.toggle() }
 
         b.rowSearchEngine.setOnClickListener { v ->
             val current = searchEngines.indexOf(BrowserPreferences.getSearchEngine(this)).coerceAtLeast(0)
@@ -104,16 +125,25 @@ class SettingsBrowserActivity : BaseSettingsDetailActivity() {
             BrowserPreferences.setJavaScriptEnabled(this, isChecked)
             refreshHeroStatus()
         }
+        b.rowBrowserJs.setOnClickListener {
+            if (b.switchBrowserJs.isEnabled) b.switchBrowserJs.toggle()
+        }
 
         b.switchBrowserCookies.isChecked = BrowserPreferences.areCookiesEnabled(this)
         b.switchBrowserCookies.setOnCheckedChangeListener { _, isChecked ->
             BrowserPreferences.setCookiesEnabled(this, isChecked)
             refreshHeroStatus()
         }
+        b.rowBrowserCookies.setOnClickListener {
+            if (b.switchBrowserCookies.isEnabled) b.switchBrowserCookies.toggle()
+        }
 
         b.switchBrowserDesktopMode.isChecked = BrowserPreferences.isDesktopModeEnabled(this)
         b.switchBrowserDesktopMode.setOnCheckedChangeListener { _, isChecked ->
             BrowserPreferences.setDesktopModeEnabled(this, isChecked)
+        }
+        b.rowBrowserDesktopMode.setOnClickListener {
+            if (b.switchBrowserDesktopMode.isEnabled) b.switchBrowserDesktopMode.toggle()
         }
 
         b.layoutClearBrowserCache.setOnClickListener {

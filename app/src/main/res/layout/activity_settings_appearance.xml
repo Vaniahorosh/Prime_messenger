@@ -41,7 +41,8 @@
                     app:cardBackgroundColor="@color/prime_surface"
                     app:cardCornerRadius="20dp"
                     app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
+                    app:strokeColor="@color/chat_island_stroke"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -69,7 +70,7 @@
                             <View
                                 android:layout_width="52dp"
                                 android:layout_height="6dp"
-                                android:layout_marginStart="6dp"
+                                android:layout_marginStart="8dp"
                                 android:background="@drawable/bg_m3_active_indicator"
                                 android:backgroundTint="@color/prime_text_secondary" />
                         </LinearLayout>
@@ -84,7 +85,7 @@
                             android:layout_width="104dp"
                             android:layout_height="14dp"
                             android:layout_gravity="end"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="8dp"
                             android:background="@drawable/bg_m3_active_indicator"
                             android:backgroundTint="@color/prime_brand" />
 
@@ -145,12 +146,12 @@
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:background="@drawable/bg_editor_input_box"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="12dp"
-                    android:paddingVertical="5dp">
+                    android:paddingVertical="6dp">
 
                     <TextView
                         android:id="@+id/tvHeroThemeBadge"
@@ -259,7 +260,7 @@
                                 android:id="@+id/ivIconTheme"
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:layout_marginEnd="14dp"
+                                android:layout_marginEnd="16dp"
                                 android:src="@drawable/ic_tema"
                                 app:tint="@color/prime_brand" />
 
@@ -290,11 +291,12 @@
 
                             <ImageView
                                 android:id="@+id/btnResetTheme"
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:layout_marginStart="8dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
-                                android:padding="2dp"
+                                android:contentDescription="Сбросить"
+                                android:padding="10dp"
                                 android:src="@drawable/ic_refresh"
                                 android:visibility="gone"
                                 app:tint="@color/prime_text_secondary" />
@@ -402,7 +404,7 @@
                                                 android:layout_width="16dp"
                                                 android:layout_height="4dp"
                                                 android:layout_gravity="top|center_horizontal"
-                                                android:layout_marginTop="5dp"
+                                                android:layout_marginTop="4dp"
                                                 android:background="@drawable/bg_m3_active_indicator"
                                                 android:backgroundTint="#30000000" />
                                         </FrameLayout>
@@ -410,7 +412,7 @@
 
                                     <TextView
                                         android:layout_width="wrap_content"
-                                        android:layout_height="20dp"
+                                        android:layout_height="wrap_content"
                                         android:layout_marginTop="8dp"
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
@@ -489,7 +491,7 @@
                                                 android:layout_width="16dp"
                                                 android:layout_height="4dp"
                                                 android:layout_gravity="top|center_horizontal"
-                                                android:layout_marginTop="5dp"
+                                                android:layout_marginTop="4dp"
                                                 android:background="@drawable/bg_m3_active_indicator"
                                                 android:backgroundTint="#20000000" />
                                         </FrameLayout>
@@ -497,7 +499,7 @@
 
                                     <TextView
                                         android:layout_width="wrap_content"
-                                        android:layout_height="20dp"
+                                        android:layout_height="wrap_content"
                                         android:layout_marginTop="8dp"
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
@@ -576,7 +578,7 @@
                                                 android:layout_width="16dp"
                                                 android:layout_height="4dp"
                                                 android:layout_gravity="top|center_horizontal"
-                                                android:layout_marginTop="5dp"
+                                                android:layout_marginTop="4dp"
                                                 android:background="@drawable/bg_m3_active_indicator"
                                                 android:backgroundTint="#40FFFFFF" />
                                         </FrameLayout>
@@ -584,7 +586,7 @@
 
                                     <TextView
                                         android:layout_width="wrap_content"
-                                        android:layout_height="20dp"
+                                        android:layout_height="wrap_content"
                                         android:layout_marginTop="8dp"
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
@@ -680,7 +682,7 @@
 
                                     <TextView
                                         android:layout_width="wrap_content"
-                                        android:layout_height="20dp"
+                                        android:layout_height="wrap_content"
                                         android:layout_marginTop="8dp"
                                         android:fontFamily="sans-serif-medium"
                                         android:gravity="center"
@@ -835,6 +837,7 @@
                                         android:orientation="vertical">
 
                                         <TextView
+                                            android:id="@+id/tvTetoBannerTitle"
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
                                             android:fontFamily="sans-serif-medium"
@@ -855,13 +858,13 @@
                                         android:id="@+id/btnTetoSoundEasterEgg"
                                         style="@style/Widget.Material3.Button.TonalButton"
                                         android:layout_width="wrap_content"
-                                        android:layout_height="36dp"
+                                        android:layout_height="40dp"
                                         android:layout_marginStart="8dp"
                                         android:paddingHorizontal="12dp"
                                         android:text="Синтез"
                                         android:textColor="#D80032"
                                         android:textSize="12sp"
-                                        app:cornerRadius="18dp"
+                                        app:cornerRadius="20dp"
                                         app:icon="@drawable/ic_teto_drills"
                                         app:iconSize="16dp"
                                         app:iconTint="#D80032" />
@@ -874,10 +877,16 @@
                                     android:background="@color/prime_divider" />
 
                                 <LinearLayout
+                                    android:id="@+id/rowTetoSound"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -911,11 +920,17 @@
                                 </LinearLayout>
 
                                 <LinearLayout
+                                    android:id="@+id/rowTetoIcons"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="12dp"
+                                    android:layout_marginTop="8dp"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -980,7 +995,7 @@
                                 android:id="@+id/ivIconNavStyle"
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:layout_marginEnd="14dp"
+                                android:layout_marginEnd="16dp"
                                 android:src="@drawable/ic_perspective"
                                 app:tint="@color/prime_brand" />
 
@@ -1010,11 +1025,12 @@
 
                             <ImageView
                                 android:id="@+id/btnResetNavStyle"
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:layout_marginStart="8dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
-                                android:padding="2dp"
+                                android:contentDescription="Сбросить"
+                                android:padding="10dp"
                                 android:src="@drawable/ic_refresh"
                                 android:visibility="gone"
                                 app:tint="@color/prime_text_secondary" />
@@ -1189,9 +1205,11 @@
 
                                 <ImageView
                                     android:id="@+id/btnResetNavOrder"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
+                                    android:layout_width="40dp"
+                                    android:layout_height="40dp"
                                     android:background="?attr/selectableItemBackgroundBorderless"
+                                    android:contentDescription="Сбросить"
+                                    android:padding="10dp"
                                     android:src="@drawable/ic_refresh"
                                     app:tint="@color/prime_text_secondary" />
                             </LinearLayout>
@@ -1213,11 +1231,17 @@
                                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
                             <LinearLayout
+                                android:id="@+id/rowNavShowLabels"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
+                                android:layout_marginTop="8dp"
+                                android:background="?attr/selectableItemBackground"
+                                android:clickable="true"
+                                android:focusable="true"
                                 android:gravity="center_vertical"
-                                android:orientation="horizontal">
+                                android:minHeight="48dp"
+                                android:orientation="horizontal"
+                                android:paddingVertical="4dp">
 
                                 <TextView
                                     android:layout_width="0dp"
@@ -1243,10 +1267,16 @@
                             android:visibility="gone">
 
                             <LinearLayout
+                                android:id="@+id/rowAiContactIsland"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:background="?attr/selectableItemBackground"
+                                android:clickable="true"
+                                android:focusable="true"
                                 android:gravity="center_vertical"
-                                android:orientation="horizontal">
+                                android:minHeight="48dp"
+                                android:orientation="horizontal"
+                                android:paddingVertical="4dp">
 
                                 <LinearLayout
                                     android:layout_width="0dp"
@@ -1279,11 +1309,17 @@
                             </LinearLayout>
 
                             <LinearLayout
+                                android:id="@+id/rowIslandPullToSettings"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
+                                android:layout_marginTop="8dp"
+                                android:background="?attr/selectableItemBackground"
+                                android:clickable="true"
+                                android:focusable="true"
                                 android:gravity="center_vertical"
-                                android:orientation="horizontal">
+                                android:minHeight="48dp"
+                                android:orientation="horizontal"
+                                android:paddingVertical="4dp">
 
                                 <LinearLayout
                                     android:layout_width="0dp"
@@ -1346,7 +1382,7 @@
                                 android:id="@+id/ivIconCategoriesAndNotes"
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:layout_marginEnd="14dp"
+                                android:layout_marginEnd="16dp"
                                 android:src="@drawable/ic_file"
                                 app:tint="@color/prime_brand" />
 
@@ -1376,10 +1412,16 @@
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/rowCategoryChips"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:minHeight="48dp"
+                            android:orientation="horizontal"
+                            android:paddingVertical="4dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -1412,11 +1454,17 @@
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/rowNotesChat"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="8dp"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:minHeight="48dp"
+                            android:orientation="horizontal"
+                            android:paddingVertical="4dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -1451,7 +1499,7 @@
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="1dp"
-                            android:layout_marginVertical="14dp"
+                            android:layout_marginVertical="16dp"
                             android:background="@color/prime_divider" />
 
                         <TextView
@@ -1511,7 +1559,7 @@
                                 android:id="@+id/ivIconAccent"
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:layout_marginEnd="14dp"
+                                android:layout_marginEnd="16dp"
                                 android:src="@drawable/ic_pipette"
                                 app:tint="@color/prime_brand" />
 
@@ -1542,11 +1590,12 @@
 
                             <ImageView
                                 android:id="@+id/btnResetAccent"
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:layout_marginStart="8dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
-                                android:padding="2dp"
+                                android:contentDescription="Сбросить"
+                                android:padding="10dp"
                                 android:src="@drawable/ic_refresh"
                                 android:visibility="gone"
                                 app:tint="@color/prime_text_secondary" />
@@ -1555,17 +1604,23 @@
                                 android:id="@+id/vAccentColorPreview"
                                 android:layout_width="28dp"
                                 android:layout_height="28dp"
-                                android:layout_marginStart="12dp"
+                                android:layout_marginStart="8dp"
                                 android:background="@drawable/bg_brush_preview"
                                 android:backgroundTint="@color/prime_brand" />
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/rowMonetAccent"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="10dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:minHeight="48dp"
+                            android:orientation="horizontal"
+                            android:paddingVertical="4dp">
 
                             <TextView
                                 android:layout_width="0dp"
@@ -1585,7 +1640,7 @@
                         <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="10dp"
+                            android:layout_marginBottom="12dp"
                             android:overScrollMode="never"
                             android:scrollbars="none">
 
@@ -1640,7 +1695,7 @@
                                 android:id="@+id/ivIconLava"
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:layout_marginEnd="14dp"
+                                android:layout_marginEnd="16dp"
                                 android:src="@drawable/ic_live_fon"
                                 app:tint="@color/prime_brand" />
 
@@ -1670,11 +1725,12 @@
 
                             <ImageView
                                 android:id="@+id/btnResetLava"
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:layout_marginHorizontal="8dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginHorizontal="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
-                                android:padding="2dp"
+                                android:contentDescription="Сбросить"
+                                android:padding="10dp"
                                 android:src="@drawable/ic_refresh"
                                 android:visibility="gone"
                                 app:tint="@color/prime_text_secondary" />
@@ -1713,8 +1769,12 @@
                     app:strokeWidth="0dp">
 
                     <LinearLayout
+                        android:id="@+id/rowDisableAnimations"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:padding="20dp">
@@ -1723,7 +1783,7 @@
                             android:id="@+id/ivIconDisableAnimations"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:src="@drawable/ic_clock"
                             app:tint="@color/prime_brand" />
 

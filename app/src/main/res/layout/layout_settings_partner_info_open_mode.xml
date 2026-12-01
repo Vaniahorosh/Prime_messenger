@@ -39,10 +39,10 @@
         <!-- Кнопка возврата по умолчанию в виде аккуратной серой иконки обновления -->
         <ImageView
             android:id="@+id/btnResetPartnerInfoOpenMode"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_marginStart="8dp"
-            android:padding="3dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:padding="10dp"
             android:src="@drawable/ic_refresh"
             app:tint="@color/prime_text_secondary"
             android:background="?attr/selectableItemBackgroundBorderless"
@@ -53,7 +53,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="12dp"
         android:background="@drawable/bg_editor_input_box"
         android:orientation="horizontal"
         android:padding="4dp">
@@ -98,7 +98,7 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="145dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="12dp"
         app:cardCornerRadius="16dp"
         app:cardElevation="0dp"
         app:strokeWidth="0dp"
@@ -133,7 +133,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="8dp"
                         android:text="@string/settings_chat_partner_info_preview_title"
                         android:textColor="@color/prime_text_primary"
                         android:textSize="13sp"
@@ -155,7 +155,7 @@
                 android:layout_height="match_parent"
                 android:background="@color/prime_base"
                 android:orientation="vertical"
-                android:padding="10dp">
+                android:padding="12dp">
 
                 <!-- Микро-шапка чата -->
                 <LinearLayout

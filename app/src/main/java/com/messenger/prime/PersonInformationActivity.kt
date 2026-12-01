@@ -190,24 +190,46 @@ class PersonInformationActivity : AppCompatActivity() {
         isOnline = intent.getBooleanExtra("EXTRA_IS_ONLINE", false)
         isNotes = intent.getBooleanExtra("EXTRA_IS_NOTES", false) || targetUsername.equals("Заметки", ignoreCase = true)
 
+        val fallbackDensity = resources.displayMetrics.density
+        val fallbackTop = getStatusBarHeight()
+        if (isNotes) {
+            binding.blurStickyToolbar.setPadding(0, fallbackTop, 0, 0)
+            binding.nestedScrollView.setPadding(
+                binding.nestedScrollView.paddingLeft,
+                fallbackTop + (108 * fallbackDensity).toInt(),
+                binding.nestedScrollView.paddingRight,
+                binding.nestedScrollView.paddingBottom
+            )
+            binding.blurStickyToolbar.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                if (!isNotes || v.height <= 0) return@addOnLayoutChangeListener
+                val targetTopPad = v.height
+                if (binding.nestedScrollView.paddingTop != targetTopPad) {
+                    binding.nestedScrollView.setPadding(
+                        binding.nestedScrollView.paddingLeft,
+                        targetTopPad,
+                        binding.nestedScrollView.paddingRight,
+                        baseScrollBottomPadding
+                    )
+                }
+            }
+        }
+
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val density = resources.displayMetrics.density
             val extraPadding = (12 * density).toInt()
-            val topInset = if (systemBars.top > 0) systemBars.top else (24 * density).toInt()
+            val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
 
             binding.root.setPadding(cutout.left, 0, cutout.right, 0)
 
             binding.layoutWithPhoto.setPadding(
                 binding.layoutWithPhoto.paddingLeft,
-                maxOf(topInset, cutout.top) + extraPadding,
+                topInset + extraPadding,
                 binding.layoutWithPhoto.paddingRight,
                 extraPadding
             )
 
-            val notesToolbarExtra = if (isNotes) (16 * density).toInt() else 0
-            val toolbarTopPadding = maxOf(topInset, cutout.top) + notesToolbarExtra
             bottomSystemInset = maxOf(systemBars.bottom, cutout.bottom)
             baseScrollBottomPadding = if (isSelectionBarVisible) {
                 bottomSystemInset + (88 * density).toInt()
@@ -215,11 +237,19 @@ class PersonInformationActivity : AppCompatActivity() {
                 bottomSystemInset
             }
 
+            val lp = binding.blurStickyToolbar.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null && lp.topMargin != 0) {
+                lp.topMargin = 0
+                binding.blurStickyToolbar.layoutParams = lp
+            }
+            binding.blurStickyToolbar.setPadding(0, topInset, 0, 0)
+
             if (isNotes) {
-                val contentTopPadding = toolbarTopPadding + (68 * density).toInt()
+                val toolbarHeight = binding.blurStickyToolbar.height.takeIf { it > 0 }
+                    ?: (topInset + (108 * density).toInt())
                 binding.nestedScrollView.setPadding(
                     binding.nestedScrollView.paddingLeft,
-                    contentTopPadding,
+                    toolbarHeight,
                     binding.nestedScrollView.paddingRight,
                     baseScrollBottomPadding
                 )
@@ -241,15 +271,9 @@ class PersonInformationActivity : AppCompatActivity() {
                 }
             }
 
-            val lp = binding.blurStickyToolbar.layoutParams as? ViewGroup.MarginLayoutParams
-            if (lp != null && lp.topMargin != 0) {
-                lp.topMargin = 0
-                binding.blurStickyToolbar.layoutParams = lp
-            }
-            binding.blurStickyToolbar.setPadding(0, toolbarTopPadding, 0, (if (isNotes) 8 * density else 0).toInt())
-
             insets
         }
+        ViewCompat.requestApplyInsets(binding.root)
 
         onBackPressedDispatcher.addCallback(this, selectionBackCallback)
 
@@ -520,34 +544,6 @@ class PersonInformationActivity : AppCompatActivity() {
         if (isTabletOrFoldable) {
             binding.blurStickyToolbar.visibility = View.GONE
             return
-        }
-
-        fun getActualTopInset(): Int {
-            val rootInsets = ViewCompat.getRootWindowInsets(window.decorView)
-            val topFromInsets = rootInsets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
-            return if (topFromInsets > 0) topFromInsets else getStatusBarHeight()
-        }
-
-        fun updateToolbarPadding() {
-            val topInset = getActualTopInset()
-            val density = resources.displayMetrics.density
-            val notesToolbarExtra = if (isNotes) (16 * density).toInt() else 0
-            val lp = binding.blurStickyToolbar.layoutParams as? ViewGroup.MarginLayoutParams
-            if (lp != null && lp.topMargin != 0) {
-                lp.topMargin = 0
-                binding.blurStickyToolbar.layoutParams = lp
-            }
-            binding.blurStickyToolbar.setPadding(0, topInset + notesToolbarExtra, 0, (if (isNotes) 8 * density else 0).toInt())
-        }
-
-        updateToolbarPadding()
-
-        ViewCompat.setOnApplyWindowInsetsListener(binding.blurStickyToolbar) { _, insets ->
-            updateToolbarPadding()
-            insets
-        }
-        binding.blurStickyToolbar.post {
-            updateToolbarPadding()
         }
 
         val overlayColor = getDefaultBlurOverlayColor(this)

@@ -79,7 +79,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private lateinit var btnGoOrRefresh: ImageView
     private lateinit var btnMenu: ImageView
 
-    private lateinit var layoutFindInPage: LinearLayout
+    private lateinit var layoutFindInPage: View
     private lateinit var etFindQuery: EditText
     private lateinit var tvFindMatches: TextView
     private lateinit var btnFindPrev: ImageView
@@ -247,9 +247,19 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         if (::webView.isInitialized) {
             webView.onResume()
         }
+        if (::layoutBottomBarContainer.isInitialized) {
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, true)
+            com.messenger.prime.setBlurAutoUpdateSafe(btnRestorePanel, true)
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutFindInPage, true)
+        }
     }
 
     override fun onPause() {
+        if (::layoutBottomBarContainer.isInitialized) {
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, false)
+            com.messenger.prime.setBlurAutoUpdateSafe(btnRestorePanel, false)
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutFindInPage, false)
+        }
         if (::webView.isInitialized) {
             webView.onPause()
         }
@@ -704,6 +714,12 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 )
 
                 (btnRestorePanel as? eightbitlab.com.blurview.BlurView)?.setupBlur(
+                    rootView = targetRootView,
+                    blurRadius = 18f,
+                    tintColor = overlayColor
+                )
+
+                (layoutFindInPage as? eightbitlab.com.blurview.BlurView)?.setupBlur(
                     rootView = targetRootView,
                     blurRadius = 18f,
                     tintColor = overlayColor

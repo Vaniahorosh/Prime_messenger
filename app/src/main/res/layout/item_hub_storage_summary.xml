@@ -17,10 +17,12 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
 
         <ImageView
             android:id="@+id/ivStorageIcon"
@@ -38,7 +40,8 @@
             android:layout_marginStart="8dp"
             android:max="100"
             android:progress="0"
-            android:progressDrawable="@drawable/bg_storage_progress" />
+            android:progressDrawable="@drawable/bg_storage_progress"
+            android:tag="do_not_tint" />
 
         <TextView
             android:id="@+id/tvStorageDetails"

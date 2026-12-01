@@ -11,14 +11,16 @@
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="10dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
     <!-- File Type Icon / Badge -->
     <FrameLayout
-        android:layout_width="38dp"
-        android:layout_height="38dp"
+        android:id="@+id/flPluginIconBadge"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="@drawable/bg_circular_mode_active"
         android:backgroundTint="@color/prime_brand"
         android:padding="8dp">
@@ -29,6 +31,7 @@
             android:layout_height="match_parent"
             android:contentDescription="@string/settings_plugins_icon_cd"
             android:src="@drawable/ic_file"
+            android:tag="do_not_tint"
             app:tint="@color/white" />
     </FrameLayout>
 
@@ -60,19 +63,20 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/prime_text_secondary"
-            android:textSize="11sp"
+            android:textSize="12sp"
             tools:text="Java • Активен" />
     </LinearLayout>
 
     <!-- Run Plugin Button -->
     <ImageView
         android:id="@+id/btnRunPlugin"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:layout_marginEnd="6dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="4dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="7dp"
+        android:padding="10dp"
         android:src="@drawable/ic_media_play"
+        android:tag="do_not_tint"
         app:tint="@color/prime_brand"
         android:contentDescription="@string/settings_plugins_run" />
 
@@ -81,17 +85,18 @@
         android:id="@+id/switchPluginEnable"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="6dp"
+        android:layout_marginEnd="4dp"
         app:showText="false" />
 
     <!-- Delete Plugin Button -->
     <ImageView
         android:id="@+id/btnDeletePlugin"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="7dp"
+        android:padding="10dp"
         android:src="@drawable/ic_trash"
+        android:tag="do_not_tint"
         app:tint="@color/prime_text_secondary"
         android:contentDescription="@string/settings_plugins_delete" />
 

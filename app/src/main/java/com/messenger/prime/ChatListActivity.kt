@@ -814,7 +814,8 @@ class ChatListActivity : AppCompatActivity() {
     private fun navigateToChatPerson(
         targetName: String,
         deviceAddress: String,
-        useExistingSocket: Boolean = false
+        useExistingSocket: Boolean = false,
+        targetMessageId: String? = null
     ) {
         val now = SystemClock.elapsedRealtime()
         val isSameChat = (deviceAddress.isNotEmpty() && deviceAddress.equals(lastTargetAddress, ignoreCase = true)) ||
@@ -902,6 +903,9 @@ class ChatListActivity : AppCompatActivity() {
                 putExtra("EXTRA_AUTO_CONNECT", true)
                 if (useExistingSocket) {
                     putExtra("EXTRA_USE_EXISTING_SOCKET", true)
+                }
+                if (!targetMessageId.isNullOrEmpty()) {
+                    putExtra("EXTRA_TARGET_MESSAGE_ID", targetMessageId)
                 }
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -2082,30 +2086,41 @@ class ChatListActivity : AppCompatActivity() {
 
                 val headerLp = b.layoutHeader.layoutParams as? ViewGroup.MarginLayoutParams
                 if (headerLp != null) {
-                    headerLp.topMargin = statusBarTop + (12 * density).toInt()
-                    b.layoutHeader.layoutParams = headerLp
+                    val targetHeaderTop = statusBarTop + (8 * density).toInt()
+                    if (headerLp.topMargin != targetHeaderTop) {
+                        headerLp.topMargin = targetHeaderTop
+                        b.layoutHeader.layoutParams = headerLp
+                    }
                 }
 
                 val bottomLp = b.bottomContainer.layoutParams as? ViewGroup.MarginLayoutParams
                 if (bottomLp != null) {
-                    bottomLp.bottomMargin = navBarBottom + (12 * density).toInt()
-                    b.bottomContainer.layoutParams = bottomLp
+                    val targetBottom = navBarBottom + (8 * density).toInt()
+                    if (bottomLp.bottomMargin != targetBottom) {
+                        bottomLp.bottomMargin = targetBottom
+                        b.bottomContainer.layoutParams = bottomLp
+                    }
                 }
 
                 val dateLp = b.tvFloatingDate.layoutParams as? ViewGroup.MarginLayoutParams
                 if (dateLp != null) {
-                    dateLp.topMargin = statusBarTop + (80 * density).toInt()
-                    b.tvFloatingDate.layoutParams = dateLp
+                    val targetDateTop = statusBarTop + (72 * density).toInt()
+                    if (dateLp.topMargin != targetDateTop) {
+                        dateLp.topMargin = targetDateTop
+                        b.tvFloatingDate.layoutParams = dateLp
+                    }
                 }
 
-                val topPadding = statusBarTop + (76 * density).toInt()
-                val bottomPadding = navBarBottom + (76 * density).toInt()
-                b.rvMessages.setPadding(
-                    (8 * density).toInt(),
-                    topPadding,
-                    (8 * density).toInt(),
-                    bottomPadding
-                )
+                val topPadding = statusBarTop + (72 * density).toInt()
+                val bottomPadding = navBarBottom + (72 * density).toInt()
+                if (b.rvMessages.paddingTop != topPadding || b.rvMessages.paddingBottom != bottomPadding) {
+                    b.rvMessages.setPadding(
+                        (8 * density).toInt(),
+                        topPadding,
+                        (8 * density).toInt(),
+                        bottomPadding
+                    )
+                }
             }
         }
 
@@ -3088,8 +3103,9 @@ class ChatListActivity : AppCompatActivity() {
                                 .setDuration(180)
                                 .start()
 
-                            // Shift contacts list slightly down under the selection header
-                            binding.recyclerViewChats.animate().translationY(68f * density).setDuration(180).start()
+                            // Shift contacts list cleanly under the selection header
+                            val headerH = binding.layoutIslandHeader.root.height.takeIf { it > 0 } ?: (60 * density).toInt()
+                            binding.recyclerViewChats.animate().translationY(headerH + (8f * density)).setDuration(180).start()
                         } else {
                             binding.layoutIslandHeader.tsHeaderSelectionCount.setText(selectedIds.size.toString())
                         }
@@ -3115,9 +3131,16 @@ class ChatListActivity : AppCompatActivity() {
             val blurOverlay = Color(getDefaultBlurOverlayColor(context))
             
             val systemBarsPadding = WindowInsets.systemBars.asPaddingValues()
+            val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
             val density = LocalDensity.current
-            val topInsetPx = with(density) { systemBarsPadding.calculateTopPadding().roundToPx() }
-            val bottomInsetPx = with(density) { systemBarsPadding.calculateBottomPadding().roundToPx() }
+            val topInsetPx = maxOf(
+                with(density) { systemBarsPadding.calculateTopPadding().roundToPx() },
+                with(density) { cutoutPadding.calculateTopPadding().roundToPx() }
+            ).takeIf { it > 0 } ?: getSystemStatusBarHeight(this@ChatListActivity)
+            val bottomInsetPx = maxOf(
+                with(density) { systemBarsPadding.calculateBottomPadding().roundToPx() },
+                with(density) { cutoutPadding.calculateBottomPadding().roundToPx() }
+            )
             
             Box(modifier = Modifier.fillMaxSize()) {
                 AndroidView(
@@ -3173,7 +3196,7 @@ class ChatListActivity : AppCompatActivity() {
                         this@ChatListActivity.topInsetPx = topInsetPx
                         this@ChatListActivity.bottomInsetPx = bottomInsetPx
 
-                        val topMargin = topInsetPx + (12 * resources.displayMetrics.density).toInt()
+                        val topMargin = topInsetPx + (8 * resources.displayMetrics.density).toInt()
                         val lp = binding.layoutIslandHeader.root.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
                         if (lp != null && lp.topMargin != topMargin) {
                             lp.topMargin = topMargin
@@ -3972,7 +3995,15 @@ class ChatListActivity : AppCompatActivity() {
     }
 
     private val onChatListChanged = {
-        runOnUiThread { reloadChatsFromDb() }
+        runOnUiThread {
+            if (::adapter.isInitialized) {
+                val nextActive = PrimeApplication.currentActiveChatAddress ?: PrimeApplication.currentActiveChatName
+                if (adapter.activeChatId != nextActive) {
+                    adapter.activeChatId = nextActive
+                }
+            }
+            reloadChatsFromDb()
+        }
     }
 
     private val avatarChangedReceiver = object : BroadcastReceiver() {
@@ -4026,6 +4057,7 @@ class ChatListActivity : AppCompatActivity() {
                     }
                 }
                 "com.messenger.prime.NAV_STYLE_CHANGED" -> {
+                    lastNavSetupSignature = null
                     runOnUiThread { updateNavigationStyleUi() }
                 }
             }
@@ -4083,6 +4115,12 @@ class ChatListActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.layoutIslandHeader.islandHeaderItem, false)
+            setBlurAutoUpdateSafe(binding.layoutBottomSelectionMode, false)
+            setBlurAutoUpdateSafe(binding.blurRightPaneEmpty, false)
+            setBlurAutoUpdateSafe(findViewById(R.id.blurBottomNav), false)
+        }
         if (isContactDialogVisible.value) {
             isContactDialogVisible.value = false
         }
@@ -4104,26 +4142,71 @@ class ChatListActivity : AppCompatActivity() {
         ChatListNotifier.unsubscribe(onChatListChanged)
     }
 
+    private fun handleIncomingChatIntent(incomingIntent: Intent?) {
+        if (incomingIntent == null) return
+        if (incomingIntent.getBooleanExtra("EXTRA_ACTION_SCAN", false)) {
+            incomingIntent.removeExtra("EXTRA_ACTION_SCAN")
+            onStartChatClicked()
+        }
+        val chatName = incomingIntent.getStringExtra("EXTRA_CHAT_NAME")
+        val deviceAddress = incomingIntent.getStringExtra("EXTRA_DEVICE_ADDRESS")
+        val targetMessageId = incomingIntent.getStringExtra("EXTRA_TARGET_MESSAGE_ID")
+        if (!chatName.isNullOrEmpty() || !deviceAddress.isNullOrEmpty()) {
+            incomingIntent.removeExtra("EXTRA_CHAT_NAME")
+            incomingIntent.removeExtra("EXTRA_DEVICE_ADDRESS")
+            incomingIntent.removeExtra("EXTRA_TARGET_MESSAGE_ID")
+
+            if (deviceAddress == "ai_prime_chat" || chatName == "Prime AI") {
+                val aiIntent = Intent(this, AiChatActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+                startActivity(aiIntent)
+                PrimeTransitions.applyOpenTransition(this)
+            } else if (deviceAddress == "notes_chat_item" || chatName.equals("Заметки", ignoreCase = true)) {
+                if (::adapter.isInitialized) {
+                    adapter.activeChatId = "notes_chat_item"
+                }
+                val notesIntent = Intent(this, ChatPersonActivity::class.java).apply {
+                    putExtra("EXTRA_CHAT_NAME", "Заметки")
+                    putExtra("EXTRA_IS_NOTES", true)
+                    if (!targetMessageId.isNullOrEmpty()) {
+                        putExtra("EXTRA_TARGET_MESSAGE_ID", targetMessageId)
+                    }
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                PrimeTransitions.startActivityWithTransition(this, notesIntent)
+            } else {
+                navigateToChatPerson(
+                    targetName = chatName ?: deviceAddress.orEmpty(),
+                    deviceAddress = deviceAddress.orEmpty(),
+                    targetMessageId = targetMessageId
+                )
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         reloadChatsFromDb()
         updateNavigationStyleUi()
-        if (intent.getBooleanExtra("EXTRA_ACTION_SCAN", false)) {
-            onStartChatClicked()
-        }
+        handleIncomingChatIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.layoutIslandHeader.islandHeaderItem, true)
+            setBlurAutoUpdateSafe(binding.layoutBottomSelectionMode, true)
+            setBlurAutoUpdateSafe(binding.blurRightPaneEmpty, true)
+            setBlurAutoUpdateSafe(findViewById(R.id.blurBottomNav), true)
+        }
         adapter.activeChatId = PrimeApplication.currentActiveChatAddress ?: PrimeApplication.currentActiveChatName
         refreshUserUi()
         reloadChatsFromDb()
+        lastNavSetupSignature = null
         updateNavigationStyleUi()
-        if (intent != null && intent.getBooleanExtra("EXTRA_ACTION_SCAN", false)) {
-            intent.removeExtra("EXTRA_ACTION_SCAN")
-            onStartChatClicked()
-        }
+        handleIncomingChatIntent(intent)
         isPulling = false; isThresholdCrossed = false
         if (bluetoothAdapter?.isEnabled == true) {
             BluetoothConnectionManager.getInstance().startServer(bluetoothAdapter, primeUuid)
@@ -4170,14 +4253,6 @@ class ChatListActivity : AppCompatActivity() {
         val name = AvatarManager.getMyDisplayName(this)
         val avatar = AvatarManager.getMyAvatarUri(this)
 
-        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 24 * resources.displayMetrics.density
-            setColor(accentColor)
-        }
-        binding.layoutIslandHeader.islandHeaderItem.background = bg
-
         var loaded = false
         if (!avatar.isNullOrEmpty()) {
             try {
@@ -4221,6 +4296,9 @@ class ChatListActivity : AppCompatActivity() {
         binding.layoutRightPaneDetail.visibility = View.GONE
     }
 
+    private var lastCategoryChipsSignature: String? = null
+    private var lastNavSetupSignature: String? = null
+
     private fun updateNavigationStyleUi() {
         if (!::binding.isInitialized) return
         updateFoldableDualPaneLayout()
@@ -4232,9 +4310,13 @@ class ChatListActivity : AppCompatActivity() {
         val lp = binding.recyclerViewChats.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
 
         if (navStyle == "bottom_bar") {
-            binding.layoutIslandHeader.root.visibility = View.GONE
-            navView.visibility = View.VISIBLE
-            navView.bringToFront()
+            if (binding.layoutIslandHeader.root.visibility != View.GONE && !adapter.isSelectionMode) {
+                binding.layoutIslandHeader.root.visibility = View.GONE
+            }
+            if (navView.visibility != View.VISIBLE) {
+                navView.visibility = View.VISIBLE
+                navView.bringToFront()
+            }
 
             val navLp = navView.layoutParams as? ViewGroup.MarginLayoutParams
             if (navLp != null) {
@@ -4245,7 +4327,9 @@ class ChatListActivity : AppCompatActivity() {
                 }
             }
 
-            if (lp != null) {
+            if (lp != null && (lp.topToBottom != androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET ||
+                        lp.topToTop != androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID)
+            ) {
                 lp.topToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
                 lp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
                 binding.recyclerViewChats.layoutParams = lp
@@ -4253,20 +4337,46 @@ class ChatListActivity : AppCompatActivity() {
 
             val topPadding = topInsetPx + (12 * density).toInt()
             val bottomPadding = bottomInsetPx + (88 * density).toInt()
-            binding.recyclerViewChats.setPadding(
-                binding.recyclerViewChats.paddingLeft,
-                topPadding,
-                binding.recyclerViewChats.paddingRight,
-                bottomPadding
-            )
+            if (binding.recyclerViewChats.paddingTop != topPadding || binding.recyclerViewChats.paddingBottom != bottomPadding) {
+                binding.recyclerViewChats.setPadding(
+                    binding.recyclerViewChats.paddingLeft,
+                    topPadding,
+                    binding.recyclerViewChats.paddingRight,
+                    bottomPadding
+                )
+            }
 
-            setupBottomNav()
+            val accent = ColorAccentManager.getCurrentAccentColor(this)
+            val isDark = SettingsSupport.isDarkThemeActive(this)
+            val showLabels = sharedPrefs.getBoolean("nav_show_labels", false)
+            val orderStr = sharedPrefs.getString("nav_buttons_order", "chats,ai,hub,profile") ?: "chats,ai,hub,profile"
+            val visChats = sharedPrefs.getBoolean("nav_button_chats_visible", true)
+            val visAi = sharedPrefs.getBoolean("nav_button_ai_visible", true)
+            val visHub = if (sharedPrefs.contains("nav_button_hub_visible")) {
+                sharedPrefs.getBoolean("nav_button_hub_visible", true)
+            } else {
+                sharedPrefs.getBoolean("nav_button_search_visible", true) ||
+                    sharedPrefs.getBoolean("nav_button_downloads_visible", true)
+            }
+            val myAvatar = AvatarManager.getMyAvatarUri(this) ?: ""
+            val myName = AvatarManager.getMyDisplayName(this)
+            val navSig = "$navStyle|$accent|$isDark|$showLabels|$orderStr|$visChats|$visAi|$visHub|$myAvatar|$myName"
+            if (lastNavSetupSignature != navSig) {
+                lastNavSetupSignature = navSig
+                setupBottomNav()
+            }
             setupCategoryChips()
         } else {
-            binding.layoutIslandHeader.root.visibility = View.VISIBLE
-            navView.visibility = View.GONE
+            if (binding.layoutIslandHeader.root.visibility != View.VISIBLE) {
+                binding.layoutIslandHeader.root.visibility = View.VISIBLE
+            }
+            if (navView.visibility != View.GONE) {
+                navView.visibility = View.GONE
+            }
 
-            if (lp != null) {
+            if (lp != null && (lp.topToTop != androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET ||
+                        lp.topToBottom != R.id.layoutIslandHeader)
+            ) {
                 lp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
                 lp.topToBottom = R.id.layoutIslandHeader
                 binding.recyclerViewChats.layoutParams = lp
@@ -4274,12 +4384,14 @@ class ChatListActivity : AppCompatActivity() {
 
             val topPadding = (8 * density).toInt()
             val bottomPadding = bottomInsetPx + (24 * density).toInt()
-            binding.recyclerViewChats.setPadding(
-                binding.recyclerViewChats.paddingLeft,
-                topPadding,
-                binding.recyclerViewChats.paddingRight,
-                bottomPadding
-            )
+            if (binding.recyclerViewChats.paddingTop != topPadding || binding.recyclerViewChats.paddingBottom != bottomPadding) {
+                binding.recyclerViewChats.setPadding(
+                    binding.recyclerViewChats.paddingLeft,
+                    topPadding,
+                    binding.recyclerViewChats.paddingRight,
+                    bottomPadding
+                )
+            }
             setupCategoryChips()
         }
     }
@@ -4312,59 +4424,85 @@ class ChatListActivity : AppCompatActivity() {
         val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
         val density = resources.displayMetrics.density
 
-        binding.layoutCategoryChips.visibility = if (enabled) View.VISIBLE else View.GONE
+        val targetChipsVis = if (enabled) View.VISIBLE else View.GONE
+        if (binding.layoutCategoryChips.visibility != targetChipsVis) {
+            binding.layoutCategoryChips.visibility = targetChipsVis
+        }
 
+        val effectiveTopInset = if (topInsetPx > 0) topInsetPx else getSystemStatusBarHeight(this)
         val chipsLp = binding.layoutCategoryChips.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
         if (chipsLp != null) {
+            val targetTopToTop: Int
+            val targetTopToBottom: Int
+            val targetTopMargin: Int
             if (navStyle == "island") {
-                chipsLp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-                chipsLp.topToBottom = R.id.layoutIslandHeader
-                chipsLp.topMargin = (8 * density).toInt()
+                targetTopToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+                targetTopToBottom = R.id.layoutIslandHeader
+                targetTopMargin = (8 * density).toInt()
             } else {
-                chipsLp.topToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-                chipsLp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                chipsLp.topMargin = getSystemStatusBarHeight(this) + (8 * density).toInt()
+                targetTopToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+                targetTopToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                targetTopMargin = effectiveTopInset + (8 * density).toInt()
             }
-            binding.layoutCategoryChips.layoutParams = chipsLp
+            if (chipsLp.topToTop != targetTopToTop || chipsLp.topToBottom != targetTopToBottom || chipsLp.topMargin != targetTopMargin) {
+                chipsLp.topToTop = targetTopToTop
+                chipsLp.topToBottom = targetTopToBottom
+                chipsLp.topMargin = targetTopMargin
+                binding.layoutCategoryChips.layoutParams = chipsLp
+            }
         }
 
         val rvLp = binding.recyclerViewChats.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
         if (rvLp != null) {
+            val targetRvTopToTop: Int
+            val targetRvTopToBottom: Int
             if (enabled) {
-                rvLp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-                rvLp.topToBottom = R.id.layoutCategoryChips
+                targetRvTopToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+                targetRvTopToBottom = R.id.layoutCategoryChips
+            } else if (navStyle == "island") {
+                targetRvTopToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+                targetRvTopToBottom = R.id.layoutIslandHeader
             } else {
-                if (navStyle == "island") {
-                    rvLp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-                    rvLp.topToBottom = R.id.layoutIslandHeader
-                } else {
-                    rvLp.topToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
-                    rvLp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                }
+                targetRvTopToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+                targetRvTopToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
             }
-            binding.recyclerViewChats.layoutParams = rvLp
+            if (rvLp.topToTop != targetRvTopToTop || rvLp.topToBottom != targetRvTopToBottom) {
+                rvLp.topToTop = targetRvTopToTop
+                rvLp.topToBottom = targetRvTopToBottom
+                binding.recyclerViewChats.layoutParams = rvLp
+            }
         }
 
         val computedTopPadding = if (enabled) {
             (4 * density).toInt()
         } else {
-            if (navStyle == "island") (8 * density).toInt() else topInsetPx + (12 * density).toInt()
+            if (navStyle == "island") (8 * density).toInt() else effectiveTopInset + (12 * density).toInt()
         }
         val bottomPadding = bottomInsetPx + (if (navStyle == "bottom_bar") (88 * density).toInt() else (24 * density).toInt())
 
-        binding.recyclerViewChats.setPadding(
-            binding.recyclerViewChats.paddingLeft,
-            computedTopPadding,
-            binding.recyclerViewChats.paddingRight,
-            bottomPadding
-        )
+        if (binding.recyclerViewChats.paddingTop != computedTopPadding || binding.recyclerViewChats.paddingBottom != bottomPadding) {
+            binding.recyclerViewChats.setPadding(
+                binding.recyclerViewChats.paddingLeft,
+                computedTopPadding,
+                binding.recyclerViewChats.paddingRight,
+                bottomPadding
+            )
+        }
 
         if (!enabled) return
 
-        binding.chipGroupCategories.removeAllViews()
-
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val customCatsJson = sharedPrefs.getString("custom_categories_json", "[]") ?: "[]"
+        val signature = "$accentColor|$isNight|$customCatsJson"
+        if (lastCategoryChipsSignature == signature && binding.chipGroupCategories.childCount > 0) {
+            updateChipsVisuals()
+            return
+        }
+        lastCategoryChipsSignature = signature
+
+        binding.chipGroupCategories.removeAllViews()
+
         val textPrimaryColor = if (isNight) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#0F172A")
         val textSecondaryColor = if (isNight) android.graphics.Color.parseColor("#94A3B8") else android.graphics.Color.parseColor("#64748B")
         val activeBgColor = ColorStateList.valueOf(getAlphaColor(accentColor, 0.15f))
@@ -4386,7 +4524,6 @@ class ChatListActivity : AppCompatActivity() {
         }
         binding.chipGroupCategories.addView(chipAll)
 
-        val customCatsJson = sharedPrefs.getString("custom_categories_json", "[]") ?: "[]"
         val customCategoriesList = mutableListOf<Pair<String, List<String>>>()
         try {
             val array = org.json.JSONArray(customCatsJson)
@@ -4665,13 +4802,14 @@ class ChatListActivity : AppCompatActivity() {
     private fun setupIslandHeaderView() {
         if (!::binding.isInitialized) return
 
-        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 24 * resources.displayMetrics.density
-            setColor(accentColor)
-        }
-        binding.layoutIslandHeader.islandHeaderItem.background = bg
+        val blurTarget = (binding.root as? ViewGroup)
+            ?: window.decorView.findViewById<ViewGroup>(android.R.id.content)
+            ?: (window.decorView as ViewGroup)
+        val overlayColor = getDefaultBlurOverlayColor(this)
+        val windowBg = window.decorView.background
+        binding.layoutIslandHeader.islandHeaderItem.setupBlur(blurTarget, 18f, overlayColor, windowBg)
+        binding.layoutBottomSelectionMode.setupBlur(blurTarget, 18f, overlayColor, windowBg)
+        binding.blurRightPaneEmpty.setupBlur(blurTarget, 18f, overlayColor, windowBg)
 
         binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
         binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener { openHeaderSearch() }
@@ -4698,10 +4836,13 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         binding.layoutIslandHeader.tsHeaderSelectionCount.setFactory {
+            val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+            val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
             android.widget.TextView(this).apply {
-                setTextColor(android.graphics.Color.WHITE)
-                textSize = 18f
-                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(onAccent)
+                textSize = 17f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
                 gravity = android.view.Gravity.CENTER_VERTICAL
             }
         }
@@ -4847,6 +4988,8 @@ class ChatListActivity : AppCompatActivity() {
     private fun applySelectionModeStyling() {
         if (!::binding.isInitialized) return
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccentColor = ColorAccentManager.getOnAccentColor(accentColor)
+        val onAccentList = ColorStateList.valueOf(onAccentColor)
         val density = resources.displayMetrics.density
 
         val islandBg = GradientDrawable().apply {
@@ -4855,6 +4998,13 @@ class ChatListActivity : AppCompatActivity() {
             setColor(accentColor)
         }
         binding.layoutIslandHeader.layoutHeaderSelectionMode.background = islandBg
+        binding.layoutIslandHeader.btnHeaderSelectionCancel.imageTintList = onAccentList
+        binding.layoutIslandHeader.btnHeaderSelectionPin.imageTintList = onAccentList
+        binding.layoutIslandHeader.btnHeaderSelectionMute.imageTintList = onAccentList
+        binding.layoutIslandHeader.btnHeaderSelectionDelete.imageTintList = onAccentList
+        binding.layoutIslandHeader.btnHeaderSelectionMore.imageTintList = onAccentList
+        (binding.layoutIslandHeader.tsHeaderSelectionCount.currentView as? android.widget.TextView)?.setTextColor(onAccentColor)
+        (binding.layoutIslandHeader.tsHeaderSelectionCount.nextView as? android.widget.TextView)?.setTextColor(onAccentColor)
 
         val accentStateList = ColorStateList.valueOf(accentColor)
         binding.btnBottomSelectionCancel.imageTintList = accentStateList

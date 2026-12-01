@@ -21,14 +21,15 @@
             android:layout_height="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
+            android:paddingHorizontal="12dp">
 
             <ImageButton
                 android:id="@+id/btnCancel"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Назад"
+                android:padding="12dp"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="@color/prime_text_primary" />
 
@@ -40,13 +41,13 @@
                 android:gravity="center"
                 android:text="Обложка профиля"
                 android:textColor="@color/prime_text_primary"
-                android:textSize="18sp"
+                android:textSize="17sp"
                 android:fontFamily="sans-serif-medium" />
 
             <!-- Balancing Spacer to keep title centered -->
             <View
-                android:layout_width="40dp"
-                android:layout_height="40dp" />
+                android:layout_width="48dp"
+                android:layout_height="48dp" />
         </LinearLayout>
     </eightbitlab.com.blurview.BlurView>
 

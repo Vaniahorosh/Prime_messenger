@@ -95,7 +95,7 @@
         android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/settings_account_remove_profile_cd"
-        android:padding="14dp"
+        android:padding="12dp"
         android:src="@drawable/ic_trash"
         android:tag="do_not_tint"
         android:visibility="gone"

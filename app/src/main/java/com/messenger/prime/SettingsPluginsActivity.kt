@@ -10,13 +10,14 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.messenger.prime.databinding.ActivitySettingsPluginsBinding
 import com.messenger.prime.shapes.M3EDrawable
 import com.messenger.prime.shapes.M3EShapes
@@ -91,7 +92,9 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
 
         SettingsSupport.applyM3EBadgeIcon(b.ivIconPluginsCard, accentColor, M3EShapes.gem, isDark)
         b.tvTitlePluginsCard.setTextColor(accentColor)
+        b.btnAddPlugin.tag = "do_not_tint"
         b.btnAddPlugin.backgroundTintList = ColorStateList.valueOf(accentColor)
+        b.btnAddPlugin.iconTint = ColorStateList.valueOf(ColorAccentManager.getOnAccentColor(accentColor))
         b.btnAddPlugin.setOnClickListener { showAddPluginDialog() }
 
         try {
@@ -131,13 +134,22 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
             b.tvEmptyPluginsNotice.visibility = View.GONE
             b.containerPluginsList.visibility = View.VISIBLE
 
+            val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+            val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+
             list.forEach { plugin ->
                 val row = layoutInflater.inflate(R.layout.item_plugin_row, b.containerPluginsList, false)
+                val flBadge = row.findViewById<View>(R.id.flPluginIconBadge)
+                val ivIcon = row.findViewById<ImageView>(R.id.ivPluginIcon)
                 val tvName = row.findViewById<TextView>(R.id.tvPluginName)
                 val tvSubtitle = row.findViewById<TextView>(R.id.tvPluginSubtitle)
-                val switchEnable = row.findViewById<SwitchCompat>(R.id.switchPluginEnable)
+                val switchEnable = row.findViewById<MaterialSwitch>(R.id.switchPluginEnable)
                 val btnDelete = row.findViewById<View>(R.id.btnDeletePlugin)
-                val btnRun = row.findViewById<View>(R.id.btnRunPlugin)
+                val btnRun = row.findViewById<ImageView>(R.id.btnRunPlugin)
+
+                flBadge?.backgroundTintList = ColorStateList.valueOf(accentColor)
+                ivIcon?.imageTintList = ColorStateList.valueOf(onAccent)
+                btnRun?.imageTintList = ColorStateList.valueOf(accentColor)
 
                 tvName.text = plugin.name
                 val statusStr = getString(

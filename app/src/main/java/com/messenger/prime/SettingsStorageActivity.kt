@@ -66,7 +66,9 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
         SettingsSupport.applyM3EBadgeIcon(b.ivIconStorage, accentColor, M3EShapes.cookie4Sided, isDark)
         b.tvTitleStorage.setTextColor(accentColor)
         b.tvSelectAllStorage.setTextColor(accentColor)
+        b.btnClearStorage.tag = "do_not_tint"
         b.btnClearStorage.backgroundTintList = accentTint
+        b.btnClearStorage.setTextColor(ColorAccentManager.getOnAccentColor(accentColor))
 
         b.cbStoragePhotos.buttonTintList = accentTint
         b.cbStorageVideos.buttonTintList = accentTint
@@ -152,7 +154,14 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
                 val len = f.length()
                 val name = f.name.lowercase(Locale.US)
 
-                if (name.startsWith("my_profile_avatar") || name.startsWith("my_avatar") || name.startsWith("wallpaper_img_") || name.endsWith(".json") || name.endsWith(".xml")) {
+                if (name.startsWith("my_profile_avatar") ||
+                    name.startsWith("my_profile_cover") ||
+                    name.startsWith("my_avatar") ||
+                    name.startsWith("wallpaper_img_") ||
+                    name.startsWith("custom_wallpaper") ||
+                    name.endsWith(".json") ||
+                    name.endsWith(".xml")
+                ) {
                     continue
                 }
 
@@ -348,7 +357,15 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
                 val name = f.name.lowercase(Locale.US)
                 val len = f.length()
 
-                if (name.startsWith("my_profile_avatar") || name.startsWith("my_avatar") || name.startsWith("wallpaper_img_") || name.endsWith(".json") || name.endsWith(".xml")) {
+                if (
+                    name.startsWith("my_profile_avatar") ||
+                    name.startsWith("my_avatar") ||
+                    name.startsWith("my_profile_cover") ||
+                    name.startsWith("custom_wallpaper") ||
+                    name.startsWith("wallpaper_img_") ||
+                    name.endsWith(".json") ||
+                    name.endsWith(".xml")
+                ) {
                     continue
                 }
 

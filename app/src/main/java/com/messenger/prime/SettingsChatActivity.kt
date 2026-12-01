@@ -234,7 +234,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             val notch = View(this).apply {
                 layoutParams = FrameLayout.LayoutParams((16 * density).toInt(), (4 * density).toInt()).apply {
                     gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    topMargin = (5 * density).toInt()
+                    topMargin = (4 * density).toInt()
                 }
                 background = ContextCompat.getDrawable(this@SettingsChatActivity, R.drawable.bg_m3_active_indicator)
                 backgroundTintList = ColorStateList.valueOf(
@@ -248,15 +248,15 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             val labelTv = TextView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    (20 * density).toInt()
+                    ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
                     topMargin = (8 * density).toInt()
                     gravity = Gravity.CENTER_HORIZONTAL
                 }
                 gravity = Gravity.CENTER
                 text = WallpaperManager.getDisplayName(this@SettingsChatActivity, wp)
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 isSingleLine = true
                 setTextColor(ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_text_primary))
             }
@@ -377,15 +377,15 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         val addLabel = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                (20 * density).toInt()
+                ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
                 topMargin = (8 * density).toInt()
                 gravity = Gravity.CENTER_HORIZONTAL
             }
             gravity = Gravity.CENTER
             text = getString(R.string.settings_chat_wallpaper_add)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(accentColor)
         }
         addContainer.addView(addLabel)
@@ -394,6 +394,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
 
     private fun updateThemeChatPreview() {
         val density = resources.displayMetrics.density
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+        val onAccentSecondary = ColorUtils.setAlphaComponent(onAccent, 204)
 
         val avatarRadiusPx = getAvatarCornerRadiusPx(this, (28 * density).toInt())
         val avatarBg = GradientDrawable().apply {
@@ -412,9 +415,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         )
 
         b.layoutPreviewOutgoingBubble.background = ColorAccentManager.createOutgoingBubbleDrawable(this)
-        b.tvPreviewOutgoingText.setTextColor(Color.WHITE)
-        b.tvPreviewOutgoingTime.setTextColor(Color.parseColor("#CCFFFFFF"))
-        b.ivPreviewOutgoingStatus.imageTintList = ColorStateList.valueOf(Color.parseColor("#CCFFFFFF"))
+        b.tvPreviewOutgoingText.setTextColor(onAccent)
+        b.tvPreviewOutgoingTime.setTextColor(onAccentSecondary)
+        b.ivPreviewOutgoingStatus.imageTintList = ColorStateList.valueOf(onAccentSecondary)
 
         if (!PrimeTransitions.areAnimationsDisabled(this)) {
             val bubbleInterpolator = OvershootInterpolator(1.15f)
@@ -564,6 +567,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val isDark = SettingsSupport.isDarkThemeActive(this)
 
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+
         b.vPreviewTopFog.setBackgroundResource(if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light)
         b.btnChatStyleBlock.tag = "do_not_tint"
         b.btnChatStyleNoBlock.tag = "do_not_tint"
@@ -577,10 +582,10 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             val secondaryTextColor = ContextCompat.getColor(this, R.color.prime_text_secondary)
 
             b.btnChatStyleBlock.backgroundTintList = if (isBlock) activeColorStateList else transparentColorStateList
-            b.btnChatStyleBlock.setTextColor(if (isBlock) Color.WHITE else secondaryTextColor)
+            b.btnChatStyleBlock.setTextColor(if (isBlock) onAccent else secondaryTextColor)
 
             b.btnChatStyleNoBlock.backgroundTintList = if (!isBlock) activeColorStateList else transparentColorStateList
-            b.btnChatStyleNoBlock.setTextColor(if (!isBlock) Color.WHITE else secondaryTextColor)
+            b.btnChatStyleNoBlock.setTextColor(if (!isBlock) onAccent else secondaryTextColor)
 
             if (isBlock) {
                 b.cardHeaderPreviewIsland.setCardBackgroundColor(
@@ -594,10 +599,14 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                 b.cardHeaderPreviewIsland.cardElevation = 0f
             }
 
-            b.tvTitleBottomBarRadius.alpha = if (isBlock) 1.0f else 0.4f
+            val blockAlpha = if (isBlock) 1.0f else 0.4f
+            b.tvTitleBottomBarRadius.alpha = blockAlpha
+            b.tvBottomBarRadiusValue.alpha = blockAlpha
+            b.btnResetBottomBarRadius.isEnabled = isBlock
+            b.btnResetBottomBarRadius.alpha = blockAlpha
             b.sliderBottomBarRadius.isEnabled = isBlock
-            b.sliderBottomBarRadius.alpha = if (isBlock) 1.0f else 0.4f
-            b.cardBottomBarPreviewBlock.alpha = if (isBlock) 1.0f else 0.4f
+            b.sliderBottomBarRadius.alpha = blockAlpha
+            b.cardBottomBarPreviewBlock.alpha = blockAlpha
         }
 
         updateChatStyleUi(currentStyle)
@@ -624,6 +633,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         var currentMode = sharedPrefs.getString("settings_partner_info_open_mode", "drag") ?: "drag"
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
 
         sec.tvTitlePartnerInfoOpenMode.setTextColor(accentColor)
         sec.ivPreviewGestureIcon.imageTintList = ColorStateList.valueOf(accentColor)
@@ -699,16 +709,17 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             val unselectedTextColor = ContextCompat.getColor(this, R.color.prime_text_secondary)
 
             sec.btnPartnerInfoModeDrag.backgroundTintList = if (isDrag) activeColorStateList else transparentColorStateList
-            sec.btnPartnerInfoModeDrag.setTextColor(if (isDrag) Color.WHITE else unselectedTextColor)
+            sec.btnPartnerInfoModeDrag.setTextColor(if (isDrag) onAccent else unselectedTextColor)
 
             sec.btnPartnerInfoModeSwipe.backgroundTintList = if (!isDrag) activeColorStateList else transparentColorStateList
-            sec.btnPartnerInfoModeSwipe.setTextColor(if (!isDrag) Color.WHITE else unselectedTextColor)
+            sec.btnPartnerInfoModeSwipe.setTextColor(if (!isDrag) onAccent else unselectedTextColor)
 
             if (isDrag) {
                 sec.tvPreviewGestureHint.text = getString(R.string.settings_chat_partner_info_hint_drag)
                 sec.ivPreviewGestureIcon.setImageResource(R.drawable.ic_arrow_back)
                 sec.ivPreviewGestureIcon.rotation = -90f
                 b.cardPartnerInfoSection.alpha = 1.0f
+                b.cardPartnerInfoSection.isClickable = true
                 b.switchPartnerInfo.isEnabled = true
                 b.switchPartnerInfo.isChecked = sharedPrefs.getBoolean("settings_partner_info_enabled", true)
                 b.tvSubtitlePartnerInfo.text = getString(R.string.settings_chat_partner_info_desc_drag)
@@ -717,6 +728,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                 sec.ivPreviewGestureIcon.setImageResource(R.drawable.ic_arrow_back)
                 sec.ivPreviewGestureIcon.rotation = 0f
                 b.cardPartnerInfoSection.alpha = 0.45f
+                b.cardPartnerInfoSection.isClickable = false
                 b.switchPartnerInfo.isEnabled = false
                 b.switchPartnerInfo.isChecked = false
                 b.tvSubtitlePartnerInfo.text = getString(R.string.settings_chat_partner_info_unavailable)
@@ -761,17 +773,24 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             b.switchPartnerInfo.isChecked = false
             b.switchPartnerInfo.isEnabled = false
             b.cardPartnerInfoSection.alpha = 0.45f
+            b.cardPartnerInfoSection.isClickable = false
             b.tvSubtitlePartnerInfo.text = getString(R.string.settings_chat_partner_info_unavailable)
         } else {
             b.switchPartnerInfo.isChecked = isEnabled
             b.switchPartnerInfo.isEnabled = true
             b.cardPartnerInfoSection.alpha = 1.0f
+            b.cardPartnerInfoSection.isClickable = true
             b.tvSubtitlePartnerInfo.text = getString(R.string.settings_chat_partner_info_desc_drag)
         }
 
         b.switchPartnerInfo.setOnCheckedChangeListener { _, isChecked ->
             if (b.switchPartnerInfo.isEnabled) {
                 sharedPrefs.edit().putBoolean("settings_partner_info_enabled", isChecked).apply()
+            }
+        }
+        b.cardPartnerInfoSection.setOnClickListener {
+            if (b.switchPartnerInfo.isEnabled) {
+                b.switchPartnerInfo.toggle()
             }
         }
     }
@@ -783,6 +802,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             sharedPrefs.edit().putBoolean("m3e_shapes_chat_enabled", isChecked).apply()
             sendBroadcast(Intent("com.messenger.prime.CHAT_UI_RADIUS_CHANGED").setPackage(packageName))
         }
+        b.rowM3EShapesChat.setOnClickListener { b.switchM3EShapesChat.toggle() }
     }
 
     private fun setupBottomBarRadiusSection() {
@@ -912,8 +932,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             }
         }
 
-        fun updateResetBtnsVisibility(radiusPercent: Int, sizeDp: Int) {
-            b.btnResetVideoCorner.visibility = if (radiusPercent != 50) View.VISIBLE else View.GONE
+        fun updateResetBtnsVisibility(shapeTag: String, radiusPercent: Int, sizeDp: Int) {
+            b.btnResetVideoCorner.visibility = if (shapeTag != "50" || radiusPercent != 50) View.VISIBLE else View.GONE
             b.btnResetVideoSize.visibility = if (sizeDp != 180) View.VISIBLE else View.GONE
         }
 
@@ -973,7 +993,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
 
                 b.sliderVideoCornerRadius.value = currentRadius.toFloat().coerceIn(0f, 50f)
                 updatePreviewAndLabels(selectedTag, currentRadius, currentSize)
-                updateResetBtnsVisibility(currentRadius, currentSize)
+                updateResetBtnsVisibility(selectedTag, currentRadius, currentSize)
 
                 for (i in 0 until group.childCount) {
                     val child = group.getChildAt(i) as? Chip ?: continue
@@ -983,7 +1003,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         }
 
         updatePreviewAndLabels(savedShape, savedRadiusPercent, savedSizeDp)
-        updateResetBtnsVisibility(savedRadiusPercent, savedSizeDp)
+        updateResetBtnsVisibility(savedShape, savedRadiusPercent, savedSizeDp)
 
         b.btnResetVideoCorner.setOnClickListener {
             sharedPrefs.edit()
@@ -993,7 +1013,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             b.sliderVideoCornerRadius.value = 50f
             val currentSize = b.sliderVideoSize.value.toInt()
             updatePreviewAndLabels("50", 50, currentSize)
-            updateResetBtnsVisibility(50, currentSize)
+            updateResetBtnsVisibility("50", 50, currentSize)
 
             for (i in 0 until b.chipGroupVideoShapes.childCount) {
                 val chip = b.chipGroupVideoShapes.getChildAt(i) as? Chip ?: continue
@@ -1009,21 +1029,24 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             val currentShapeTag = sharedPrefs.getString("video_message_shape", "50") ?: "50"
             val currentRadius = b.sliderVideoCornerRadius.value.toInt()
             updatePreviewAndLabels(currentShapeTag, currentRadius, 180)
-            updateResetBtnsVisibility(currentRadius, 180)
+            updateResetBtnsVisibility(currentShapeTag, currentRadius, 180)
         }
 
         b.sliderVideoCornerRadius.addOnChangeListener { _, value, fromUser ->
             val radius = value.toInt()
             val currentSize = b.sliderVideoSize.value.toInt()
-            updateResetBtnsVisibility(radius, currentSize)
             if (fromUser) {
                 val shapeTag = radius.toString()
+                updateResetBtnsVisibility(shapeTag, radius, currentSize)
                 sharedPrefs.edit()
                     .putInt("video_message_corner_radius", radius)
                     .putString("video_message_shape", shapeTag)
                     .apply()
                 updatePreviewAndLabels(shapeTag, radius, currentSize)
 
+                if (radius in 1..49) {
+                    b.chipGroupVideoShapes.clearCheck()
+                }
                 for (i in 0 until b.chipGroupVideoShapes.childCount) {
                     val chip = b.chipGroupVideoShapes.getChildAt(i) as? Chip ?: continue
                     val tag = chip.tag as? String
@@ -1031,6 +1054,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                     chip.isChecked = matches
                     styleChip(chip, matches)
                 }
+            } else {
+                val currentShapeTag = sharedPrefs.getString("video_message_shape", "50") ?: "50"
+                updateResetBtnsVisibility(currentShapeTag, radius, currentSize)
             }
         }
 
@@ -1038,7 +1064,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             val size = value.toInt()
             val currentShapeTag = sharedPrefs.getString("video_message_shape", "50") ?: "50"
             val currentRadius = b.sliderVideoCornerRadius.value.toInt()
-            updateResetBtnsVisibility(currentRadius, size)
+            updateResetBtnsVisibility(currentShapeTag, currentRadius, size)
             if (fromUser) {
                 sharedPrefs.edit().putInt("video_message_size_dp", size).apply()
                 updatePreviewAndLabels(currentShapeTag, currentRadius, size)
@@ -1088,6 +1114,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         b.switchVideoStabilization.setOnCheckedChangeListener { _, isChecked ->
             sharedPrefs.edit().putBoolean("video_message_stabilization", isChecked).apply()
         }
+        b.rowVideoStabilization.setOnClickListener { b.switchVideoStabilization.toggle() }
 
         val apiOptions = arrayOf(
             getString(R.string.settings_camera_api_camerax),

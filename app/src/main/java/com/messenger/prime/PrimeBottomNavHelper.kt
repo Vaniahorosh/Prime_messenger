@@ -146,12 +146,13 @@ object PrimeBottomNavHelper {
             ?: ((navView as? ViewGroup)?.getChildAt(0) as? ViewGroup)
 
         val showLabels = sharedPrefs.getBoolean("nav_show_labels", false)
+        val effectiveShowLabels = resolveEffectiveShowLabels(navView, showLabels)
         val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
         val isDark = SettingsSupport.isDarkThemeActive(activity)
         val pillColors = resolveActivePillColors(accentColor, isDark)
-        navView.setTag(R.id.tvNavChatsUnreadBadge, activeTab to showLabels)
+        navView.setTag(R.id.tvNavChatsUnreadBadge, activeTab to effectiveShowLabels)
 
-        updateNavUnreadBadge(activity, navView, activeTab, showLabels, pillColors, isDark)
+        updateNavUnreadBadge(activity, navView, activeTab, effectiveShowLabels, pillColors, isDark)
 
         val entries = mutableListOf<NavEntry>()
 
@@ -203,11 +204,11 @@ object PrimeBottomNavHelper {
                 }
             }
 
-            applySmartOverflowLayout(navView, navContainer, entries, activeTab, showLabels)
-            installParentResizeOverflowListener(navView, navContainer, entries, activeTab, showLabels)
+            applySmartOverflowLayout(navView, navContainer, entries, activeTab, effectiveShowLabels)
+            installParentResizeOverflowListener(navView, navContainer, entries, activeTab, showLabels, pillColors, isDark)
         }
 
-        applyBottomNavLabelsVisibility(navView, showLabels, activeTab = activeTab)
+        applyBottomNavLabelsVisibility(navView, effectiveShowLabels, activeTab = activeTab)
 
         val vNavChatsIndicator = navView.findViewById<View>(R.id.vNavChatsIndicator)
         val vNavAiIndicator = navView.findViewById<View>(R.id.vNavAiIndicator)
@@ -429,12 +430,30 @@ object PrimeBottomNavHelper {
         }
     }
 
+    private fun resolveEffectiveShowLabels(
+        navView: View,
+        showLabels: Boolean,
+        explicitParentWidthPx: Int = -1
+    ): Boolean {
+        if (!showLabels) return false
+        val density = navView.resources.displayMetrics.density
+        val parentWidth = if (explicitParentWidthPx > 0) {
+            explicitParentWidthPx
+        } else {
+            (navView.parent as? View)?.width?.takeIf { it > 0 }
+                ?: navView.resources.displayMetrics.widthPixels
+        }
+        return parentWidth >= (340 * density).toInt()
+    }
+
     private fun installParentResizeOverflowListener(
         navView: View,
         navContainer: ViewGroup,
         entries: List<NavEntry>,
         activeTab: NavTab,
-        showLabels: Boolean
+        showLabels: Boolean,
+        pillColors: NavPillColors,
+        isDark: Boolean
     ) {
         val parentView = navView.parent as? View ?: return
         val existingListener = navView.getTag(R.id.llNavContainer) as? View.OnLayoutChangeListener
@@ -448,7 +467,11 @@ object PrimeBottomNavHelper {
                 lastParentWidth = newWidth
                 v.post {
                     if (navView.isAttachedToWindow) {
-                        applySmartOverflowLayout(navView, navContainer, entries, activeTab, showLabels)
+                        val effectiveLabels = resolveEffectiveShowLabels(navView, showLabels, newWidth)
+                        navView.setTag(R.id.tvNavChatsUnreadBadge, activeTab to effectiveLabels)
+                        applyBottomNavLabelsVisibility(navView, effectiveLabels, activeTab = activeTab, animate = false)
+                        updateNavUnreadBadge(navView.context, navView, activeTab, effectiveLabels, pillColors, isDark)
+                        applySmartOverflowLayout(navView, navContainer, entries, activeTab, effectiveLabels)
                     }
                 }
             }

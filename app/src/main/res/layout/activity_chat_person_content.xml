@@ -128,7 +128,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="8dp"
         android:layout_marginEnd="16dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
@@ -149,14 +149,14 @@
 
             <FrameLayout
                 android:id="@+id/layoutNavButtonContainer"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:padding="4dp">
 
                 <ImageButton
                     android:id="@+id/btnBack"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:layout_gravity="center"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     tools:ignore="HardcodedText"
@@ -167,8 +167,8 @@
 
                 <ImageButton
                     android:id="@+id/btnCloseEmbeddedChat"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:layout_gravity="center"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     tools:ignore="HardcodedText"
@@ -207,9 +207,9 @@
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:id="@+id/layoutHeaderNormal"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="52dp"
                     android:paddingStart="12dp"
-                    android:paddingEnd="4dp">
+                    android:paddingEnd="6dp">
 
                     <com.google.android.material.imageview.ShapeableImageView
                         android:id="@+id/ivChatAvatar"
@@ -283,16 +283,16 @@
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:id="@+id/layoutHeaderSelection"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="52dp"
                     android:paddingStart="4dp"
-                    android:paddingEnd="8dp"
+                    android:paddingEnd="6dp"
                     android:visibility="gone">
 
                     <!-- Кнопка отмены выбора (Крестик) -->
                     <ImageButton
                         android:id="@+id/btnCancelSelection"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Отмена выбора"
                         android:src="@drawable/ic_cancel"
@@ -318,7 +318,7 @@
                     <!-- Действия мультивыбора справа: Переслать | Копировать | Удалить -->
                     <LinearLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="44dp"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
                         app:layout_constraintBottom_toBottomOf="parent"
@@ -327,8 +327,8 @@
 
                         <ImageButton
                             android:id="@+id/btnMultiForward"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Переслать выбранное"
                             android:src="@drawable/ic_forward"
@@ -336,8 +336,8 @@
 
                         <ImageButton
                             android:id="@+id/btnMultiCopy"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
                             android:layout_marginStart="4dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Копировать выбранное"
@@ -346,8 +346,8 @@
 
                         <ImageButton
                             android:id="@+id/btnMultiDelete"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
                             android:layout_marginStart="4dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Удалить выбранное"
@@ -371,14 +371,14 @@
             android:visibility="gone">
 
             <FrameLayout
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:padding="4dp">
 
                 <ImageButton
                     android:id="@+id/btnNotesMenu"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:layout_gravity="center"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     tools:ignore="HardcodedText"

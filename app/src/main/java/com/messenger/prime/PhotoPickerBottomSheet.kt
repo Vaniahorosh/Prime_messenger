@@ -185,8 +185,13 @@ class PhotoPickerBottomSheet(
         gridContainer?.layoutParams = gridContainer?.layoutParams?.apply { height = gridHeight }
 
         val rvMedia = view.findViewById<RecyclerView>(R.id.rvPickerMedia)
-        val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
-        rvMedia?.layoutManager = GridLayoutManager(activity, if (isTablet) 5 else 3)
+        val widthDp = activity.resources.configuration.screenWidthDp
+        val spanCount = when {
+            widthDp >= 720 -> 5
+            widthDp >= 480 -> 4
+            else -> 3
+        }
+        rvMedia?.layoutManager = GridLayoutManager(activity, spanCount)
         rvMedia?.setHasFixedSize(true)
         val gridAdapter = PickerGridAdapter { item ->
             madeSelection = true

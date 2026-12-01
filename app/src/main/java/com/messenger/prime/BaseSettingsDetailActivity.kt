@@ -23,9 +23,21 @@ import eightbitlab.com.blurview.BlurView
 
 abstract class BaseSettingsDetailActivity : AppCompatActivity() {
 
+    private var cachedToolbarBlurViews: List<BlurView> = emptyList()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         ColorAccentManager.applyAccentToActivity(this)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cachedToolbarBlurViews.forEach { setBlurAutoUpdateSafe(it, true) }
+    }
+
+    override fun onPause() {
+        cachedToolbarBlurViews.forEach { setBlurAutoUpdateSafe(it, false) }
+        super.onPause()
     }
 
     protected fun setupDetailHeroChrome(
@@ -63,6 +75,8 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         val btnBack = rootView.findViewById<MaterialButton>(R.id.btnDetailBack)
         val blurBack = rootView.findViewById<BlurView>(R.id.blurDetailBack)
         val blurToolbar = rootView.findViewById<BlurView>(R.id.blurDetailToolbar)
+        val blurAction = rootView.findViewById<BlurView>(R.id.blurDetailAction)
+        cachedToolbarBlurViews = listOfNotNull(blurBack, blurToolbar, blurAction)
 
         tvTitle?.text = title
         if (!subtitle.isNullOrBlank()) {
@@ -107,8 +121,8 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         val syncHeroOverlayAndStage = {
             if (heroOverlay != null) {
                 val toolbarHeight = marginTarget?.height?.takeIf { it > 0 } ?: (52 * density).toInt()
-                val topPad = latestTopMargin + toolbarHeight + (14 * density).toInt()
-                val bottomPad = if (latestImeVisible) (28 * density).toInt() else (40 * density).toInt()
+                val topPad = latestTopMargin + toolbarHeight + (12 * density).toInt()
+                val bottomPad = if (latestImeVisible) (24 * density).toInt() else (36 * density).toInt()
                 if (heroOverlay.paddingTop != topPad || heroOverlay.paddingBottom != bottomPad) {
                     heroOverlay.updatePadding(top = topPad, bottom = bottomPad)
                 }
@@ -132,6 +146,10 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
                     lp.height = targetStageHeight
                     heroStage.layoutParams = lp
                 }
+            }
+
+            heroOverlay?.post {
+                SettingsAdaptiveHelper.fitLinearHeroOverlay(heroOverlay)
             }
         }
 

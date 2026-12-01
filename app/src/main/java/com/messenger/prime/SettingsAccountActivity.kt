@@ -406,7 +406,6 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         val passChanged = newPass != currentPassInDB
 
         val show = (nameChanged || usernameChanged || statusChanged || emailChanged || passChanged) &&
-            newUsername.isNotEmpty() &&
             newName.isNotEmpty()
         b.btnSaveAccount.visibility = if (show) View.VISIBLE else View.GONE
     }

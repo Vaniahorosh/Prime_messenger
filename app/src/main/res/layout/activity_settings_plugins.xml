@@ -48,7 +48,7 @@
                     android:id="@+id/tvHeroPluginsCount"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
                     android:gravity="center"
@@ -59,11 +59,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_editor_input_box"
                     android:fontFamily="sans-serif-medium"
                     android:paddingHorizontal="12dp"
-                    android:paddingVertical="5dp"
+                    android:paddingVertical="6dp"
                     android:text="Java • Kotlin • Python • JS • JSON"
                     android:textColor="@color/prime_text_secondary"
                     android:textSize="12sp" />
@@ -145,7 +145,7 @@
                                     <LinearLayout
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginStart="14dp"
+                                        android:layout_marginStart="16dp"
                                         android:layout_weight="1"
                                         android:orientation="vertical">
 
@@ -192,7 +192,7 @@
                                 <View
                                     android:layout_width="match_parent"
                                     android:layout_height="1dp"
-                                    android:layout_marginVertical="14dp"
+                                    android:layout_marginVertical="16dp"
                                     android:background="@color/prime_divider" />
 
                                 <TextView
@@ -200,7 +200,7 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:gravity="center"
-                                    android:paddingVertical="18dp"
+                                    android:paddingVertical="20dp"
                                     android:text="@string/settings_plugins_empty_notice"
                                     android:textColor="@color/prime_text_secondary"
                                     android:textSize="13sp" />

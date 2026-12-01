@@ -103,7 +103,7 @@
         android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingHorizontal="12dp"
+        android:paddingHorizontal="16dp"
         android:paddingTop="8dp"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -117,8 +117,8 @@
 
             <eightbitlab.com.blurview.BlurView
                 android:id="@+id/blurTopBack"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:background="@drawable/bg_blur_glass_panel"
                 android:clipToOutline="true"
                 android:elevation="6dp"
@@ -137,23 +137,21 @@
             <eightbitlab.com.blurview.BlurView
                 android:id="@+id/blurTopTitle"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="52dp"
                 android:layout_marginHorizontal="8dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_blur_glass_panel"
                 android:clipToOutline="true"
                 android:elevation="6dp"
-                android:minHeight="48dp"
                 android:outlineProvider="background">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:gravity="center"
-                    android:minHeight="48dp"
                     android:orientation="vertical"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="4dp">
+                    android:paddingVertical="2dp">
 
                     <TextSwitcher
                         android:id="@+id/tsEditorTitle"
@@ -166,7 +164,9 @@
                         android:id="@+id/tvMediaInfo"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
                         android:fontFeatureSettings="tnum"
+                        android:maxLines="1"
                         android:textColor="#B8C4D8"
                         android:textSize="11sp"
                         android:visibility="gone"
@@ -177,8 +177,8 @@
 
             <eightbitlab.com.blurview.BlurView
                 android:id="@+id/blurTopPick"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:background="@drawable/bg_blur_glass_panel"
                 android:clipToOutline="true"
                 android:elevation="6dp"

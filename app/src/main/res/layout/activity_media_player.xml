@@ -38,29 +38,26 @@
         android:id="@+id/topOverlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_floating_island"
+        android:background="@drawable/bg_blur_glass_panel"
         android:outlineProvider="background"
-        android:clipToOutline="true"
         android:elevation="4dp"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="16dp"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="16dp"
+        android:layout_marginTop="8dp"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="44dp">
 
             <!-- Кнопка "Назад" в самом левом верхнем углу -->
             <ImageButton
                 android:id="@+id/btnBack"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Назад"
                 android:src="@drawable/ic_arrow_back"
@@ -86,7 +83,7 @@
                     android:layout_height="32dp"
                     android:scaleType="centerCrop"
                     android:src="@drawable/ic_person"
-                    android:layout_marginEnd="12dp"
+                    android:layout_marginEnd="10dp"
                     android:visibility="gone"
                     tools:visibility="visible"
                     app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
@@ -104,7 +101,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="@color/prime_text_primary"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:fontFamily="sans-serif-medium"
                         tools:text="Отправитель" />
 
@@ -112,11 +109,12 @@
                         android:id="@+id/tvTimestamp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
                         android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:textColor="@color/prime_text_secondary"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         tools:text="17:43" />
                 </LinearLayout>
             </LinearLayout>
@@ -124,8 +122,8 @@
             <!-- Многофункциональная кнопка меню в правом верхнем углу -->
             <ImageButton
                 android:id="@+id/btnMoreMenu"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 tools:ignore="HardcodedText"
                 android:contentDescription="Меню опций"
@@ -138,28 +136,36 @@
     </eightbitlab.com.blurview.BlurView>
 
     <!-- Островок счетчика аватарок/медиа с анимацией снизу по центру вверх -->
-    <TextView
-        android:id="@+id/tvMediaCounterBadge"
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/blurMediaCounterBadge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
-        android:background="@drawable/bg_date_bubble"
-        android:textColor="@color/white"
-        android:textSize="12sp"
-        android:fontFamily="sans-serif-medium"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="6dp"
-        android:elevation="10dp"
         android:alpha="0"
+        android:background="@drawable/bg_popup_blur_surface"
+        android:elevation="4dp"
+        android:outlineProvider="background"
         android:translationY="40dp"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/bottomOverlay"
-        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        tools:text="1 из 3 • Активный"
-        tools:visibility="visible"
+        app:layout_constraintStart_toStartOf="parent"
         tools:alpha="1"
-        tools:translationY="0dp" />
+        tools:translationY="0dp"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/tvMediaCounterBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp"
+            android:textColor="@color/prime_text_primary"
+            android:textSize="12sp"
+            tools:text="1 из 3 • Активный" />
+    </eightbitlab.com.blurview.BlurView>
 
     <!-- 2. Кнопка Play/Pause в самом центре (Material 3) -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -185,15 +191,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:alpha="0"
-        android:background="@drawable/bg_floating_island"
+        android:background="@drawable/bg_blur_glass_panel"
         android:outlineProvider="background"
-        android:clipToOutline="true"
         android:elevation="4dp"
         android:layout_marginHorizontal="16dp"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="16dp"
+        android:padding="16dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -228,9 +230,10 @@
                     android:id="@+id/tvDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="@color/prime_text_primary"
                     android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium"
                     tools:text="00:00/00:00" />
 
                 <com.messenger.prime.WavySeekBar
@@ -242,13 +245,14 @@
 
                 <ImageButton
                     android:id="@+id/btnFullscreen"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="На весь экран"
+                    android:padding="12dp"
                     android:src="@drawable/ic_fullscreen"
-                    app:tint="@color/prime_text_primary"
-                    android:layout_marginStart="8dp"
-                    android:contentDescription="На весь экран" />
+                    app:tint="@color/prime_text_primary" />
             </LinearLayout>
         </LinearLayout>
     </eightbitlab.com.blurview.BlurView>
@@ -267,24 +271,32 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <TextView
-        android:id="@+id/tvSpeedIndicator"
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/blurSpeedIndicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_floating_island"
-        android:text="Ускорение 2x"
-        android:textColor="@color/prime_text_primary"
-        android:textSize="14sp"
-        android:fontFamily="sans-serif-medium"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="12dp"
-        android:elevation="4dp"
-        android:alpha="0"
-        android:visibility="gone"
         android:layout_marginBottom="24dp"
+        android:alpha="0"
+        android:background="@drawable/bg_popup_blur_surface"
+        android:elevation="4dp"
+        android:outlineProvider="background"
+        android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/bottomOverlay"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <TextView
+            android:id="@+id/tvSpeedIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp"
+            android:text="Ускорение 2x"
+            android:textColor="@color/prime_text_primary"
+            android:textSize="14sp" />
+    </eightbitlab.com.blurview.BlurView>
 
     <!-- Мини квадратное окно превью при перемотке ползунка -->
     <com.google.android.material.card.MaterialCardView
@@ -296,8 +308,8 @@
         android:visibility="gone"
         app:cardCornerRadius="16dp"
         app:cardElevation="4dp"
-        app:cardBackgroundColor="#D90F172A"
-        app:strokeColor="?attr/colorOutlineVariant"
+        app:cardBackgroundColor="@color/chat_island_bg"
+        app:strokeColor="@color/chat_island_stroke"
         app:strokeWidth="1dp"
         app:layout_constraintBottom_toTopOf="@+id/bottomOverlay"
         app:layout_constraintStart_toStartOf="parent"
@@ -318,13 +330,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|center_horizontal"
-                android:layout_marginBottom="6dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_date_bubble"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:paddingHorizontal="8dp"
-                android:paddingVertical="3dp"
+                android:paddingVertical="4dp"
                 android:textColor="@color/white"
                 android:textSize="11sp"
-                android:fontFamily="sans-serif-medium"
                 tools:text="01:24" />
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>

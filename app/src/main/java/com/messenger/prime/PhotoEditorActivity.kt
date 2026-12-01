@@ -344,6 +344,7 @@ class PhotoEditorActivity : AppCompatActivity() {
 
     private fun setupInsetsAndHeights(b: ActivityPhotoEditorContentBinding) {
         val density = resources.displayMetrics.density
+        b.topBar.updatePadding(top = getStatusBarHeight() + (8 * density).toInt())
         val maxPanelHeight = (resources.displayMetrics.heightPixels * 0.34f).toInt()
             .coerceIn((200 * density).toInt(), (320 * density).toInt())
 

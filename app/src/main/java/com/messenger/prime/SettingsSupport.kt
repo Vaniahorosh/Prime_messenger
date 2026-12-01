@@ -77,8 +77,10 @@ object SettingsSupport {
                     val name = f.name.lowercase(Locale.US)
                     if (
                         !name.startsWith("my_profile_avatar") &&
+                        !name.startsWith("my_profile_cover") &&
                         !name.startsWith("my_avatar") &&
                         !name.startsWith("wallpaper_img_") &&
+                        !name.startsWith("custom_wallpaper") &&
                         !name.endsWith(".json") &&
                         !name.endsWith(".xml")
                     ) {

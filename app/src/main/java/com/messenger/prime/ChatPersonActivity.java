@@ -375,6 +375,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private String pendingStickerPackId = null;
 
     // Smooth IME & Emoji Panel synchronization state
+    private boolean hasAppliedWindowInsets = false;
     private int lastSystemBarsBottomInset = 0;
     private int lastImeBottomInset = 0;
     private boolean isImeAnimating = false;
@@ -395,6 +396,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private int panelAnchorPos = RecyclerView.NO_POSITION;
     private int panelAnchorDecoratedTop = 0;
     private int panelRvCloseShift = 0;
+    private float latestPanelCloseProgress = 0f;
+    private androidx.core.view.OneShotPreDrawListener panelClosePreDrawListener = null;
     private ValueAnimator handoffDropAnimator = null;
 
     private final ActivityResultLauncher<PickVisualMediaRequest> pickMultipleStickersLauncher =
@@ -480,6 +483,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     || isEditMode;
             chatBackCallback.setEnabled(hasActiveMode);
         }
+    }
+
+    public boolean hasActiveBackIntercept() {
+        return chatBackCallback != null && chatBackCallback.isEnabled();
     }
     // Slidr removed, using Predictive Back
     private com.messenger.prime.VideoNoteIslandManager videoNoteIslandManager;
@@ -1105,6 +1112,21 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         View chatRoot = findViewById(R.id.chatRoot);
         if (chatRoot != null) {
+            float initDensity = getResources().getDisplayMetrics().density;
+            int initTop = getStatusBarHeight();
+            View initHeader = findViewById(R.id.layoutHeader);
+            if (initHeader != null && initHeader.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) initHeader.getLayoutParams();
+                lp.topMargin = initTop + (int) (8 * initDensity);
+                initHeader.setLayoutParams(lp);
+            }
+            View initPullIndicator = findViewById(R.id.layoutPullIndicator);
+            if (initPullIndicator != null && initPullIndicator.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) initPullIndicator.getLayoutParams();
+                lp.topMargin = initTop + (int) (64 * initDensity);
+                initPullIndicator.setLayoutParams(lp);
+            }
+
             ViewCompat.setOnApplyWindowInsetsListener(chatRoot, (v, insets) -> {
                 Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
                 Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
@@ -1112,6 +1134,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 float density = getResources().getDisplayMetrics().density;
                 int statusBarTop = Math.max(systemBars.top > 0 ? systemBars.top : getStatusBarHeight(), cutout.top);
 
+                hasAppliedWindowInsets = true;
                 lastSystemBarsBottomInset = systemBars.bottom;
                 lastImeBottomInset = ime.bottom;
 
@@ -1151,10 +1174,20 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 View layoutHeader = findViewById(R.id.layoutHeader);
                 if (layoutHeader != null) {
                     ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) layoutHeader.getLayoutParams();
-                    int targetTop = statusBarTop + (int) (12 * density);
+                    int targetTop = statusBarTop + (int) (8 * density);
                     if (lp != null && lp.topMargin != targetTop) {
                         lp.topMargin = targetTop;
                         layoutHeader.setLayoutParams(lp);
+                    }
+                }
+
+                View pullIndicator = findViewById(R.id.layoutPullIndicator);
+                if (pullIndicator != null) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) pullIndicator.getLayoutParams();
+                    int targetPullTop = statusBarTop + (int) (64 * density);
+                    if (lp != null && lp.topMargin != targetPullTop) {
+                        lp.topMargin = targetPullTop;
+                        pullIndicator.setLayoutParams(lp);
                     }
                 }
 
@@ -1209,10 +1242,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) == 0) {
                                 return;
                             }
+                            cancelPanelClosePreDraw();
                             if (handoffDropAnimator != null) {
                                 handoffDropAnimator.cancel();
                                 handoffDropAnimator = null;
                             }
+                            isEmojiPanelAnimating = false;
                             imeAnimPrepared = true;
                             int panelSpace = (emojiPanelHelper != null) ? emojiPanelHelper.getOccupyingHeightWithMargin() : 0;
                             View bc = findViewById(R.id.bottomContainer);
@@ -1473,6 +1508,15 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 }
             }
         });
+
+        View bottomContainerView = findViewById(R.id.bottomContainer);
+        if (bottomContainerView != null) {
+            bottomContainerView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if ((bottom - top) != (oldBottom - oldTop) && !isImeAnimating && !isEmojiPanelAnimating) {
+                    updateMessageListPadding();
+                }
+            });
+        }
 
         rvMessages.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -1881,6 +1925,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 @Override
                 public void onPanelOpenAnimationStart(int deltaPx) {
+                    cancelPanelClosePreDraw();
                     if (handoffDropAnimator != null) {
                         handoffDropAnimator.cancel();
                         handoffDropAnimator = null;
@@ -1904,6 +1949,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 @Override
                 public void onPanelOpenAnimationEnd() {
+                    cancelPanelClosePreDraw();
                     isEmojiPanelAnimating = false;
                     setBottomViewsTranslationY(0f);
                     int[] endAnchor = captureRvAnchorSnapshot();
@@ -1916,11 +1962,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 @Override
                 public void onPanelCloseAnimationStart(int panelSpacePx) {
+                    cancelPanelClosePreDraw();
                     if (handoffDropAnimator != null) {
                         handoffDropAnimator.cancel();
                         handoffDropAnimator = null;
                     }
                     isEmojiPanelAnimating = true;
+                    latestPanelCloseProgress = 0f;
                     panelWasNearBottom = isMessageListNearBottom();
                     panelWasStrictBottom = isMessageListStrictBottom();
                     int[] anchor = captureRvAnchorSnapshot();
@@ -1932,28 +1980,38 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     if (panelWasNearBottom && rvMessages != null && chatAdapter != null && chatAdapter.getItemCount() > 0) {
                         rvMessages.scrollToPosition(chatAdapter.getItemCount() - 1);
                     }
+                    if (rvMessages != null) {
+                        panelClosePreDrawListener = androidx.core.view.OneShotPreDrawListener.add(rvMessages, () -> {
+                            panelClosePreDrawListener = null;
+                            if (!isEmojiPanelAnimating) return;
+                            if (panelRvCloseShift < 0) {
+                                panelRvCloseShift = computePostCloseRvShift(
+                                        panelAnchorPos,
+                                        panelAnchorDecoratedTop,
+                                        panelWasNearBottom,
+                                        panelSpacePx
+                                );
+                            }
+                            rvMessages.setTranslationY((float) -panelRvCloseShift * (1f - latestPanelCloseProgress));
+                        });
+                    }
                 }
 
                 @Override
                 public void onPanelCloseAnimationProgress(int panelSpacePx, float progress) {
-                    if (panelRvCloseShift < 0) {
-                        panelRvCloseShift = computePostCloseRvShift(
-                                panelAnchorPos,
-                                panelAnchorDecoratedTop,
-                                panelWasNearBottom,
-                                panelSpacePx
-                        );
-                    }
+                    latestPanelCloseProgress = progress;
                     setBottomViewsTranslationY((float) panelSpacePx * progress);
-                    if (rvMessages != null) {
+                    if (rvMessages != null && panelRvCloseShift >= 0) {
                         rvMessages.setTranslationY((float) -panelRvCloseShift * (1f - progress));
                     }
                 }
 
                 @Override
                 public void onPanelCloseAnimationEnd() {
+                    cancelPanelClosePreDraw();
                     isEmojiPanelAnimating = false;
                     panelRvCloseShift = 0;
+                    latestPanelCloseProgress = 0f;
                     setBottomViewsTranslationY(0f);
                     if (rvMessages != null) {
                         rvMessages.setTranslationY(0f);
@@ -1963,16 +2021,16 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 @Override
                 public void onPanelCloseAnimationCancelled() {
+                    cancelPanelClosePreDraw();
                     isEmojiPanelAnimating = false;
                     panelRvCloseShift = 0;
+                    latestPanelCloseProgress = 0f;
                     setBottomViewsTranslationY(0f);
                     if (rvMessages != null) {
                         rvMessages.setTranslationY(0f);
                     }
                     updateMessageListPadding();
-                    if (panelWasNearBottom && rvMessages != null && chatAdapter != null && chatAdapter.getItemCount() > 0) {
-                        rvMessages.scrollToPosition(chatAdapter.getItemCount() - 1);
-                    }
+                    restoreRvAnchorAfterOpening(panelWasStrictBottom, panelAnchorPos, panelAnchorDecoratedTop);
                 }
 
                 @Override
@@ -1995,8 +2053,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     int dropDelta = preBottom - postBottom;
 
                     if (dropDelta > 2 && !PrimeTransitions.areAnimationsDisabled(ChatPersonActivity.this)) {
+                        cancelPanelClosePreDraw();
                         if (handoffDropAnimator != null) {
                             handoffDropAnimator.cancel();
+                            handoffDropAnimator = null;
                         }
                         final boolean nearBottom = isMessageListNearBottom();
                         final int[] preAnchor = captureRvAnchorSnapshot();
@@ -2008,6 +2068,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         }
                         final View bottomContainer = findViewById(R.id.bottomContainer);
                         Runnable startAnim = () -> {
+                            panelClosePreDrawListener = null;
+                            if (!isEmojiPanelAnimating) return;
                             final int rvShift = computePostCloseRvShift(preAnchor[0], preAnchor[1], nearBottom, dropDelta);
                             setBottomViewsTranslationY((float) -dropDelta);
                             if (rvMessages != null) {
@@ -2032,13 +2094,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                     if (rvMessages != null) {
                                         rvMessages.setTranslationY(0f);
                                     }
+                                    updateMessageListPadding();
                                 }
                             });
                             handoffDropAnimator = va;
                             va.start();
                         };
                         if (bottomContainer != null) {
-                            androidx.core.view.OneShotPreDrawListener.add(bottomContainer, startAnim);
+                            panelClosePreDrawListener = androidx.core.view.OneShotPreDrawListener.add(bottomContainer, startAnim);
                         } else {
                             startAnim.run();
                         }
@@ -4160,6 +4223,59 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         lastSeenHandler.removeCallbacks(lastSeenRunnable);
     }
 
+    private void updateEmbeddedCloseButton() {
+        ImageButton btnClose = findViewById(R.id.btnCloseEmbeddedChat);
+        ImageButton btnB = findViewById(R.id.btnBack);
+        boolean isEmb = false;
+        try {
+            isEmb = androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this);
+        } catch (Exception ignored) {}
+        if (isEmb && btnClose != null) {
+            if (btnB != null) btnB.setVisibility(View.GONE);
+            btnClose.setVisibility(View.VISIBLE);
+            btnClose.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        } else {
+            if (btnB != null) {
+                btnB.setVisibility(View.VISIBLE);
+                btnB.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+            }
+            if (btnClose != null) btnClose.setVisibility(View.GONE);
+        }
+    }
+
+    private int getPhotoGridSpanCount() {
+        int widthDp = getResources().getConfiguration().screenWidthDp;
+        if (widthDp >= 720) return 5;
+        if (widthDp >= 480) return 4;
+        return 3;
+    }
+
+    private int getGifGridSpanCount() {
+        return getResources().getConfiguration().screenWidthDp >= 560 ? 3 : 2;
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        updateEmbeddedCloseButton();
+        if (rvGalleryGrid != null && rvGalleryGrid.getLayoutManager() instanceof GridLayoutManager) {
+            ((GridLayoutManager) rvGalleryGrid.getLayoutManager()).setSpanCount(getPhotoGridSpanCount());
+        }
+        if (rvFilesGrid != null && rvFilesGrid.getLayoutManager() instanceof GridLayoutManager) {
+            ((GridLayoutManager) rvFilesGrid.getLayoutManager()).setSpanCount(getPhotoGridSpanCount());
+        }
+        if (rvTenorGifs != null && rvTenorGifs.getLayoutManager() instanceof GridLayoutManager) {
+            ((GridLayoutManager) rvTenorGifs.getLayoutManager()).setSpanCount(getGifGridSpanCount());
+        }
+        if (chatAdapter != null) {
+            chatAdapter.notifyDataSetChanged();
+        }
+        View chatRoot = findViewById(R.id.chatRoot);
+        if (chatRoot != null) {
+            chatRoot.post(this::updateMessageListPadding);
+        }
+    }
+
     private final Handler lastSeenHandler = new Handler(Looper.getMainLooper());
     private final Runnable lastSeenRunnable = new Runnable() {
         @Override
@@ -4883,6 +4999,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         updateMessageListPadding();
     }
 
+    private void cancelPanelClosePreDraw() {
+        if (panelClosePreDrawListener != null) {
+            panelClosePreDrawListener.removeListener();
+            panelClosePreDrawListener = null;
+        }
+    }
+
     private int getBottomContainerMarginPx() {
         View bottomContainer = findViewById(R.id.bottomContainer);
         if (bottomContainer != null && bottomContainer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
@@ -4995,23 +5118,33 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         int imeBottom = lastImeBottomInset;
         if (rootInsets != null) {
             Insets sb = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            Insets ime = rootInsets.getInsets(WindowInsetsCompat.Type.ime());
             if (sb.top > 0) topInset = sb.top;
-            sbBottom = sb.bottom;
-            imeBottom = ime.bottom;
+            if (!hasAppliedWindowInsets) {
+                sbBottom = sb.bottom;
+                imeBottom = rootInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            }
         }
 
         int panelSpace = (emojiPanelHelper != null) ? emojiPanelHelper.getOccupyingHeightWithMargin() : 0;
         int bottomInset = Math.max(sbBottom, imeBottom - panelSpace);
 
-        int topPadding = topInset + (int) (76 * density);
+        int topPadding = topInset + (int) (72 * density);
         int bottomPadding = bottomInset + (int) (72 * density);
 
         if (bottomContainer != null && bottomContainer.getVisibility() == View.VISIBLE) {
             int containerHeight = bottomContainer.getHeight();
-            if (containerHeight <= 0 && chatRoot.getWidth() > 0) {
+            int containerWidth = bottomContainer.getWidth();
+            if (containerWidth <= 0 && chatRoot.getWidth() > 0) {
+                int hMargins = 0;
+                if (bottomContainer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) bottomContainer.getLayoutParams();
+                    hMargins = mlp.leftMargin + mlp.rightMargin;
+                }
+                containerWidth = Math.max(0, chatRoot.getWidth() - chatRoot.getPaddingLeft() - chatRoot.getPaddingRight() - hMargins);
+            }
+            if ((containerHeight <= 0 || bottomContainer.isLayoutRequested()) && containerWidth > 0) {
                 bottomContainer.measure(
-                    View.MeasureSpec.makeMeasureSpec(chatRoot.getWidth(), View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(containerWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                 );
                 containerHeight = bottomContainer.getMeasuredHeight();
@@ -5019,7 +5152,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             if (panelSpace == 0 && emojiPanelHelper != null) {
                 View blurEmojiPanel = findViewById(R.id.blurEmojiPanel);
                 if (blurEmojiPanel != null && blurEmojiPanel.getVisibility() == View.VISIBLE) {
-                    int rawPanelH = blurEmojiPanel.getHeight() > 0 ? blurEmojiPanel.getHeight() : emojiPanelHelper.getCurrentPanelHeightPx();
+                    int rawPanelH = blurEmojiPanel.getHeight() > 0
+                            ? blurEmojiPanel.getHeight()
+                            : (blurEmojiPanel.getMeasuredHeight() > 0 ? blurEmojiPanel.getMeasuredHeight() : emojiPanelHelper.getCurrentPanelHeightPx());
                     containerHeight = Math.max(0, containerHeight - (rawPanelH + emojiPanelHelper.getPanelTopMarginPx()));
                 }
             }
@@ -10629,10 +10764,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         tvGalleryEmpty = dialogView.findViewById(R.id.tvGalleryEmpty);
         tvFilesEmpty = dialogView.findViewById(R.id.tvFilesEmpty);
 
-        boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-
-        int photoSpanCount = isTablet ? 5 : 3;
-        int gifSpanCount = isTablet ? 3 : 2;
+        int photoSpanCount = getPhotoGridSpanCount();
+        int gifSpanCount = getGifGridSpanCount();
 
         if (rvTenorGifs != null) {
             rvTenorGifs.setLayoutManager(new GridLayoutManager(this, gifSpanCount));
@@ -12963,10 +13096,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
 
         View layoutHeader = findViewById(R.id.layoutHeader);
+        View layoutTopBannersStack = findViewById(R.id.layoutTopBannersStack);
         View tvFloatingDate = findViewById(R.id.tvFloatingDate);
 
         if (layoutHeader != null) {
             layoutHeader.setTranslationY(dampenedDistance);
+        }
+        if (layoutTopBannersStack != null) {
+            layoutTopBannersStack.setTranslationY(dampenedDistance);
         }
         if (rvMessages != null) {
             rvMessages.setTranslationY(dampenedDistance);
@@ -12998,6 +13135,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         isPullToOpenActive = false;
 
         View layoutHeader = findViewById(R.id.layoutHeader);
+        View layoutTopBannersStack = findViewById(R.id.layoutTopBannersStack);
         View tvFloatingDate = findViewById(R.id.tvFloatingDate);
 
         long duration = 220L;
@@ -13005,6 +13143,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         if (layoutHeader != null) {
             layoutHeader.animate().translationY(0).setDuration(duration).setInterpolator(interpolator).start();
+        }
+        if (layoutTopBannersStack != null) {
+            layoutTopBannersStack.animate().translationY(0).setDuration(duration).setInterpolator(interpolator).start();
         }
         if (rvMessages != null) {
             rvMessages.animate().translationY(0).setDuration(duration).setInterpolator(interpolator).start();
@@ -13061,6 +13202,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         float scale = 1.0f - (0.04f * progress);
 
         View layoutHeader = findViewById(R.id.layoutHeader);
+        View layoutTopBannersStack = findViewById(R.id.layoutTopBannersStack);
         View bottomContainer = findViewById(R.id.bottomContainer);
         View tvFloatingDate = findViewById(R.id.tvFloatingDate);
         View indicator = findViewById(R.id.layoutSwipeRightIndicator);
@@ -13076,6 +13218,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             layoutHeader.setTranslationX(dampenedDx);
             layoutHeader.setScaleX(scale);
             layoutHeader.setScaleY(scale);
+        }
+        if (layoutTopBannersStack != null) {
+            layoutTopBannersStack.setTranslationX(dampenedDx);
+            layoutTopBannersStack.setScaleX(scale);
+            layoutTopBannersStack.setScaleY(scale);
         }
         if (bottomContainer != null) {
             bottomContainer.setTranslationX(dampenedDx);
@@ -13106,6 +13253,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
     private void finishSwipeRightGesture(float finalProgress) {
         View layoutHeader = findViewById(R.id.layoutHeader);
+        View layoutTopBannersStack = findViewById(R.id.layoutTopBannersStack);
         View bottomContainer = findViewById(R.id.bottomContainer);
         View tvFloatingDate = findViewById(R.id.tvFloatingDate);
         View indicator = findViewById(R.id.layoutSwipeRightIndicator);
@@ -13121,6 +13269,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
             if (layoutHeader != null) {
                 layoutHeader.animate().translationX(-getResources().getDisplayMetrics().widthPixels * 0.20f)
+                        .scaleX(0.96f).scaleY(0.96f).setDuration(duration).setInterpolator(interpolator).start();
+            }
+            if (layoutTopBannersStack != null) {
+                layoutTopBannersStack.animate().translationX(-getResources().getDisplayMetrics().widthPixels * 0.20f)
                         .scaleX(0.96f).scaleY(0.96f).setDuration(duration).setInterpolator(interpolator).start();
             }
             if (bottomContainer != null) {
@@ -13145,6 +13297,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         layoutHeader.setScaleX(1f);
                         layoutHeader.setScaleY(1f);
                     }
+                    if (layoutTopBannersStack != null) {
+                        layoutTopBannersStack.setTranslationX(0f);
+                        layoutTopBannersStack.setScaleX(1f);
+                        layoutTopBannersStack.setScaleY(1f);
+                    }
                     if (bottomContainer != null) {
                         bottomContainer.setTranslationX(0f);
                         bottomContainer.setScaleX(1f);
@@ -13161,6 +13318,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
             if (layoutHeader != null) {
                 layoutHeader.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(duration).setInterpolator(interpolator).start();
+            }
+            if (layoutTopBannersStack != null) {
+                layoutTopBannersStack.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(duration).setInterpolator(interpolator).start();
             }
             if (bottomContainer != null) {
                 bottomContainer.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(duration).setInterpolator(interpolator).start();

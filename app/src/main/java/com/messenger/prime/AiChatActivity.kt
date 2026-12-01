@@ -78,6 +78,7 @@ class AiChatActivity : AppCompatActivity() {
         setupBlurViews()
         setupListeners()
         setupRecyclerView()
+        updateEmbeddedNavigationIcon()
 
         // Material UI Color Accent Application
         applyAccentToChatUi()
@@ -96,6 +97,7 @@ class AiChatActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        updateEmbeddedNavigationIcon()
         val requestedSessionId = intent.getStringExtra("EXTRA_SESSION_ID")
         if (!requestedSessionId.isNullOrBlank()) {
             val session = AiChatStorage.getSession(this, requestedSessionId)
@@ -107,12 +109,19 @@ class AiChatActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        updateEmbeddedNavigationIcon()
+        setBlurAutoUpdateSafe(binding.blurAiHeaderBack, true)
+        setBlurAutoUpdateSafe(binding.blurAiHeaderInfo, true)
+        setBlurAutoUpdateSafe(binding.blurAiHeaderHistory, true)
         setBlurAutoUpdateSafe(binding.blurInputContainer, true)
         setBlurAutoUpdateSafe(binding.blurEmptyAiBadge, true)
         applyAccentToChatUi()
     }
 
     override fun onPause() {
+        setBlurAutoUpdateSafe(binding.blurAiHeaderBack, false)
+        setBlurAutoUpdateSafe(binding.blurAiHeaderInfo, false)
+        setBlurAutoUpdateSafe(binding.blurAiHeaderHistory, false)
         setBlurAutoUpdateSafe(binding.blurInputContainer, false)
         setBlurAutoUpdateSafe(binding.blurEmptyAiBadge, false)
         super.onPause()
@@ -265,12 +274,53 @@ class AiChatActivity : AppCompatActivity() {
         binding.tvAiHeaderSubtitle.text = subtitle
     }
 
+    private fun isEmbeddedInSplitPane(): Boolean {
+        return try {
+            androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun shouldHideBottomNavForSplit(): Boolean {
+        return isEmbeddedInSplitPane() || resources.configuration.screenWidthDp >= 600
+    }
+
+    private fun updateEmbeddedNavigationIcon() {
+        if (!::binding.isInitialized) return
+        if (isEmbeddedInSplitPane()) {
+            binding.btnAiBack.setImageResource(R.drawable.ic_close)
+            binding.btnAiBack.contentDescription = "Закрыть чат"
+        } else {
+            binding.btnAiBack.setImageResource(R.drawable.ic_arrow_back)
+            binding.btnAiBack.contentDescription = getString(R.string.action_back)
+        }
+    }
+
+    @Suppress("DiscouragedApi")
+    private fun getFallbackStatusBarHeight(): Int {
+        val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resourceId > 0) resources.getDimensionPixelSize(resourceId) else (32 * resources.displayMetrics.density).toInt()
+    }
+
     private fun setupSystemBarInsets() {
         val density = resources.displayMetrics.density
         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
         binding.vTopFog.setBackgroundResource(if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light)
         binding.vBottomFog.setBackgroundResource(if (isDark) R.drawable.bg_bottom_fog_dark else R.drawable.bg_bottom_fog_light)
+
+        val fallbackTop = getFallbackStatusBarHeight()
+        (binding.topHeaderBar.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            lp.topMargin = fallbackTop + (8 * density).toInt()
+            binding.topHeaderBar.layoutParams = lp
+        }
+        binding.rvAiMessages.setPadding(
+            binding.rvAiMessages.paddingLeft,
+            fallbackTop + (72 * density).toInt(),
+            binding.rvAiMessages.paddingRight,
+            binding.rvAiMessages.paddingBottom
+        )
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootAiChatContainer) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -280,12 +330,23 @@ class AiChatActivity : AppCompatActivity() {
 
             binding.rootAiChatContainer.setPadding(cutout.left, 0, cutout.right, 0)
 
-            val topInset = maxOf(systemBars.top, cutout.top)
+            val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: fallbackTop
             val navBottomInset = maxOf(systemBars.bottom, cutout.bottom)
             val bottomInset = if (isImeVisible) imeInsets.bottom else navBottomInset
 
+            val availableWidthPx = (resources.displayMetrics.widthPixels - cutout.left - cutout.right).coerceAtLeast(0)
+            val maxContentWidthPx = (760 * density).toInt()
+            val extraSidePaddingPx = if (availableWidthPx > maxContentWidthPx) {
+                (availableWidthPx - maxContentWidthPx) / 2
+            } else {
+                0
+            }
+
             val navView = findViewById<View>(R.id.blurBottomNav)
-            val navShouldBeEnabled = PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = false)
+            val navShouldBeEnabled = PrimeBottomNavHelper.isBottomBarEnabled(
+                this,
+                hideOnTabletOrEmbedded = shouldHideBottomNavForSplit()
+            )
             PrimeBottomNavHelper.updateForIme(navView, isImeVisible, navShouldBeEnabled)
 
             val navHeight = if (navView != null && navShouldBeEnabled && !isImeVisible) {
@@ -298,9 +359,18 @@ class AiChatActivity : AppCompatActivity() {
                 PrimeBottomNavHelper.applyBottomMargin(navView, navBottomInset)
             }
 
+            val baseHeaderPaddingPx = (16 * density).toInt()
+            binding.topHeaderBar.setPadding(
+                baseHeaderPaddingPx + extraSidePaddingPx,
+                binding.topHeaderBar.paddingTop,
+                baseHeaderPaddingPx + extraSidePaddingPx,
+                binding.topHeaderBar.paddingBottom
+            )
+
             val topLp = binding.topHeaderBar.layoutParams as? ViewGroup.MarginLayoutParams
-            if (topLp != null && topLp.topMargin != topInset) {
-                topLp.topMargin = topInset
+            val targetTopMargin = topInset + (8 * density).toInt()
+            if (topLp != null && topLp.topMargin != targetTopMargin) {
+                topLp.topMargin = targetTopMargin
                 binding.topHeaderBar.layoutParams = topLp
             }
 
@@ -318,17 +388,20 @@ class AiChatActivity : AppCompatActivity() {
 
             val bottomLp = binding.bottomInputPanel.layoutParams as? ViewGroup.MarginLayoutParams
             val targetBottomMargin = bottomInset + navHeight + (12 * density).toInt()
-            if (bottomLp != null && bottomLp.bottomMargin != targetBottomMargin) {
+            val targetBottomHorizontalMargin = (16 * density).toInt() + extraSidePaddingPx
+            if (bottomLp != null && (bottomLp.bottomMargin != targetBottomMargin || bottomLp.leftMargin != targetBottomHorizontalMargin || bottomLp.rightMargin != targetBottomHorizontalMargin)) {
                 bottomLp.bottomMargin = targetBottomMargin
+                bottomLp.leftMargin = targetBottomHorizontalMargin
+                bottomLp.rightMargin = targetBottomHorizontalMargin
                 binding.bottomInputPanel.layoutParams = bottomLp
             }
 
-            val topPadding = topInset + (70 * density).toInt()
+            val topPadding = topInset + (72 * density).toInt()
             val bottomPadding = bottomInset + navHeight + (75 * density).toInt()
             binding.rvAiMessages.setPadding(
-                binding.rvAiMessages.paddingLeft,
+                extraSidePaddingPx,
                 topPadding,
-                binding.rvAiMessages.paddingRight,
+                extraSidePaddingPx,
                 bottomPadding
             )
 
@@ -340,13 +413,18 @@ class AiChatActivity : AppCompatActivity() {
 
             insets
         }
+        ViewCompat.requestApplyInsets(binding.rootAiChatContainer)
     }
 
     private fun setupBlurViews() {
         val overlayColor = com.messenger.prime.getDefaultBlurOverlayColor(this)
         val targetRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content) ?: (window.decorView as ViewGroup)
-        binding.blurInputContainer.setupBlur(targetRoot, 18f, overlayColor, window.decorView.background)
-        binding.blurEmptyAiBadge.setupBlur(targetRoot, 18f, overlayColor, window.decorView.background)
+        val windowBg = window.decorView.background
+        binding.blurAiHeaderBack.setupBlur(targetRoot, 18f, overlayColor, windowBg)
+        binding.blurAiHeaderInfo.setupBlur(targetRoot, 18f, overlayColor, windowBg)
+        binding.blurAiHeaderHistory.setupBlur(targetRoot, 18f, overlayColor, windowBg)
+        binding.blurInputContainer.setupBlur(targetRoot, 18f, overlayColor, windowBg)
+        binding.blurEmptyAiBadge.setupBlur(targetRoot, 18f, overlayColor, windowBg)
     }
 
     private fun setupBottomNav() {
@@ -357,7 +435,7 @@ class AiChatActivity : AppCompatActivity() {
             activity = this,
             activeTab = PrimeBottomNavHelper.NavTab.AI,
             blurTargetRoot = blurTarget,
-            hideOnTabletOrEmbedded = false,
+            hideOnTabletOrEmbedded = shouldHideBottomNavForSplit(),
             onSameTabReselect = {
                 if (adapter.itemCount > 0) {
                     binding.rvAiMessages.smoothScrollToPosition(adapter.itemCount - 1)
@@ -1655,6 +1733,14 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val msg = items[position]
         val context = holder.itemView.context
+        val scale = context.resources.displayMetrics.density
+        val widthDp = context.resources.configuration.screenWidthDp
+        if (widthDp >= 520) {
+            val maxTextPx = minOf((520 * scale).toInt(), (context.resources.displayMetrics.widthPixels * 0.72f).toInt())
+            holder.tvText.maxWidth = maxTextPx
+        } else {
+            holder.tvText.maxWidth = Int.MAX_VALUE
+        }
 
         // 1. Process Images in Message
         val imagesContainer = holder.itemView.findViewWithTag<LinearLayout>("ai_images_container")

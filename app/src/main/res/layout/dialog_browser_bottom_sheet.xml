@@ -67,68 +67,81 @@
         </FrameLayout>
 
         <!-- Поиск по странице (скрыт по умолчанию) -->
-        <LinearLayout
+        <eightbitlab.com.blurview.BlurView
             android:id="@+id/layoutFindInPage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_settings_block_gray"
-            android:gravity="center_vertical"
             android:layout_marginHorizontal="12dp"
             android:layout_marginVertical="4dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="4dp"
+            android:background="@drawable/bg_popup_blur_surface"
+            android:elevation="8dp"
+            android:outlineProvider="background"
             android:visibility="gone">
 
-            <EditText
-                android:id="@+id/etFindQuery"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:background="@null"
-                android:hint="Поиск на странице..."
-                android:imeOptions="actionSearch"
-                android:singleLine="true"
-                android:textColor="@color/prime_text_primary"
-                android:textColorHint="@color/prime_text_secondary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvFindMatches"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="0/0"
-                android:textColor="@color/prime_text_secondary"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="4dp">
 
-            <ImageView
-                android:id="@+id/btnFindPrev"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:padding="4dp"
-                android:src="@drawable/ic_arrow_up"
-                app:tint="@color/prime_text_primary"
-                android:contentDescription="Previous" />
+                <EditText
+                    android:id="@+id/etFindQuery"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="Поиск на странице"
+                    android:imeOptions="actionSearch"
+                    android:minHeight="40dp"
+                    android:singleLine="true"
+                    android:textColor="@color/prime_text_primary"
+                    android:textColorHint="@color/prime_text_secondary"
+                    android:textSize="13sp" />
 
-            <ImageView
-                android:id="@+id/btnFindNext"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:padding="4dp"
-                android:src="@drawable/ic_expand_more"
-                app:tint="@color/prime_text_primary"
-                android:contentDescription="Next" />
+                <TextView
+                    android:id="@+id/tvFindMatches"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="0/0"
+                    android:textColor="@color/prime_text_secondary"
+                    android:textSize="12sp" />
 
-            <ImageView
-                android:id="@+id/btnFindClose"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:padding="4dp"
-                android:src="@drawable/ic_close"
-                app:tint="@color/prime_text_secondary"
-                android:contentDescription="Close" />
-        </LinearLayout>
+                <ImageView
+                    android:id="@+id/btnFindPrev"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Previous"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_arrow_up"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageView
+                    android:id="@+id/btnFindNext"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Next"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_expand_more"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageView
+                    android:id="@+id/btnFindClose"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Close"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_close"
+                    app:tint="@color/prime_text_secondary" />
+            </LinearLayout>
+        </eightbitlab.com.blurview.BlurView>
     </LinearLayout>
 
     <!-- 3. НИЖНЯЯ ПАНЕЛЬ: Плавающий островок с поддержкой BlurView -->
@@ -177,13 +190,13 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:singleLine="true"
                     android:text="Загрузка..."
                     android:textColor="@color/prime_text_secondary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- Кнопки управления и строка поиска/URL -->
@@ -193,13 +206,13 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="12dp">
+                android:paddingHorizontal="8dp">
 
                 <ImageView
                     android:id="@+id/btnBackClose"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:padding="8dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:padding="10dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="@color/prime_text_primary"
@@ -207,9 +220,9 @@
 
                 <ImageView
                     android:id="@+id/btnForward"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:padding="8dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:padding="10dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_arrow_forward"
                     app:tint="@color/prime_text_primary"
@@ -220,11 +233,12 @@
                     android:layout_width="0dp"
                     android:layout_height="42dp"
                     android:layout_weight="1"
-                    android:layout_marginHorizontal="8dp"
-                    android:background="@drawable/bg_settings_block_gray"
+                    android:layout_marginHorizontal="6dp"
+                    android:background="@drawable/bg_editor_input_box"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="12dp">
+                    android:paddingStart="12dp"
+                    android:paddingEnd="4dp">
 
                     <ImageView
                         android:id="@+id/ivAddressSearchIcon"
@@ -242,7 +256,7 @@
                         android:layout_marginStart="8dp"
                         android:layout_marginEnd="4dp"
                         android:background="@null"
-                        android:hint="Поиск или URL..."
+                        android:hint="Поиск или URL"
                         android:imeOptions="actionGo"
                         android:inputType="textUri"
                         android:selectAllOnFocus="true"
@@ -253,9 +267,9 @@
 
                     <ImageView
                         android:id="@+id/btnGoOrRefresh"
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:padding="4dp"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:padding="8dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ic_refresh"
                         app:tint="@color/prime_text_primary"
@@ -264,9 +278,9 @@
 
                 <ImageView
                     android:id="@+id/btnMenu"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:padding="8dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:padding="10dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_more_vert"
                     app:tint="@color/prime_text_primary"

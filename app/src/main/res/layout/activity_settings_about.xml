@@ -56,7 +56,7 @@
                     android:id="@+id/tvAboutAppName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:fontFamily="sans-serif-medium"
                     android:text="Prime"
                     android:textColor="@color/prime_text_primary"
@@ -131,7 +131,7 @@
                                 android:id="@+id/cardGithub"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginEnd="3dp"
+                                android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -147,7 +147,7 @@
                                     android:gravity="center_horizontal"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="12dp"
-                                    android:paddingVertical="18dp">
+                                    android:paddingVertical="16dp">
 
                                     <ImageView
                                         android:id="@+id/ivIconGithub"
@@ -161,7 +161,7 @@
                                         android:id="@+id/tvTitleGithub"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginTop="10dp"
+                                        android:layout_marginTop="12dp"
                                         android:ellipsize="end"
                                         android:fontFamily="sans-serif-medium"
                                         android:maxLines="1"
@@ -185,7 +185,7 @@
                                 android:id="@+id/cardCheckUpdate"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="3dp"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -201,7 +201,7 @@
                                     android:gravity="center_horizontal"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="12dp"
-                                    android:paddingVertical="18dp">
+                                    android:paddingVertical="16dp">
 
                                     <ImageView
                                         android:id="@+id/ivIconCheckUpdate"
@@ -215,7 +215,7 @@
                                         android:id="@+id/tvTitleCheckUpdate"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginTop="10dp"
+                                        android:layout_marginTop="12dp"
                                         android:ellipsize="end"
                                         android:fontFamily="sans-serif-medium"
                                         android:maxLines="1"
@@ -241,7 +241,7 @@
                             android:id="@+id/cardThanks"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
+                            android:layout_marginBottom="12dp"
                             android:clickable="true"
                             android:focusable="true"
                             app:cardBackgroundColor="@color/prime_surface"
@@ -277,7 +277,7 @@
                                             android:id="@+id/tvTitleThanks"
                                             android:layout_width="0dp"
                                             android:layout_height="wrap_content"
-                                            android:layout_marginStart="12dp"
+                                            android:layout_marginStart="16dp"
                                             android:layout_marginEnd="8dp"
                                             android:fontFamily="sans-serif-medium"
                                             android:text="@string/settings_about_thanks_title"

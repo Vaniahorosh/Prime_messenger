@@ -18,6 +18,7 @@
         android:layout_marginTop="8dp"
         android:clipChildren="false"
         android:clipToPadding="false"
+        android:minHeight="52dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
@@ -63,12 +64,11 @@
         <eightbitlab.com.blurview.BlurView
             android:id="@+id/blurDetailToolbar"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="52dp"
             android:layout_marginStart="8dp"
             android:layout_marginEnd="8dp"
             android:background="@drawable/bg_blur_glass_panel"
             android:elevation="4dp"
-            android:minHeight="52dp"
             android:outlineProvider="background"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/blurDetailAction"
@@ -78,12 +78,11 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:gravity="center"
-                android:minHeight="52dp"
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
-                android:paddingVertical="8dp">
+                android:paddingVertical="2dp">
 
                 <TextView
                     android:id="@+id/tvDetailTitle"
@@ -96,7 +95,7 @@
                     android:text="@string/settings_title"
                     android:textAlignment="center"
                     android:textColor="@color/prime_text_primary"
-                    android:textSize="17sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/tvDetailSubtitle"
@@ -107,7 +106,7 @@
                     android:maxLines="1"
                     android:textAlignment="center"
                     android:textColor="@color/prime_text_secondary"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     android:visibility="gone" />
             </LinearLayout>
         </eightbitlab.com.blurview.BlurView>

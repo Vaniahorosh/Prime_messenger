@@ -103,6 +103,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private lateinit var btnBack: ImageButton
     private lateinit var btnMoreMenu: ImageButton
     private var ivMediaAvatar: ImageView? = null
+    private var blurMediaCounterBadge: View? = null
     private var tvMediaCounterBadge: TextView? = null
     private lateinit var tvSenderName: TextView
     private lateinit var tvTimestamp: TextView
@@ -114,6 +115,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private lateinit var tvDuration: TextView
     private lateinit var wavyProgressIndicator: WavySeekBar
     private lateinit var navBarProgressBar: ProgressBar
+    private lateinit var blurSpeedIndicator: View
     private lateinit var tvSpeedIndicator: TextView
     private lateinit var cardScrubPreview: View
     private lateinit var ivScrubFramePreview: ImageView
@@ -437,6 +439,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         btnBack = findViewById(R.id.btnBack)
         btnMoreMenu = findViewById(R.id.btnMoreMenu)
         ivMediaAvatar = findViewById(R.id.ivMediaAvatar)
+        blurMediaCounterBadge = findViewById(R.id.blurMediaCounterBadge)
         tvMediaCounterBadge = findViewById(R.id.tvMediaCounterBadge)
         tvSenderName = findViewById(R.id.tvSenderName)
         tvTimestamp = findViewById(R.id.tvTimestamp)
@@ -448,6 +451,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         tvDuration = findViewById(R.id.tvDuration)
         wavyProgressIndicator = findViewById(R.id.wavyProgressIndicator)
         navBarProgressBar = findViewById(R.id.navBarProgressBar)
+        blurSpeedIndicator = findViewById(R.id.blurSpeedIndicator)
         tvSpeedIndicator = findViewById(R.id.tvSpeedIndicator)
         cardScrubPreview = findViewById(R.id.cardScrubPreview)
         ivScrubFramePreview = findViewById(R.id.ivScrubFramePreview)
@@ -467,23 +471,48 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     private fun setupInsets() {
         setupEdgeToEdge()
+        val density = resources.displayMetrics.density
+        val fallbackTop = getStatusBarHeight()
+        (topOverlay.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            lp.topMargin = fallbackTop + (8 * density).toInt()
+            topOverlay.layoutParams = lp
+        }
+
+        val mediaRoot = findViewById<View>(R.id.mediaRoot)
+        if (mediaRoot != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(mediaRoot) { v, windowInsets ->
+                val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                if (v.paddingLeft != cutout.left || v.paddingRight != cutout.right) {
+                    v.setPadding(cutout.left, 0, cutout.right, 0)
+                }
+                windowInsets
+            }
+        }
+
         ViewCompat.setOnApplyWindowInsetsListener(topOverlay) { view, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val safeTop = maxOf(sysBars.top, cutout.top).takeIf { it > 0 } ?: fallbackTop
             val lp = view.layoutParams as ViewGroup.MarginLayoutParams
-            lp.topMargin = insets.top + (8 * resources.displayMetrics.density).toInt()
-            view.layoutParams = lp
+            val targetTop = safeTop + (8 * density).toInt()
+            if (lp.topMargin != targetTop) {
+                lp.topMargin = targetTop
+                view.layoutParams = lp
+            }
             windowInsets
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(bottomOverlay) { view, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val lp = view.layoutParams as ViewGroup.MarginLayoutParams
-            lp.bottomMargin = insets.bottom + (8 * resources.displayMetrics.density).toInt()
-            view.layoutParams = lp
+            val targetBottom = insets.bottom + (8 * density).toInt()
+            if (lp.bottomMargin != targetBottom) {
+                lp.bottomMargin = targetBottom
+                view.layoutParams = lp
+            }
             windowInsets
         }
 
-        val mediaRoot = findViewById<View>(R.id.mediaRoot)
         if (mediaRoot != null) {
             ViewCompat.requestApplyInsets(mediaRoot)
         }
@@ -499,9 +528,13 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         val topBlur = findViewById<BlurView>(R.id.topOverlay)
         val bottomBlur = findViewById<BlurView>(R.id.bottomOverlay)
+        val speedBlur = findViewById<BlurView>(R.id.blurSpeedIndicator)
+        val counterBlur = findViewById<BlurView>(R.id.blurMediaCounterBadge)
 
         topBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
         bottomBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
+        speedBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
+        counterBlur?.setupBlur(rootView, 16f, overlayColor, windowBg)
     }
 
     private fun setupListeners() {
@@ -634,12 +667,12 @@ class MediaPlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(islandHideRunnable)
         tvSpeedIndicator.text = message
 
-        if (tvSpeedIndicator.visibility != View.VISIBLE || tvSpeedIndicator.alpha < 0.5f) {
-            tvSpeedIndicator.visibility = View.VISIBLE
-            tvSpeedIndicator.animate().cancel()
-            tvSpeedIndicator.translationY = 30f
-            tvSpeedIndicator.alpha = 0f
-            tvSpeedIndicator.animate()
+        if (blurSpeedIndicator.visibility != View.VISIBLE || blurSpeedIndicator.alpha < 0.5f) {
+            blurSpeedIndicator.visibility = View.VISIBLE
+            blurSpeedIndicator.animate().cancel()
+            blurSpeedIndicator.translationY = 30f
+            blurSpeedIndicator.alpha = 0f
+            blurSpeedIndicator.animate()
                 .alpha(1f)
                 .translationY(0f)
                 .setDuration(220)
@@ -647,10 +680,10 @@ class MediaPlayerActivity : AppCompatActivity() {
                 .setListener(null)
                 .start()
         } else {
-            tvSpeedIndicator.animate().cancel()
-            tvSpeedIndicator.scaleX = 0.9f
-            tvSpeedIndicator.scaleY = 0.9f
-            tvSpeedIndicator.animate()
+            blurSpeedIndicator.animate().cancel()
+            blurSpeedIndicator.scaleX = 0.9f
+            blurSpeedIndicator.scaleY = 0.9f
+            blurSpeedIndicator.animate()
                 .scaleX(1.0f)
                 .scaleY(1.0f)
                 .setDuration(180)
@@ -665,16 +698,16 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     private fun hideIslandBadge() {
         handler.removeCallbacks(islandHideRunnable)
-        if (tvSpeedIndicator.visibility == View.VISIBLE) {
-            tvSpeedIndicator.animate().cancel()
-            tvSpeedIndicator.animate()
+        if (blurSpeedIndicator.visibility == View.VISIBLE) {
+            blurSpeedIndicator.animate().cancel()
+            blurSpeedIndicator.animate()
                 .alpha(0f)
                 .translationY(20f)
                 .setDuration(200)
                 .setInterpolator(emphasizedAccelerate)
                 .setListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
-                        tvSpeedIndicator.visibility = View.GONE
+                        blurSpeedIndicator.visibility = View.GONE
                     }
                 })
                 .start()
@@ -905,19 +938,20 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
 
         val counterBadge = tvMediaCounterBadge
-        if (list.size > 1 && counterBadge != null) {
+        val counterContainer = blurMediaCounterBadge
+        if (list.size > 1 && counterBadge != null && counterContainer != null) {
             val badgeText = if (isAvatarPreview) {
                 "${position + 1} из ${list.size}" + (if (position == 0) " • Активный" else "")
             } else {
                 "${position + 1} из ${list.size}"
             }
-            if (counterBadge.visibility != View.VISIBLE || counterBadge.alpha < 0.5f) {
+            if (counterContainer.visibility != View.VISIBLE || counterContainer.alpha < 0.5f) {
                 counterBadge.text = badgeText
-                counterBadge.visibility = View.VISIBLE
-                counterBadge.translationY = 0f
-                counterBadge.alpha = 0f
-                counterBadge.animate().cancel()
-                counterBadge.animate()
+                counterContainer.visibility = View.VISIBLE
+                counterContainer.translationY = 0f
+                counterContainer.alpha = 0f
+                counterContainer.animate().cancel()
+                counterContainer.animate()
                     .alpha(1f)
                     .setDuration(220)
                     .setInterpolator(DecelerateInterpolator())
@@ -926,7 +960,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 counterBadge.animateSlideDownText(badgeText, 120L)
             }
         } else {
-            counterBadge?.visibility = View.GONE
+            counterContainer?.visibility = View.GONE
         }
 
         val caption = item.text
@@ -1114,11 +1148,11 @@ class MediaPlayerActivity : AppCompatActivity() {
                 .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
                 .start()
 
-            val counterBadge = tvMediaCounterBadge
+            val counterContainer = blurMediaCounterBadge
             val list = sharedMediaList ?: emptyList()
-            if (counterBadge != null && list.size > 1) {
-                counterBadge.visibility = View.VISIBLE
-                counterBadge.animate().setListener(null).alpha(1f).translationY(0f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
+            if (counterContainer != null && list.size > 1) {
+                counterContainer.visibility = View.VISIBLE
+                counterContainer.animate().setListener(null).alpha(1f).translationY(0f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
             }
 
             navBarProgressBar.animate().alpha(0f).setDuration(200)
@@ -1170,12 +1204,12 @@ class MediaPlayerActivity : AppCompatActivity() {
                 .setInterpolator(android.view.animation.DecelerateInterpolator())
                 .start()
 
-            val counterBadge = tvMediaCounterBadge
-            if (counterBadge != null && counterBadge.visibility == View.VISIBLE) {
-                counterBadge.animate().alpha(0f).translationY(40f).setDuration(240).setInterpolator(emphasizedAccelerate)
+            val counterContainer = blurMediaCounterBadge
+            if (counterContainer != null && counterContainer.visibility == View.VISIBLE) {
+                counterContainer.animate().alpha(0f).translationY(40f).setDuration(240).setInterpolator(emphasizedAccelerate)
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
-                            if (!areControlsVisible) counterBadge.visibility = View.GONE
+                            if (!areControlsVisible) counterContainer.visibility = View.GONE
                         }
                     }).start()
             }
@@ -1224,7 +1258,19 @@ class MediaPlayerActivity : AppCompatActivity() {
         setupInsets()
     }
 
+    override fun onResume() {
+        super.onResume()
+        setBlurAutoUpdateSafe(topOverlay, true)
+        setBlurAutoUpdateSafe(bottomOverlay, true)
+        setBlurAutoUpdateSafe(blurSpeedIndicator, true)
+        setBlurAutoUpdateSafe(blurMediaCounterBadge, true)
+    }
+
     override fun onPause() {
+        setBlurAutoUpdateSafe(topOverlay, false)
+        setBlurAutoUpdateSafe(bottomOverlay, false)
+        setBlurAutoUpdateSafe(blurSpeedIndicator, false)
+        setBlurAutoUpdateSafe(blurMediaCounterBadge, false)
         super.onPause()
         currentPlayer?.pause()
         btnPlayPause.setImageResource(R.drawable.ic_media_play)

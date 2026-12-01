@@ -246,7 +246,8 @@
                                 android:id="@+id/tvBackLabelWP"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Назад"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/action_back"
                                 android:textColor="@color/prime_text_primary"
                                 android:alpha="0.8"
                                 android:textSize="12sp"
@@ -283,7 +284,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Фото"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_photo"
                                 android:textColor="@color/prime_text_primary"
                                 android:alpha="0.8"
                                 android:textSize="12sp"
@@ -321,7 +323,8 @@
                                 android:id="@+id/tvLogoutWP"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Выйти"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_logout"
                                 android:textColor="@color/prime_danger"
                                 android:textSize="12sp"
                                 android:fontFamily="sans-serif-medium" />
@@ -358,7 +361,8 @@
                                 android:id="@+id/tvExtraSettingsWP"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Настройки"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_title"
                                 android:textColor="@color/prime_text_primary"
                                 android:alpha="0.8"
                                 android:textSize="12sp"
@@ -400,7 +404,8 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="32dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="24dp"
                         android:text="@string/settings_status_online_lower"
                         android:textColor="@color/prime_text_secondary"
                         android:textSize="14sp" />
@@ -436,7 +441,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Назад"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/action_back"
                                 android:textColor="@color/prime_text_primary"
                                 android:alpha="0.8"
                                 android:textSize="12sp"
@@ -469,7 +475,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Фото"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_photo"
                                 android:textColor="@color/prime_text_primary"
                                 android:alpha="0.8"
                                 android:textSize="12sp"
@@ -501,7 +508,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Выйти"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_logout"
                                 android:textColor="@color/prime_danger"
                                 android:textSize="12sp"
                                 android:fontFamily="sans-serif-medium" />
@@ -533,7 +541,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Настройки"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_title"
                                 android:textColor="@color/prime_text_primary"
                                 android:alpha="0.8"
                                 android:textSize="12sp"
@@ -598,7 +607,7 @@
                             android:id="@+id/ivHubIconAccount"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@string/settings_hub_account_title"
                             android:src="@drawable/ic_person"
                             app:tint="@color/prime_brand" />
@@ -668,7 +677,7 @@
                             android:id="@+id/ivHubIconAppearance"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@string/settings_hub_appearance_title"
                             android:src="@drawable/ic_tema"
                             app:tint="@color/prime_brand" />
@@ -738,7 +747,7 @@
                             android:id="@+id/ivHubIconChat"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@string/settings_hub_chat_title"
                             android:src="@drawable/ic_nav_chats"
                             app:tint="@color/prime_brand" />
@@ -820,7 +829,7 @@
                             android:id="@+id/ivHubIconBrowser"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@string/settings_hub_browser_title"
                             android:src="@drawable/ic_globe"
                             app:tint="@color/prime_brand" />
@@ -890,7 +899,7 @@
                             android:id="@+id/ivHubIconStorage"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@string/settings_hub_storage_title"
                             android:src="@drawable/ic_file"
                             app:tint="@color/prime_brand" />
@@ -960,7 +969,7 @@
                             android:id="@+id/ivHubIconPlugins"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="14dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@string/settings_hub_plugins_title"
                             android:src="@drawable/ic_pipette"
                             app:tint="@color/prime_brand" />
@@ -1036,7 +1045,7 @@
                         android:minHeight="68dp"
                         android:orientation="horizontal"
                         android:paddingHorizontal="16dp"
-                        android:paddingVertical="12dp">
+                        android:paddingVertical="14dp">
 
                         <ImageView
                             android:id="@+id/ivHubIconLanguage"
@@ -1105,7 +1114,7 @@
                         android:minHeight="68dp"
                         android:orientation="horizontal"
                         android:paddingHorizontal="16dp"
-                        android:paddingVertical="12dp">
+                        android:paddingVertical="14dp">
 
                         <ImageView
                             android:id="@+id/ivHubIconAbout"

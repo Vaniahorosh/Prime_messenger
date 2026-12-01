@@ -446,6 +446,7 @@ class SettingsActivity : AppCompatActivity() {
         val constraintSet = androidx.constraintlayout.widget.ConstraintSet()
         constraintSet.clone(mainContainer)
 
+        val d = profile.density
         if (profile.isTwoPaneHub) {
             val leftWidthPx = SettingsAdaptiveHelper.computeTwoPaneLeftWidthPx(profile)
 
@@ -457,16 +458,38 @@ class SettingsActivity : AppCompatActivity() {
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.END, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
             constraintSet.constrainWidth(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
 
-            val coverHeight = (180 * profile.density).toInt()
+            val coverHeight = (180 * d).toInt()
             constraintSet.constrainHeight(b.composeHeaderBackground.id, coverHeight)
             constraintSet.constrainHeight(b.ivProfileCover.id, coverHeight)
 
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.TOP)
-            constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (75 * profile.density).toInt())
+            constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (56 * d).toInt())
 
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
             constraintSet.clear(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
-            constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (16 * profile.density).toInt())
+            constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (16 * d).toInt())
+
+            b.photoCard.layoutParams?.let { lp ->
+                val size = (208 * d).toInt()
+                if (lp.width != size || lp.height != size) {
+                    lp.width = size
+                    lp.height = size
+                    b.photoCard.layoutParams = lp
+                }
+            }
+            (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
+                if (lp.horizontalBias != 0.5f) {
+                    lp.horizontalBias = 0.5f
+                    b.photoCard.layoutParams = lp
+                }
+            }
+            b.layoutLeftColumn.layoutParams?.let { lp ->
+                val colW = (104 * d).toInt()
+                if (lp.width != colW) {
+                    lp.width = colW
+                    b.layoutLeftColumn.layoutParams = lp
+                }
+            }
         } else {
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.END, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
@@ -478,14 +501,48 @@ class SettingsActivity : AppCompatActivity() {
 
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
-            constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (12 * profile.density).toInt())
+            constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (12 * d).toInt())
 
-            val coverHeight = (240 * profile.density).toInt()
+            val coverHeight = (240 * d).toInt()
             constraintSet.constrainHeight(b.composeHeaderBackground.id, coverHeight)
             constraintSet.constrainHeight(b.ivProfileCover.id, coverHeight)
 
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.TOP)
-            constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (135 * profile.density).toInt())
+            constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (116 * d).toInt())
+
+            val photoSizeDp = when {
+                profile.safeWidthDp < 370f -> 168
+                profile.safeWidthDp < 410f -> 188
+                else -> 208
+            }
+            val leftColDp = if (profile.safeWidthDp < 410f) 88 else 104
+            val photoBias = when {
+                profile.safeWidthDp < 390f -> 0.64f
+                profile.safeWidthDp < 440f -> 0.58f
+                else -> 0.50f
+            }
+
+            b.photoCard.layoutParams?.let { lp ->
+                val size = (photoSizeDp * d).toInt()
+                if (lp.width != size || lp.height != size) {
+                    lp.width = size
+                    lp.height = size
+                    b.photoCard.layoutParams = lp
+                }
+            }
+            (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
+                if (lp.horizontalBias != photoBias) {
+                    lp.horizontalBias = photoBias
+                    b.photoCard.layoutParams = lp
+                }
+            }
+            b.layoutLeftColumn.layoutParams?.let { lp ->
+                val colW = (leftColDp * d).toInt()
+                if (lp.width != colW) {
+                    lp.width = colW
+                    b.layoutLeftColumn.layoutParams = lp
+                }
+            }
         }
         constraintSet.applyTo(mainContainer)
     }

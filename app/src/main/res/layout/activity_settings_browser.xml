@@ -48,7 +48,7 @@
                     android:id="@+id/tvHeroBrowserStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:fontFamily="sans-serif-medium"
                     android:gravity="center"
                     android:text="@string/settings_browser_hero_in_app"
@@ -59,11 +59,11 @@
                     android:id="@+id/tvHeroBrowserSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_editor_input_box"
                     android:fontFamily="sans-serif-medium"
                     android:paddingHorizontal="12dp"
-                    android:paddingVertical="5dp"
+                    android:paddingVertical="6dp"
                     android:text=""
                     android:textColor="@color/prime_text_secondary"
                     android:textSize="12sp" />
@@ -141,7 +141,7 @@
                                         android:id="@+id/ivIconBrowserCard"
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
-                                        android:layout_marginEnd="14dp"
+                                        android:layout_marginEnd="16dp"
                                         android:src="@drawable/ic_globe"
                                         app:tint="@color/prime_brand" />
 
@@ -171,11 +171,17 @@
                                 </LinearLayout>
 
                                 <LinearLayout
+                                    android:id="@+id/rowUseInternalBrowser"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="16dp"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -211,7 +217,7 @@
                                     android:id="@+id/rowSearchEngine"
                                     android:layout_width="match_parent"
                                     android:layout_height="52dp"
-                                    android:layout_marginTop="16dp"
+                                    android:layout_marginTop="12dp"
                                     android:background="@drawable/bg_editor_input_box"
                                     android:clickable="true"
                                     android:focusable="true"
@@ -243,7 +249,7 @@
                                         android:id="@+id/ivSearchEngineChevron"
                                         android:layout_width="18dp"
                                         android:layout_height="18dp"
-                                        android:layout_marginStart="6dp"
+                                        android:layout_marginStart="8dp"
                                         android:contentDescription="@string/settings_browser_search_chevron_cd"
                                         android:src="@drawable/ic_expand_more"
                                         app:tint="@color/prime_text_secondary" />
@@ -279,7 +285,7 @@
                                         android:id="@+id/ivIconBrowserPrivacy"
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
-                                        android:layout_marginEnd="14dp"
+                                        android:layout_marginEnd="16dp"
                                         android:src="@drawable/ic_perspective"
                                         app:tint="@color/prime_brand" />
 
@@ -309,10 +315,16 @@
                                 </LinearLayout>
 
                                 <LinearLayout
+                                    android:id="@+id/rowBrowserJs"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -347,14 +359,20 @@
                                 <View
                                     android:layout_width="match_parent"
                                     android:layout_height="1dp"
-                                    android:layout_marginVertical="14dp"
+                                    android:layout_marginVertical="12dp"
                                     android:background="@color/prime_divider" />
 
                                 <LinearLayout
+                                    android:id="@+id/rowBrowserCookies"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -389,14 +407,20 @@
                                 <View
                                     android:layout_width="match_parent"
                                     android:layout_height="1dp"
-                                    android:layout_marginVertical="14dp"
+                                    android:layout_marginVertical="12dp"
                                     android:background="@color/prime_divider" />
 
                                 <LinearLayout
+                                    android:id="@+id/rowBrowserDesktopMode"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center_vertical"
-                                    android:orientation="horizontal">
+                                    android:minHeight="48dp"
+                                    android:orientation="horizontal"
+                                    android:paddingVertical="4dp">
 
                                     <LinearLayout
                                         android:layout_width="0dp"
@@ -460,7 +484,7 @@
                                 <LinearLayout
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="14dp"
+                                    android:layout_marginStart="16dp"
                                     android:layout_weight="1"
                                     android:orientation="vertical">
 

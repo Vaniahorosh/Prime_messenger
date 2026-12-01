@@ -165,36 +165,38 @@ class PrimeOverlayService : Service() {
 
         val cardLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_popup_card_surface)
-            setPadding((12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt())
-            elevation = 12f * density
+            background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_floating_island_outlined)
+            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (16 * density).toInt())
+            elevation = 8f * density
         }
 
         // Header bar
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, (8 * density).toInt())
+            setPadding(0, 0, 0, (12 * density).toInt())
 
             val icon = ImageView(this@PrimeOverlayService).apply {
-                layoutParams = LinearLayout.LayoutParams((22 * density).toInt(), (22 * density).toInt())
+                layoutParams = LinearLayout.LayoutParams((20 * density).toInt(), (20 * density).toInt())
                 setImageResource(R.drawable.ic_prime_ai)
+                imageTintList = android.content.res.ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(this@PrimeOverlayService))
             }
 
             val title = TextView(this@PrimeOverlayService).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     setMargins((8 * density).toInt(), 0, (8 * density).toInt(), 0)
                 }
-                text = "AI Prime (Поверх окон)"
+                text = "Prime AI"
                 setTextColor(ContextCompat.getColor(this@PrimeOverlayService, R.color.prime_text_primary))
-                textSize = 14f
-                setTypeface(null, android.graphics.Typeface.BOLD)
+                textSize = 15f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
 
             val btnFull = ImageView(this@PrimeOverlayService).apply {
-                layoutParams = LinearLayout.LayoutParams((28 * density).toInt(), (28 * density).toInt())
+                layoutParams = LinearLayout.LayoutParams((40 * density).toInt(), (40 * density).toInt())
                 setImageResource(R.drawable.ic_fullscreen)
-                setPadding((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+                imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@PrimeOverlayService, R.color.prime_text_primary))
+                setPadding((10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt())
                 setOnClickListener {
                     val intent = Intent(this@PrimeOverlayService, AiChatActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -205,9 +207,10 @@ class PrimeOverlayService : Service() {
             }
 
             val btnClose = ImageView(this@PrimeOverlayService).apply {
-                layoutParams = LinearLayout.LayoutParams((28 * density).toInt(), (28 * density).toInt())
+                layoutParams = LinearLayout.LayoutParams((40 * density).toInt(), (40 * density).toInt())
                 setImageResource(R.drawable.ic_close)
-                setPadding((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+                imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this@PrimeOverlayService, R.color.prime_text_secondary))
+                setPadding((10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt())
                 setOnClickListener { toggleExpanded() }
             }
 
@@ -220,10 +223,10 @@ class PrimeOverlayService : Service() {
         // Output Text Area
         val tvOutput = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            text = "AI Помощник поверх всех окон.\nВведите запрос внизу!"
+            text = "Помощник поверх окон. Введите запрос ниже."
             setTextColor(ContextCompat.getColor(this@PrimeOverlayService, R.color.prime_text_primary))
             textSize = 13f
-            background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_date_bubble)
+            background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_editor_input_box)
             setPadding((12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt())
         }
 
@@ -231,12 +234,13 @@ class PrimeOverlayService : Service() {
         val inputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, (8 * density).toInt(), 0, 0)
+            setPadding(0, (12 * density).toInt(), 0, 0)
 
             val etInput = EditText(this@PrimeOverlayService).apply {
-                layoutParams = LinearLayout.LayoutParams(0, (42 * density).toInt(), 1f)
-                hint = "Спросите у AI..."
-                background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_date_bubble)
+                layoutParams = LinearLayout.LayoutParams(0, (44 * density).toInt(), 1f)
+                hint = "Сообщение для AI"
+                setHintTextColor(ContextCompat.getColor(this@PrimeOverlayService, R.color.prime_text_secondary))
+                background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_editor_input_box)
                 setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
                 textSize = 13f
                 setTextColor(ContextCompat.getColor(this@PrimeOverlayService, R.color.prime_text_primary))
@@ -244,13 +248,15 @@ class PrimeOverlayService : Service() {
             }
 
             val btnSend = ImageView(this@PrimeOverlayService).apply {
-                layoutParams = LinearLayout.LayoutParams((40 * density).toInt(), (40 * density).toInt()).apply {
-                    setMargins((6 * density).toInt(), 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams((44 * density).toInt(), (44 * density).toInt()).apply {
+                    setMargins((8 * density).toInt(), 0, 0, 0)
                 }
                 setImageResource(R.drawable.ic_send)
+                val accent = ColorAccentManager.getCurrentAccentColor(this@PrimeOverlayService)
+                imageTintList = android.content.res.ColorStateList.valueOf(ColorAccentManager.getOnAccentColor(accent))
                 background = ContextCompat.getDrawable(this@PrimeOverlayService, R.drawable.bg_circular_mode_active)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(this@PrimeOverlayService))
-                setPadding((8 * density).toInt(), (8 * density).toInt(), (8 * density).toInt(), (8 * density).toInt())
+                backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+                setPadding((10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt())
 
                 setOnClickListener {
                     val prompt = etInput.text.toString().trim()

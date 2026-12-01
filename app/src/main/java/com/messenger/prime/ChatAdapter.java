@@ -2144,6 +2144,18 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    private void applyResponsiveTextMaxWidth(TextView tvMessageText, Context context) {
+        if (tvMessageText == null || context == null) return;
+        android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int screenWidthDp = context.getResources().getConfiguration().screenWidthDp;
+        if (screenWidthDp >= 520) {
+            int maxWidthPx = Math.min((int) (460 * dm.density), (int) (dm.widthPixels * 0.68f));
+            tvMessageText.setMaxWidth(maxWidthPx);
+        } else {
+            tvMessageText.setMaxWidth(Integer.MAX_VALUE);
+        }
+    }
+
     private void resetBubbleForNormalMessage(View itemView, boolean isOutgoing) {
         View layoutBubble = itemView.findViewById(isOutgoing ? R.id.layoutOutgoingBubble : R.id.layoutIncomingBubble);
         if (layoutBubble != null) {
@@ -4024,6 +4036,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         wvRichMessage.loadUrl("about:blank");
                     }
                     tvMessageText.setVisibility(View.VISIBLE);
+                    applyResponsiveTextMaxWidth(tvMessageText, itemView.getContext());
                     tvMessageText.setText(message.getCleanText());
                     float density = itemView.getResources().getDisplayMetrics().density;
                     tvMessageText.setPadding((int) (6 * density), (int) (4 * density), (int) (6 * density), (int) (2 * density));
@@ -4400,6 +4413,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         wvRichMessage.loadUrl("about:blank");
                     }
                     tvMessageText.setVisibility(View.VISIBLE);
+                    applyResponsiveTextMaxWidth(tvMessageText, itemView.getContext());
                     tvMessageText.setText(message.getCleanText());
                     float density = itemView.getResources().getDisplayMetrics().density;
                     tvMessageText.setPadding((int) (6 * density), (int) (4 * density), (int) (6 * density), (int) (2 * density));
