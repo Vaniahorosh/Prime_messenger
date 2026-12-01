@@ -31,6 +31,7 @@ import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
@@ -42,9 +43,11 @@ object UpdateChecker {
     private const val CONNECT_TIMEOUT_MS = 7000
     private const val READ_TIMEOUT_MS = 15000
     private const val MIN_APK_BYTES = 10_000L
+    private const val SILENT_CHECK_COOLDOWN_MS = 10 * 60 * 1000L
 
     enum class UpdatePhase {
         IDLE,
+        AVAILABLE,
         DOWNLOADING,
         WAITING_PERMISSION,
         READY_TO_INSTALL,
@@ -88,6 +91,13 @@ object UpdateChecker {
     private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
     private val listeners = CopyOnWriteArrayList<WeakReference<UpdateStateListener>>()
     private val sessionCounter = AtomicLong(0L)
+    private val isCheckingMetadata = AtomicBoolean(false)
+
+    @Volatile
+    private var lastMetadataCheckTimeMs: Long = 0L
+
+    @Volatile
+    private var sessionDismissedVersion: String? = null
 
     @Volatile
     private var currentState = UpdateSessionState()
@@ -266,6 +276,7 @@ object UpdateChecker {
         val defaultNotes = PrimeLocaleManager.getString(activity, R.string.update_default_notes)
 
         thread(name = "PrimeUpdateCheck") {
+            isCheckingMetadata.set(true)
             try {
                 val parsed = fetchLatestReleaseAcrossMirrors(defaultNotes)
                 if (parsed == null) {
@@ -284,6 +295,8 @@ object UpdateChecker {
                     return@thread
                 }
 
+                lastMetadataCheckTimeMs = System.currentTimeMillis()
+
                 val currentVersion = appContext.packageManager
                     .getPackageInfo(appContext.packageName, 0).versionName ?: "0.0"
                 val localVersion = currentVersion.removePrefix("v").removePrefix("V").trim()
@@ -292,9 +305,25 @@ object UpdateChecker {
                 val ignoredVersion = sp.getString("ignored_update_version", "")
 
                 if (isNewerVersion(localVersion, parsed.version)) {
-                    if (!manualCheck && ignoredVersion == parsed.version) {
+                    if (manualCheck) {
+                        sessionDismissedVersion = null
+                        if (ignoredVersion == parsed.version) {
+                            sp.edit().remove("ignored_update_version").apply()
+                        }
+                    } else if (ignoredVersion == parsed.version) {
+                        val state = currentState
+                        if (state.phase == UpdatePhase.AVAILABLE && state.version == parsed.version) {
+                            updateState(UpdateSessionState())
+                        }
                         return@thread
                     }
+
+                    publishAvailableUpdateIfIdle(
+                        parsed = parsed,
+                        ignoredVersion = if (manualCheck) null else ignoredVersion,
+                        manualCheck = manualCheck
+                    )
+
                     mainHandler.post {
                         val act = activityRef.get() ?: return@post
                         if (!act.isFinishing && !act.isDestroyed) {
@@ -307,14 +336,19 @@ object UpdateChecker {
                             )
                         }
                     }
-                } else if (manualCheck) {
-                    mainHandler.post {
-                        activityRef.get()?.let { act ->
-                            if (!act.isFinishing && !act.isDestroyed) {
-                                PrimeNotification.show(
-                                    act,
-                                    PrimeLocaleManager.getString(act, R.string.update_latest_version_format, localVersion)
-                                )
+                } else {
+                    if (currentState.phase == UpdatePhase.AVAILABLE) {
+                        updateState(UpdateSessionState())
+                    }
+                    if (manualCheck) {
+                        mainHandler.post {
+                            activityRef.get()?.let { act ->
+                                if (!act.isFinishing && !act.isDestroyed) {
+                                    PrimeNotification.show(
+                                        act,
+                                        PrimeLocaleManager.getString(act, R.string.update_latest_version_format, localVersion)
+                                    )
+                                }
                             }
                         }
                     }
@@ -333,8 +367,114 @@ object UpdateChecker {
                         }
                     }
                 }
+            } finally {
+                isCheckingMetadata.set(false)
             }
         }
+    }
+
+    @JvmStatic
+    fun checkForUpdatesForHub(activity: Activity) {
+        if (currentState.phase != UpdatePhase.IDLE) return
+        if (System.currentTimeMillis() - lastMetadataCheckTimeMs < SILENT_CHECK_COOLDOWN_MS) return
+        if (!isCheckingMetadata.compareAndSet(false, true)) return
+
+        val appContext = activity.applicationContext
+        val defaultNotes = PrimeLocaleManager.getString(activity, R.string.update_default_notes)
+
+        thread(name = "PrimeHubUpdateCheck") {
+            try {
+                val parsed = fetchLatestReleaseAcrossMirrors(defaultNotes) ?: return@thread
+                lastMetadataCheckTimeMs = System.currentTimeMillis()
+
+                val currentVersion = appContext.packageManager
+                    .getPackageInfo(appContext.packageName, 0).versionName ?: "0.0"
+                val localVersion = currentVersion.removePrefix("v").removePrefix("V").trim()
+
+                val sp = appContext.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                val ignoredVersion = sp.getString("ignored_update_version", "")
+
+                if (isNewerVersion(localVersion, parsed.version)) {
+                    publishAvailableUpdateIfIdle(
+                        parsed = parsed,
+                        ignoredVersion = ignoredVersion,
+                        manualCheck = false
+                    )
+                }
+            } catch (_: Throwable) {
+            } finally {
+                isCheckingMetadata.set(false)
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showAvailableUpdateDialog(activity: Activity) {
+        val state = currentState
+        if (state.version.isBlank()) return
+        showUpdateDialog(
+            activity = activity,
+            version = state.version,
+            notes = state.notes,
+            releaseUrl = state.releaseUrl,
+            apkUrl = state.primaryApkUrl
+        )
+    }
+
+    @JvmStatic
+    fun shouldPublishAvailableUpdate(
+        state: UpdateSessionState,
+        remoteVersion: String,
+        ignoredVersion: String? = null,
+        dismissedVersion: String? = null,
+        manualCheck: Boolean = false
+    ): Boolean {
+        if (remoteVersion.isBlank()) return false
+        if (!manualCheck) {
+            if (ignoredVersion == remoteVersion || dismissedVersion == remoteVersion) {
+                return false
+            }
+        }
+        return when (state.phase) {
+            UpdatePhase.IDLE -> true
+            UpdatePhase.AVAILABLE -> state.version != remoteVersion
+            UpdatePhase.FAILED -> isNewerVersion(state.version, remoteVersion)
+            UpdatePhase.DOWNLOADING,
+            UpdatePhase.WAITING_PERMISSION,
+            UpdatePhase.READY_TO_INSTALL -> false
+        }
+    }
+
+    private fun publishAvailableUpdateIfIdle(
+        parsed: ParsedRelease,
+        ignoredVersion: String?,
+        manualCheck: Boolean
+    ) {
+        if (!shouldPublishAvailableUpdate(
+                state = currentState,
+                remoteVersion = parsed.version,
+                ignoredVersion = ignoredVersion,
+                dismissedVersion = sessionDismissedVersion,
+                manualCheck = manualCheck
+            )
+        ) {
+            return
+        }
+
+        val safeReleaseUrl = parsed.releaseUrl.ifBlank { DEFAULT_RELEASES_URL }
+        val mirrors = buildApkMirrors(parsed.apkDownloadUrl)
+        updateState(
+            UpdateSessionState(
+                phase = UpdatePhase.AVAILABLE,
+                version = parsed.version,
+                notes = parsed.notes,
+                releaseUrl = safeReleaseUrl,
+                primaryApkUrl = parsed.apkDownloadUrl,
+                mirrors = mirrors,
+                activeMirrorIndex = 0,
+                activeMirrorLabel = mirrors.firstOrNull()?.label ?: "GitHub"
+            )
+        )
     }
 
     private fun fetchLatestReleaseAcrossMirrors(defaultNotes: String): ParsedRelease? {
@@ -536,6 +676,9 @@ object UpdateChecker {
             setOnClickListener {
                 val sp = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
                 sp.edit().putString("ignored_update_version", version).apply()
+                if (currentState.phase == UpdatePhase.AVAILABLE && currentState.version == version) {
+                    updateState(UpdateSessionState())
+                }
                 PrimeNotification.show(
                     activity,
                     PrimeLocaleManager.getString(activity, R.string.update_ignored_toast, version)
@@ -701,7 +844,11 @@ object UpdateChecker {
 
     @JvmStatic
     fun dismissUpdateCard() {
-        if (currentState.phase != UpdatePhase.DOWNLOADING) {
+        val state = currentState
+        if (state.phase != UpdatePhase.DOWNLOADING) {
+            if (state.version.isNotBlank()) {
+                sessionDismissedVersion = state.version
+            }
             updateState(UpdateSessionState())
         }
     }

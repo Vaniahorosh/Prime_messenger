@@ -116,4 +116,32 @@ class UpdateCheckerTest {
         assertFalse(UpdateChecker.isNewerVersion("0.66", "0.66"))
         assertFalse(UpdateChecker.isNewerVersion("0.67", "0.66"))
     }
+
+    @Test
+    fun shouldPublishAvailableUpdateRespectsActiveStatesAndSuppressions() {
+        val idle = UpdateChecker.UpdateSessionState(phase = UpdateChecker.UpdatePhase.IDLE)
+        assertTrue(UpdateChecker.shouldPublishAvailableUpdate(idle, "0.70"))
+        assertFalse(UpdateChecker.shouldPublishAvailableUpdate(idle, "0.70", ignoredVersion = "0.70"))
+        assertFalse(UpdateChecker.shouldPublishAvailableUpdate(idle, "0.70", dismissedVersion = "0.70"))
+        assertTrue(UpdateChecker.shouldPublishAvailableUpdate(idle, "0.70", ignoredVersion = "0.70", dismissedVersion = "0.70", manualCheck = true))
+
+        val downloading = UpdateChecker.UpdateSessionState(
+            phase = UpdateChecker.UpdatePhase.DOWNLOADING,
+            version = "0.70"
+        )
+        assertFalse(UpdateChecker.shouldPublishAvailableUpdate(downloading, "0.71", manualCheck = true))
+
+        val ready = UpdateChecker.UpdateSessionState(
+            phase = UpdateChecker.UpdatePhase.READY_TO_INSTALL,
+            version = "0.70"
+        )
+        assertFalse(UpdateChecker.shouldPublishAvailableUpdate(ready, "0.71"))
+
+        val failedOlder = UpdateChecker.UpdateSessionState(
+            phase = UpdateChecker.UpdatePhase.FAILED,
+            version = "0.69"
+        )
+        assertFalse(UpdateChecker.shouldPublishAvailableUpdate(failedOlder, "0.69"))
+        assertTrue(UpdateChecker.shouldPublishAvailableUpdate(failedOlder, "0.70"))
+    }
 }

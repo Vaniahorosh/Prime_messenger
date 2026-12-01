@@ -540,6 +540,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         applyAccentStyling()
         setupBottomNav()
         UpdateChecker.syncPermissionAndMaybeInstall(this)
+        UpdateChecker.checkForUpdatesForHub(this)
         scheduleRefresh(immediate = true)
     }
 
@@ -954,7 +955,9 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
 
         val showUpdateCard = (tab == TabMode.FILES || tab == TabMode.ALL) &&
             updateState.phase != UpdateChecker.UpdatePhase.IDLE &&
-            (query.isEmpty() || matchesQuery("обновление prime ${updateState.version}"))
+            (query.isEmpty() ||
+                matchesQuery("обновление prime ${updateState.version}") ||
+                matchesQuery("update prime ${updateState.version}"))
 
         if (showUpdateCard) {
             items.add(
@@ -962,6 +965,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     state = updateState,
                     onPrimaryAction = {
                         when (updateState.phase) {
+                            UpdateChecker.UpdatePhase.AVAILABLE -> UpdateChecker.startUpdateInHub(
+                                activity = this,
+                                version = updateState.version,
+                                notes = updateState.notes,
+                                releaseUrl = updateState.releaseUrl,
+                                apkUrl = updateState.primaryApkUrl
+                            )
                             UpdateChecker.UpdatePhase.DOWNLOADING -> UpdateChecker.cancelActiveUpdate(this)
                             UpdateChecker.UpdatePhase.WAITING_PERMISSION -> UpdateChecker.openUnknownSourcesSettings(this)
                             UpdateChecker.UpdatePhase.READY_TO_INSTALL -> UpdateChecker.continuePendingInstall(this, forceLaunch = true)
@@ -971,6 +981,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     },
                     onSecondaryAction = {
                         when (updateState.phase) {
+                            UpdateChecker.UpdatePhase.AVAILABLE -> UpdateChecker.showAvailableUpdateDialog(this)
                             UpdateChecker.UpdatePhase.DOWNLOADING -> showUpdateMirrorsDialog()
                             UpdateChecker.UpdatePhase.FAILED -> {
                                 if (updateState.mirrors.size <= 1) {
@@ -2006,6 +2017,33 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 tvTitle.text = context.getString(R.string.update_hub_title_format, state.version)
 
                 when (state.phase) {
+                    UpdateChecker.UpdatePhase.AVAILABLE -> {
+                        tvTitle.text = context.getString(R.string.update_available_title_format, state.version)
+                        ivIcon.setImageResource(R.drawable.ic_download)
+                        ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        val notesSummary = state.notes
+                            .lineSequence()
+                            .map { it.trim().trimStart('#', '*', '-', '•', ' ') }
+                            .filter { it.isNotEmpty() }
+                            .joinToString(" · ")
+                        val defaultNotes = context.getString(R.string.update_default_notes)
+                        tvStatus.text = if (notesSummary.isNotBlank() && notesSummary != defaultNotes) {
+                            notesSummary
+                        } else {
+                            context.getString(R.string.update_hub_status_available)
+                        }
+                        pbProgress.visibility = View.GONE
+                        btnDismiss.visibility = View.VISIBLE
+
+                        btnPrimary.text = context.getString(R.string.update_hub_btn_update)
+                        btnPrimary.backgroundTintList = ColorStateList.valueOf(accentColor)
+                        btnPrimary.setTextColor(onAccent)
+
+                        btnSecondary.visibility = View.VISIBLE
+                        btnSecondary.text = context.getString(R.string.update_hub_btn_details)
+                        btnSecondary.setTextColor(primaryText)
+                        btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
+                    }
                     UpdateChecker.UpdatePhase.DOWNLOADING -> {
                         ivIcon.setImageResource(R.drawable.ic_download)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)

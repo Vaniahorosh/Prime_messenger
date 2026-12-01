@@ -712,11 +712,14 @@
     <string name="update_downloading_prep">Подключение к источнику…</string>
     <string name="update_background_btn">В фон</string>
     <string name="update_hub_title_format">Обновление Prime %1$s</string>
+    <string name="update_hub_status_available">Вышла новая версия Prime. Обновите приложение прямо здесь.</string>
     <string name="update_hub_status_downloading_format">Загрузка %1$d%% · %2$s</string>
     <string name="update_hub_status_connecting_format">Подключение · %1$s</string>
     <string name="update_hub_status_permission">Требуется разрешение на установку APK</string>
     <string name="update_hub_status_ready_format">Пакет загружен (%1$s) и готов к установке</string>
     <string name="update_hub_status_failed">Не удалось загрузить обновление ни с одного зеркала</string>
+    <string name="update_hub_btn_update">Обновить</string>
+    <string name="update_hub_btn_details">Что нового</string>
     <string name="update_hub_btn_install">Установить</string>
     <string name="update_hub_btn_allow">Разрешить</string>
     <string name="update_hub_btn_retry">Повторить</string>
