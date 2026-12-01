@@ -681,7 +681,12 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
     private void handlePacketBackground(String fromAddress, byte type, byte[] payload) {
         acquireBriefWakeLock(15_000L);
         try {
-            if (type != 0x08) {
+            boolean isHandshakePacket = false;
+            if (type == 0x01 && payload != null && payload.length > 0) {
+                String preview = new String(payload, StandardCharsets.UTF_8);
+                isHandshakePacket = preview.startsWith("HANDSHAKE:") || preview.startsWith("HANDSHAKE_ACK:");
+            }
+            if (type != 0x08 && !isHandshakePacket) {
                 if (ChatHistoryManager.isDeviceForgotten(this, fromAddress) ||
                     ChatHistoryManager.isDeviceForgotten(this, resolveBackgroundDisplayName(fromAddress)) ||
                     ChatHistoryManager.isChatDeletedTombstone(this, fromAddress) ||
@@ -798,19 +803,24 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                     deletedByMac = null;
                 }
                 if (fromAddress != null && !fromAddress.isEmpty()) {
-                    BluetoothConnectionManager.getInstance().blockMacAddress(fromAddress, 0, "Chat deleted by peer");
+                    ChatHistoryManager.setPendingDeleteSync(this, fromAddress, false);
+                    BluetoothConnectionManager.getInstance().blockMacAddress(fromAddress, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted by peer");
                     cancelReconnect(this, fromAddress);
                 }
                 if (deletedByMac != null && !deletedByMac.isEmpty() && !deletedByMac.equalsIgnoreCase(fromAddress)) {
-                    BluetoothConnectionManager.getInstance().blockMacAddress(deletedByMac, 0, "Chat deleted by peer");
+                    ChatHistoryManager.setPendingDeleteSync(this, deletedByMac, false);
+                    BluetoothConnectionManager.getInstance().blockMacAddress(deletedByMac, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted by peer");
                     cancelReconnect(this, deletedByMac);
                 }
                 if (deletedByName != null && !deletedByName.isEmpty()) {
+                    ChatHistoryManager.setPendingDeleteSync(this, deletedByName, false);
                     cancelReconnect(this, deletedByName);
                 }
                 if (deletedByLogin != null && !deletedByLogin.isEmpty()) {
+                    ChatHistoryManager.setPendingDeleteSync(this, deletedByLogin, false);
                     cancelReconnect(this, deletedByLogin);
                 }
+                ChatHistoryManager.setPendingDeleteSync(this, displayName, false);
                 cancelReconnect(this, displayName);
 
                 if (deletedByLogin != null && !deletedByLogin.isEmpty()) {
@@ -1033,9 +1043,50 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             boolean isFromDesktop = "PrimeDesktop".equalsIgnoreCase(fromAddress);
             boolean isDesktop = profile.isDesktop();
 
+            boolean hasPendingDelete = ChatHistoryManager.hasPendingDeleteSync(this, fromAddress)
+                    || (remoteName != null && ChatHistoryManager.hasPendingDeleteSync(this, remoteName))
+                    || (remoteLogin != null && ChatHistoryManager.hasPendingDeleteSync(this, remoteLogin));
+
+            if (hasPendingDelete && !profile.isCleanStart()) {
+                Log.d(TAG, "Offline peer reconnected with stale chat; delivering pending TYPE_CHAT_DELETED to " + fromAddress);
+                SharedPreferences sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE);
+                String currentUser = sp.getString("current_user", "");
+                String myDisplayName = AvatarManager.getMyDisplayName(this);
+                String delPayload = "DELETE_CHAT:login=" + currentUser + ";name=" + myDisplayName;
+                byte[] delBytes = delPayload.getBytes(StandardCharsets.UTF_8);
+                if (isFromDesktop) {
+                    PrimeCompanionServer.INSTANCE.broadcastPacket((byte) 0x08, delBytes);
+                } else {
+                    BluetoothConnectionManager.getInstance().sendPacketAndWait(fromAddress, (byte) 0x08, delBytes, 800L);
+                    try { Thread.sleep(120L); } catch (InterruptedException ignored) {}
+                }
+                ChatHistoryManager.setPendingDeleteSync(this, fromAddress, false);
+                if (remoteName != null) ChatHistoryManager.setPendingDeleteSync(this, remoteName, false);
+                if (remoteLogin != null) ChatHistoryManager.setPendingDeleteSync(this, remoteLogin, false);
+                if (!isFromDesktop && fromAddress != null) {
+                    BluetoothConnectionManager.getInstance().blockMacAddress(
+                            fromAddress,
+                            BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS,
+                            "Synced pending chat deletion"
+                    );
+                }
+                return;
+            }
+
+            if (profile.isCleanStart()) {
+                ChatHistoryManager.clearDeletionStateForFreshChat(this, remoteName, fromAddress);
+                if (remoteLogin != null && !remoteLogin.isEmpty()) {
+                    ChatHistoryManager.clearDeletionStateForFreshChat(this, remoteLogin, fromAddress);
+                }
+            }
+
             if (remoteName != null && !remoteName.trim().isEmpty() && !remoteName.equals("1")) {
-                if (ChatHistoryManager.isDeviceForgotten(this, fromAddress) || ChatHistoryManager.isDeviceForgotten(this, remoteName) || (remoteLogin != null && ChatHistoryManager.isDeviceForgotten(this, remoteLogin))) {
-                    Log.d(TAG, "Skipping background handshake for forgotten device: " + fromAddress);
+                if (!profile.isCleanStart() && (
+                        ChatHistoryManager.isDeviceForgotten(this, fromAddress)
+                        || ChatHistoryManager.isDeviceForgotten(this, remoteName)
+                        || (remoteLogin != null && ChatHistoryManager.isDeviceForgotten(this, remoteLogin))
+                        || ChatHistoryManager.isChatDeletedTombstone(this, fromAddress))) {
+                    Log.d(TAG, "Skipping background handshake for forgotten/deleted device: " + fromAddress);
                     return;
                 }
                 AccountManager.saveRemoteProfileMetadata(this, fromAddress, remoteLogin, remoteName, profile);

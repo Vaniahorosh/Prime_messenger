@@ -284,7 +284,10 @@ public class ChatHistoryManager {
         try {
             SharedPreferences sp = context.getSharedPreferences("PrimeTombstones", Context.MODE_PRIVATE);
             String userKey = getHistoryStorageKey(context, targetUsername);
-            sp.edit().putBoolean("chat_deleted_" + userKey, true).apply();
+            sp.edit()
+                    .putBoolean("chat_deleted_" + userKey, true)
+                    .putLong("chat_deleted_at_" + userKey, System.currentTimeMillis())
+                    .apply();
         } catch (Exception ignored) {}
     }
 
@@ -299,13 +302,76 @@ public class ChatHistoryManager {
         }
     }
 
+    public static long getChatDeletedAt(Context context, String targetUsername) {
+        if (context == null || targetUsername == null || targetUsername.isEmpty()) return 0L;
+        try {
+            SharedPreferences sp = context.getSharedPreferences("PrimeTombstones", Context.MODE_PRIVATE);
+            String userKey = getHistoryStorageKey(context, targetUsername);
+            return sp.getLong("chat_deleted_at_" + userKey, 0L);
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
     public static void clearChatDeletedTombstone(Context context, String targetUsername) {
         if (context == null || targetUsername == null || targetUsername.isEmpty()) return;
         try {
             SharedPreferences sp = context.getSharedPreferences("PrimeTombstones", Context.MODE_PRIVATE);
             String userKey = getHistoryStorageKey(context, targetUsername);
-            sp.edit().remove("chat_deleted_" + userKey).apply();
+            sp.edit()
+                    .remove("chat_deleted_" + userKey)
+                    .remove("chat_deleted_at_" + userKey)
+                    .apply();
         } catch (Exception ignored) {}
+    }
+
+    public static void setPendingDeleteSync(Context context, String key, boolean pending) {
+        if (context == null || key == null || key.trim().isEmpty()) return;
+        try {
+            SharedPreferences sp = context.getSharedPreferences("PrimeTombstones", Context.MODE_PRIVATE);
+            String userKey = getHistoryStorageKey(context, key);
+            String rawKey = key.trim().toLowerCase(Locale.US);
+            SharedPreferences.Editor ed = sp.edit();
+            if (pending) {
+                ed.putBoolean("pending_delete_sync_" + userKey, true);
+                ed.putBoolean("pending_delete_sync_" + rawKey, true);
+            } else {
+                ed.remove("pending_delete_sync_" + userKey);
+                ed.remove("pending_delete_sync_" + rawKey);
+            }
+            ed.apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static boolean hasPendingDeleteSync(Context context, String key) {
+        if (context == null || key == null || key.trim().isEmpty()) return false;
+        try {
+            SharedPreferences sp = context.getSharedPreferences("PrimeTombstones", Context.MODE_PRIVATE);
+            String userKey = getHistoryStorageKey(context, key);
+            String rawKey = key.trim().toLowerCase(Locale.US);
+            return sp.getBoolean("pending_delete_sync_" + userKey, false)
+                    || sp.getBoolean("pending_delete_sync_" + rawKey, false);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void clearDeletionStateForFreshChat(Context context, String targetUsername, String deviceAddress) {
+        if (context == null) return;
+        Context appContext = context.getApplicationContext();
+        if (targetUsername != null && !targetUsername.trim().isEmpty()) {
+            unmarkDeviceForgotten(appContext, targetUsername);
+            clearChatDeletedTombstone(appContext, targetUsername);
+            setPendingDeleteSync(appContext, targetUsername, false);
+            PrimeBluetoothService.allowReconnect(appContext, targetUsername);
+        }
+        if (deviceAddress != null && !deviceAddress.trim().isEmpty()) {
+            unmarkDeviceForgotten(appContext, deviceAddress);
+            clearChatDeletedTombstone(appContext, deviceAddress);
+            setPendingDeleteSync(appContext, deviceAddress, false);
+            PrimeBluetoothService.allowReconnect(appContext, deviceAddress);
+            BluetoothConnectionManager.getInstance().unblockMacAddress(deviceAddress);
+        }
     }
 
     public static void deleteHistory(Context context, String targetUsername) {
@@ -321,7 +387,7 @@ public class ChatHistoryManager {
         }
         if (deviceAddress != null && !deviceAddress.isEmpty()) {
             recordChatDeletedTombstone(appContext, deviceAddress);
-            BluetoothConnectionManager.getInstance().blockMacAddress(deviceAddress, 0, "Chat deleted completely");
+            BluetoothConnectionManager.getInstance().blockMacAddress(deviceAddress, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted completely");
             PrimeBluetoothService.cancelReconnect(appContext, deviceAddress);
         }
 
@@ -354,7 +420,8 @@ public class ChatHistoryManager {
             clearPinnedMessage(appContext, k);
         }
 
-        // 0. Synchronously clear memoryCache for exact keys
+        // 0. Synchronously clear memoryCache, history prefs, localDb contact metadata, and persisted_chats JSON
+        // so ChatListActivity.reloadChatsFromDb() never reads stale data after CHAT_DELETED broadcast.
         synchronized (memoryCache) {
             for (String key : keysToDelete) {
                 if (key == null || key.isEmpty()) continue;
@@ -369,26 +436,84 @@ public class ChatHistoryManager {
             }
         }
 
-        executor.execute(() -> {
-            // Re-verify memory cache clearance inside executor
-            synchronized (memoryCache) {
-                for (String key : keysToDelete) {
-                    if (key == null || key.isEmpty()) continue;
-                    memoryCache.remove(key);
-                    Iterator<String> it = memoryCache.keySet().iterator();
-                    while (it.hasNext()) {
-                        String k = it.next();
-                        if (k != null && k.equalsIgnoreCase(key)) {
-                            it.remove();
-                        }
+        SharedPreferences historyPrefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences.Editor historyEdit = historyPrefs.edit();
+        for (String key : keysToDelete) {
+            historyEdit.remove("history_" + key);
+        }
+        String currentUser = getCurrentUser(appContext);
+        Map<String, ?> allHistoryKeys = historyPrefs.getAll();
+        for (String key : allHistoryKeys.keySet()) {
+            for (String tKey : keysToDelete) {
+                if (tKey != null && !tKey.isEmpty()) {
+                    if (key.equalsIgnoreCase("history_" + tKey) ||
+                        (currentUser != null && !currentUser.isEmpty() && key.equalsIgnoreCase("history_" + currentUser + "_" + tKey))) {
+                        historyEdit.remove(key);
                     }
                 }
             }
+        }
+        historyEdit.commit();
 
-            // 1. Delete all history and attachments
-            SharedPreferences historyPrefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-            SharedPreferences.Editor historyEdit = historyPrefs.edit();
+        SharedPreferences localDb = appContext.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
+        SharedPreferences.Editor dbEdit = localDb.edit();
+        for (String tKey : keysToDelete) {
+            if (tKey == null || tKey.isEmpty()) continue;
+            dbEdit.remove("last_seen_" + tKey);
+            dbEdit.remove("typing_until_" + tKey);
+            dbEdit.remove("activity_state_" + tKey);
+            dbEdit.remove("contact_name_" + tKey);
+            dbEdit.remove("contact_avatar_" + tKey);
+            dbEdit.remove("contact_avatar_history_" + tKey);
+            dbEdit.remove("contact_cover_" + tKey);
+            dbEdit.remove("contact_username_" + tKey);
+            dbEdit.remove("contact_status_" + tKey);
+            dbEdit.remove("mute_until_" + tKey);
+            dbEdit.remove("is_pinned_" + tKey);
+            dbEdit.remove("pinned_order_" + tKey);
+            dbEdit.remove("reader_mode_" + tKey);
+            dbEdit.remove("chat_wallpaper_for_" + tKey.toLowerCase(Locale.US));
+            dbEdit.remove(tKey + "_avatar");
+            dbEdit.remove(tKey + "_avatarUri");
+            dbEdit.remove(tKey + "_name");
+            DeviceBindingManager.removeSecureDeviceMac(appContext, tKey);
+        }
+        dbEdit.commit();
 
+        try {
+            String json = getPersistedChatsJson(appContext);
+            JSONArray array = new JSONArray(json);
+            JSONArray newArray = new JSONArray();
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject obj = array.getJSONObject(i);
+                String objName = obj.optString("name", "");
+                String objId = obj.optString("id", "");
+
+                boolean matchesKey = false;
+                for (String tKey : keysToDelete) {
+                    if (tKey != null && !tKey.isEmpty()) {
+                        if (tKey.equalsIgnoreCase(objName) || tKey.equalsIgnoreCase(objId)) {
+                            matchesKey = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!matchesKey) {
+                    newArray.put(obj);
+                }
+            }
+            savePersistedChatsJson(appContext, newArray.toString());
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        DeviceBindingManager.unbindDeviceSecurely(appContext, targetUsername, deviceAddress);
+        ChatListNotifier.INSTANCE.notifyChanged();
+        ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
+
+        // Asynchronous physical file cleanup on disk
+        executor.execute(() -> {
             for (String key : keysToDelete) {
                 List<ChatMessage> history = loadMessagesFromDisk(appContext, key);
                 for (ChatMessage msg : history) {
@@ -410,30 +535,10 @@ public class ChatHistoryManager {
                         }
                     }
                 }
-                historyEdit.remove("history_" + key);
-            }
-
-            String currentUser = getCurrentUser(appContext);
-            Map<String, ?> allHistoryKeys = historyPrefs.getAll();
-            for (String key : allHistoryKeys.keySet()) {
-                for (String tKey : keysToDelete) {
-                    if (tKey != null && !tKey.isEmpty()) {
-                        if (key.equalsIgnoreCase("history_" + tKey) ||
-                            (currentUser != null && !currentUser.isEmpty() && key.equalsIgnoreCase("history_" + currentUser + "_" + tKey))) {
-                            historyEdit.remove(key);
-                        }
-                    }
-                }
-            }
-            historyEdit.apply();
-
-            for (String tKey : keysToDelete) {
-                if (tKey == null || tKey.isEmpty()) continue;
-                File jsonFile = new File(appContext.getFilesDir(), "history_" + tKey + ".json");
+                File jsonFile = new File(appContext.getFilesDir(), "history_" + key + ".json");
                 if (jsonFile.exists()) jsonFile.delete();
             }
 
-            // 2. Physical deletion of avatar, cover and cache files associated specifically with contact
             try {
                 File[] files = appContext.getFilesDir().listFiles();
                 if (files != null) {
@@ -470,69 +575,6 @@ public class ChatHistoryManager {
                     }
                 }
             } catch (Exception ignored) {}
-
-            // 3. Complete deletion of names, avatars, covers, settings, last_seen, typing status, etc
-            SharedPreferences localDb = appContext.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
-            SharedPreferences.Editor dbEdit = localDb.edit();
-            for (String tKey : keysToDelete) {
-                if (tKey == null || tKey.isEmpty()) continue;
-                dbEdit.remove("last_seen_" + tKey);
-                dbEdit.remove("typing_until_" + tKey);
-                dbEdit.remove("activity_state_" + tKey);
-                dbEdit.remove("contact_name_" + tKey);
-                dbEdit.remove("contact_avatar_" + tKey);
-                dbEdit.remove("contact_avatar_history_" + tKey);
-                dbEdit.remove("contact_cover_" + tKey);
-                dbEdit.remove("mute_until_" + tKey);
-                dbEdit.remove("is_pinned_" + tKey);
-                dbEdit.remove("pinned_order_" + tKey);
-                dbEdit.remove("reader_mode_" + tKey);
-                dbEdit.remove("chat_wallpaper_for_" + tKey.toLowerCase(Locale.US));
-                dbEdit.remove(tKey + "_avatar");
-                dbEdit.remove(tKey + "_avatarUri");
-                dbEdit.remove(tKey + "_name");
-                DeviceBindingManager.removeSecureDeviceMac(appContext, tKey);
-            }
-
-            try {
-                String json = getPersistedChatsJson(appContext);
-                JSONArray array = new JSONArray(json);
-                JSONArray newArray = new JSONArray();
-                for (int i = 0; i < array.length(); i++) {
-                    JSONObject obj = array.getJSONObject(i);
-                    String objName = obj.optString("name", "");
-                    String objId = obj.optString("id", "");
-
-                    boolean matchesKey = false;
-                    for (String tKey : keysToDelete) {
-                        if (tKey != null && !tKey.isEmpty()) {
-                            if (tKey.equalsIgnoreCase(objName) || tKey.equalsIgnoreCase(objId)) {
-                                matchesKey = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!matchesKey) {
-                        newArray.put(obj);
-                    }
-                }
-                savePersistedChatsJson(appContext, newArray.toString());
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-
-            dbEdit.apply();
-            DeviceBindingManager.unbindDeviceSecurely(appContext, targetUsername, deviceAddress);
-
-            synchronized (memoryCache) {
-                for (String key : keysToDelete) {
-                    memoryCache.remove(key);
-                }
-            }
-
-            ChatListNotifier.INSTANCE.notifyChanged();
-            ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
         });
     }
 

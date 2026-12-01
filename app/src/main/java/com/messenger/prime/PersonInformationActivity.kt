@@ -1848,34 +1848,49 @@ class PersonInformationActivity : AppCompatActivity() {
         val deletionPayload = "DELETE_CHAT:login=$currentUser;name=$myName"
         val payloadBytes = deletionPayload.toByteArray(Charsets.UTF_8)
 
-        try {
-            val sentViaHolder = BluetoothSocketHolder.sendPacket(targetAddr, targetUsername, 8.toByte(), payloadBytes)
-            if (!sentViaHolder && targetAddr.isNotEmpty()) {
-                BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 8.toByte(), payloadBytes)
-            } else if (targetAddr.isNotEmpty() && !BluetoothConnectionManager.getInstance().isConnected(targetAddr) && targetUsername.isNotEmpty()) {
-                BluetoothConnectionManager.getInstance().sendPacket(targetUsername, 8.toByte(), payloadBytes)
+        Thread {
+            var delivered = false
+            try {
+                delivered = BluetoothSocketHolder.sendPacketAndWait(targetAddr, targetUsername, 8.toByte(), payloadBytes, 800L)
+                if (!delivered && targetAddr.isNotEmpty()) {
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetAddr, 8.toByte(), payloadBytes, 800L)
+                }
+                if (!delivered && targetUsername.isNotEmpty()) {
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetUsername, 8.toByte(), payloadBytes, 800L)
+                }
+                val isDesktop = targetAddr.equals("PrimeDesktop", ignoreCase = true) ||
+                    AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)
+                if (isDesktop) {
+                    PrimeCompanionServer.broadcastPacket(8.toByte(), payloadBytes)
+                    delivered = true
+                }
+                if (delivered) {
+                    try { Thread.sleep(120L) } catch (_: InterruptedException) {}
+                } else {
+                    if (targetAddr.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetAddr, true)
+                    if (targetUsername.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetUsername, true)
+                }
+            } catch (_: Exception) {
+                if (targetAddr.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetAddr, true)
+                if (targetUsername.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetUsername, true)
             }
-            val isDesktop = targetAddr.equals("PrimeDesktop", ignoreCase = true) ||
-                AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)
-            if (isDesktop) {
-                PrimeCompanionServer.broadcastPacket(8.toByte(), payloadBytes)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    finalizeChatDeletion()
+                }
             }
-        } catch (_: Exception) {}
-
-        Handler(Looper.getMainLooper()).postDelayed({
-            finalizeChatDeletion()
-        }, 300)
+        }.start()
     }
 
     @SuppressLint("MissingPermission")
     private fun finalizeChatDeletion() {
         val targetAddr = deviceAddress ?: targetUsername
 
-        // Ensure MAC is blocked and background reconnects are fully cancelled
+        // Ensure MAC is on short cooldown and background reconnects are fully cancelled
         try {
-            BluetoothConnectionManager.getInstance().blockMacAddress(targetAddr, 0, "Chat deleted")
+            BluetoothConnectionManager.getInstance().blockMacAddress(targetAddr, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted")
             deviceAddress?.let {
-                if (it.isNotEmpty()) BluetoothConnectionManager.getInstance().blockMacAddress(it, 0, "Chat deleted")
+                if (it.isNotEmpty()) BluetoothConnectionManager.getInstance().blockMacAddress(it, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted")
             }
         } catch (_: Exception) {}
 

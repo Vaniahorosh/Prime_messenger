@@ -29,7 +29,8 @@ data class RemoteProfileData(
     val versionCode: Int = -1,
     val isDesktop: Boolean = false,
     val hasVideoNotes: Boolean = false,
-    val presence: String? = null
+    val presence: String? = null,
+    val isCleanStart: Boolean = false
 )
 
 object AccountManager {
@@ -626,7 +627,8 @@ object AccountManager {
         prefix: String = "HANDSHAKE:",
         presence: String? = null,
         fallbackName: String? = null,
-        includeAvatarUri: Boolean = false
+        includeAvatarUri: Boolean = false,
+        cleanStart: Boolean = false
     ): String {
         val sp = prefs(context)
         val currentUser = sp.getString("current_user", "").orEmpty()
@@ -662,6 +664,9 @@ object AccountManager {
         if (!presence.isNullOrBlank()) {
             sb.append(";presence=").append(presence)
         }
+        if (cleanStart) {
+            sb.append(";clean=1")
+        }
         return sb.toString()
     }
 
@@ -683,7 +688,8 @@ object AccountManager {
             data.contains("presence=") ||
             data.contains("platform=") ||
             data.contains("device=") ||
-            data.contains("version=")
+            data.contains("version=") ||
+            data.contains("clean=")
 
         if (!isStructured) {
             return RemoteProfileData(name = data.ifEmpty { fallbackName.orEmpty() })
@@ -698,6 +704,7 @@ object AccountManager {
         var isDesktop = false
         var hasVideoNotes = false
         var presence: String? = null
+        var isCleanStart = false
 
         for (rawPart in data.split(";")) {
             val p = rawPart.trim()
@@ -721,6 +728,9 @@ object AccountManager {
                 }
                 p.startsWith("features=") -> hasVideoNotes = p.contains("vn")
                 p.startsWith("presence=") -> presence = p.substring(9).trim()
+                p.equals("clean=1", ignoreCase = true) || p.equals("clean=true", ignoreCase = true) -> {
+                    isCleanStart = true
+                }
                 p.equals("platform=desktop", ignoreCase = true) ||
                     p.equals("device=pc", ignoreCase = true) ||
                     p.equals("platform=desk", ignoreCase = true) ||
@@ -740,7 +750,8 @@ object AccountManager {
             versionCode = remoteVersion,
             isDesktop = isDesktop,
             hasVideoNotes = hasVideoNotes,
-            presence = presence
+            presence = presence,
+            isCleanStart = isCleanStart
         )
     }
 

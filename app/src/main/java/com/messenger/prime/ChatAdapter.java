@@ -703,6 +703,10 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    public List<ChatMessage> getMessages() {
+        return new ArrayList<>(this.messages);
+    }
+
     public void setMessages(List<ChatMessage> newMessages) {
         List<ChatMessage> incomingMessages = ChatHistoryManager.deduplicateMessagesList(newMessages);
         if (incomingMessages == null) {

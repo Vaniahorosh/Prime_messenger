@@ -51,6 +51,7 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.google.android.material.button.MaterialButton
+import com.messenger.prime.browser.AppBrowserManager
 import eightbitlab.com.blurview.BlurView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,7 +63,7 @@ import org.json.JSONArray
 import java.io.File
 import java.util.Locale
 
-class SearchHubActivity : AppCompatActivity(), TransferListener {
+class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.UpdateStateListener {
 
     private lateinit var rvHubContent: RecyclerView
     private lateinit var etHubQuery: EditText
@@ -110,6 +111,11 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
 
     @Volatile
     private var activeTransfersSnapshot: List<ActiveTransfer> = emptyList()
+
+    @Volatile
+    private var updateSessionSnapshot: UpdateChecker.UpdateSessionState = UpdateChecker.getSessionState()
+
+    private var isActivityResumed = false
 
     private val totalDataSpaceBytes: Long by lazy {
         try {
@@ -159,6 +165,17 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
 
     companion object {
         private const val EXTRA_INITIAL_TAB = "EXTRA_INITIAL_TAB"
+        private const val EXTRA_INITIAL_FILTER = "EXTRA_INITIAL_FILTER"
+
+        @JvmStatic
+        fun openForUpdate(activity: Activity) {
+            val intent = Intent(activity, SearchHubActivity::class.java).apply {
+                putExtra(EXTRA_INITIAL_TAB, "files")
+                putExtra(EXTRA_INITIAL_FILTER, "UPDATES")
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            PrimeTransitions.startActivityWithTransition(activity, intent)
+        }
 
         @JvmStatic
         @JvmOverloads
@@ -333,6 +350,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         ViewCompat.requestApplyInsets(searchHubRoot)
 
         currentTab = parseTabFromIntent(intent)
+        currentCategoryFilter = parseFilterFromIntent(intent)
 
         setupBottomNav()
         setupTabs()
@@ -425,6 +443,12 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         super.onNewIntent(intent)
         setIntent(intent)
         val nextTab = parseTabFromIntent(intent)
+        val nextFilter = parseFilterFromIntent(intent)
+        val filterChanged = nextFilter != currentCategoryFilter
+        if (filterChanged) {
+            currentCategoryFilter = nextFilter
+            updateSubFilterChipStyles()
+        }
         if (nextTab != currentTab) {
             switchToTab(nextTab, animate = false)
         } else {
@@ -440,9 +464,18 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         }
     }
 
+    private fun parseFilterFromIntent(intent: Intent?): String {
+        val raw = intent?.getStringExtra(EXTRA_INITIAL_FILTER)?.uppercase(Locale.ROOT)
+        return when (raw) {
+            "MEDIA", "DOCS", "MUSIC", "UPDATES" -> raw
+            else -> "ALL"
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         TransferManager.registerListener(this)
+        UpdateChecker.registerStateListener(this)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -457,8 +490,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
 
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
-        val localPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
         val latestTheme = WinterThemeManager.getEffectiveTheme(this)
         val latestAccent = ColorAccentManager.getCurrentAccentColor(this)
         if (latestTheme != initialTheme || latestAccent != initialAccentColor) {
@@ -469,10 +502,12 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         setBlurAutoUpdateSafe(blurHubHeader, true)
         applyAccentStyling()
         setupBottomNav()
+        UpdateChecker.syncPermissionAndMaybeInstall(this)
         scheduleRefresh(immediate = true)
     }
 
     override fun onPause() {
+        isActivityResumed = false
         setBlurAutoUpdateSafe(blurHubHeader, false)
         super.onPause()
     }
@@ -480,6 +515,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
     override fun onStop() {
         super.onStop()
         TransferManager.unregisterListener(this)
+        UpdateChecker.unregisterStateListener(this)
     }
 
     override fun onDestroy() {
@@ -498,17 +534,72 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
     override fun onTransferUpdated(transfers: List<ActiveTransfer>) {
         val currentUser = DownloadsManager.getCurrentUser(this)
         val userTransfers = transfers
-            .filter { it.userLogin == currentUser || currentUser.isEmpty() }
+            .filter {
+                it.sourceType == DownloadSourceType.UPDATE ||
+                    it.userLogin == currentUser ||
+                    currentUser.isEmpty()
+            }
             .map { it.copy() }
         activeTransfersSnapshot = userTransfers
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
-            val hasActive = userTransfers.isNotEmpty()
+            val hasActive = userTransfers.isNotEmpty() ||
+                updateSessionSnapshot.phase == UpdateChecker.UpdatePhase.DOWNLOADING
             val navView = findViewById<View>(R.id.blurBottomNav)
             val ivNavHubIcon = navView?.findViewById<ImageView>(R.id.ivNavHubIcon)
             DownloadsIconAnimator.updateAnimationState(ivNavHubIcon, hasActive)
             if (currentTab == TabMode.FILES || currentTab == TabMode.ALL) {
                 scheduleRefresh(immediate = true)
+            }
+        }
+    }
+
+    override fun onUpdateStateChanged(state: UpdateChecker.UpdateSessionState) {
+        updateSessionSnapshot = state
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            val navView = findViewById<View>(R.id.blurBottomNav)
+            val ivNavHubIcon = navView?.findViewById<ImageView>(R.id.ivNavHubIcon)
+            val hasActive = activeTransfersSnapshot.isNotEmpty() ||
+                state.phase == UpdateChecker.UpdatePhase.DOWNLOADING
+            DownloadsIconAnimator.updateAnimationState(ivNavHubIcon, hasActive)
+
+            if (isActivityResumed &&
+                state.phase == UpdateChecker.UpdatePhase.READY_TO_INSTALL &&
+                !state.autoInstallTriggered
+            ) {
+                UpdateChecker.continuePendingInstall(this, forceLaunch = true)
+            }
+
+            if (currentTab == TabMode.FILES || currentTab == TabMode.ALL) {
+                scheduleRefresh(immediate = true)
+            }
+        }
+    }
+
+    private fun showUpdateMirrorsDialog() {
+        val state = updateSessionSnapshot
+        val mirrors = state.mirrors
+        val labels = ArrayList<String>(mirrors.size + 1)
+        for ((index, mirror) in mirrors.withIndex()) {
+            val suffix = if (index == state.activeMirrorIndex && state.phase == UpdateChecker.UpdatePhase.DOWNLOADING) {
+                " · активно"
+            } else {
+                ""
+            }
+            labels.add("${mirror.label}$suffix")
+        }
+        labels.add(getString(R.string.update_hub_btn_browser))
+
+        PrimeBlurDialog.showList(
+            activity = this,
+            title = getString(R.string.update_hub_mirrors_title),
+            items = labels.toTypedArray()
+        ) { index, _ ->
+            if (index in mirrors.indices) {
+                UpdateChecker.selectMirrorAndDownload(this, index)
+            } else {
+                AppBrowserManager.openUrl(this, state.releaseUrl)
             }
         }
     }
@@ -779,6 +870,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         val sortSnapshot = currentFileSort
         val querySnapshot = currentQuery
         val transfersSnapshot = activeTransfersSnapshot
+        val updateSnapshot = updateSessionSnapshot
         val oldItemsSnapshot = adapter.snapshotItems()
 
         refreshJob = lifecycleScope.launch {
@@ -792,7 +884,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                     categoryFilter = categorySnapshot,
                     fileSort = sortSnapshot,
                     query = querySnapshot,
-                    transfers = transfersSnapshot
+                    transfers = transfersSnapshot,
+                    updateState = updateSnapshot
                 )
                 val diffResult = adapter.calculateDiff(oldItemsSnapshot, items)
                 ComputedHubState(items, querySnapshot, diffResult)
@@ -810,7 +903,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         categoryFilter: String,
         fileSort: FileSort,
         query: String,
-        transfers: List<ActiveTransfer>
+        transfers: List<ActiveTransfer>,
+        updateState: UpdateChecker.UpdateSessionState
     ): List<HubItem> {
         val items = mutableListOf<HubItem>()
         val queryLower = query.lowercase(Locale.ROOT)
@@ -820,6 +914,45 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             if (queryLower.isEmpty()) return true
             val t = text.lowercase(Locale.ROOT)
             return t.contains(queryLower) || queryWords.all { t.contains(it) }
+        }
+
+        val showUpdateCard = (tab == TabMode.FILES || tab == TabMode.ALL) &&
+            updateState.phase != UpdateChecker.UpdatePhase.IDLE &&
+            (query.isEmpty() || matchesQuery("обновление prime ${updateState.version}"))
+
+        if (showUpdateCard) {
+            items.add(
+                HubItem.UpdateBannerItem(
+                    state = updateState,
+                    onPrimaryAction = {
+                        when (updateState.phase) {
+                            UpdateChecker.UpdatePhase.DOWNLOADING -> UpdateChecker.cancelActiveUpdate(this)
+                            UpdateChecker.UpdatePhase.WAITING_PERMISSION -> UpdateChecker.openUnknownSourcesSettings(this)
+                            UpdateChecker.UpdatePhase.READY_TO_INSTALL -> UpdateChecker.continuePendingInstall(this, forceLaunch = true)
+                            UpdateChecker.UpdatePhase.FAILED -> UpdateChecker.retryUpdateDownload(this)
+                            UpdateChecker.UpdatePhase.IDLE -> {}
+                        }
+                    },
+                    onSecondaryAction = {
+                        when (updateState.phase) {
+                            UpdateChecker.UpdatePhase.DOWNLOADING -> showUpdateMirrorsDialog()
+                            UpdateChecker.UpdatePhase.FAILED -> {
+                                if (updateState.mirrors.size <= 1) {
+                                    AppBrowserManager.openUrl(this, updateState.releaseUrl)
+                                } else {
+                                    showUpdateMirrorsDialog()
+                                }
+                            }
+                            UpdateChecker.UpdatePhase.WAITING_PERMISSION -> UpdateChecker.cancelActiveUpdate(this)
+                            UpdateChecker.UpdatePhase.READY_TO_INSTALL -> UpdateChecker.dismissUpdateCard()
+                            UpdateChecker.UpdatePhase.IDLE -> {}
+                        }
+                    },
+                    onDismiss = {
+                        UpdateChecker.dismissUpdateCard()
+                    }
+                )
+            )
         }
 
         if (query.isEmpty()) {
@@ -841,7 +974,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             }
 
             if (tab == TabMode.FILES) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                if (updateState.phase != UpdateChecker.UpdatePhase.WAITING_PERMISSION &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !packageManager.canRequestPackageInstalls()
+                ) {
                     items.add(HubItem.PermissionBanner {
                         openUnknownAppSourcesSettings()
                     })
@@ -940,6 +1076,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
 
         if (tab == TabMode.ALL || tab == TabMode.FILES) {
             for (transfer in transfers) {
+                if (showUpdateCard && transfer.id == UpdateChecker.UPDATE_TRANSFER_ID) continue
                 if (query.isEmpty() || matchesQuery(transfer.fileName) || matchesQuery(transfer.sourceName)) {
                     activeTransferResults.add(HubItem.ActiveTransferResult(transfer, transfer.progress))
                 }
@@ -1019,7 +1156,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
 
     private fun updateEmptyStateVisibility(items: List<HubItem>, query: String, tab: TabMode) {
         val hasResults = items.any {
-            it is HubItem.ChatResult || it is HubItem.FileResult || it is HubItem.ActiveTransferResult
+            it is HubItem.ChatResult ||
+                it is HubItem.FileResult ||
+                it is HubItem.ActiveTransferResult ||
+                it is HubItem.UpdateBannerItem
         }
         val showEmpty = (!hasResults && query.isNotEmpty()) || (!hasResults && items.isEmpty())
 
@@ -1300,6 +1440,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             val onActionClick: () -> Unit
         ) : HubItem()
 
+        data class UpdateBannerItem(
+            val state: UpdateChecker.UpdateSessionState,
+            val onPrimaryAction: () -> Unit,
+            val onSecondaryAction: () -> Unit,
+            val onDismiss: () -> Unit
+        ) : HubItem()
+
         data class ChatResult(
             val title: String,
             val snippet: String,
@@ -1343,6 +1490,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             const val TYPE_RECENT = 6
             const val TYPE_PERMISSION = 7
             const val TYPE_FILE_GRID = 8
+            const val TYPE_UPDATE_CARD = 9
         }
 
         fun snapshotItems(): List<HubItem> = items
@@ -1365,6 +1513,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                             oldItem.downloadItem.id == newItem.downloadItem.id
                         oldItem is HubItem.ActiveTransferResult && newItem is HubItem.ActiveTransferResult ->
                             oldItem.activeTransfer.id == newItem.activeTransfer.id
+                        oldItem is HubItem.UpdateBannerItem && newItem is HubItem.UpdateBannerItem -> true
                         oldItem is HubItem.SectionHeader && newItem is HubItem.SectionHeader ->
                             oldItem.title == newItem.title
                         oldItem is HubItem.RecentSearches && newItem is HubItem.RecentSearches -> true
@@ -1384,7 +1533,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                             oldItem.progressSnapshot == newItem.progressSnapshot &&
                                 oldItem.activeTransfer.fileName == newItem.activeTransfer.fileName &&
                                 oldItem.activeTransfer.fileSize == newItem.activeTransfer.fileSize &&
-                                oldItem.activeTransfer.isSending == newItem.activeTransfer.isSending
+                                oldItem.activeTransfer.isSending == newItem.activeTransfer.isSending &&
+                                oldItem.activeTransfer.sourceName == newItem.activeTransfer.sourceName
+                        oldItem is HubItem.UpdateBannerItem && newItem is HubItem.UpdateBannerItem ->
+                            oldItem.state == newItem.state
                         oldItem is HubItem.SectionHeader && newItem is HubItem.SectionHeader ->
                             oldItem.title == newItem.title && oldItem.actionText == newItem.actionText
                         oldItem is HubItem.StorageSummary && newItem is HubItem.StorageSummary ->
@@ -1413,6 +1565,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 is HubItem.StorageSummary -> TYPE_STORAGE
                 is HubItem.RecentSearches -> TYPE_RECENT
                 is HubItem.PermissionBanner -> TYPE_PERMISSION
+                is HubItem.UpdateBannerItem -> TYPE_UPDATE_CARD
             }
         }
 
@@ -1420,11 +1573,12 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             val inflater = LayoutInflater.from(parent.context)
             return when (viewType) {
                 TYPE_CHAT -> ChatViewHolder(inflater.inflate(R.layout.item_global_search_result, parent, false))
-                TYPE_TRANSFER -> TransferViewHolder(inflater.inflate(R.layout.item_download_file, parent, false))
+                TYPE_TRANSFER -> TransferViewHolder(inflater.inflate(R.layout.item_active_transfer, parent, false))
                 TYPE_HEADER -> HeaderViewHolder(inflater.inflate(R.layout.item_hub_section_header, parent, false))
                 TYPE_STORAGE -> StorageViewHolder(inflater.inflate(R.layout.item_hub_storage_summary, parent, false), totalSpaceBytesProvider)
                 TYPE_RECENT -> RecentViewHolder(inflater.inflate(R.layout.item_hub_recent_searches, parent, false))
                 TYPE_PERMISSION -> PermissionViewHolder(inflater.inflate(R.layout.item_hub_permission_banner, parent, false))
+                TYPE_UPDATE_CARD -> UpdateBannerViewHolder(inflater.inflate(R.layout.item_hub_update_card, parent, false))
                 TYPE_FILE_GRID -> FileViewHolder(inflater.inflate(R.layout.item_download_file_grid, parent, false))
                 else -> FileViewHolder(inflater.inflate(R.layout.item_download_file, parent, false))
             }
@@ -1439,6 +1593,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 is HubItem.StorageSummary -> (holder as StorageViewHolder).bind(item)
                 is HubItem.RecentSearches -> (holder as RecentViewHolder).bind(item)
                 is HubItem.PermissionBanner -> (holder as PermissionViewHolder).bind(item)
+                is HubItem.UpdateBannerItem -> (holder as UpdateBannerViewHolder).bind(item)
             }
         }
 
@@ -1621,14 +1776,12 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         }
 
         class TransferViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-            private val layoutIconHolder: View? = itemView.findViewById(R.id.layoutIconHolder)
-            private val tvFileName: TextView? = itemView.findViewById(R.id.tvFileName)
-            private val tvFileMeta: TextView? = itemView.findViewById(R.id.tvFileMeta)
-            private val tvSourceBadge: TextView? = itemView.findViewById(R.id.tvSourceBadge)
-            private val ivFileIcon: ImageView? = itemView.findViewById(R.id.ivFileIcon)
-            private val ivFileThumbnail: ImageView? = itemView.findViewById(R.id.ivFileThumbnail)
-            private val btnShareFile: ImageButton? = itemView.findViewById(R.id.btnShareFile)
-            private val btnMore: ImageButton? = itemView.findViewById(R.id.btnMore)
+            private val ivTransferIcon: ImageView = itemView.findViewById(R.id.ivTransferIcon)
+            private val tvTransferFileName: TextView = itemView.findViewById(R.id.tvTransferFileName)
+            private val tvTransferSource: TextView = itemView.findViewById(R.id.tvTransferSource)
+            private val tvTransferPercent: TextView = itemView.findViewById(R.id.tvTransferPercent)
+            private val btnCancelActiveTransfer: MaterialButton = itemView.findViewById(R.id.btnCancelActiveTransfer)
+            private val pbTransferProgress: ProgressBar = itemView.findViewById(R.id.pbTransferProgress)
 
             fun bind(result: HubItem.ActiveTransferResult, onCancel: (String) -> Unit) {
                 val context = itemView.context
@@ -1636,35 +1789,25 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 val progress = result.progressSnapshot.coerceIn(0, 100)
                 val accentColor = ColorAccentManager.getCurrentAccentColor(context)
 
-                layoutIconHolder?.clipToOutline = true
-                ivFileThumbnail?.visibility = View.GONE
-                ivFileIcon?.visibility = View.VISIBLE
-                ivFileIcon?.setImageResource(R.drawable.ic_download)
-                ivFileIcon?.imageTintList = ColorStateList.valueOf(accentColor)
+                ivTransferIcon.setImageResource(R.drawable.ic_download)
+                ivTransferIcon.imageTintList = ColorStateList.valueOf(accentColor)
 
-                tvFileName?.text = item.fileName
+                tvTransferFileName.text = item.fileName
                 val statusText = if (item.isSending) {
                     context.getString(R.string.hub_transfer_sending, progress)
                 } else {
                     context.getString(R.string.hub_transfer_downloading, progress)
                 }
                 val sizeSuffix = if (item.fileSize > 0L) " • ${DownloadsManager.formatFileSize(item.fileSize)}" else ""
-                tvFileMeta?.text = "$statusText$sizeSuffix"
-                tvSourceBadge?.text = item.sourceName
+                tvTransferPercent.text = "$statusText$sizeSuffix"
+                tvTransferSource.text = item.sourceName
 
-                btnShareFile?.visibility = View.GONE
-                btnMore?.apply {
-                    visibility = View.VISIBLE
-                    setImageResource(R.drawable.ic_cancel)
-                    imageTintList = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.prime_danger))
-                    contentDescription = context.getString(R.string.action_cancel)
-                    setOnClickListener {
-                        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onCancel(item.id)
-                    }
-                }
+                pbTransferProgress.isIndeterminate = !item.isSending && progress == 0 && item.fileSize == 0L
+                pbTransferProgress.progress = progress
+                pbTransferProgress.progressTintList = ColorStateList.valueOf(accentColor)
+                pbTransferProgress.indeterminateTintList = ColorStateList.valueOf(accentColor)
 
-                itemView.setOnClickListener {
+                btnCancelActiveTransfer.setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onCancel(item.id)
                 }
@@ -1801,6 +1944,127 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 btnGrant.setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     item.onActionClick()
+                }
+            }
+        }
+
+        class UpdateBannerViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val ivIcon: ImageView = itemView.findViewById(R.id.ivUpdateCardIcon)
+            private val tvTitle: TextView = itemView.findViewById(R.id.tvUpdateCardTitle)
+            private val tvStatus: TextView = itemView.findViewById(R.id.tvUpdateCardStatus)
+            private val btnDismiss: ImageButton = itemView.findViewById(R.id.btnUpdateCardDismiss)
+            private val pbProgress: ProgressBar = itemView.findViewById(R.id.pbUpdateCardProgress)
+            private val btnPrimary: MaterialButton = itemView.findViewById(R.id.btnUpdateCardPrimary)
+            private val btnSecondary: MaterialButton = itemView.findViewById(R.id.btnUpdateCardSecondary)
+
+            fun bind(item: HubItem.UpdateBannerItem) {
+                val context = itemView.context
+                val state = item.state
+                val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+                val dangerColor = ContextCompat.getColor(context, R.color.prime_danger)
+                val primaryText = ContextCompat.getColor(context, R.color.prime_text_primary)
+                val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
+
+                tvTitle.text = context.getString(R.string.update_hub_title_format, state.version)
+
+                when (state.phase) {
+                    UpdateChecker.UpdatePhase.DOWNLOADING -> {
+                        ivIcon.setImageResource(R.drawable.ic_download)
+                        ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        tvStatus.text = if (state.totalBytes > 0L) {
+                            context.getString(
+                                R.string.update_hub_status_downloading_format,
+                                state.progress,
+                                state.activeMirrorLabel
+                            )
+                        } else {
+                            context.getString(
+                                R.string.update_hub_status_connecting_format,
+                                state.activeMirrorLabel
+                            )
+                        }
+                        pbProgress.visibility = View.VISIBLE
+                        pbProgress.isIndeterminate = state.totalBytes <= 0L
+                        pbProgress.progress = state.progress.coerceIn(0, 100)
+                        pbProgress.progressTintList = ColorStateList.valueOf(accentColor)
+                        pbProgress.indeterminateTintList = ColorStateList.valueOf(accentColor)
+
+                        btnDismiss.visibility = View.GONE
+                        btnPrimary.text = context.getString(R.string.action_cancel)
+                        btnPrimary.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(dangerColor, 28))
+                        btnPrimary.setTextColor(dangerColor)
+
+                        btnSecondary.visibility = if (state.mirrors.size > 1) View.VISIBLE else View.GONE
+                        btnSecondary.text = context.getString(R.string.update_hub_btn_mirrors)
+                        btnSecondary.setTextColor(primaryText)
+                        btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
+                    }
+                    UpdateChecker.UpdatePhase.WAITING_PERMISSION -> {
+                        ivIcon.setImageResource(R.drawable.ic_download)
+                        ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        tvStatus.text = context.getString(R.string.update_hub_status_permission)
+                        pbProgress.visibility = View.GONE
+                        btnDismiss.visibility = View.VISIBLE
+
+                        btnPrimary.text = context.getString(R.string.update_hub_btn_allow)
+                        btnPrimary.backgroundTintList = ColorStateList.valueOf(accentColor)
+                        btnPrimary.setTextColor(onAccent)
+
+                        btnSecondary.visibility = View.VISIBLE
+                        btnSecondary.text = context.getString(R.string.action_cancel)
+                        btnSecondary.setTextColor(primaryText)
+                        btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
+                    }
+                    UpdateChecker.UpdatePhase.READY_TO_INSTALL -> {
+                        ivIcon.setImageResource(R.drawable.ic_done)
+                        ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        val sizeText = DownloadsManager.formatFileSize(state.totalBytes)
+                        tvStatus.text = context.getString(R.string.update_hub_status_ready_format, sizeText)
+                        pbProgress.visibility = View.GONE
+                        btnDismiss.visibility = View.VISIBLE
+
+                        btnPrimary.text = context.getString(R.string.update_hub_btn_install)
+                        btnPrimary.backgroundTintList = ColorStateList.valueOf(accentColor)
+                        btnPrimary.setTextColor(onAccent)
+
+                        btnSecondary.visibility = View.GONE
+                    }
+                    UpdateChecker.UpdatePhase.FAILED -> {
+                        ivIcon.setImageResource(R.drawable.ic_error)
+                        ivIcon.imageTintList = ColorStateList.valueOf(dangerColor)
+                        tvStatus.text = state.errorMessage?.takeIf { it.isNotBlank() }
+                            ?: context.getString(R.string.update_hub_status_failed)
+                        pbProgress.visibility = View.GONE
+                        btnDismiss.visibility = View.VISIBLE
+
+                        btnPrimary.text = context.getString(R.string.update_hub_btn_retry)
+                        btnPrimary.backgroundTintList = ColorStateList.valueOf(accentColor)
+                        btnPrimary.setTextColor(onAccent)
+
+                        btnSecondary.visibility = View.VISIBLE
+                        btnSecondary.text = if (state.mirrors.size > 1) {
+                            context.getString(R.string.update_hub_btn_mirrors)
+                        } else {
+                            context.getString(R.string.update_hub_btn_browser)
+                        }
+                        btnSecondary.setTextColor(primaryText)
+                        btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
+                    }
+                    UpdateChecker.UpdatePhase.IDLE -> {}
+                }
+
+                btnPrimary.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    item.onPrimaryAction()
+                }
+                btnSecondary.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    item.onSecondaryAction()
+                }
+                btnDismiss.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    item.onDismiss()
                 }
             }
         }

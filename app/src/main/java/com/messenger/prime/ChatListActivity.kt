@@ -892,19 +892,16 @@ class ChatListActivity : AppCompatActivity() {
             val isOnline = matchingChat?.onlineStatus == OnlineStatus.ONLINE
 
             PrimeBluetoothService.allowReconnect(this@ChatListActivity, resolvedTargetName)
-            ChatHistoryManager.unmarkDeviceForgotten(this@ChatListActivity, resolvedTargetName)
-            ChatHistoryManager.clearChatDeletedTombstone(this@ChatListActivity, resolvedTargetName)
-            if (deviceAddress != null) {
-                PrimeBluetoothService.allowReconnect(this@ChatListActivity, deviceAddress)
-                ChatHistoryManager.unmarkDeviceForgotten(this@ChatListActivity, deviceAddress)
-                ChatHistoryManager.clearChatDeletedTombstone(this@ChatListActivity, deviceAddress)
-            }
+            ChatHistoryManager.clearDeletionStateForFreshChat(this@ChatListActivity, resolvedTargetName, deviceAddress)
+            val hasExistingHistory = ChatHistoryManager.loadMessages(this@ChatListActivity, resolvedTargetName).isNotEmpty() ||
+                (deviceAddress.isNotEmpty() && ChatHistoryManager.loadMessages(this@ChatListActivity, deviceAddress).isNotEmpty())
             adapter.activeChatId = if (!deviceAddress.isNullOrEmpty()) deviceAddress else resolvedTargetName
             val chatIntent = Intent(this@ChatListActivity, ChatPersonActivity::class.java).apply {
                 putExtra("EXTRA_CHAT_NAME", resolvedTargetName)
                 putExtra("EXTRA_DEVICE_ADDRESS", deviceAddress)
                 putExtra("EXTRA_IS_ONLINE", isOnline)
                 putExtra("EXTRA_AUTO_CONNECT", true)
+                putExtra("EXTRA_CLEAN_START", !hasExistingHistory)
                 if (useExistingSocket) {
                     putExtra("EXTRA_USE_EXISTING_SOCKET", true)
                 }
@@ -1111,7 +1108,8 @@ class ChatListActivity : AppCompatActivity() {
                         }
                         val peerAddr = deviceAddress ?: activeDeviceAddress
                         if (!peerAddr.isNullOrEmpty()) {
-                            BluetoothConnectionManager.getInstance().blockMacAddress(peerAddr, 0, "Chat deleted by peer")
+                            ChatHistoryManager.setPendingDeleteSync(activity, peerAddr, false)
+                            BluetoothConnectionManager.getInstance().blockMacAddress(peerAddr, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted by peer")
                             PrimeBluetoothService.cancelReconnect(activity, peerAddr)
                         }
                         PrimeBluetoothService.cancelReconnect(activity, targetUser)
@@ -1549,6 +1547,10 @@ class ChatListActivity : AppCompatActivity() {
             updateChatStatus(effectiveConnected)
             val b = binding ?: return
             activity.runOnUiThread {
+                val selectionActive = chatAdapter?.isMultiSelectionMode() == true
+                if (selectionActive) {
+                    b.layoutInput.visibility = View.GONE
+                }
                 b.etMessage.isEnabled = effectiveConnected
                 b.etMessage.isFocusable = effectiveConnected
                 b.etMessage.isFocusableInTouchMode = effectiveConnected
@@ -5303,26 +5305,35 @@ class ChatListActivity : AppCompatActivity() {
             
             if (isCancelled) return@Thread
             
+            var delivered = false
             try {
                 val currentUser = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE).getString("current_user", "") ?: ""
                 val myDisplayName = AvatarManager.getMyDisplayName(this)
                 val payload = "DELETE_CHAT:login=$currentUser;name=$myDisplayName".toByteArray(Charsets.UTF_8)
-                
-                val sentViaHolder = BluetoothSocketHolder.sendPacket(targetId, targetName, 8.toByte(), payload)
-                if (!sentViaHolder) {
-                    BluetoothConnectionManager.getInstance().sendPacket(targetId, 8.toByte(), payload)
+
+                delivered = BluetoothSocketHolder.sendPacketAndWait(targetId, targetName, 8.toByte(), payload, 800L)
+                if (!delivered) {
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetId, 8.toByte(), payload, 800L)
                 }
-                if (BluetoothConnectionManager.getInstance().getThreadFor(targetId) == null && targetName.isNotEmpty()) {
-                    BluetoothConnectionManager.getInstance().sendPacket(targetName, 8.toByte(), payload)
+                if (!delivered && targetName.isNotEmpty()) {
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetName, 8.toByte(), payload, 800L)
                 }
                 if (targetId.equals("PrimeDesktop", ignoreCase = true) || AvatarManager.isDesktopContact(this, targetName, targetId)) {
                     PrimeCompanionServer.broadcastPacket(8.toByte(), payload)
+                    delivered = true
                 }
-                Thread.sleep(250)
+                if (delivered) {
+                    Thread.sleep(120L)
+                } else {
+                    if (targetId.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetId, true)
+                    if (targetName.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetName, true)
+                }
             } catch (e: Exception) {
                 Log.e("ChatListActivity", "Error sending deletion packet", e)
+                if (targetId.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetId, true)
+                if (targetName.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetName, true)
             } finally {
-                BluetoothConnectionManager.getInstance().blockMacAddress(targetId, 0, "Chat deleted from list")
+                BluetoothConnectionManager.getInstance().blockMacAddress(targetId, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted from list")
                 BluetoothConnectionManager.getInstance().disconnect(targetId)
                 BluetoothSocketHolder.removeConnection(contact.id, contact.name)
             }

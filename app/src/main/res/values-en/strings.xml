@@ -675,25 +675,38 @@
     <string name="validation_password_long">Password is too long (maximum 32 characters).</string>
 
     <!-- App Updates -->
-    <string name="update_default_notes">A new version is available!</string>
-    <string name="update_latest_version_format">You are on the latest version (%1$s) ✓</string>
+    <string name="update_default_notes">A new version is available.</string>
+    <string name="update_latest_version_format">You are on the latest version (%1$s)</string>
     <string name="update_check_error">Error checking for updates</string>
     <string name="update_network_error">Unable to connect to the server</string>
-    <string name="update_dialog_intro">A new version of the app is out with new features and fixes.</string>
+    <string name="update_dialog_intro">A new version is available. Download and installation will continue in Hub.</string>
     <string name="update_whats_new_format">What\'s new in %1$s:</string>
-    <string name="update_download_btn">Download</string>
+    <string name="update_download_btn">Install in Hub</string>
     <string name="update_later_btn">Later</string>
     <string name="update_ignore_btn">Don\'t show again</string>
     <string name="update_ignored_toast">Update %1$s hidden</string>
-    <string name="update_available_title_format">Update %1$s available!</string>
-    <string name="update_downloaded_progress_format">Downloaded: %1$d%%</string>
+    <string name="update_available_title_format">Update %1$s available</string>
+    <string name="update_downloaded_progress_format">Downloaded %1$d%%</string>
     <string name="update_source_name">Prime Update</string>
     <string name="update_unknown_sources_prompt">Allow installing unknown apps</string>
     <string name="update_install_error">Failed to launch APK installer</string>
-    <string name="update_downloading_title">Downloading update…</string>
+    <string name="update_downloading_title">Downloading update</string>
     <string name="update_downloading_progress_title">Downloading update</string>
-    <string name="update_downloading_prep">Preparing…</string>
+    <string name="update_downloading_prep">Connecting to source…</string>
     <string name="update_background_btn">Background</string>
+    <string name="update_hub_title_format">Prime Update %1$s</string>
+    <string name="update_hub_status_downloading_format">Downloading %1$d%% · %2$s</string>
+    <string name="update_hub_status_connecting_format">Connecting · %1$s</string>
+    <string name="update_hub_status_permission">Permission required to install APKs</string>
+    <string name="update_hub_status_ready_format">Package downloaded (%1$s) and ready to install</string>
+    <string name="update_hub_status_failed">Failed to download update from all mirrors</string>
+    <string name="update_hub_btn_install">Install</string>
+    <string name="update_hub_btn_allow">Allow</string>
+    <string name="update_hub_btn_retry">Retry</string>
+    <string name="update_hub_btn_mirrors">Mirrors</string>
+    <string name="update_hub_btn_browser">Open in browser</string>
+    <string name="update_hub_mirrors_title">Choose download mirror</string>
+    <string name="update_hub_mirror_fallback_toast">Switching to %1$s…</string>
 
     <!-- Plugins Execution -->
     <string name="plugin_toast_format">🔔 [%1$s]: %2$s</string>

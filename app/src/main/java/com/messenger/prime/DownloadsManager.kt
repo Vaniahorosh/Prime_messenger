@@ -36,6 +36,7 @@ data class DownloadItem(
 object DownloadsManager {
     private const val PREFS_NAME = "PrimeDownloadsDB"
     private const val KEY_DOWNLOADS = "downloads_list_v2"
+    const val SYSTEM_UPDATE_USER = "__prime_update__"
 
     @JvmStatic
     fun getCurrentUser(context: Context): String {
@@ -186,7 +187,8 @@ object DownloadsManager {
         sourceName: String
     ) {
         val currentUser = getCurrentUser(context)
-        if (currentUser.isEmpty()) return
+        if (currentUser.isEmpty() && sourceType != DownloadSourceType.UPDATE) return
+        val ownerUser = currentUser.ifEmpty { SYSTEM_UPDATE_USER }
 
         val file = File(filePath)
         val actualSize = if (file.exists() && file.length() > 0) file.length() else fileSize
@@ -199,12 +201,12 @@ object DownloadsManager {
             sourceType = sourceType,
             sourceName = sourceName,
             timestamp = System.currentTimeMillis(),
-            userLogin = currentUser
+            userLogin = ownerUser
         )
 
         val items = getAllDownloads(context).toMutableList()
         // Prevent exact duplicate path for same user
-        items.removeAll { it.filePath == filePath && it.userLogin == currentUser }
+        items.removeAll { it.filePath == filePath && it.userLogin == ownerUser }
         items.add(0, item)
         saveAllDownloads(context, items)
     }
@@ -212,13 +214,18 @@ object DownloadsManager {
     @JvmStatic
     fun getDownloadsForCurrentUser(context: Context): List<DownloadItem> {
         val currentUser = getCurrentUser(context)
-        if (currentUser.isEmpty()) return emptyList()
 
         // Sync local files stored in app's internal files directory for this user
         scanAndSyncLocalUserFiles(context)
 
         return getAllDownloads(context).filter { download ->
-            download.userLogin == currentUser &&
+            val matchesOwner = if (currentUser.isEmpty()) {
+                download.sourceType == DownloadSourceType.UPDATE || download.userLogin == SYSTEM_UPDATE_USER
+            } else {
+                download.userLogin == currentUser ||
+                    (download.sourceType == DownloadSourceType.UPDATE && download.userLogin == SYSTEM_UPDATE_USER)
+            }
+            matchesOwner &&
             download.sourceType != DownloadSourceType.OTHER &&
             !download.fileName.lowercase(Locale.ROOT).contains("avatar") &&
             !download.fileName.lowercase(Locale.ROOT).contains("profile") &&

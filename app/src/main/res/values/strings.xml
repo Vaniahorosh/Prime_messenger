@@ -679,25 +679,38 @@
     <string name="validation_password_long">Пароль слишком длинный (максимум 32 символа).</string>
 
     <!-- App Updates -->
-    <string name="update_default_notes">Доступна новая версия!</string>
-    <string name="update_latest_version_format">У вас последняя версия (%1$s) ✓</string>
+    <string name="update_default_notes">Доступна новая версия.</string>
+    <string name="update_latest_version_format">Установлена последняя версия (%1$s)</string>
     <string name="update_check_error">Ошибка проверки обновлений</string>
     <string name="update_network_error">Нет подключения к серверу</string>
-    <string name="update_dialog_intro">Вышла новая версия приложения с новыми функциями и исправлениями.</string>
+    <string name="update_dialog_intro">Вышла новая версия приложения. Загрузка и установка откроются в Хабе.</string>
     <string name="update_whats_new_format">Что нового в %1$s:</string>
-    <string name="update_download_btn">Скачать</string>
+    <string name="update_download_btn">Установить в Хабе</string>
     <string name="update_later_btn">Позже</string>
     <string name="update_ignore_btn">Больше не показывать</string>
     <string name="update_ignored_toast">Обновление %1$s скрыто</string>
-    <string name="update_available_title_format">Доступно обновление %1$s!</string>
-    <string name="update_downloaded_progress_format">Загружено: %1$d%%</string>
+    <string name="update_available_title_format">Доступно обновление %1$s</string>
+    <string name="update_downloaded_progress_format">Загружено %1$d%%</string>
     <string name="update_source_name">Обновление Prime</string>
-    <string name="update_unknown_sources_prompt">Разрешите установку неизвестных приложений</string>
-    <string name="update_install_error">Ошибка запуска установки APK</string>
-    <string name="update_downloading_title">Загрузка обновления…</string>
+    <string name="update_unknown_sources_prompt">Разрешите установку из неизвестных источников</string>
+    <string name="update_install_error">Не удалось запустить установку APK</string>
+    <string name="update_downloading_title">Загрузка обновления</string>
     <string name="update_downloading_progress_title">Загрузка обновления</string>
-    <string name="update_downloading_prep">Подготовка…</string>
+    <string name="update_downloading_prep">Подключение к источнику…</string>
     <string name="update_background_btn">В фон</string>
+    <string name="update_hub_title_format">Обновление Prime %1$s</string>
+    <string name="update_hub_status_downloading_format">Загрузка %1$d%% · %2$s</string>
+    <string name="update_hub_status_connecting_format">Подключение · %1$s</string>
+    <string name="update_hub_status_permission">Требуется разрешение на установку APK</string>
+    <string name="update_hub_status_ready_format">Пакет загружен (%1$s) и готов к установке</string>
+    <string name="update_hub_status_failed">Не удалось загрузить обновление ни с одного зеркала</string>
+    <string name="update_hub_btn_install">Установить</string>
+    <string name="update_hub_btn_allow">Разрешить</string>
+    <string name="update_hub_btn_retry">Повторить</string>
+    <string name="update_hub_btn_mirrors">Зеркала</string>
+    <string name="update_hub_btn_browser">В браузере</string>
+    <string name="update_hub_mirrors_title">Выбор зеркала загрузки</string>
+    <string name="update_hub_mirror_fallback_toast">Переключение на %1$s…</string>
 
     <!-- Plugins Execution -->
     <string name="plugin_toast_format">🔔 [%1$s]: %2$s</string>

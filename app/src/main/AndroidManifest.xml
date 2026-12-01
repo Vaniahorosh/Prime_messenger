@@ -220,6 +220,13 @@
             android:theme="@style/Theme.Prime.RichEditor"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ChatKeyMomentsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:theme="@style/Theme.Prime.GlassPopup"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity-alias
             android:name=".Person_information"
             android:targetActivity=".PersonInformationActivity"

@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/keyMomentsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <ImageView
+        android:id="@+id/ivMomentsBackdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:id="@+id/vMomentsScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#6B0F172A"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <FrameLayout
+        android:id="@+id/keyMomentsCardWrapper"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="24dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurKeyMomentsCard"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_glass_popup_card"
+            android:clipToOutline="true"
+            android:elevation="12dp"
+            android:outlineProvider="background">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <!-- Header -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:id="@+id/layoutMomentsBadgeIcon"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp">
+
+                            <ImageView
+                                android:id="@+id/ivMomentsHeaderIcon"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_star"
+                                app:tint="@color/prime_brand" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvMomentsTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Ключевые моменты"
+                                android:textColor="@color/prime_text_primary"
+                                android:textSize="18sp" />
+
+                            <TextView
+                                android:id="@+id/tvMomentsSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:fontFeatureSettings="tnum"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp"
+                                tools:text="Чат с Анна · 14 событий" />
+                        </LinearLayout>
+
+                        <ImageButton
+                            android:id="@+id/btnCloseKeyMoments"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Закрыть"
+                            android:padding="12dp"
+                            android:src="@drawable/ic_close"
+                            app:tint="@color/prime_text_secondary" />
+                    </LinearLayout>
+
+                    <!-- Search + Date Filter Bar -->
+                    <LinearLayout
+                        android:id="@+id/layoutMomentsSearchBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginEnd="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="4dp">
+
+                        <ImageView
+                            android:id="@+id/ivMomentsSearchIcon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_search"
+                            app:tint="@color/prime_text_secondary" />
+
+                        <EditText
+                            android:id="@+id/etKeyMomentsSearch"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:hint="Поиск по моментам или дате"
+                            android:imeOptions="actionSearch"
+                            android:inputType="text"
+                            android:singleLine="true"
+                            android:textColor="@color/prime_text_primary"
+                            android:textColorHint="@color/prime_text_secondary"
+                            android:textSize="14sp" />
+
+                        <ImageButton
+                            android:id="@+id/btnClearKeyMomentsSearch"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Очистить поиск"
+                            android:padding="10dp"
+                            android:src="@drawable/ic_cancel"
+                            android:visibility="gone"
+                            app:tint="@color/prime_text_secondary" />
+
+                        <ImageButton
+                            android:id="@+id/btnKeyMomentsDate"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Фильтр по дате"
+                            android:padding="10dp"
+                            android:src="@drawable/ic_clock"
+                            app:tint="@color/prime_text_secondary" />
+                    </LinearLayout>
+
+                    <!-- Active Date Pill -->
+                    <LinearLayout
+                        android:id="@+id/layoutKeyMomentsDateBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="6dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/ivMomentsDateBadgeIcon"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_clock"
+                            app:tint="@color/prime_brand" />
+
+                        <TextView
+                            android:id="@+id/tvMomentsDateBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="@color/prime_brand"
+                            android:textSize="12sp"
+                            tools:text="Сегодня" />
+
+                        <ImageButton
+                            android:id="@+id/btnClearMomentsDate"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_marginStart="4dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Сбросить дату"
+                            android:padding="6dp"
+                            android:src="@drawable/ic_close"
+                            app:tint="@color/prime_brand" />
+                    </LinearLayout>
+
+                    <!-- Filter Chips -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:clipToPadding="false"
+                        android:paddingEnd="4dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/layoutMomentsChips"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/chat_island_stroke" />
+
+                <!-- List / Empty State -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvKeyMoments"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:overScrollMode="ifContentScrolls"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="16dp"
+                        tools:listitem="@layout/item_key_moment" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutKeyMomentsEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="24dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/ivMomentsEmptyIcon"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:alpha="0.65"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_star"
+                            app:tint="@color/prime_text_secondary" />
+
+                        <TextView
+                            android:id="@+id/tvMomentsEmptyTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Нет подходящих моментов"
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/tvMomentsEmptyBody"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:text="Попробуйте выбрать другой фильтр, дату или очистить строку поиска"
+                            android:textColor="@color/prime_text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+        </eightbitlab.com.blurview.BlurView>
+    </FrameLayout>
+</FrameLayout>

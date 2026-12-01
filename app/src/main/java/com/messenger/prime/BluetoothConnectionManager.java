@@ -20,7 +20,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +30,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -67,22 +71,49 @@ public class BluetoothConnectionManager {
     private final ConcurrentHashMap<String, Handler> connectRetryHandlers = new ConcurrentHashMap<>();
 
     // =========================================================================
-    // MAC Address DDoS & Flood Guard
+    // MAC Address Cooldown & Flood Guard (Time-limited after chat deletion)
     // =========================================================================
 
-    private final Set<String> blockedMacAddresses = ConcurrentHashMap.newKeySet();
+    public static final long DEFAULT_DELETE_COOLDOWN_MS = 12_000L;
+    private final ConcurrentHashMap<String, Long> blockedMacExpirations = new ConcurrentHashMap<>();
+    private volatile boolean blockedMacsLoaded = false;
 
     private void loadBlockedMacsFromPrefs() {
+        blockedMacsLoaded = true;
         Context ctx = PrimeApplication.getAppContext();
         if (ctx != null) {
             try {
                 SharedPreferences sp = ctx.getSharedPreferences("PrimeDeletedChats", Context.MODE_PRIVATE);
-                Set<String> saved = sp.getStringSet("blocked_macs", Collections.emptySet());
+                if (sp.contains("blocked_macs")) {
+                    // Migrate away from legacy permanent blocks so previously deleted devices can start fresh chats
+                    sp.edit().remove("blocked_macs").apply();
+                }
+                Set<String> saved = sp.getStringSet("blocked_macs_timed", Collections.emptySet());
+                long now = System.currentTimeMillis();
+                boolean pruned = false;
                 if (saved != null) {
-                    for (String mac : saved) {
-                        blockedMacAddresses.add(mac.trim().toUpperCase(Locale.US));
-                        blockedMacAddresses.add(mac.trim());
+                    for (String entry : saved) {
+                        if (entry == null) continue;
+                        int sep = entry.lastIndexOf('|');
+                        if (sep <= 0) {
+                            pruned = true;
+                            continue;
+                        }
+                        String mac = entry.substring(0, sep).trim().toUpperCase(Locale.US);
+                        try {
+                            long expiry = Long.parseLong(entry.substring(sep + 1).trim());
+                            if (expiry > now && !mac.isEmpty()) {
+                                blockedMacExpirations.put(mac, expiry);
+                            } else {
+                                pruned = true;
+                            }
+                        } catch (NumberFormatException ignored) {
+                            pruned = true;
+                        }
                     }
+                }
+                if (pruned) {
+                    saveBlockedMacsToPrefs();
                 }
             } catch (Exception ignored) {}
         }
@@ -93,38 +124,53 @@ public class BluetoothConnectionManager {
         if (ctx != null) {
             try {
                 SharedPreferences sp = ctx.getSharedPreferences("PrimeDeletedChats", Context.MODE_PRIVATE);
-                sp.edit().putStringSet("blocked_macs", new HashSet<>(blockedMacAddresses)).apply();
+                Set<String> encoded = new HashSet<>();
+                long now = System.currentTimeMillis();
+                for (Map.Entry<String, Long> entry : blockedMacExpirations.entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null && entry.getValue() > now) {
+                        encoded.add(entry.getKey() + "|" + entry.getValue());
+                    }
+                }
+                sp.edit().putStringSet("blocked_macs_timed", encoded).apply();
             } catch (Exception ignored) {}
         }
     }
 
     public boolean isMacBlocked(String macAddress) {
         if (macAddress == null || macAddress.isEmpty()) return false;
-        if (blockedMacAddresses.isEmpty()) {
+        if (!blockedMacsLoaded) {
             loadBlockedMacsFromPrefs();
         }
         String clean = macAddress.trim().toUpperCase(Locale.US);
-        if (blockedMacAddresses.contains(clean) || blockedMacAddresses.contains(macAddress.trim())) {
-            return true;
+        Long expiry = blockedMacExpirations.get(clean);
+        if (expiry == null) {
+            return false;
         }
-        Context ctx = PrimeApplication.getAppContext();
-        if (ctx != null && ChatHistoryManager.isChatDeletedTombstone(ctx, macAddress)) {
-            blockedMacAddresses.add(clean);
-            blockedMacAddresses.add(macAddress.trim());
-            return true;
+        if (System.currentTimeMillis() >= expiry) {
+            blockedMacExpirations.remove(clean);
+            saveBlockedMacsToPrefs();
+            return false;
         }
-        return false;
+        return true;
     }
 
     public void blockMacAddress(String macAddress, long durationMs, String reason) {
         if (macAddress == null || macAddress.isEmpty()) return;
+        if (!blockedMacsLoaded) {
+            loadBlockedMacsFromPrefs();
+        }
+        long effectiveDuration = (durationMs <= 0L) ? DEFAULT_DELETE_COOLDOWN_MS : durationMs;
+        long expiry = (effectiveDuration == Long.MAX_VALUE)
+                ? Long.MAX_VALUE
+                : (System.currentTimeMillis() + effectiveDuration);
         String clean = macAddress.trim().toUpperCase(Locale.US);
-        blockedMacAddresses.add(clean);
-        blockedMacAddresses.add(macAddress.trim());
+        blockedMacExpirations.put(clean, expiry);
         saveBlockedMacsToPrefs();
 
         disconnect(macAddress);
-        disconnect(clean);
+        if (!clean.equals(macAddress)) {
+            disconnect(clean);
+        }
 
         Context ctx = PrimeApplication.getAppContext();
         if (ctx != null) {
@@ -139,9 +185,11 @@ public class BluetoothConnectionManager {
 
     public void unblockMacAddress(String macAddress) {
         if (macAddress == null || macAddress.isEmpty()) return;
+        if (!blockedMacsLoaded) {
+            loadBlockedMacsFromPrefs();
+        }
         String clean = macAddress.trim().toUpperCase(Locale.US);
-        blockedMacAddresses.remove(clean);
-        blockedMacAddresses.remove(macAddress.trim());
+        blockedMacExpirations.remove(clean);
         saveBlockedMacsToPrefs();
 
         Context ctx = PrimeApplication.getAppContext();
@@ -151,6 +199,9 @@ public class BluetoothConnectionManager {
                 PrimeBluetoothService.allowReconnect(ctx, clean);
                 ChatHistoryManager.clearChatDeletedTombstone(ctx, macAddress);
                 ChatHistoryManager.clearChatDeletedTombstone(ctx, clean);
+                ChatHistoryManager.unmarkDeviceForgotten(ctx, macAddress);
+                ChatHistoryManager.setPendingDeleteSync(ctx, macAddress, false);
+                ChatHistoryManager.setPendingDeleteSync(ctx, clean, false);
             } catch (Exception ignored) {}
         }
     }
@@ -558,6 +609,20 @@ public class BluetoothConnectionManager {
         } else {
             Log.w(TAG, "Cannot send packet, no active connected thread for " + deviceAddress);
         }
+    }
+
+    /**
+     * Синхронная отправка пакета с ожиданием записи и flush() в RFCOMM поток перед закрытием сокета.
+     */
+    public boolean sendPacketAndWait(String deviceAddress, byte type, byte[] payload, long timeoutMs) {
+        ConnectedThread r;
+        synchronized (this) {
+            r = getThreadFor(deviceAddress);
+        }
+        if (r != null && r.isSocketConnected()) {
+            return r.sendPacketAndWait(type, payload, timeoutMs);
+        }
+        return false;
     }
 
     public synchronized void streamFilePacket(String deviceAddress, byte type, byte[] header, java.io.File file) {
@@ -1024,56 +1089,73 @@ public class BluetoothConnectionManager {
             if (isMediaPacket) {
                 isMediaSendingCancelled = false;
             }
-            writeExecutor.execute(() -> {
-                try {
-                    synchronized (this) {
-                        mmOutStream.writeByte(type);
-                        int len = payload != null ? payload.length : 0;
-                        mmOutStream.writeInt(len);
-                        if (len > 0 && payload != null) {
-                            int offset = 0;
-                            int chunkSize = 16384; // 16 KB for stability (prevents BT stack buffer overflow)
-                            long lastProgressReportTime = 0L;
-                            int lastReportedProgress = -1;
+            writeExecutor.execute(() -> writePacketSync(type, payload, isMediaPacket));
+        }
 
-                            while (offset < len) {
-                                if (!isRunning) break;
-                                if (isMediaPacket && isMediaSendingCancelled) {
-                                    Log.d(TAG, "Media send cancelled by user");
-                                    isMediaSendingCancelled = false;
-                                    notifySendProgress(threadDeviceAddress, -1);
-                                    throw new IOException("Media send cancelled by user - socket desynced, forcing reconnect.");
-                                }
-                                int bytesToWrite = Math.min(chunkSize, len - offset);
-                                mmOutStream.write(payload, offset, bytesToWrite);
-                                mmOutStream.flush();
-                                offset += bytesToWrite;
+        public boolean sendPacketAndWait(byte type, byte[] payload, long timeoutMs) {
+            if (!isRunning || mmOutStream == null) return false;
+            boolean isMediaPacket = (type == 0x02 || type == 0x0E);
+            try {
+                Future<Boolean> future = writeExecutor.submit(() -> writePacketSync(type, payload, isMediaPacket));
+                return future.get(Math.max(150L, timeoutMs), TimeUnit.MILLISECONDS);
+            } catch (Exception e) {
+                Log.w(TAG, "sendPacketAndWait failed or timed out for type " + type + ": " + e.getMessage());
+                return false;
+            }
+        }
 
-                                if (isMediaPacket) {
-                                    int progress = (int) ((offset * 100L) / len);
-                                    long now = SystemClock.elapsedRealtime();
-                                    if (progress != lastReportedProgress && (now - lastProgressReportTime > 80L || progress == 100)) {
-                                        lastReportedProgress = progress;
-                                        lastProgressReportTime = now;
-                                        notifySendProgress(threadDeviceAddress, progress);
-                                    }
+        private boolean writePacketSync(byte type, byte[] payload, boolean isMediaPacket) {
+            try {
+                synchronized (this) {
+                    if (!isRunning || mmOutStream == null) return false;
+                    mmOutStream.writeByte(type);
+                    int len = payload != null ? payload.length : 0;
+                    mmOutStream.writeInt(len);
+                    if (len > 0 && payload != null) {
+                        int offset = 0;
+                        int chunkSize = 16384; // 16 KB for stability (prevents BT stack buffer overflow)
+                        long lastProgressReportTime = 0L;
+                        int lastReportedProgress = -1;
+
+                        while (offset < len) {
+                            if (!isRunning) return false;
+                            if (isMediaPacket && isMediaSendingCancelled) {
+                                Log.d(TAG, "Media send cancelled by user");
+                                isMediaSendingCancelled = false;
+                                notifySendProgress(threadDeviceAddress, -1);
+                                throw new IOException("Media send cancelled by user - socket desynced, forcing reconnect.");
+                            }
+                            int bytesToWrite = Math.min(chunkSize, len - offset);
+                            mmOutStream.write(payload, offset, bytesToWrite);
+                            mmOutStream.flush();
+                            offset += bytesToWrite;
+
+                            if (isMediaPacket) {
+                                int progress = (int) ((offset * 100L) / len);
+                                long now = SystemClock.elapsedRealtime();
+                                if (progress != lastReportedProgress && (now - lastProgressReportTime > 80L || progress == 100)) {
+                                    lastReportedProgress = progress;
+                                    lastProgressReportTime = now;
+                                    notifySendProgress(threadDeviceAddress, progress);
                                 }
                             }
-                            mmOutStream.flush();
-                            if (isMediaPacket && !isMediaSendingCancelled) {
-                                notifySendProgress(threadDeviceAddress, 100);
-                            }
-                        } else {
-                            mmOutStream.flush();
                         }
-                    }
-                } catch (IOException e) {
-                    Log.e(TAG, "Error writing packet type " + type, e);
-                    if (isRunning) {
-                        handleThreadDisconnect("Ошибка отправки данных: " + e.getMessage(), isMediaPacket);
+                        mmOutStream.flush();
+                        if (isMediaPacket && !isMediaSendingCancelled) {
+                            notifySendProgress(threadDeviceAddress, 100);
+                        }
+                    } else {
+                        mmOutStream.flush();
                     }
                 }
-            });
+                return true;
+            } catch (IOException e) {
+                Log.e(TAG, "Error writing packet type " + type, e);
+                if (isRunning) {
+                    handleThreadDisconnect("Ошибка отправки данных: " + e.getMessage(), isMediaPacket);
+                }
+                return false;
+            }
         }
         
         public void streamFilePacket(byte type, byte[] header, java.io.File file) {

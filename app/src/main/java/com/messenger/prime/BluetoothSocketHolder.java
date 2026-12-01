@@ -389,6 +389,33 @@ public class BluetoothSocketHolder {
         return false;
     }
 
+    public static boolean sendPacketAndWait(String address, String name, byte type, byte[] payload, long timeoutMs) {
+        BluetoothConnectionManager mgr = BluetoothConnectionManager.getInstance();
+        if (address != null && !address.isEmpty() && mgr.sendPacketAndWait(address, type, payload, timeoutMs)) {
+            return true;
+        }
+        if (name != null && !name.isEmpty() && mgr.sendPacketAndWait(name, type, payload, timeoutMs)) {
+            return true;
+        }
+        Object targetThread = getThreadFor(address, name);
+        if (targetThread == null && (address == null || address.isEmpty()) && (name == null || name.isEmpty())) {
+            targetThread = getConnectedThreadInstance();
+        }
+        if (targetThread != null) {
+            try {
+                java.lang.reflect.Method method = targetThread.getClass().getMethod("sendPacketAndWait", byte.class, byte[].class, long.class);
+                method.setAccessible(true);
+                Object res = method.invoke(targetThread, type, payload, timeoutMs);
+                return Boolean.TRUE.equals(res);
+            } catch (NoSuchMethodException e) {
+                return sendPacket(address, name, type, payload);
+            } catch (Exception e) {
+                android.util.Log.e("BluetoothSocketHolder", "Error in sendPacketAndWait", e);
+            }
+        }
+        return false;
+    }
+
     public static synchronized boolean streamFilePacket(String address, String name, byte type, byte[] header, java.io.File file) {
         Object targetThread = getThreadFor(address, name);
         if (targetThread == null && (address == null || address.isEmpty()) && (name == null || name.isEmpty())) {
