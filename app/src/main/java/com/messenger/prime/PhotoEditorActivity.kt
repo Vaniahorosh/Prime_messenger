@@ -36,10 +36,12 @@ import android.view.ViewTreeObserver
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
@@ -141,6 +143,36 @@ class PhotoEditorActivity : AppCompatActivity() {
     }
 
     private val backCallback = object : OnBackPressedCallback(false) {
+        private val backInterpolator = FastOutSlowInInterpolator()
+
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            if (mode == PIPETTE || currentToolIndex == -1) return
+            binding?.groupSlidersContainer?.animate()?.cancel()
+        }
+
+        override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+            if (mode == PIPETTE || currentToolIndex == -1) return
+            if (PrimeTransitions.areAnimationsDisabled(this@PhotoEditorActivity)) return
+            val b = binding ?: return
+            if (b.groupSlidersContainer.visibility != View.VISIBLE) return
+            val eased = backInterpolator.getInterpolation(backEvent.progress.coerceIn(0f, 1f))
+            val density = resources.displayMetrics.density
+            b.groupSlidersContainer.translationY = 56f * density * eased
+            b.groupSlidersContainer.alpha = 1f - (0.55f * eased)
+        }
+
+        override fun handleOnBackCancelled() {
+            val b = binding ?: return
+            if (b.groupSlidersContainer.visibility == View.VISIBLE) {
+                b.groupSlidersContainer.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(180L)
+                    .setInterpolator(backInterpolator)
+                    .start()
+            }
+        }
+
         override fun handleOnBackPressed() {
             if (mode == PIPETTE) {
                 mode = NONE

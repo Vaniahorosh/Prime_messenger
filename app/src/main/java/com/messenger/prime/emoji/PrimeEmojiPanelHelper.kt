@@ -44,6 +44,7 @@ class PrimeEmojiPanelHelper(
         fun onPanelCloseAnimationStart(panelSpacePx: Int)
         fun onPanelCloseAnimationProgress(panelSpacePx: Int, progress: Float)
         fun onPanelCloseAnimationEnd()
+        fun onPanelCloseAnimationCancelled()
         fun onPanelResized(newPanelHeightPx: Int, isFinished: Boolean)
         fun onHandoffToKeyboardCompleted(currentImeBottom: Int, removedPanelSpacePx: Int)
     }
@@ -67,7 +68,7 @@ class PrimeEmojiPanelHelper(
         activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private val interpolator = FastOutSlowInInterpolator()
+    private val interpolator = androidx.core.view.animation.PathInterpolatorCompat.create(0.05f, 0.7f, 0.1f, 1.0f)
     private var currentAnimator: ValueAnimator? = null
     private var preDrawCleanup: (() -> Unit)? = null
 
@@ -88,6 +89,12 @@ class PrimeEmojiPanelHelper(
         private set
 
     private var isClosingWithoutKeyboard: Boolean = false
+    private var isPredictiveBackStarted: Boolean = false
+    private var predictiveBackProgress: Float = 0f
+
+    fun isBackInterceptable(): Boolean {
+        return isPanelOpen || isHandoffToKeyboardPending
+    }
 
     private val handoffTimeoutRunnable = Runnable {
         if (isHandoffToKeyboardPending) {
@@ -95,6 +102,8 @@ class PrimeEmojiPanelHelper(
             // IME did not appear (e.g. hardware keyboard) — close cleanly
             if (panelContainer.visibility == View.VISIBLE) {
                 startSmoothCloseWithoutKeyboard()
+            } else {
+                onPanelStateChanged?.invoke(false)
             }
         }
     }
@@ -125,8 +134,7 @@ class PrimeEmojiPanelHelper(
      * Returns 0 while closing without keyboard so message list padding transitions cleanly.
      */
     fun getOccupyingHeightWithMargin(): Int {
-        if (isClosingWithoutKeyboard) return 0
-        if ((isPanelOpen || isHandoffToKeyboardPending) && panelContainer.visibility == View.VISIBLE) {
+        if ((isPanelOpen || isHandoffToKeyboardPending || isClosingWithoutKeyboard) && panelContainer.visibility == View.VISIBLE) {
             val lpH = panelContainer.layoutParams?.height ?: 0
             val h = when {
                 panelContainer.height > 0 -> panelContainer.height
@@ -143,6 +151,13 @@ class PrimeEmojiPanelHelper(
         isImeVisible = imeHeight > 0
         if (imeHeight > 0) {
             lastImeHeightPx = imeHeight
+            val sbBottom = animationHost?.getSystemBarsBottomInset() ?: 0
+            val targetH = imeHeight - sbBottom
+            if (targetH > 100) {
+                currentPanelHeightPx = targetH
+                exactPanelHeightPx = targetH.toFloat()
+                EmojiStickerSettings.setPanelHeightPx(activity, targetH)
+            }
         }
     }
 
@@ -471,21 +486,20 @@ class PrimeEmojiPanelHelper(
                 panelContainer.layoutParams = lp
             }
             panelContainer.visibility = View.VISIBLE
-            panelContainer.translationY = 0f
             setBlurAutoUpdateSafe(panelContainer, true)
 
             if (delta > 0 && host != null && !host.isAnimationsDisabled()) {
-                panelContainer.alpha = 0f
                 val observer = panelContainer.doOnPreDraw {
                     preDrawCleanup = null
+                    panelContainer.translationY = 0f
+
                     host.onPanelOpenAnimationProgress(delta, 0f)
                     val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-                        duration = 185
-                        interpolator = this@PrimeEmojiPanelHelper.interpolator
+                        duration = 200
+                        interpolator = FastOutSlowInInterpolator()
                         var cancelled = false
                         addUpdateListener { va ->
                             val p = va.animatedFraction
-                            panelContainer.alpha = (p * 1.35f).coerceIn(0f, 1f)
                             host.onPanelOpenAnimationProgress(delta, p)
                         }
                         addListener(object : AnimatorListenerAdapter() {
@@ -496,7 +510,7 @@ class PrimeEmojiPanelHelper(
                             override fun onAnimationEnd(animation: Animator) {
                                 if (!cancelled) {
                                     currentAnimator = null
-                                    panelContainer.alpha = 1f
+                                    panelContainer.translationY = 0f
                                     host.onPanelOpenAnimationEnd()
                                 }
                             }
@@ -507,14 +521,14 @@ class PrimeEmojiPanelHelper(
                 }
                 preDrawCleanup = { observer.removeListener() }
             } else {
-                panelContainer.alpha = 1f
+                panelContainer.translationY = 0f
                 host?.onPanelOpenAnimationEnd()
             }
         }
     }
 
     fun closePanel(showKeyboard: Boolean = false) {
-        if (!isPanelOpen && panelContainer.visibility == View.GONE && !isClosingWithoutKeyboard) return
+        if (!isPanelOpen && !isHandoffToKeyboardPending && panelContainer.visibility == View.GONE && !isClosingWithoutKeyboard) return
 
         panelContainer.removeCallbacks(handoffTimeoutRunnable)
         cancelActiveAnimator()
@@ -525,6 +539,8 @@ class PrimeEmojiPanelHelper(
 
         if (showKeyboard) {
             isClosingWithoutKeyboard = false
+            isPredictiveBackStarted = false
+            predictiveBackProgress = 0f
             isHandoffToKeyboardPending = true
             etMessage.requestFocus()
             imm.showSoftInput(etMessage, InputMethodManager.SHOW_IMPLICIT)
@@ -549,18 +565,29 @@ class PrimeEmojiPanelHelper(
         }
 
         isClosingWithoutKeyboard = true
-        host.onPanelCloseAnimationStart(panelSpace)
+        val wasPredictive = isPredictiveBackStarted
+        val startProgress = if (wasPredictive) {
+            predictiveBackProgress.coerceIn(0f, 0.98f)
+        } else {
+            0f
+        }
+        if (!wasPredictive) {
+            host.onPanelCloseAnimationStart(panelSpace)
+        }
+        isPredictiveBackStarted = false
+        predictiveBackProgress = startProgress
 
-        val observer = panelContainer.doOnPreDraw {
-            preDrawCleanup = null
-            host.onPanelCloseAnimationProgress(panelSpace, 0f)
-            val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 165
-                interpolator = this@PrimeEmojiPanelHelper.interpolator
+        fun startCloseAnimator() {
+            panelContainer.translationY = 0f
+            host.onPanelCloseAnimationProgress(panelSpace, startProgress)
+            val anim = ValueAnimator.ofFloat(startProgress, 1f).apply {
+                duration = (200L * (1f - startProgress)).toLong().coerceAtLeast(110L)
+                interpolator = FastOutSlowInInterpolator()
                 var cancelled = false
                 addUpdateListener { va ->
-                    val p = va.animatedFraction
-                    panelContainer.alpha = (1f - p * 1.25f).coerceIn(0f, 1f)
+                    val p = (va.animatedValue as Float).coerceIn(0f, 1f)
+                    predictiveBackProgress = p
+                    panelContainer.translationY = 0f
                     host.onPanelCloseAnimationProgress(panelSpace, p)
                 }
                 addListener(object : AnimatorListenerAdapter() {
@@ -571,6 +598,7 @@ class PrimeEmojiPanelHelper(
                     override fun onAnimationEnd(animation: Animator) {
                         if (!cancelled) {
                             currentAnimator = null
+                            panelContainer.translationY = 0f
                             finishCloseWithoutKeyboard()
                         }
                     }
@@ -579,11 +607,22 @@ class PrimeEmojiPanelHelper(
             currentAnimator = anim
             anim.start()
         }
-        preDrawCleanup = { observer.removeListener() }
+
+        if (wasPredictive || panelContainer.isLaidOut) {
+            startCloseAnimator()
+        } else {
+            val observer = panelContainer.doOnPreDraw {
+                preDrawCleanup = null
+                startCloseAnimator()
+            }
+            preDrawCleanup = { observer.removeListener() }
+        }
     }
 
     private fun finishCloseWithoutKeyboard() {
         isClosingWithoutKeyboard = false
+        isPredictiveBackStarted = false
+        predictiveBackProgress = 0f
         panelContainer.visibility = View.GONE
         panelContainer.alpha = 1f
         panelContainer.translationY = 0f
@@ -594,6 +633,87 @@ class PrimeEmojiPanelHelper(
             panelContainer.layoutParams = lp
         }
         animationHost?.onPanelCloseAnimationEnd()
+    }
+
+    fun handleOnBackStarted() {
+        if (!isPanelOpen || isClosingWithoutKeyboard) return
+        val height = (panelContainer.height.takeIf { it > 0 } ?: currentPanelHeightPx) + getPanelTopMarginPx()
+        val host = animationHost
+        if (host != null && height > 0) {
+            isPredictiveBackStarted = true
+            predictiveBackProgress = 0f
+            cancelActiveAnimator()
+            panelContainer.translationY = 0f
+            host.onPanelCloseAnimationStart(height)
+            host.onPanelCloseAnimationProgress(height, 0f)
+        }
+    }
+
+    fun handleOnBackProgressed(progress: Float) {
+        if (!isPanelOpen || isClosingWithoutKeyboard) return
+        val height = (panelContainer.height.takeIf { it > 0 } ?: currentPanelHeightPx) + getPanelTopMarginPx()
+        val host = animationHost ?: return
+        if (height <= 0) return
+
+        if (!isPredictiveBackStarted) {
+            isPredictiveBackStarted = true
+            predictiveBackProgress = 0f
+            cancelActiveAnimator()
+            panelContainer.translationY = 0f
+            host.onPanelCloseAnimationStart(height)
+        }
+
+        // Match Android system IME predictive back damped travel (~58% max preview displacement)
+        val clamped = progress.coerceIn(0f, 1f)
+        val eased = FastOutSlowInInterpolator().getInterpolation(clamped)
+        val dampedProgress = (eased * 0.58f).coerceIn(0f, 0.58f)
+        predictiveBackProgress = dampedProgress
+        panelContainer.translationY = 0f
+        host.onPanelCloseAnimationProgress(height, dampedProgress)
+    }
+
+    fun handleOnBackCancelled() {
+        if (!isPanelOpen || isClosingWithoutKeyboard || !isPredictiveBackStarted) return
+        isPredictiveBackStarted = false
+        val height = (panelContainer.height.takeIf { it > 0 } ?: currentPanelHeightPx) + getPanelTopMarginPx()
+        val startProgress = predictiveBackProgress.coerceIn(0f, 1f)
+        val host = animationHost
+
+        cancelActiveAnimator()
+        if (host == null || host.isAnimationsDisabled() || startProgress <= 0.001f || height <= 0) {
+            predictiveBackProgress = 0f
+            panelContainer.translationY = 0f
+            host?.onPanelCloseAnimationCancelled()
+            return
+        }
+
+        val anim = ValueAnimator.ofFloat(startProgress, 0f).apply {
+            duration = (190L * startProgress).toLong().coerceAtLeast(100L)
+            interpolator = FastOutSlowInInterpolator()
+            var cancelled = false
+            addUpdateListener { va ->
+                val p = (va.animatedValue as Float).coerceIn(0f, 1f)
+                predictiveBackProgress = p
+                panelContainer.translationY = 0f
+                host.onPanelCloseAnimationProgress(height, p)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) {
+                        currentAnimator = null
+                        predictiveBackProgress = 0f
+                        panelContainer.translationY = 0f
+                        host.onPanelCloseAnimationCancelled()
+                    }
+                }
+            })
+        }
+        currentAnimator = anim
+        anim.start()
     }
 
     private fun insertEmojiAtCursor(emoji: String) {

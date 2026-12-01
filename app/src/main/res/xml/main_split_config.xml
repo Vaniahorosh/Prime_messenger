@@ -47,6 +47,7 @@
         <ActivityFilter window:activityName="com.messenger.prime.SettingsBrowserActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsStorageActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsPluginsActivity" />
+        <ActivityFilter window:activityName="com.messenger.prime.SettingsLanguageActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.SettingsAboutActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.PersonInformationActivity" />
         <ActivityFilter window:activityName="com.messenger.prime.WallpaperEditorActivity" />

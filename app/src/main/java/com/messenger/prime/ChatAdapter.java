@@ -373,6 +373,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private String lastVoicePlayingMessageId = null;
+    private final Set<String> pendingDeleteMessageIds = new java.util.HashSet<>();
 
     public void updateVoicePlaybackState(String msgId, PrimeMediaPlaybackService.PlaybackState state) {
         if (!Objects.equals(lastVoicePlayingMessageId, msgId)) {
@@ -463,41 +464,18 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public void deleteMessageAnimated(View itemView, int position, Runnable onComplete) {
-        if (position < 0 || position >= messages.size()) {
+        if (messages == null || position < 0 || position >= messages.size()) {
             if (onComplete != null) onComplete.run();
             return;
         }
-
-        if (currentlyPlayingVideoNote != null) {
-            ChatMessage msgAtPos = messages.get(position);
-            if (msgAtPos != null && msgAtPos.getMessageId() != null &&
-                msgAtPos.getMessageId().equals(currentlyPlayingVideoNote.getMessageId())) {
-                stopCurrentlyPlayingVideoNote();
-            }
-        }
-
-        if (itemView != null) {
-            itemView.animate().cancel();
-            itemView.animate()
-                    .alpha(0f)
-                    .translationX(-itemView.getWidth() * 0.4f)
-                    .setDuration(200)
-                    .setInterpolator(new AccelerateInterpolator())
-                    .setListener(new AnimatorListenerAdapter() {
-                        @Override
-                        public void onAnimationEnd(Animator animation) {
-                            itemView.setAlpha(1f);
-                            itemView.setTranslationX(0f);
-                            if (position >= 0 && position < messages.size()) {
-                                messages.remove(position);
-                                notifyItemRemoved(position);
-                            }
-                            if (onComplete != null) onComplete.run();
-                        }
-                    }).start();
+        ChatMessage msg = messages.get(position);
+        if (msg != null && msg.getMessageId() != null) {
+            deleteMessageByIdAnimated(mRecyclerView, msg.getMessageId(), onComplete);
         } else {
-            messages.remove(position);
-            notifyItemRemoved(position);
+            if (position < messages.size()) {
+                messages.remove(position);
+                notifyItemRemoved(position);
+            }
             if (onComplete != null) onComplete.run();
         }
     }
@@ -507,7 +485,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (onComplete != null) onComplete.run();
             return;
         }
-        deleteMessagesByIds(recyclerView, java.util.Collections.singletonList(messageId), onComplete);
+        deleteMessagesByIds(recyclerView != null ? recyclerView : mRecyclerView, java.util.Collections.singletonList(messageId), onComplete);
     }
 
     public void deleteMessagesByIds(RecyclerView recyclerView, List<String> messageIds, Runnable onComplete) {
@@ -515,6 +493,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (onComplete != null) onComplete.run();
             return;
         }
+
+        RecyclerView targetRv = recyclerView != null ? recyclerView : mRecyclerView;
 
         if (currentlyPlayingVideoNote != null && currentlyPlayingVideoNote.getMessageId() != null) {
             if (messageIds.contains(currentlyPlayingVideoNote.getMessageId())) {
@@ -541,6 +521,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (m == null) continue;
             String mId = m.getMessageId();
             if (mId != null) {
+                if (pendingDeleteMessageIds.contains(mId)) {
+                    continue;
+                }
                 boolean match = idSet.contains(mId);
                 if (!match && mId.contains("_")) {
                     String[] parts = mId.split("_");
@@ -560,21 +543,32 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             return;
         }
 
+        for (ChatMessage m : itemsToDelete) {
+            if (m.getMessageId() != null) {
+                pendingDeleteMessageIds.add(m.getMessageId());
+            }
+        }
+
         List<View> viewsToAnimate = new ArrayList<>();
-        if (recyclerView != null) {
+        if (targetRv != null) {
             for (int pos : positionsToDelete) {
-                RecyclerView.ViewHolder holder = recyclerView.findViewHolderForAdapterPosition(pos);
+                RecyclerView.ViewHolder holder = targetRv.findViewHolderForAdapterPosition(pos);
                 if (holder != null && holder.itemView != null) {
                     viewsToAnimate.add(holder.itemView);
                 }
             }
         }
 
+        final boolean[] finished = {false};
         Runnable finishAction = () -> {
+            if (finished[0]) return;
+            finished[0] = true;
+
             messages.removeAll(itemsToDelete);
             for (ChatMessage m : itemsToDelete) {
                 if (m.getMessageId() != null) {
                     selectedMessageIds.remove(m.getMessageId());
+                    pendingDeleteMessageIds.remove(m.getMessageId());
                 }
             }
             if (selectedMessageIds.isEmpty()) {
@@ -585,8 +579,17 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             } else if (actionListener != null) {
                 actionListener.onSelectionChanged(selectedMessageIds.size());
             }
-            notifyDataSetChanged();
-            if (onComplete != null) onComplete.run();
+
+            Runnable uiUpdate = () -> {
+                notifyDataSetChanged();
+                if (onComplete != null) onComplete.run();
+            };
+
+            if (targetRv != null && targetRv.isComputingLayout()) {
+                targetRv.post(uiUpdate);
+            } else {
+                uiUpdate.run();
+            }
         };
 
         if (!viewsToAnimate.isEmpty()) {

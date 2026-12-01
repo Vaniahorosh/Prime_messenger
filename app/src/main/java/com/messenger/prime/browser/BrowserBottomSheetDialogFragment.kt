@@ -15,7 +15,6 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -91,6 +90,17 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private lateinit var defaultMobileUserAgent: String
     private val desktopUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
 
+    private val webBackPressedCallback = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (::webView.isInitialized && webView.canGoBack()) {
+                webView.goBack()
+                isEnabled = webView.canGoBack()
+            } else {
+                isEnabled = false
+            }
+        }
+    }
+
     companion object {
         private const val ARG_URL = "arg_url"
 
@@ -114,6 +124,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState) as BottomSheetDialog
+        dialog.dismissWithAnimation = true
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         dialog.setOnShowListener { dialogInterface ->
@@ -134,30 +145,8 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
-        val onBackPressedCallback = object : androidx.activity.OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    remove()
-                    dialog.dismiss()
-                }
-            }
-        }
-        dialog.onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
-
-        dialog.setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                if (::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
-        }
+        webBackPressedCallback.isEnabled = ::webView.isInitialized && webView.canGoBack()
+        dialog.onBackPressedDispatcher.addCallback(this, webBackPressedCallback)
         return dialog
     }
 
@@ -822,6 +811,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private fun updateNavigationState(currentUrl: String? = webView.url) {
         val canGoBack = webView.canGoBack()
         val canGoForward = webView.canGoForward()
+        webBackPressedCallback.isEnabled = canGoBack
 
         btnBackClose.setImageResource(R.drawable.ic_arrow_back)
         if (canGoBack) {

@@ -68,6 +68,48 @@ object SettingsSupport {
         return String.format(locale, "%.2f %s", gb, units[3])
     }
 
+    fun calculateAppStorageBytes(context: Context): Long {
+        var totalSize = 0L
+        try {
+            val filesDir = context.filesDir
+            if (filesDir != null && filesDir.exists()) {
+                filesDir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    val name = f.name.lowercase(Locale.US)
+                    if (
+                        !name.startsWith("my_profile_avatar") &&
+                        !name.startsWith("my_avatar") &&
+                        !name.startsWith("wallpaper_img_") &&
+                        !name.endsWith(".json") &&
+                        !name.endsWith(".xml")
+                    ) {
+                        totalSize += f.length()
+                    }
+                }
+            }
+            val cacheDir = context.cacheDir
+            if (cacheDir != null && cacheDir.exists()) {
+                cacheDir.walkTopDown().filter { it.isFile }.forEach { cf ->
+                    totalSize += cf.length()
+                }
+            }
+            val extCache = context.externalCacheDir
+            if (extCache != null && extCache.exists()) {
+                extCache.walkTopDown().filter { it.isFile }.forEach { ef ->
+                    totalSize += ef.length()
+                }
+            }
+        } catch (_: Exception) {}
+
+        val formattedTotal = formatStorageSize(totalSize)
+        context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            .edit()
+            .putString("cached_storage_summary", formattedTotal)
+            .putLong("cached_storage_bytes", totalSize)
+            .apply()
+
+        return totalSize
+    }
+
     fun restartApp(activity: Activity) {
         val intent = Intent(activity, HiActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

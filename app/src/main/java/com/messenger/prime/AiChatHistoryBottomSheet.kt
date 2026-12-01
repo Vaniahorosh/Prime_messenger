@@ -32,6 +32,7 @@ class AiChatHistoryBottomSheet(
         binding = b
 
         val d = BottomSheetDialog(activity, R.style.Theme_Prime_BottomSheetDialog)
+        d.dismissWithAnimation = true
         d.setContentView(b.root)
 
         d.setOnShowListener {

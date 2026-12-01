@@ -1,5 +1,6 @@
 package com.messenger.prime.emoji
 
+import android.app.Dialog
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
@@ -7,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,6 +90,14 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val dialog = super.onCreateDialog(savedInstanceState)
+        if (dialog is BottomSheetDialog) {
+            dialog.dismissWithAnimation = true
+        }
+        return dialog
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -146,7 +156,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         // Header with pack cover / info
                         Row(
@@ -164,7 +174,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                         path = coverPath,
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .clip(RoundedCornerShape(12.dp))
                                             .background(searchBg)
                                             .padding(4.dp)
                                     )
@@ -176,11 +186,11 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                         text = pack?.name ?: (packName ?: "Стикерпак"),
                                         style = TextStyle(
                                             fontSize = 17.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.Medium,
                                             color = textPrimary
                                         )
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = "Автор: ${pack?.author ?: "Prime"} • ${pack?.stickerPaths?.size ?: 0} стикеров",
                                         style = TextStyle(fontSize = 12.sp, color = textSecondary)
@@ -190,22 +200,29 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
 
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(searchBg)
                                     .clickable { dismiss() },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_close),
-                                    contentDescription = "Закрыть",
-                                    tint = textSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(searchBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_close),
+                                        contentDescription = "Закрыть",
+                                        tint = textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         // Sticker Grid with Long-Press & Drag preview
                         if (pack != null && pack.stickerPaths.isNotEmpty()) {

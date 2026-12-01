@@ -17,10 +17,12 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import androidx.core.view.isVisible
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -70,12 +72,60 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         ALL, CHATS, FILES
     }
 
+    private enum class FileSort {
+        DATE_DESC, SIZE_DESC, NAME_ASC
+    }
+
     private var currentTab = TabMode.ALL
     private var currentCategoryFilter = "ALL"
     private var isGridMode = false
     private var currentQuery = ""
+    private var currentFileSort = FileSort.DATE_DESC
+
+    private var lastSafeTop = 0
+    private var lastSafeBottom = 0
+    private var isImeVisible = false
+    private var imeHeight = 0
 
     private val activeTransfersList = mutableListOf<ActiveTransfer>()
+
+    private fun getRecentSearches(): List<String> {
+        val prefs = getSharedPreferences("PrimeSearchHub", MODE_PRIVATE)
+        val json = prefs.getString("recent_queries_json", "[]")
+        return try {
+            val array = JSONArray(json)
+            val list = mutableListOf<String>()
+            for (i in 0 until array.length()) {
+                list.add(array.getString(i))
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveRecentSearch(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        val list = getRecentSearches().toMutableList()
+        list.remove(q)
+        list.add(0, q)
+        if (list.size > 15) {
+            list.removeAt(list.size - 1)
+        }
+        val array = JSONArray()
+        for (item in list) {
+            array.put(item)
+        }
+        val prefs = getSharedPreferences("PrimeSearchHub", MODE_PRIVATE)
+        prefs.edit().putString("recent_queries_json", array.toString()).apply()
+    }
+
+    private fun clearRecentSearches() {
+        val prefs = getSharedPreferences("PrimeSearchHub", MODE_PRIVATE)
+        prefs.edit().remove("recent_queries_json").apply()
+        refreshData()
+    }
 
     companion object {
         @JvmStatic
@@ -97,16 +147,16 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                         setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
                     }
                     val tvDescription = TextView(activity).apply {
-                        text = "Для стабильности работы приложения, сохранения файлов и возможности автоматической установки обновлений Prime необходимо разрешить 'Установку из неизвестных источников'."
+                        text = activity.getString(R.string.hub_apk_perm_dialog_desc)
                         textSize = 14f
-                        setTextColor(if (isDark) Color.parseColor("#E2E8F0") else Color.parseColor("#1E293B"))
+                        setTextColor(if (isDark) android.graphics.Color.parseColor("#E2E8F0") else android.graphics.Color.parseColor("#1E293B"))
                         setLineSpacing(0f, 1.2f)
                     }
                     container.addView(tvDescription)
 
                     PrimeBlurDialog.show(
                         activity = activity,
-                        title = "Разрешение на поиск и загрузки",
+                        title = activity.getString(R.string.hub_apk_perm_dialog_title),
                         customView = container,
                         positiveText = "Настройки",
                         negativeText = "Отмена",
@@ -181,7 +231,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         tvEmptySubtitle = findViewById(R.id.tvEmptySubtitle)
 
         val blurTarget = window.decorView.findViewById<ViewGroup>(android.R.id.content)
-            ?: (window.decorView as ViewGroup)
+
         blurHubHeader.setupBlur(
             rootView = blurTarget,
             blurRadius = 18f,
@@ -189,19 +239,43 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             frameClearDrawable = window.decorView.background
         )
 
+        blurHubHeader.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateRecyclerViewPadding()
+        }
+
+        ViewCompat.setWindowInsetsAnimationCallback(
+            searchHubRoot,
+            object : androidx.core.view.WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: MutableList<androidx.core.view.WindowInsetsAnimationCompat>
+                ): WindowInsetsCompat {
+                    val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+                    imeHeight = imeInsets.bottom
+                    updateRecyclerViewPadding()
+                    return insets
+                }
+            }
+        )
+
         ViewCompat.setOnApplyWindowInsetsListener(searchHubRoot) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            
+            imeHeight = if (isImeVisible) imeInsets.bottom else 0
+            
             val density = resources.displayMetrics.density
 
             searchHubRoot.setPadding(cutout.left, 0, cutout.right, 0)
 
-            val safeTop = maxOf(systemBars.top, cutout.top)
+            lastSafeTop = maxOf(systemBars.top, cutout.top)
+            lastSafeBottom = maxOf(systemBars.bottom, cutout.bottom)
+
             val headerLp = blurHubHeader.layoutParams as? ViewGroup.MarginLayoutParams
             if (headerLp != null) {
-                val targetTopMargin = safeTop + (8 * density).toInt()
+                val targetTopMargin = lastSafeTop + (8 * density).toInt()
                 if (headerLp.topMargin != targetTopMargin) {
                     headerLp.topMargin = targetTopMargin
                     blurHubHeader.layoutParams = headerLp
@@ -212,35 +286,20 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             val navEnabled = PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = true)
             PrimeBottomNavHelper.updateForIme(navView, isImeVisible, navEnabled)
 
-            val safeBottom = maxOf(systemBars.bottom, cutout.bottom)
             if (navView != null && navEnabled && !isImeVisible) {
-                PrimeBottomNavHelper.applyBottomMargin(navView, safeBottom)
+                PrimeBottomNavHelper.applyBottomMargin(navView, lastSafeBottom)
             }
 
-            val bottomPadding = if (navEnabled && !isImeVisible) {
-                safeBottom + (88 * density).toInt()
-            } else {
-                maxOf(safeBottom, imeInsets.bottom) + (24 * density).toInt()
-            }
-
-            val topPadding = safeTop + (136 * density).toInt()
-            rvHubContent.setPadding(
-                rvHubContent.paddingLeft,
-                topPadding,
-                rvHubContent.paddingRight,
-                bottomPadding
-            )
+            updateRecyclerViewPadding()
 
             insets
         }
 
         val initialTab = intent.getStringExtra("EXTRA_INITIAL_TAB")
-        if (initialTab == "files") {
-            currentTab = TabMode.FILES
-        } else if (initialTab == "chats") {
-            currentTab = TabMode.CHATS
-        } else {
-            currentTab = TabMode.ALL
+        when (initialTab) {
+            "files" -> currentTab = TabMode.FILES
+            "chats" -> currentTab = TabMode.CHATS
+            else -> currentTab = TabMode.ALL
         }
 
         setupBottomNav()
@@ -259,16 +318,24 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             PrimeTransitions.applyCloseTransition(this)
         }
 
-        btnHubBack.setOnClickListener { backAction() }
-        btnHubClear.setOnClickListener { etHubQuery.setText("") }
+        btnHubBack.setOnClickListener { 
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            backAction() 
+        }
+        btnHubClear.setOnClickListener { 
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            etHubQuery.setText("") 
+        }
 
         btnHubViewMode.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             isGridMode = !isGridMode
             updateViewModeUi()
             refreshData()
         }
 
         btnHubMore.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             showMoreOptionsPopupMenu(it)
         }
 
@@ -359,17 +426,56 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         ViewCompat.requestApplyInsets(searchHubRoot)
     }
 
+    private fun updateRecyclerViewPadding() {
+        val density = resources.displayMetrics.density
+        val navEnabled = PrimeBottomNavHelper.isBottomBarEnabled(this, hideOnTabletOrEmbedded = true)
+        
+        val baseBottomPadding = if (navEnabled) {
+            lastSafeBottom + (88 * density).toInt()
+        } else {
+            lastSafeBottom + (24 * density).toInt()
+        }
+        val keyboardBottomPadding = imeHeight + (24 * density).toInt()
+        val bottomPadding = maxOf(baseBottomPadding, keyboardBottomPadding)
+
+        val headerHeight = blurHubHeader.height
+        val topPadding = if (headerHeight > 0) {
+            headerHeight + lastSafeTop + (16 * density).toInt()
+        } else {
+            val chipsHeight = if (currentTab == TabMode.FILES) (48 * density).toInt() else 0
+            lastSafeTop + (120 * density).toInt() + chipsHeight
+        }
+        
+        rvHubContent.setPadding(
+            rvHubContent.paddingLeft,
+            topPadding,
+            rvHubContent.paddingRight,
+            bottomPadding
+        )
+    }
+
     private fun setupTabs() {
-        val switchTab = { tab: TabMode ->
-            currentTab = tab
-            updateTabStyling()
-            updateHeaderControlsForTab()
-            refreshData()
+        val switchTab = { tab: TabMode, view: View ->
+            if (currentTab != tab) {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                val blurHeader = findViewById<ViewGroup>(R.id.blurHubHeader)
+                
+                val transition = androidx.transition.AutoTransition()
+                transition.duration = 200
+                
+                androidx.transition.TransitionManager.beginDelayedTransition(blurHeader, transition)
+                
+                currentTab = tab
+                updateTabStyling()
+                updateHeaderControlsForTab()
+                updateRecyclerViewPadding()
+                refreshData()
+            }
         }
 
-        tabModeAll.setOnClickListener { switchTab(TabMode.ALL) }
-        tabModeChats.setOnClickListener { switchTab(TabMode.CHATS) }
-        tabModeFiles.setOnClickListener { switchTab(TabMode.FILES) }
+        tabModeAll.setOnClickListener { switchTab(TabMode.ALL, it) }
+        tabModeChats.setOnClickListener { switchTab(TabMode.CHATS, it) }
+        tabModeFiles.setOnClickListener { switchTab(TabMode.FILES, it) }
 
         updateTabStyling()
         updateHeaderControlsForTab()
@@ -432,9 +538,15 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                     marginEnd = (8 * density).toInt()
                 }
                 setOnClickListener {
-                    currentCategoryFilter = key
-                    updateSubFilterChipStyles()
-                    refreshData()
+                    if (currentCategoryFilter != key) {
+                        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        val transition = androidx.transition.AutoTransition()
+                        transition.duration = 150
+                        androidx.transition.TransitionManager.beginDelayedTransition(llSubFilters, transition)
+                        currentCategoryFilter = key
+                        updateSubFilterChipStyles()
+                        refreshData()
+                    }
                 }
             }
             llSubFilters.addView(chip)
@@ -475,7 +587,14 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         if (isGridMode) {
             btnHubViewMode.setImageResource(R.drawable.ic_format_table)
             btnHubViewMode.contentDescription = "Показать списком"
-            rvHubContent.layoutManager = GridLayoutManager(this, 2)
+            val gridLayoutManager = GridLayoutManager(this, 2)
+            gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int {
+                    val viewType = rvHubContent.adapter?.getItemViewType(position) ?: return 2
+                    return if (viewType == 8) 1 else 2 // 8 is TYPE_FILE_GRID
+                }
+            }
+            rvHubContent.layoutManager = gridLayoutManager
         } else {
             btnHubViewMode.setImageResource(R.drawable.ic_format_list_bulleted)
             btnHubViewMode.contentDescription = "Показать сеткой"
@@ -498,6 +617,65 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
         lifecycleScope.launch(Dispatchers.IO) {
             val items = mutableListOf<HubItem>()
             val queryLower = currentQuery.lowercase(Locale.ROOT)
+            val queryWords = queryLower.split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+            fun matchesQuery(text: String): Boolean {
+                if (queryLower.isEmpty()) return true
+                val t = text.lowercase(Locale.ROOT)
+                return t.contains(queryLower) || queryWords.all { t.contains(it) }
+            }
+
+            if (currentQuery.isEmpty()) {
+                if (currentTab == TabMode.ALL || currentTab == TabMode.CHATS) {
+                    val recents = getRecentSearches()
+                    if (recents.isNotEmpty()) {
+                        items.add(HubItem.SectionHeader(getString(R.string.hub_section_recent)))
+                        items.add(HubItem.RecentSearches(
+                            queries = recents,
+                            onQueryClick = { q -> etHubQuery.setText(q); etHubQuery.setSelection(q.length) },
+                            onClearClick = { clearRecentSearches() }
+                        ))
+                    }
+                }
+                
+                if (currentTab == TabMode.ALL || currentTab == TabMode.FILES) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls() && currentTab == TabMode.FILES) {
+                        items.add(HubItem.PermissionBanner {
+                            try {
+                                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                                startActivity(intent)
+                            } catch (_: Exception) {}
+                        })
+                    }
+                    val allFiles = DownloadsManager.getDownloadsForCurrentUser(this@SearchHubActivity)
+                    if (allFiles.isNotEmpty() && currentTab == TabMode.FILES) {
+                        val totalSize = allFiles.sumOf { it.fileSize }
+                        items.add(HubItem.StorageSummary(totalSize, allFiles.size) {
+                            // "Очистить загрузки" -> clear downloads
+                            PrimeBlurDialog.show(
+                                activity = this@SearchHubActivity,
+                                title = "Очистить список загрузок?",
+                                positiveText = "Очистить",
+                                negativeText = "Отмена",
+                                isPositiveDanger = true,
+                                iconRes = R.drawable.ic_trash,
+                                onPositive = {
+                                    val context = this@SearchHubActivity
+                                    val toDelete = DownloadsManager.getDownloadsForCurrentUser(context)
+                                    for (dl in toDelete) {
+                                        DownloadsManager.deleteDownload(context, dl)
+                                    }
+                                    refreshData()
+                                }
+                            )
+                        })
+                    }
+                }
+            }
+
+            val chatResults = mutableListOf<HubItem.ChatResult>()
+            val fileResults = mutableListOf<HubItem.FileResult>()
+            val activeTransferResults = mutableListOf<HubItem.ActiveTransferResult>()
 
             // 1. Collect Chats if All or Chats tab
             if (currentTab == TabMode.ALL || currentTab == TabMode.CHATS) {
@@ -511,7 +689,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                         val lastMsg = obj.optString("lastMessage", "")
                         val timeStr = obj.optString("time", "")
 
-                        val effectiveUser = if (targetUser.isNotEmpty()) targetUser else devAddr
+                        val effectiveUser = targetUser.ifEmpty { devAddr }
                         if (effectiveUser.isEmpty()) continue
 
                         val isForgotten = (targetUser.isNotEmpty() && ChatHistoryManager.isDeviceForgotten(this@SearchHubActivity, targetUser)) ||
@@ -531,13 +709,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                         val avatarUri = AvatarManager.getContactAvatarUriOrFile(this@SearchHubActivity, effectiveUser, displayContactName, devAddr)
 
                         val matchesChat = currentQuery.isEmpty() ||
-                            displayContactName.lowercase(Locale.ROOT).contains(queryLower) ||
-                            effectiveUser.lowercase(Locale.ROOT).contains(queryLower) ||
-                            devAddr.lowercase(Locale.ROOT).contains(queryLower) ||
-                            lastMsg.lowercase(Locale.ROOT).contains(queryLower)
+                            matchesQuery(displayContactName) ||
+                            matchesQuery(effectiveUser) ||
+                            matchesQuery(devAddr) ||
+                            matchesQuery(lastMsg)
 
                         if (matchesChat) {
-                            items.add(
+                            chatResults.add(
                                 HubItem.ChatResult(
                                     title = displayContactName,
                                     snippet = if (lastMsg.isNotEmpty()) lastMsg else "Чат с пользователем",
@@ -554,8 +732,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                             val history = ChatHistoryManager.loadMessages(this@SearchHubActivity, effectiveUser)
                             for (msg in history) {
                                 val text = msg.text ?: ""
-                                if (text.lowercase(Locale.ROOT).contains(queryLower)) {
-                                    items.add(
+                                if (matchesQuery(text)) {
+                                    chatResults.add(
                                         HubItem.ChatResult(
                                             title = displayContactName,
                                             snippet = text,
@@ -577,14 +755,21 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             if (currentTab == TabMode.ALL || currentTab == TabMode.FILES) {
                 // Add active transfers first
                 for (transfer in activeTransfersList) {
-                    val matchesQuery = currentQuery.isEmpty() || transfer.fileName.lowercase(Locale.ROOT).contains(queryLower)
-                    if (matchesQuery) {
-                        items.add(HubItem.ActiveTransferResult(transfer))
+                    val matchesTransfer = currentQuery.isEmpty() || matchesQuery(transfer.fileName)
+                    if (matchesTransfer) {
+                        activeTransferResults.add(HubItem.ActiveTransferResult(transfer))
                     }
                 }
 
                 val allFiles = DownloadsManager.getDownloadsForCurrentUser(this@SearchHubActivity)
-                for (fileItem in allFiles) {
+                
+                val sortedFiles = when (currentFileSort) {
+                    FileSort.DATE_DESC -> allFiles.sortedByDescending { it.timestamp }
+                    FileSort.SIZE_DESC -> allFiles.sortedByDescending { it.fileSize }
+                    FileSort.NAME_ASC -> allFiles.sortedBy { it.fileName.lowercase(Locale.ROOT) }
+                }
+
+                for (fileItem in sortedFiles) {
                     val matchesCategory = when (currentCategoryFilter) {
                         "MEDIA" -> fileItem.mimeType.startsWith("image/") || fileItem.mimeType.startsWith("video/")
                         "DOCS" -> fileItem.mimeType.contains("pdf") || fileItem.mimeType.contains("text") || fileItem.mimeType.contains("document")
@@ -593,30 +778,73 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                         else -> true
                     }
 
-                    val matchesQuery = currentQuery.isEmpty() ||
-                        fileItem.fileName.lowercase(Locale.ROOT).contains(queryLower) ||
-                        fileItem.sourceName.lowercase(Locale.ROOT).contains(queryLower)
+                    val matchesFile = currentQuery.isEmpty() ||
+                        matchesQuery(fileItem.fileName) ||
+                        matchesQuery(fileItem.sourceName)
 
-                    if (matchesCategory && matchesQuery) {
-                        items.add(HubItem.FileResult(fileItem))
+                    if (matchesCategory && matchesFile) {
+                        fileResults.add(HubItem.FileResult(fileItem))
                     }
                 }
+            }
+
+            // Group into items
+            if (chatResults.isNotEmpty() || (currentTab == TabMode.CHATS && currentQuery.isEmpty())) {
+                if (currentQuery.isNotEmpty() || currentTab == TabMode.ALL) {
+                    items.add(HubItem.SectionHeader(getString(R.string.hub_section_chats)))
+                }
+                items.addAll(chatResults)
+            }
+
+            if (activeTransferResults.isNotEmpty()) {
+                items.add(HubItem.SectionHeader(getString(R.string.hub_section_transfers)))
+                items.addAll(activeTransferResults)
+            }
+
+            if (fileResults.isNotEmpty() || (currentTab == TabMode.FILES && currentQuery.isEmpty())) {
+                if (currentQuery.isNotEmpty() || currentTab == TabMode.ALL) {
+                    items.add(HubItem.SectionHeader(getString(R.string.hub_section_files)))
+                }
+                items.addAll(fileResults)
             }
 
             withContext(Dispatchers.Main) {
                 if (!isFinishing && !isDestroyed) {
                     adapter.setItems(items, currentQuery)
-                    val isEmpty = items.isEmpty()
-                    layoutEmptyState.visibility = if (isEmpty) View.VISIBLE else View.GONE
-                    rvHubContent.visibility = if (isEmpty) View.GONE else View.VISIBLE
+                    // If items only contain SectionHeaders/Summaries/Permission but no real items, it's not "empty" visually, but practically for search.
+                    val hasResults = items.any { it is HubItem.ChatResult || it is HubItem.FileResult || it is HubItem.ActiveTransferResult }
+                    
+                    val isEmpty = !hasResults && currentQuery.isNotEmpty()
+                    val isGlobalEmpty = !hasResults && items.isEmpty()
+                    
+                    val showEmpty = isEmpty || isGlobalEmpty
+                    
+                    if (layoutEmptyState.visibility == View.VISIBLE && !showEmpty) {
+                        layoutEmptyState.animate().alpha(0f).setDuration(150).withEndAction { layoutEmptyState.visibility = View.GONE }.start()
+                        rvHubContent.alpha = 0f
+                        rvHubContent.visibility = View.VISIBLE
+                        rvHubContent.animate().alpha(1f).setDuration(250).start()
+                    } else if (layoutEmptyState.visibility != View.VISIBLE && showEmpty) {
+                        layoutEmptyState.alpha = 0f
+                        layoutEmptyState.visibility = View.VISIBLE
+                        layoutEmptyState.animate().alpha(1f).setDuration(250).start()
+                        rvHubContent.animate().alpha(0f).setDuration(150).withEndAction { rvHubContent.visibility = View.GONE }.start()
+                    } else if (rvHubContent.visibility != View.VISIBLE && !showEmpty) {
+                        rvHubContent.alpha = 1f
+                        rvHubContent.visibility = View.VISIBLE
+                    }
 
-                    if (isEmpty) {
+                    if (showEmpty) {
                         tvEmptyTitle.text = when (currentTab) {
-                            TabMode.CHATS -> "Чаты не найдены"
-                            TabMode.FILES -> "Файлы не найдены"
-                            else -> "Ничего не найдено"
+                            TabMode.CHATS -> if (currentQuery.isEmpty()) getString(R.string.hub_empty_chats_title) else getString(R.string.hub_empty_search_title)
+                            TabMode.FILES -> if (currentQuery.isEmpty()) getString(R.string.hub_empty_files_title) else getString(R.string.hub_empty_search_title)
+                            else -> getString(R.string.hub_empty_search_title)
                         }
-                        tvEmptySubtitle.text = if (currentQuery.isNotEmpty()) "По запросу '$currentQuery' ничего не найдено" else "Здесь пока ничего нет"
+                        tvEmptySubtitle.text = if (currentQuery.isNotEmpty()) getString(R.string.hub_empty_search_query_sub, currentQuery) else when (currentTab) {
+                            TabMode.CHATS -> getString(R.string.hub_empty_chats_sub)
+                            TabMode.FILES -> getString(R.string.hub_empty_files_sub)
+                            else -> getString(R.string.hub_empty_search_sub)
+                        }
                     }
                 }
             }
@@ -624,6 +852,9 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
     }
 
     private fun openChat(item: HubItem.ChatResult) {
+        if (currentQuery.isNotEmpty()) {
+            saveRecentSearch(currentQuery)
+        }
         val config = resources.configuration
         val isFoldableOrTablet = config.smallestScreenWidthDp >= 600
         if (isFoldableOrTablet) {
@@ -657,6 +888,9 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
     }
 
     private fun openFile(item: DownloadItem) {
+        if (currentQuery.isNotEmpty()) {
+            saveRecentSearch(currentQuery)
+        }
         val file = File(item.filePath)
         if (!file.exists()) {
             PrimeNotification.show(this, "Файл не найден на устройстве")
@@ -682,29 +916,73 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
     }
 
     private fun showMoreOptionsPopupMenu(anchor: View) {
-        val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, "Показать только файлы")
-        popup.menu.add(0, 2, 1, "Очистить историю поиска")
-        popup.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                1 -> {
-                    currentTab = TabMode.FILES
-                    updateTabStyling()
-                    updateHeaderControlsForTab()
-                    refreshData()
-                    true
+        val popup = PrimePopupMenu.create(this, anchor)
+        
+        if (getRecentSearches().isNotEmpty()) {
+            popup.addItem(
+                title = getString(R.string.hub_menu_clear_history),
+                iconResId = R.drawable.ic_clock,
+                onClick = {
+                    etHubQuery.text?.clear()
+                    clearRecentSearches()
                 }
-                2 -> {
-                    etHubQuery.setText("")
-                    true
-                }
-                else -> false
-            }
+            )
         }
+
+        val hasFiles = DownloadsManager.getDownloadsForCurrentUser(this).isNotEmpty()
+        if (hasFiles && (currentTab == TabMode.FILES || currentTab == TabMode.ALL)) {
+            val sortTitle = when(currentFileSort) {
+                FileSort.DATE_DESC -> "Сортировка: Новые"
+                FileSort.SIZE_DESC -> "Сортировка: Большие"
+                FileSort.NAME_ASC -> "Сортировка: А-Я"
+            }
+            
+            popup.addItem(
+                title = sortTitle,
+                iconResId = R.drawable.ic_sort,
+                onClick = {
+                    currentFileSort = when(currentFileSort) {
+                        FileSort.DATE_DESC -> FileSort.SIZE_DESC
+                        FileSort.SIZE_DESC -> FileSort.NAME_ASC
+                        FileSort.NAME_ASC -> FileSort.DATE_DESC
+                    }
+                    refreshData()
+                }
+            )
+
+            popup.addItem(
+                title = getString(R.string.hub_menu_clear_downloads),
+                iconResId = R.drawable.ic_trash,
+                onClick = {
+                    PrimeBlurDialog.show(
+                        activity = this@SearchHubActivity,
+                        title = "Очистить список загрузок?",
+                        positiveText = "Очистить",
+                        negativeText = "Отмена",
+                        isPositiveDanger = true,
+                        iconRes = R.drawable.ic_trash,
+                        onPositive = {
+                            val context = this@SearchHubActivity
+                            val toDelete = DownloadsManager.getDownloadsForCurrentUser(context)
+                            for (dl in toDelete) {
+                                DownloadsManager.deleteDownload(context, dl)
+                            }
+                            refreshData()
+                        }
+                    )
+                }
+            )
+        }
+
         popup.show()
     }
 
     sealed class HubItem {
+        data class SectionHeader(val title: String, val actionText: String? = null, val onActionClick: (() -> Unit)? = null) : HubItem()
+        data class StorageSummary(val totalSize: Long, val fileCount: Int, val onClearClick: () -> Unit) : HubItem()
+        data class RecentSearches(val queries: List<String>, val onQueryClick: (String) -> Unit, val onClearClick: () -> Unit) : HubItem()
+        data class PermissionBanner(val onActionClick: () -> Unit) : HubItem()
+
         data class ChatResult(
             val title: String,
             val snippet: String,
@@ -738,19 +1016,65 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
             private const val TYPE_CHAT = 1
             private const val TYPE_FILE = 2
             private const val TYPE_TRANSFER = 3
+            private const val TYPE_HEADER = 4
+            private const val TYPE_STORAGE = 5
+            private const val TYPE_RECENT = 6
+            private const val TYPE_PERMISSION = 7
+            private const val TYPE_FILE_GRID = 8
         }
 
         fun setItems(newItems: List<HubItem>, query: String) {
-            this.items = newItems
-            this.currentQuery = query
-            notifyDataSetChanged()
+            val oldItems = this.items
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                val diffCallback = object : androidx.recyclerview.widget.DiffUtil.Callback() {
+                    override fun getOldListSize() = oldItems.size
+                    override fun getNewListSize() = newItems.size
+
+                    override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                        val oldItem = oldItems[oldItemPosition]
+                        val newItem = newItems[newItemPosition]
+                        if (oldItem::class != newItem::class) return false
+            return when {
+                oldItem is HubItem.ChatResult && newItem is HubItem.ChatResult -> 
+                    oldItem.targetUsername == newItem.targetUsername && oldItem.deviceAddress == newItem.deviceAddress
+                oldItem is HubItem.FileResult && newItem is HubItem.FileResult -> 
+                    oldItem.downloadItem.id == newItem.downloadItem.id
+                oldItem is HubItem.ActiveTransferResult && newItem is HubItem.ActiveTransferResult -> 
+                    oldItem.activeTransfer.id == newItem.activeTransfer.id
+                oldItem is HubItem.SectionHeader && newItem is HubItem.SectionHeader -> 
+                    oldItem.title == newItem.title
+                oldItem is HubItem.RecentSearches && newItem is HubItem.RecentSearches -> true
+                oldItem is HubItem.StorageSummary && newItem is HubItem.StorageSummary -> true
+                oldItem is HubItem.PermissionBanner && newItem is HubItem.PermissionBanner -> true
+                else -> false
+            }
+                    }
+
+                    override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                        val oldItem = oldItems[oldItemPosition]
+                        val newItem = newItems[newItemPosition]
+                        return oldItem == newItem
+                    }
+                }
+                val diffResult = androidx.recyclerview.widget.DiffUtil.calculateDiff(diffCallback)
+                
+                withContext(Dispatchers.Main) {
+                    this@HubContentAdapter.items = newItems
+                    this@HubContentAdapter.currentQuery = query
+                    diffResult.dispatchUpdatesTo(this@HubContentAdapter)
+                }
+            }
         }
 
         override fun getItemViewType(position: Int): Int {
             return when (items[position]) {
                 is HubItem.ChatResult -> TYPE_CHAT
-                is HubItem.FileResult -> TYPE_FILE
+                is HubItem.FileResult -> if (isGrid()) TYPE_FILE_GRID else TYPE_FILE
                 is HubItem.ActiveTransferResult -> TYPE_TRANSFER
+                is HubItem.SectionHeader -> TYPE_HEADER
+                is HubItem.StorageSummary -> TYPE_STORAGE
+                is HubItem.RecentSearches -> TYPE_RECENT
+                is HubItem.PermissionBanner -> TYPE_PERMISSION
             }
         }
 
@@ -765,9 +1089,28 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                     val view = inflater.inflate(R.layout.item_download_file, parent, false)
                     TransferViewHolder(view)
                 }
+                TYPE_HEADER -> {
+                    val view = inflater.inflate(R.layout.item_hub_section_header, parent, false)
+                    HeaderViewHolder(view)
+                }
+                TYPE_STORAGE -> {
+                    val view = inflater.inflate(R.layout.item_hub_storage_summary, parent, false)
+                    StorageViewHolder(view)
+                }
+                TYPE_RECENT -> {
+                    val view = inflater.inflate(R.layout.item_hub_recent_searches, parent, false)
+                    RecentViewHolder(view)
+                }
+                TYPE_PERMISSION -> {
+                    val view = inflater.inflate(R.layout.item_hub_permission_banner, parent, false)
+                    PermissionViewHolder(view)
+                }
+                TYPE_FILE_GRID -> {
+                    val view = inflater.inflate(R.layout.item_download_file_grid, parent, false)
+                    FileViewHolder(view)
+                }
                 else -> {
-                    val layoutRes = if (isGrid()) R.layout.item_download_file_grid else R.layout.item_download_file
-                    val view = inflater.inflate(layoutRes, parent, false)
+                    val view = inflater.inflate(R.layout.item_download_file, parent, false)
                     FileViewHolder(view)
                 }
             }
@@ -778,6 +1121,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 is HubItem.ChatResult -> (holder as ChatViewHolder).bind(item, currentQuery, onChatClick)
                 is HubItem.FileResult -> (holder as FileViewHolder).bind(item.downloadItem, onFileClick)
                 is HubItem.ActiveTransferResult -> (holder as TransferViewHolder).bind(item.activeTransfer, onCancelTransfer)
+                is HubItem.SectionHeader -> (holder as HeaderViewHolder).bind(item)
+                is HubItem.StorageSummary -> (holder as StorageViewHolder).bind(item)
+                is HubItem.RecentSearches -> (holder as RecentViewHolder).bind(item)
+                is HubItem.PermissionBanner -> (holder as PermissionViewHolder).bind(item)
             }
         }
 
@@ -798,17 +1145,23 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 tvTitle.text = AvatarManager.formatNameWithDesktopIcon(context, cleanTitle, isDesktop, accentColor)
                 tvTime.text = item.time
 
-                if (query.isNotEmpty() && item.snippet.contains(query, ignoreCase = true)) {
+                if (query.isNotEmpty()) {
                     val spannable = SpannableString(item.snippet)
-                    val startIdx = item.snippet.lowercase(Locale.ROOT).indexOf(query.lowercase(Locale.ROOT))
-                    if (startIdx >= 0) {
-                        val endIdx = startIdx + query.length
-                        spannable.setSpan(
-                            ForegroundColorSpan(accentColor),
-                            startIdx,
-                            endIdx,
-                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                        )
+                    val queryWords = query.lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
+                    val snippetLower = item.snippet.lowercase(Locale.ROOT)
+                    
+                    for (word in queryWords) {
+                        var startIdx = snippetLower.indexOf(word)
+                        while (startIdx >= 0) {
+                            val endIdx = startIdx + word.length
+                            spannable.setSpan(
+                                ForegroundColorSpan(accentColor),
+                                startIdx,
+                                endIdx,
+                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                            )
+                            startIdx = snippetLower.indexOf(word, endIdx)
+                        }
                     }
                     tvSnippet.text = spannable
                 } else {
@@ -822,7 +1175,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                     ivAvatar.setImageResource(R.drawable.ic_person)
                 }
 
-                itemView.setOnClickListener { onClick(item) }
+                itemView.setOnClickListener { 
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClick(item) 
+                }
             }
         }
 
@@ -837,7 +1193,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 tvFileMeta?.text = "${DownloadsManager.formatFileSize(item.fileSize)} • ${DownloadsManager.formatDate(item.timestamp)}"
                 tvSourceBadge?.text = item.sourceName
                 ivFileIcon?.setImageResource(R.drawable.ic_download)
-                itemView.setOnClickListener { onClick(item) }
+                itemView.setOnClickListener { 
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClick(item) 
+                }
             }
         }
 
@@ -853,8 +1212,128 @@ class SearchHubActivity : AppCompatActivity(), TransferListener {
                 tvSourceBadge?.text = item.sourceName
                 ivFileIcon?.setImageResource(R.drawable.ic_download)
                 itemView.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onCancel(item.id)
                 }
+            }
+        }
+
+        class HeaderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val tvTitle: TextView = itemView.findViewById(R.id.tvSectionTitle)
+            private val tvAction: TextView = itemView.findViewById(R.id.tvSectionAction)
+
+            fun bind(item: HubItem.SectionHeader) {
+                tvTitle.text = item.title
+                if (item.actionText != null) {
+                    tvAction.visibility = View.VISIBLE
+                    tvAction.text = item.actionText
+                    tvAction.setOnClickListener { 
+                        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        item.onActionClick?.invoke() 
+                    }
+                } else {
+                    tvAction.visibility = View.GONE
+                    tvAction.setOnClickListener(null)
+                }
+            }
+        }
+
+        class StorageViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val tvDetails: TextView = itemView.findViewById(R.id.tvStorageDetails)
+            private val pbBar: android.widget.ProgressBar = itemView.findViewById(R.id.pbStorageBar)
+            private val btnClear: TextView = itemView.findViewById(R.id.btnClearDownloads)
+
+            fun bind(item: HubItem.StorageSummary) {
+                val context = itemView.context
+                tvDetails.text = context.getString(R.string.hub_storage_summary_format, DownloadsManager.formatFileSize(item.totalSize), item.fileCount)
+                
+                // Assume 10GB is max for progress bar for visual purposes, or calculate based on free space
+                val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+                val totalSpace = stat.totalBytes
+                val progress = if (totalSpace > 0) ((item.totalSize.toDouble() / totalSpace) * 100).toInt() else 0
+                pbBar.progress = progress.coerceAtLeast(1).coerceAtMost(100)
+
+                btnClear.setOnClickListener { 
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    item.onClearClick() 
+                }
+            }
+        }
+
+        class RecentViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val llQueries: LinearLayout = itemView.findViewById(R.id.llRecentQueries)
+
+            fun bind(item: HubItem.RecentSearches) {
+                llQueries.removeAllViews()
+                val context = itemView.context
+                val density = context.resources.displayMetrics.density
+
+                for (query in item.queries) {
+                    val chip = com.google.android.material.button.MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                        text = query
+                        textSize = 12f
+                        isAllCaps = false
+                        cornerRadius = (16 * density).toInt()
+                        setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            (36 * density).toInt()
+                        ).apply {
+                            marginEnd = (8 * density).toInt()
+                        }
+                        setOnClickListener { 
+                            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            item.onQueryClick(query) 
+                        }
+                        
+                        val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                        setTextColor(accentColor)
+                        strokeColor = ColorStateList.valueOf(accentColor)
+                    }
+                    llQueries.addView(chip)
+                }
+
+                // Add clear button at the end
+                val clearBtn = com.google.android.material.button.MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    text = context.getString(R.string.hub_action_clear)
+                    textSize = 12f
+                    isAllCaps = false
+                    cornerRadius = (16 * density).toInt()
+                    setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        (36 * density).toInt()
+                    ).apply {
+                        marginEnd = (8 * density).toInt()
+                    }
+                    setOnClickListener { 
+                        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        item.onClearClick() 
+                    }
+                    
+                    setTextColor(ContextCompat.getColor(context, R.color.prime_danger))
+                    strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+                    backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                    strokeWidth = 0
+                }
+                llQueries.addView(clearBtn)
+            }
+        }
+
+        class PermissionViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val btnGrant: com.google.android.material.button.MaterialButton = itemView.findViewById(R.id.btnGrantApkPerm)
+            
+            fun bind(item: HubItem.PermissionBanner) {
+                btnGrant.setOnClickListener { 
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    item.onActionClick() 
+                }
+                
+                val context = itemView.context
+                val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+                btnGrant.backgroundTintList = ColorStateList.valueOf(accentColor)
+                btnGrant.setTextColor(onAccent)
             }
         }
     }

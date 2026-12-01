@@ -104,6 +104,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import java.util.concurrent.Executors;
 import android.view.LayoutInflater;
 
+import androidx.activity.BackEventCompat;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
@@ -462,12 +463,20 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         sheet.show(getSupportFragmentManager(), "StickerPackBottomSheet");
     }
 
+    private int predictiveBackTarget = 0; // 0: none, 1: emoji, 2: search, 3: edit, 4: multiSelection
+
+    private boolean isInChatSearchVisible() {
+        View searchBar = findViewById(R.id.layoutInChatSearchBar);
+        return searchBar != null && searchBar.getVisibility() == View.VISIBLE;
+    }
+
     private void updateBackCallbackState() {
         if (chatBackCallback != null) {
             boolean hasActiveMode = (videoMessageRecorder != null && videoMessageRecorder.isRecordingOrPreviewing())
                     || isMultiSelectionActive
                     || isAttachmentPanelOpen
-                    || (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen())
+                    || (emojiPanelHelper != null && emojiPanelHelper.isBackInterceptable())
+                    || isInChatSearchVisible()
                     || isEditMode;
             chatBackCallback.setEnabled(hasActiveMode);
         }
@@ -941,12 +950,142 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         } catch (Exception ignored) {}
 
         chatBackCallback = new OnBackPressedCallback(false) {
+            private final FastOutSlowInInterpolator backInterpolator = new FastOutSlowInInterpolator();
+
+            @Override
+            public void handleOnBackStarted(@NonNull BackEventCompat backEvent) {
+                if (videoMessageRecorder != null && videoMessageRecorder.isRecordingOrPreviewing()) {
+                    predictiveBackTarget = 0;
+                } else if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                    predictiveBackTarget = 1;
+                    emojiPanelHelper.handleOnBackStarted();
+                } else if (isInChatSearchVisible()) {
+                    predictiveBackTarget = 2;
+                    View searchBar = findViewById(R.id.layoutInChatSearchBar);
+                    if (searchBar != null) searchBar.animate().cancel();
+                } else if (isMultiSelectionActive) {
+                    predictiveBackTarget = 4;
+                    if (layoutHeaderSelection != null) layoutHeaderSelection.animate().cancel();
+                    View backIsland = findViewById(R.id.layoutHeaderBackIsland);
+                    if (backIsland != null) backIsland.animate().cancel();
+                } else if (isAttachmentPanelOpen) {
+                    predictiveBackTarget = 0;
+                } else if (isEditMode) {
+                    predictiveBackTarget = 3;
+                    if (layoutEditBar != null) layoutEditBar.animate().cancel();
+                } else {
+                    predictiveBackTarget = 0;
+                }
+            }
+
+            @Override
+            public void handleOnBackProgressed(@NonNull BackEventCompat backEvent) {
+                float progress = Math.max(0f, Math.min(1f, backEvent.getProgress()));
+                if (predictiveBackTarget == 1) {
+                    if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                        emojiPanelHelper.handleOnBackProgressed(progress);
+                    }
+                    return;
+                }
+                if (PrimeTransitions.areAnimationsDisabled(ChatPersonActivity.this)) return;
+                float density = getResources().getDisplayMetrics().density;
+                float eased = backInterpolator.getInterpolation(progress);
+
+                if (predictiveBackTarget == 2) {
+                    View searchBar = findViewById(R.id.layoutInChatSearchBar);
+                    if (searchBar != null && searchBar.getVisibility() == View.VISIBLE) {
+                        searchBar.setTranslationY(-14f * density * eased);
+                        searchBar.setAlpha(1f - 0.55f * eased);
+                    }
+                } else if (predictiveBackTarget == 3) {
+                    if (layoutEditBar != null && layoutEditBar.getVisibility() == View.VISIBLE) {
+                        layoutEditBar.setTranslationY(18f * density * eased);
+                        layoutEditBar.setAlpha(1f - 0.55f * eased);
+                    }
+                } else if (predictiveBackTarget == 4) {
+                    if (layoutHeaderSelection != null) {
+                        layoutHeaderSelection.setAlpha(1f - 0.5f * eased);
+                        layoutHeaderSelection.setTranslationY(6f * density * eased);
+                    }
+                    View backIsland = findViewById(R.id.layoutHeaderBackIsland);
+                    if (backIsland != null) {
+                        float fullOffset = -(backIsland.getWidth() > 0 ? (backIsland.getWidth() + 16f * density) : 64f * density);
+                        backIsland.setVisibility(View.VISIBLE);
+                        backIsland.setAlpha(0.5f * eased);
+                        backIsland.setTranslationX(fullOffset * (1f - 0.5f * eased));
+                    }
+                }
+            }
+
+            @Override
+            public void handleOnBackCancelled() {
+                int target = predictiveBackTarget;
+                predictiveBackTarget = 0;
+
+                if (target == 1) {
+                    if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                        emojiPanelHelper.handleOnBackCancelled();
+                    }
+                    return;
+                }
+                if (target == 2) {
+                    View searchBar = findViewById(R.id.layoutInChatSearchBar);
+                    if (searchBar != null && searchBar.getVisibility() == View.VISIBLE) {
+                        searchBar.animate()
+                                .translationY(0f)
+                                .alpha(1f)
+                                .setDuration(170L)
+                                .setInterpolator(backInterpolator)
+                                .start();
+                    }
+                } else if (target == 3) {
+                    if (layoutEditBar != null && layoutEditBar.getVisibility() == View.VISIBLE) {
+                        layoutEditBar.animate()
+                                .translationY(0f)
+                                .alpha(1f)
+                                .setDuration(170L)
+                                .setInterpolator(backInterpolator)
+                                .start();
+                    }
+                } else if (target == 4) {
+                    if (layoutHeaderSelection != null) {
+                        layoutHeaderSelection.animate()
+                                .alpha(1f)
+                                .translationY(0f)
+                                .setDuration(170L)
+                                .setInterpolator(backInterpolator)
+                                .start();
+                    }
+                    View backIsland = findViewById(R.id.layoutHeaderBackIsland);
+                    if (backIsland != null) {
+                        float density = getResources().getDisplayMetrics().density;
+                        float fullOffset = -(backIsland.getWidth() > 0 ? (backIsland.getWidth() + 16f * density) : 64f * density);
+                        backIsland.animate()
+                                .alpha(0f)
+                                .translationX(fullOffset)
+                                .setDuration(150L)
+                                .setInterpolator(backInterpolator)
+                                .withEndAction(() -> {
+                                    if (isMultiSelectionActive) {
+                                        backIsland.setVisibility(View.GONE);
+                                        backIsland.setTranslationX(0f);
+                                        backIsland.setAlpha(1f);
+                                    }
+                                })
+                                .start();
+                    }
+                }
+            }
+
             @Override
             public void handleOnBackPressed() {
+                predictiveBackTarget = 0;
                 if (videoMessageRecorder != null && videoMessageRecorder.isRecordingOrPreviewing()) {
                     videoMessageRecorder.cancelRecording();
-                } else if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                } else if (emojiPanelHelper != null && emojiPanelHelper.isBackInterceptable()) {
                     emojiPanelHelper.closePanel(false);
+                } else if (isInChatSearchVisible()) {
+                    hideInChatSearchBar();
                 } else if (isMultiSelectionActive) {
                     exitMultiSelectionMode();
                 } else if (isAttachmentPanelOpen) {
@@ -1823,6 +1962,20 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 }
 
                 @Override
+                public void onPanelCloseAnimationCancelled() {
+                    isEmojiPanelAnimating = false;
+                    panelRvCloseShift = 0;
+                    setBottomViewsTranslationY(0f);
+                    if (rvMessages != null) {
+                        rvMessages.setTranslationY(0f);
+                    }
+                    updateMessageListPadding();
+                    if (panelWasNearBottom && rvMessages != null && chatAdapter != null && chatAdapter.getItemCount() > 0) {
+                        rvMessages.scrollToPosition(chatAdapter.getItemCount() - 1);
+                    }
+                }
+
+                @Override
                 public void onPanelResized(int newPanelHeightPx, boolean isFinished) {
                     boolean nearBottom = isMessageListNearBottom();
                     int oldPad = rvMessages != null ? rvMessages.getPaddingBottom() : 0;
@@ -2398,20 +2551,17 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         "Отмена",
                         true,
                         () -> {
-                            final int currentPos = (chatAdapter != null) ? chatAdapter.findPositionByMessageId(message.getMessageId()) : position;
-                            int finalPos = (currentPos != -1) ? currentPos : position;
-
-                            sendPacket(TYPE_DELETE_MSG, message.getMessageId().getBytes(StandardCharsets.UTF_8));
+                            String msgId = message.getMessageId();
+                            sendPacket(TYPE_DELETE_MSG, msgId.getBytes(StandardCharsets.UTF_8));
 
                             Intent deleteMsgIntent = new Intent("com.messenger.prime.MSG_DELETED").setPackage(getPackageName());
-                            deleteMsgIntent.putExtra("messageId", message.getMessageId());
+                            deleteMsgIntent.putExtra("messageId", msgId);
+                            if (targetUsername != null) deleteMsgIntent.putExtra("EXTRA_CHAT_NAME", targetUsername);
+                            if (deviceAddress != null) deleteMsgIntent.putExtra("EXTRA_DEVICE_ADDRESS", deviceAddress);
                             sendBroadcast(deleteMsgIntent);
 
-                            RecyclerView.ViewHolder holder = rvMessages.findViewHolderForAdapterPosition(finalPos);
-                            View viewToAnimate = holder != null ? holder.itemView : null;
-
-                            chatAdapter.deleteMessageAnimated(viewToAnimate, finalPos, () -> {
-                                ChatHistoryManager.deleteSingleMessage(ChatPersonActivity.this, targetUsername, message.getMessageId());
+                            chatAdapter.deleteMessageByIdAnimated(rvMessages, msgId, () -> {
+                                ChatHistoryManager.deleteSingleMessage(ChatPersonActivity.this, targetUsername, msgId);
                                 ChatMessage newLast = chatAdapter.getLastMessage();
                                 if (newLast != null) {
                                     String text = newLast.getText();
@@ -3066,6 +3216,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         if (deletedMsgId != null && chatAdapter != null) {
                             Intent deleteMsgIntent = new Intent("com.messenger.prime.MSG_DELETED").setPackage(getPackageName());
                             deleteMsgIntent.putExtra("messageId", deletedMsgId);
+                            if (targetUsername != null) deleteMsgIntent.putExtra("EXTRA_CHAT_NAME", targetUsername);
+                            if (deviceAddress != null) deleteMsgIntent.putExtra("EXTRA_DEVICE_ADDRESS", deviceAddress);
                             sendBroadcast(deleteMsgIntent);
 
                             chatAdapter.deleteMessageByIdAnimated(rvMessages, deletedMsgId, () -> {
@@ -4546,6 +4698,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                             Intent deleteMsgIntent = new Intent("com.messenger.prime.MSG_DELETED").setPackage(getPackageName());
                             deleteMsgIntent.putExtra("messageId", msgId);
+                            if (targetUsername != null) deleteMsgIntent.putExtra("EXTRA_CHAT_NAME", targetUsername);
+                            if (deviceAddress != null) deleteMsgIntent.putExtra("EXTRA_DEVICE_ADDRESS", deviceAddress);
                             sendBroadcast(deleteMsgIntent);
                         }
                     }
@@ -5991,6 +6145,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.showSoftInput(etSearch, InputMethodManager.SHOW_IMPLICIT);
         }
+        updateBackCallbackState();
     }
 
     private void hideInChatSearchBar() {
@@ -6031,6 +6186,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.hideSoftInputFromWindow(etSearch.getWindowToken(), 0);
         }
+        updateBackCallbackState();
     }
 
     private void performInChatSearch(String query) {
@@ -10293,6 +10449,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (attachmentDialog != null) return;
 
         attachmentDialog = new BottomSheetDialog(this, R.style.Theme_Prime_BottomSheetDialog);
+        attachmentDialog.setDismissWithAnimation(true);
         View dialogView = getLayoutInflater().inflate(R.layout.layout_attachment_panel, null);
         attachmentDialog.setContentView(dialogView);
 
@@ -11681,9 +11838,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             if (pos != -1) {
                 Intent deleteMsgIntent = new Intent("com.messenger.prime.MSG_DELETED").setPackage(getPackageName());
                 deleteMsgIntent.putExtra("messageId", msgIdToDelete);
+                if (targetUsername != null) deleteMsgIntent.putExtra("EXTRA_CHAT_NAME", targetUsername);
+                if (deviceAddress != null) deleteMsgIntent.putExtra("EXTRA_DEVICE_ADDRESS", deviceAddress);
                 sendBroadcast(deleteMsgIntent);
 
-                chatAdapter.deleteMessageAnimated(null, pos, () -> {
+                chatAdapter.deleteMessageByIdAnimated(rvMessages, msgIdToDelete, () -> {
                     ChatHistoryManager.deleteSingleMessage(ChatPersonActivity.this, targetUsername, msgIdToDelete);
                     ChatMessage newLast = chatAdapter.getLastMessage();
                     saveLastMessageToChatList(newLast != null ? newLast.getText() : "");
@@ -13330,6 +13489,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             sendActivityState("IDLE");
                             updateActionButtonsVisibility(false);
                         }
+                        updateBackCallbackState();
                     }
                 }
             );

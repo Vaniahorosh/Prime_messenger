@@ -3,6 +3,9 @@ package com.messenger.prime.emoji
 import android.graphics.drawable.ColorDrawable
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -69,7 +72,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import com.messenger.prime.PrimeTransitions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -253,24 +259,31 @@ fun PrimeEmojiStickerPanel(
                     )
                 }
 
-                // Settings button only
+                // Settings button only (48dp touch target)
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(searchBg)
                         .clickable {
                             performFeedback()
                             showSettingsDialog = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_settings),
-                        contentDescription = "Настройки",
-                        tint = textSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(searchBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_settings),
+                            contentDescription = "Настройки",
+                            tint = textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -351,15 +364,15 @@ fun PrimeEmojiStickerPanel(
         // 3. Floating M3E Backspace button on bottom right
         AnimatedVisibility(
             visible = currentTab == PanelTab.EMOJIS,
-            enter = slideInVertically(animationSpec = tween(320)) { -it * 3 } + fadeIn(animationSpec = tween(220)),
-            exit = slideOutVertically(animationSpec = tween(240)) { it * 2 } + fadeOut(animationSpec = tween(180)),
+            enter = slideInVertically(animationSpec = tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(animationSpec = tween(150, easing = FastOutSlowInEasing)),
+            exit = slideOutVertically(animationSpec = tween(150, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(animationSpec = tween(130, easing = FastOutSlowInEasing)),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 12.dp, bottom = 12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(48.dp)
                     .shadow(8.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (isDark) Color(0xFF233247) else Color(0xFFFFFFFF))
@@ -1517,16 +1530,17 @@ private fun PackDetailsDialog(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
                                         .padding(4.dp)
-                                        .size(22.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
                                         .background(if (isCurrentCover) brandAccent else Color.Black.copy(alpha = 0.6f))
                                         .clickable { onSetCover(path) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "★",
-                                        color = if (isCurrentCover) Color.Yellow else Color.White,
-                                        fontSize = 11.sp
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_star),
+                                        contentDescription = "Сделать обложкой",
+                                        tint = if (isCurrentCover) Color.White else Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(13.dp)
                                     )
                                 }
 
@@ -1841,23 +1855,77 @@ private fun PrimeComposeBlurDialog(
     val dialogShape = RoundedCornerShape(24.dp)
     val islandStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
     val blurOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(context))
+    val areAnimDisabled = remember(context) { PrimeTransitions.areAnimationsDisabled(context) }
 
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         val dialogView = LocalView.current
-        DisposableEffect(dialogView) {
-            val window = (dialogView.parent as? DialogWindowProvider)?.window
-            window?.setDimAmount(0.35f)
-            onDispose {}
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val coroutineScope = rememberCoroutineScope()
+        val animScale = remember { Animatable(if (areAnimDisabled) 1f else 0.94f) }
+        val animAlpha = remember { Animatable(if (areAnimDisabled) 1f else 0f) }
+        var isDismissing by remember { mutableStateOf(false) }
+
+        val animateAndDismiss: () -> Unit = remember(onDismissRequest, areAnimDisabled) {
+            {
+                if (!isDismissing) {
+                    isDismissing = true
+                    if (areAnimDisabled) {
+                        onDismissRequest()
+                    } else {
+                        coroutineScope.launch {
+                            launch { animScale.animateTo(0.92f, tween(150, easing = FastOutSlowInEasing)) }
+                            animAlpha.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
+                            onDismissRequest()
+                        }
+                    }
+                }
+            }
         }
 
-        val animScale = remember { Animatable(0.94f) }
-        val animAlpha = remember { Animatable(0f) }
+        DisposableEffect(dialogView, lifecycleOwner) {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            window?.setDimAmount(0.35f)
+            val dispatcherOwner = dialogView.findViewTreeOnBackPressedDispatcherOwner()
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                    if (isDismissing) return
+                }
+
+                override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                    if (isDismissing || areAnimDisabled) return
+                    val eased = FastOutSlowInEasing.transform(backEvent.progress.coerceIn(0f, 1f))
+                    coroutineScope.launch {
+                        animScale.snapTo(1f - eased * 0.08f)
+                        animAlpha.snapTo(1f - eased * 0.45f)
+                    }
+                }
+
+                override fun handleOnBackCancelled() {
+                    if (isDismissing) return
+                    coroutineScope.launch {
+                        launch { animScale.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
+                        animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+                    }
+                }
+
+                override fun handleOnBackPressed() {
+                    animateAndDismiss()
+                }
+            }
+            dispatcherOwner?.onBackPressedDispatcher?.addCallback(dispatcherOwner, callback)
+            onDispose {
+                callback.remove()
+            }
+        }
+
         LaunchedEffect(Unit) {
-            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
-            launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
+            if (!areAnimDisabled) {
+                launch { animScale.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
+                launch { animAlpha.animateTo(1f, tween(170, easing = FastOutSlowInEasing)) }
+            }
         }
 
         Box(
@@ -1871,7 +1939,7 @@ private fun PrimeComposeBlurDialog(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismissRequest
+                    onClick = animateAndDismiss
                 ),
             contentAlignment = Alignment.Center
         ) {

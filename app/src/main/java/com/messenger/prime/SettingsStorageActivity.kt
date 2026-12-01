@@ -213,6 +213,9 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
                 .putString("cached_storage_summary", formattedTotal)
                 .putLong("cached_storage_bytes", bd.totalSize)
                 .apply()
+            sendBroadcast(
+                android.content.Intent("com.messenger.prime.STORAGE_CHANGED").setPackage(packageName)
+            )
 
             withContext(Dispatchers.Main) {
                 if (!isFinishing && !isDestroyed) {

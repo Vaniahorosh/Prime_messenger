@@ -508,11 +508,12 @@ object PrimePredictiveBack {
                 } catch (_: Exception) {}
             }
 
-            // Check if current view is a globally conflicting input type (Slider, SeekBar, etc.)
+            // Check if current view is a globally conflicting input type (Slider, SeekBar, Emoji panel, Search bar, etc.)
             val className = v.javaClass.simpleName
             val idName = try { v.resources.getResourceEntryName(v.id) } catch (_: Exception) { "" }
             
             if (idName.contains("Voice") || idName.contains("Mic") || idName.contains("Record") || idName.contains("btnVoiceVideoNote") ||
+                idName == "blurEmojiPanel" || idName == "composeEmojiPanel" || idName == "layoutInChatSearchBar" ||
                 className.contains("SeekBar") || className.contains("Slider") || className.contains("Switch") || className.contains("ProgressBar")) {
                 return true
             }

@@ -82,6 +82,7 @@ class SettingsBrowserActivity : BaseSettingsDetailActivity() {
         b.switchUseInternalBrowser.isChecked = BrowserPreferences.isInternalBrowserEnabled(this)
         b.switchUseInternalBrowser.setOnCheckedChangeListener { _, isChecked ->
             BrowserPreferences.setInternalBrowserEnabled(this, isChecked)
+            sendBroadcast(android.content.Intent("com.messenger.prime.BROWSER_CHANGED").setPackage(packageName))
             refreshHeroStatus()
         }
 
@@ -91,6 +92,7 @@ class SettingsBrowserActivity : BaseSettingsDetailActivity() {
             searchEngines.forEachIndexed { index, engineKey ->
                 menu.addItem(formatEngineDisplay(engineKey), isSelected = (index == current)) {
                     BrowserPreferences.setSearchEngine(this, engineKey)
+                    sendBroadcast(android.content.Intent("com.messenger.prime.BROWSER_CHANGED").setPackage(packageName))
                     refreshHeroStatus()
                 }
             }

@@ -387,7 +387,11 @@ fun animateAvatarCounterBadge(counterView: TextView?, currentIdx: Int, totalCoun
         return
     }
 
-    val targetText = "${currentIdx + 1} из $totalCount"
+    val targetText = counterView.context.getString(
+        R.string.settings_avatar_counter_format,
+        currentIdx + 1,
+        totalCount
+    )
 
     if (counterView.visibility != View.VISIBLE || counterView.alpha < 0.1f) {
         counterView.text = targetText

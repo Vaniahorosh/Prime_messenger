@@ -33,6 +33,7 @@ import android.view.animation.AnimationUtils
 import android.view.animation.OvershootInterpolator
 import android.webkit.MimeTypeMap
 import android.widget.TextView
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.TooltipCompat
@@ -95,6 +96,37 @@ class PersonInformationActivity : AppCompatActivity() {
     private var tabMusicCount: Int = 0
 
     private val selectionBackCallback = object : OnBackPressedCallback(false) {
+        private val backInterpolator = FastOutSlowInInterpolator()
+
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            if (!::binding.isInitialized || !isSelectionBarVisible) return
+            binding.layoutPersonSelectionBar.animate().cancel()
+        }
+
+        override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+            if (!::binding.isInitialized || !isSelectionBarVisible) return
+            if (PrimeTransitions.areAnimationsDisabled(this@PersonInformationActivity)) return
+            val eased = backInterpolator.getInterpolation(backEvent.progress.coerceIn(0f, 1f))
+            val density = resources.displayMetrics.density
+            val scale = 1f - (0.05f * eased)
+            binding.layoutPersonSelectionBar.translationY = 88f * density * eased
+            binding.layoutPersonSelectionBar.alpha = 1f - (0.5f * eased)
+            binding.layoutPersonSelectionBar.scaleX = scale
+            binding.layoutPersonSelectionBar.scaleY = scale
+        }
+
+        override fun handleOnBackCancelled() {
+            if (!::binding.isInitialized || !isSelectionBarVisible) return
+            binding.layoutPersonSelectionBar.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(180L)
+                .setInterpolator(backInterpolator)
+                .start()
+        }
+
         override fun handleOnBackPressed() {
             clearCurrentSelection()
         }
@@ -1911,8 +1943,8 @@ class PersonInformationActivity : AppCompatActivity() {
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(240)
-                .setInterpolator(OvershootInterpolator(1.1f))
+                .setDuration(200)
+                .setInterpolator(FastOutSlowInInterpolator())
                 .start()
 
             binding.nestedScrollView.setPadding(

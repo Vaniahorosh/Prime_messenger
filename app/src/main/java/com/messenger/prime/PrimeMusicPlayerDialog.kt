@@ -35,6 +35,7 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
         binding = b
 
         val d = BottomSheetDialog(context, R.style.Theme_Prime_BottomSheetDialog)
+        d.dismissWithAnimation = true
         d.setContentView(b.root)
 
         d.setOnShowListener {

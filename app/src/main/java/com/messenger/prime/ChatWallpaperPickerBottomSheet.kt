@@ -32,6 +32,7 @@ class ChatWallpaperPickerBottomSheet(
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_chat_wallpaper_picker, null, false)
 
         val d = BottomSheetDialog(activity, R.style.Theme_Prime_BottomSheetDialog)
+        d.dismissWithAnimation = true
         d.setContentView(view)
 
         (view.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
