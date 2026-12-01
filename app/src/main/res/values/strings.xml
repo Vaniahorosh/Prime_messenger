@@ -761,4 +761,8 @@
     <string name="plugin_ai_section_empty">(Содержимое файла пустое)\n</string>
     <string name="chat_list_find_peer">Найти собеседника</string>
     <string name="chat_list_find_peer_sub">Поиск устройств поблизости</string>
+    <string name="chat_list_search_hint">Поиск собеседников</string>
+    <string name="action_search">Поиск</string>
+    <string name="action_pin">Закрепить</string>
+    <string name="action_mute">Отключить звук</string>
 </resources>

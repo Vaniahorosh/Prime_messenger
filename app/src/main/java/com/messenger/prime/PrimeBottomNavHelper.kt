@@ -391,7 +391,7 @@ object PrimeBottomNavHelper {
                 val density = activity.resources.displayMetrics.density
                 if (activeTab == NavTab.PROFILE) {
                     profileAvatarIv.strokeColor = ColorStateList.valueOf(pillColors.contentColor)
-                    profileAvatarIv.strokeWidth = 1.5f * density
+                    profileAvatarIv.strokeWidth = 2f * density
                 } else {
                     profileAvatarIv.strokeWidth = 0f
                 }
@@ -560,7 +560,9 @@ object PrimeBottomNavHelper {
                 }
                 continue
             }
-            val blockW = entry.iconWrap?.layoutParams?.width?.takeIf { it > 0 } ?: (44 * density).toInt()
+            val iconWrapW = entry.iconWrap?.layoutParams?.width?.takeIf { it > 0 } ?: (44 * density).toInt()
+            val indicatorPadW = (entry.iconWrap?.parent as? View)?.let { it.paddingStart + it.paddingEnd } ?: 0
+            val blockW = iconWrapW + indicatorPadW
             val btnPadW = entry.view.paddingStart + entry.view.paddingEnd
             val showsLabel = showLabels && entry.tab == activeTab
             val labelW = if (showsLabel && entry.labelWrap != null && entry.labelView != null) {
@@ -767,12 +769,12 @@ object PrimeBottomNavHelper {
             tvIconBadge?.visibility = View.GONE
             tvInlineBadge.text = badgeText
             tvInlineBadge.visibility = View.VISIBLE
-            tvInlineBadge.setTextColor(pillColors.fillColor)
+            tvInlineBadge.setTextColor(pillColors.badgeTextColor)
             tvInlineBadge.backgroundTintList = null
             tvInlineBadge.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = 100f * density
-                setColor(ColorUtils.setAlphaComponent(pillColors.contentColor, 240))
+                setColor(pillColors.badgeFillColor)
             }
         } else {
             tvInlineBadge?.visibility = View.GONE
@@ -781,23 +783,13 @@ object PrimeBottomNavHelper {
                 tvIconBadge.visibility = View.VISIBLE
                 tvIconBadge.backgroundTintList = null
                 val strokeWidthPx = (1.5f * density).toInt().coerceAtLeast(1)
-                if (activeTab == NavTab.CHATS) {
-                    tvIconBadge.setTextColor(pillColors.fillColor)
-                    tvIconBadge.background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                        cornerRadius = 100f * density
-                        setColor(pillColors.contentColor)
-                        setStroke(strokeWidthPx, pillColors.fillColor)
-                    }
-                } else {
-                    val panelCutout = if (isDark) Color.parseColor("#182235") else Color.parseColor("#F3F6FA")
-                    tvIconBadge.setTextColor(pillColors.contentColor)
-                    tvIconBadge.background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                        cornerRadius = 100f * density
-                        setColor(pillColors.fillColor)
-                        setStroke(strokeWidthPx, panelCutout)
-                    }
+                val panelCutout = if (isDark) Color.parseColor("#182235") else Color.parseColor("#F3F6FA")
+                tvIconBadge.setTextColor(pillColors.badgeTextColor)
+                tvIconBadge.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 100f * density
+                    setColor(pillColors.badgeFillColor)
+                    setStroke(strokeWidthPx, panelCutout)
                 }
             }
         }
@@ -805,53 +797,48 @@ object PrimeBottomNavHelper {
 
     private data class NavPillColors(
         val fillColor: Int,
-        val contentColor: Int
+        val strokeColor: Int,
+        val contentColor: Int,
+        val badgeFillColor: Int,
+        val badgeTextColor: Int
     )
 
-    private fun resolveActivePillColors(accentColor: Int, isDark: Boolean): NavPillColors {
-        val baseFill = ColorUtils.setAlphaComponent(accentColor, 255)
-        val panelSurface = if (isDark) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9")
-        var fillColor = baseFill
-
-        if (ColorUtils.calculateContrast(fillColor, panelSurface) < 1.55) {
-            val targetPole = if (isDark) Color.WHITE else Color.parseColor("#0F172A")
-            var ratio = 0.16f
-            while (ratio <= 0.6f) {
-                val candidate = ColorUtils.blendARGB(baseFill, targetPole, ratio)
-                fillColor = candidate
-                if (ColorUtils.calculateContrast(candidate, panelSurface) >= 1.75) {
-                    break
-                }
-                ratio += 0.08f
-            }
-        }
-
-        val darkInk = Color.parseColor("#0F172A")
-        val whiteInk = Color.WHITE
-        val whiteContrast = ColorUtils.calculateContrast(whiteInk, fillColor)
-        val darkContrast = ColorUtils.calculateContrast(darkInk, fillColor)
-
-        val contentColor = when {
-            whiteContrast >= 4.5 -> whiteInk
-            darkContrast >= whiteContrast -> darkInk
-            else -> whiteInk
-        }
-
-        return NavPillColors(fillColor = fillColor, contentColor = contentColor)
-    }
-
-    private fun resolveRailActiveLabelColor(accentColor: Int, isDark: Boolean): Int {
-        val surface = if (isDark) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9")
+    private fun resolveReadableAccent(accentColor: Int, isDark: Boolean): Int {
+        val surface = if (isDark) Color.parseColor("#131C2E") else Color.parseColor("#F3F6FA")
         var candidate = ColorUtils.setAlphaComponent(accentColor, 255)
         if (ColorUtils.calculateContrast(candidate, surface) >= 4.5) return candidate
         val pole = if (isDark) Color.WHITE else Color.parseColor("#0F172A")
-        var ratio = 0.15f
-        while (ratio <= 0.85f) {
+        var ratio = 0.14f
+        while (ratio <= 0.9f) {
             candidate = ColorUtils.blendARGB(candidate, pole, ratio)
             if (ColorUtils.calculateContrast(candidate, surface) >= 4.5) return candidate
-            ratio += 0.1f
+            ratio += 0.08f
         }
         return pole
+    }
+
+    private fun resolveActivePillColors(accentColor: Int, isDark: Boolean): NavPillColors {
+        val solidAccent = resolveReadableAccent(accentColor, isDark)
+        val fillColor = ColorUtils.setAlphaComponent(solidAccent, if (isDark) 58 else 32)
+        val strokeColor = ColorUtils.setAlphaComponent(solidAccent, if (isDark) 115 else 64)
+
+        val darkInk = Color.parseColor("#0F172A")
+        val whiteInk = Color.WHITE
+        val whiteContrast = ColorUtils.calculateContrast(whiteInk, solidAccent)
+        val darkContrast = ColorUtils.calculateContrast(darkInk, solidAccent)
+        val badgeTextColor = if (whiteContrast >= 4.5 || whiteContrast >= darkContrast) whiteInk else darkInk
+
+        return NavPillColors(
+            fillColor = fillColor,
+            strokeColor = strokeColor,
+            contentColor = solidAccent,
+            badgeFillColor = solidAccent,
+            badgeTextColor = badgeTextColor
+        )
+    }
+
+    private fun resolveRailActiveLabelColor(accentColor: Int, isDark: Boolean): Int {
+        return resolveReadableAccent(accentColor, isDark)
     }
 
     private fun updateTabState(
@@ -868,13 +855,12 @@ object PrimeBottomNavHelper {
     ) {
         if (indicatorView == null) return
         val inactiveColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
-        val smoothInterpolator = PathInterpolatorCompat.create(0.22f, 0.0f, 0.1f, 1.0f)
+        val smoothInterpolator = PathInterpolatorCompat.create(0.2f, 0.0f, 0.0f, 1.0f)
         val density = context.resources.displayMetrics.density
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
 
         indicatorView.visibility = View.VISIBLE
-        indicatorView.alpha = 1.0f
-        indicatorView.scaleX = 1.0f
-        indicatorView.scaleY = 1.0f
+        indicatorView.animate().cancel()
         indicatorView.backgroundTintList = null
         iconView?.animate()?.cancel()
 
@@ -884,20 +870,28 @@ object PrimeBottomNavHelper {
                 cornerRadius = 100f * density
             }
         pillDrawable.setColor(if (isActive) pillColors.fillColor else Color.TRANSPARENT)
+        pillDrawable.setStroke(strokePx, if (isActive) pillColors.strokeColor else Color.TRANSPARENT)
         indicatorView.background = pillDrawable
 
         if (isActive) {
             if (disableAnims) {
-                iconView?.scaleX = 1.06f
-                iconView?.scaleY = 1.06f
+                indicatorView.alpha = 1.0f
+                indicatorView.scaleX = 1.0f
+                indicatorView.scaleY = 1.0f
             } else {
-                iconView?.animate()
-                    ?.scaleX(1.06f)
-                    ?.scaleY(1.06f)
-                    ?.setDuration(240L)
-                    ?.setInterpolator(smoothInterpolator)
-                    ?.start()
+                indicatorView.alpha = 0.72f
+                indicatorView.scaleX = 0.94f
+                indicatorView.scaleY = 0.94f
+                indicatorView.animate()
+                    .alpha(1.0f)
+                    .scaleX(1.0f)
+                    .scaleY(1.0f)
+                    .setDuration(180L)
+                    .setInterpolator(smoothInterpolator)
+                    .start()
             }
+            iconView?.scaleX = 1.0f
+            iconView?.scaleY = 1.0f
             iconView?.setColorFilter(pillColors.contentColor)
             val activeLabelColor = if (isRailMode) {
                 resolveRailActiveLabelColor(accentColor, isDark)
@@ -906,17 +900,11 @@ object PrimeBottomNavHelper {
             }
             labelView?.setTextColor(activeLabelColor)
         } else {
-            if (disableAnims) {
-                iconView?.scaleX = 1.0f
-                iconView?.scaleY = 1.0f
-            } else {
-                iconView?.animate()
-                    ?.scaleX(1.0f)
-                    ?.scaleY(1.0f)
-                    ?.setDuration(220L)
-                    ?.setInterpolator(smoothInterpolator)
-                    ?.start()
-            }
+            indicatorView.alpha = 1.0f
+            indicatorView.scaleX = 1.0f
+            indicatorView.scaleY = 1.0f
+            iconView?.scaleX = 1.0f
+            iconView?.scaleY = 1.0f
             iconView?.setColorFilter(inactiveColor)
             labelView?.setTextColor(if (isDark) Color.parseColor("#CBD5E1") else inactiveColor)
         }

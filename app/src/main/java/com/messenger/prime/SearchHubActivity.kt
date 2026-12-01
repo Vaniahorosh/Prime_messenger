@@ -718,6 +718,9 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             tabModeFiles to (currentTab == TabMode.FILES)
         )
 
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
+        val activeStrokeColor = ColorUtils.setAlphaComponent(accentColor, if (isDark) 96 else 52)
+
         for ((tv, isSelected) in tabs) {
             if (isSelected) {
                 tv.setTextColor(accentColor)
@@ -725,6 +728,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 12f * density
                     setColor(activePillColor)
+                    setStroke(strokePx, activeStrokeColor)
                 }
             } else {
                 tv.setTextColor(secondaryColor)

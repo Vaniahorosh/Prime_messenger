@@ -10,9 +10,10 @@
     android:layout_marginTop="12dp"
     android:layout_marginBottom="12dp"
     android:background="@drawable/bg_nav_rail_glass"
+    android:foreground="@drawable/bg_nav_rail_glass"
     android:clickable="true"
     android:clipToOutline="true"
-    android:elevation="12dp"
+    android:elevation="2dp"
     android:focusable="true"
     android:outlineProvider="background">
 
@@ -43,7 +44,7 @@
             <LinearLayout
                 android:id="@+id/vNavChatsIndicator"
                 android:layout_width="56dp"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_gravity="center_horizontal"
                 android:background="@drawable/bg_m3_active_indicator"
                 android:gravity="center"
@@ -149,7 +150,7 @@
             <LinearLayout
                 android:id="@+id/vNavAiIndicator"
                 android:layout_width="56dp"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_gravity="center_horizontal"
                 android:background="@drawable/bg_m3_active_indicator"
                 android:gravity="center"
@@ -210,7 +211,7 @@
             <LinearLayout
                 android:id="@+id/vNavHubIndicator"
                 android:layout_width="56dp"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_gravity="center_horizontal"
                 android:background="@drawable/bg_m3_active_indicator"
                 android:gravity="center"
@@ -271,7 +272,7 @@
             <LinearLayout
                 android:id="@+id/vNavProfileIndicator"
                 android:layout_width="56dp"
-                android:layout_height="32dp"
+                android:layout_height="36dp"
                 android:layout_gravity="center_horizontal"
                 android:background="@drawable/bg_m3_active_indicator"
                 android:gravity="center"

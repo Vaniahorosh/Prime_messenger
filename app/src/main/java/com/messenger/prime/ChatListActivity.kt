@@ -186,6 +186,7 @@ import com.messenger.prime.databinding.ActivityChatListContentBinding
 
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.graphics.toColorInt
@@ -3054,15 +3055,27 @@ class ChatListActivity : AppCompatActivity() {
                 val navStyle = sp.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
                 val density = resources.displayMetrics.density
 
+                val smoothEase = androidx.core.view.animation.PathInterpolatorCompat.create(0.2f, 0f, 0f, 1f)
+
                 if (selectedIds.isEmpty()) {
                     if (navStyle == "island") {
-                        if (binding.layoutIslandHeader.layoutHeaderSelectionMode.visibility == View.VISIBLE) {
-                            val island = binding.layoutIslandHeader.islandHeaderItem
-                            island.animate().rotationX(90f).setDuration(150).withEndAction {
-                                binding.layoutIslandHeader.layoutHeaderSelectionMode.visibility = View.GONE
-                                island.rotationX = -90f
-                                island.animate().rotationX(0f).setDuration(150).start()
-                            }.start()
+                        val selView = binding.layoutIslandHeader.layoutHeaderSelectionMode
+                        if (selView.visibility == View.VISIBLE) {
+                            setHeaderNormalContentVisibility(View.VISIBLE)
+                            selView.animate().cancel()
+                            selView.animate()
+                                .alpha(0f)
+                                .scaleX(0.98f)
+                                .scaleY(0.98f)
+                                .setDuration(150L)
+                                .setInterpolator(smoothEase)
+                                .withEndAction {
+                                    selView.visibility = View.GONE
+                                    selView.alpha = 1f
+                                    selView.scaleX = 1f
+                                    selView.scaleY = 1f
+                                }
+                                .start()
                         }
                     } else {
                         // "Панель" mode: Hide top selection header and shift contacts list back up
@@ -3071,37 +3084,47 @@ class ChatListActivity : AppCompatActivity() {
                             binding.layoutIslandHeader.root.animate()
                                 .translationY(-80f * density)
                                 .alpha(0f)
-                                .setDuration(180)
+                                .setDuration(180L)
+                                .setInterpolator(smoothEase)
                                 .withEndAction {
                                     binding.layoutIslandHeader.root.visibility = View.GONE
                                     binding.layoutIslandHeader.layoutHeaderSelectionMode.visibility = View.GONE
+                                    setHeaderNormalContentVisibility(View.VISIBLE)
                                     binding.layoutIslandHeader.root.translationY = 0f
                                     binding.layoutIslandHeader.root.alpha = 1f
                                 }
                                 .start()
                         }
-                        binding.recyclerViewChats.animate().translationY(0f).setDuration(180).start()
-                        binding.layoutCategoryChips.animate().translationY(0f).setDuration(180).start()
+                        binding.recyclerViewChats.animate().translationY(0f).setDuration(180L).setInterpolator(smoothEase).start()
+                        binding.layoutCategoryChips.animate().translationY(0f).setDuration(180L).setInterpolator(smoothEase).start()
                     }
                     updateBackCallbackState()
                 } else {
                     applySelectionModeStyling()
                     if (navStyle == "island") {
-                        if (binding.layoutIslandHeader.layoutHeaderSelectionMode.visibility != View.VISIBLE) {
-                            val island = binding.layoutIslandHeader.islandHeaderItem
-                            island.cameraDistance = 8000 * resources.displayMetrics.density
-                            island.animate().rotationX(90f).setDuration(150).withEndAction {
-                                binding.layoutIslandHeader.layoutHeaderSelectionMode.visibility = View.VISIBLE
-                                binding.layoutIslandHeader.tsHeaderSelectionCount.setText(selectedIds.size.toString())
-                                island.rotationX = -90f
-                                island.animate().rotationX(0f).setDuration(150).start()
-                            }.start()
+                        val selView = binding.layoutIslandHeader.layoutHeaderSelectionMode
+                        if (selView.visibility != View.VISIBLE) {
+                            setHeaderNormalContentVisibility(View.INVISIBLE)
+                            selView.animate().cancel()
+                            selView.alpha = 0f
+                            selView.scaleX = 0.97f
+                            selView.scaleY = 0.97f
+                            selView.visibility = View.VISIBLE
+                            binding.layoutIslandHeader.tsHeaderSelectionCount.setText(selectedIds.size.toString())
+                            selView.animate()
+                                .alpha(1f)
+                                .scaleX(1f)
+                                .scaleY(1f)
+                                .setDuration(170L)
+                                .setInterpolator(smoothEase)
+                                .start()
                         } else {
                             binding.layoutIslandHeader.tsHeaderSelectionCount.setText(selectedIds.size.toString())
                         }
                     } else {
                         // "Панель" mode: Display selection header AT THE TOP and shift contacts list down
                         binding.layoutBottomSelectionMode.visibility = View.GONE
+                        setHeaderNormalContentVisibility(View.INVISIBLE)
                         val isHeaderAlreadyVisible = binding.layoutIslandHeader.root.visibility == View.VISIBLE &&
                                 binding.layoutIslandHeader.layoutHeaderSelectionMode.visibility == View.VISIBLE
 
@@ -3115,15 +3138,16 @@ class ChatListActivity : AppCompatActivity() {
                             binding.layoutIslandHeader.root.animate()
                                 .translationY(0f)
                                 .alpha(1f)
-                                .setDuration(180)
+                                .setDuration(180L)
+                                .setInterpolator(smoothEase)
                                 .start()
 
                             // Shift contacts list cleanly under the selection header
-                            val headerH = binding.layoutIslandHeader.root.height.takeIf { it > 0 } ?: (60 * density).toInt()
+                            val headerH = binding.layoutIslandHeader.root.height.takeIf { it > 0 } ?: (56 * density).toInt()
                             val shiftY = headerH + (8f * density)
-                            binding.recyclerViewChats.animate().translationY(shiftY).setDuration(180).start()
+                            binding.recyclerViewChats.animate().translationY(shiftY).setDuration(180L).setInterpolator(smoothEase).start()
                             if (binding.layoutCategoryChips.visibility == View.VISIBLE) {
-                                binding.layoutCategoryChips.animate().translationY(shiftY).setDuration(180).start()
+                                binding.layoutCategoryChips.animate().translationY(shiftY).setDuration(180L).setInterpolator(smoothEase).start()
                             }
                         } else {
                             binding.layoutIslandHeader.tsHeaderSelectionCount.setText(selectedIds.size.toString())
@@ -4474,6 +4498,9 @@ class ChatListActivity : AppCompatActivity() {
             if (binding.layoutIslandHeader.root.visibility != View.VISIBLE) {
                 binding.layoutIslandHeader.root.visibility = View.VISIBLE
             }
+            if (!adapter.isSelectionMode) {
+                setHeaderNormalContentVisibility(View.VISIBLE)
+            }
             if (navView.visibility != View.GONE) {
                 navView.visibility = View.GONE
             }
@@ -4931,10 +4958,11 @@ class ChatListActivity : AppCompatActivity() {
             val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
             android.widget.TextView(this).apply {
                 setTextColor(onAccent)
-                textSize = 17f
+                textSize = 14f
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 fontFeatureSettings = "tnum"
-                gravity = android.view.Gravity.CENTER_VERTICAL
+                includeFontPadding = false
+                gravity = android.view.Gravity.CENTER
             }
         }
         binding.layoutIslandHeader.tsHeaderSelectionCount.inAnimation = android.view.animation.AnimationUtils.loadAnimation(this, R.anim.slide_in_bottom)
@@ -5076,45 +5104,105 @@ class ChatListActivity : AppCompatActivity() {
         return false
     }
 
+    private fun setHeaderNormalContentVisibility(visibility: Int) {
+        if (!::binding.isInitialized) return
+        binding.layoutIslandHeader.layoutHeaderAvatarContainer.visibility = visibility
+        binding.layoutIslandHeader.layoutHeaderCenterContainer.visibility = visibility
+        binding.layoutIslandHeader.layoutHeaderActionsContainer.visibility = visibility
+    }
+
     private fun applySelectionModeStyling() {
         if (!::binding.isInitialized) return
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        val onAccentColor = ColorAccentManager.getOnAccentColor(accentColor)
-        val onAccentList = ColorStateList.valueOf(onAccentColor)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
         val density = resources.displayMetrics.density
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
 
-        val islandBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 24f * density
-            setColor(accentColor)
+        val islandSurface = if (isDark) android.graphics.Color.parseColor("#131C2E") else android.graphics.Color.parseColor("#F3F6FA")
+        var readableAccent = ColorUtils.setAlphaComponent(accentColor, 255)
+        if (ColorUtils.calculateContrast(readableAccent, islandSurface) < 4.5) {
+            val pole = if (isDark) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#0F172A")
+            var ratio = 0.14f
+            while (ratio <= 0.9f) {
+                readableAccent = ColorUtils.blendARGB(readableAccent, pole, ratio)
+                if (ColorUtils.calculateContrast(readableAccent, islandSurface) >= 4.5) break
+                ratio += 0.08f
+            }
         }
-        binding.layoutIslandHeader.layoutHeaderSelectionMode.background = islandBg
-        binding.layoutIslandHeader.btnHeaderSelectionCancel.imageTintList = onAccentList
-        binding.layoutIslandHeader.btnHeaderSelectionPin.imageTintList = onAccentList
-        binding.layoutIslandHeader.btnHeaderSelectionMute.imageTintList = onAccentList
-        binding.layoutIslandHeader.btnHeaderSelectionDelete.imageTintList = onAccentList
-        binding.layoutIslandHeader.btnHeaderSelectionMore.imageTintList = onAccentList
+        val onAccentColor = ColorAccentManager.getOnAccentColor(readableAccent)
+
+        val primaryInk = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val primaryInkList = ColorStateList.valueOf(primaryInk)
+        val dangerColor = ContextCompat.getColor(this, R.color.prime_danger)
+        val dangerList = ColorStateList.valueOf(dangerColor)
+
+        val selectionOverlayBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 28f * density
+            setColor(ColorUtils.setAlphaComponent(readableAccent, if (isDark) 52 else 28))
+            setStroke(strokePx, ColorUtils.setAlphaComponent(readableAccent, if (isDark) 115 else 68))
+        }
+
+        val countPillBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 16f * density
+            setColor(readableAccent)
+        }
+
+        val makeDangerPillDrawable = {
+            val shape = GradientDrawable().apply {
+                this.shape = GradientDrawable.RECTANGLE
+                cornerRadius = 18f * density
+                setColor(ColorUtils.setAlphaComponent(dangerColor, if (isDark) 44 else 24))
+            }
+            android.graphics.drawable.InsetDrawable(
+                shape,
+                (4 * density).toInt(),
+                (6 * density).toInt(),
+                (4 * density).toInt(),
+                (6 * density).toInt()
+            )
+        }
+
+        binding.layoutIslandHeader.layoutHeaderSelectionMode.background = selectionOverlayBg
+        binding.layoutIslandHeader.pillHeaderSelectionCount.background = countPillBg
+        binding.layoutIslandHeader.btnHeaderSelectionCancel.imageTintList = primaryInkList
+        binding.layoutIslandHeader.btnHeaderSelectionPin.imageTintList = primaryInkList
+        binding.layoutIslandHeader.btnHeaderSelectionMute.imageTintList = primaryInkList
+        binding.layoutIslandHeader.btnHeaderSelectionMore.imageTintList = primaryInkList
+        binding.layoutIslandHeader.btnHeaderSelectionDelete.imageTintList = dangerList
+        binding.layoutIslandHeader.btnHeaderSelectionDelete.background = makeDangerPillDrawable()
         (binding.layoutIslandHeader.tsHeaderSelectionCount.currentView as? android.widget.TextView)?.setTextColor(onAccentColor)
         (binding.layoutIslandHeader.tsHeaderSelectionCount.nextView as? android.widget.TextView)?.setTextColor(onAccentColor)
 
-        val accentStateList = ColorStateList.valueOf(accentColor)
-        binding.btnBottomSelectionCancel.imageTintList = accentStateList
-        binding.btnBottomSelectionPin.imageTintList = accentStateList
-        binding.btnBottomSelectionMute.imageTintList = accentStateList
-        binding.btnBottomSelectionMore.imageTintList = accentStateList
-        binding.btnBottomSelectionDelete.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.prime_danger))
+        binding.pillBottomSelectionCount.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 16f * density
+            setColor(readableAccent)
+        }
+        binding.btnBottomSelectionCancel.imageTintList = primaryInkList
+        binding.btnBottomSelectionPin.imageTintList = primaryInkList
+        binding.btnBottomSelectionMute.imageTintList = primaryInkList
+        binding.btnBottomSelectionMore.imageTintList = primaryInkList
+        binding.btnBottomSelectionDelete.imageTintList = dangerList
+        binding.btnBottomSelectionDelete.background = makeDangerPillDrawable()
+        (binding.tsBottomSelectionCount.currentView as? android.widget.TextView)?.setTextColor(onAccentColor)
+        (binding.tsBottomSelectionCount.nextView as? android.widget.TextView)?.setTextColor(onAccentColor)
     }
 
     private fun setupBottomSelectionView() {
         if (!::binding.isInitialized) return
 
         binding.tsBottomSelectionCount.setFactory {
+            val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+            val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
             android.widget.TextView(this).apply {
-                setTextColor(ContextCompat.getColor(this@ChatListActivity, R.color.prime_text_primary))
-                textSize = 16f
+                setTextColor(onAccent)
+                textSize = 14f
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 fontFeatureSettings = "tnum"
-                gravity = android.view.Gravity.CENTER_VERTICAL
+                includeFontPadding = false
+                gravity = android.view.Gravity.CENTER
             }
         }
         binding.tsBottomSelectionCount.inAnimation = android.view.animation.AnimationUtils.loadAnimation(this, R.anim.slide_in_bottom)

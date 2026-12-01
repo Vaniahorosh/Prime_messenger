@@ -757,4 +757,8 @@
     <string name="plugin_ai_section_empty">(File content is empty)\n</string>
     <string name="chat_list_find_peer">Find peer</string>
     <string name="chat_list_find_peer_sub">Search nearby devices</string>
+    <string name="chat_list_search_hint">Search chats</string>
+    <string name="action_search">Search</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_mute">Mute</string>
 </resources>

@@ -5,23 +5,27 @@
     android:id="@+id/islandHeaderItem"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="56dp"
     android:layout_marginHorizontal="16dp"
     android:layout_marginTop="8dp"
     android:layout_marginBottom="12dp"
-    android:background="@drawable/bg_blur_glass_panel"
-    android:elevation="4dp"
+    android:background="@drawable/bg_nav_island_glass"
+    android:foreground="@drawable/bg_nav_island_glass"
+    android:elevation="2dp"
+    android:clipToOutline="true"
     android:outlineProvider="background">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:minHeight="56dp">
 
         <FrameLayout
             android:id="@+id/layoutHeaderAvatarContainer"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginVertical="8dp"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="8dp"
             android:clipChildren="true"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -33,7 +37,7 @@
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_person"
-                app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
 
             <TextView
                 android:id="@+id/tvHeaderInitials"
@@ -42,7 +46,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:textColor="@color/white"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:visibility="gone"
                 tools:text="П"
                 tools:visibility="visible" />
@@ -58,7 +62,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <!-- Normal Action Buttons: Downloads & Search -->
+            <!-- Normal Action Buttons: Hub & Search -->
             <LinearLayout
                 android:id="@+id/layoutHeaderNormalButtons"
                 android:layout_width="wrap_content"
@@ -71,22 +75,22 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Загрузки"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_download"
-                    app:tint="@color/prime_text_primary"
-                    tools:ignore="HardcodedText" />
+                    android:contentDescription="@string/nav_hub"
+                    android:padding="14dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_hub"
+                    app:tint="@color/prime_text_primary" />
 
                 <ImageButton
                     android:id="@+id/btnHeaderSearch"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Поиск"
-                    android:padding="12dp"
+                    android:contentDescription="@string/action_search"
+                    android:padding="14dp"
+                    android:scaleType="centerInside"
                     android:src="@drawable/ic_search"
-                    app:tint="@color/prime_text_primary"
-                    tools:ignore="HardcodedText" />
+                    app:tint="@color/prime_text_primary" />
             </LinearLayout>
 
             <!-- Search Mode Clear Button -->
@@ -95,12 +99,12 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Закрыть поиск"
-                android:padding="12dp"
+                android:contentDescription="@string/action_clear"
+                android:padding="14dp"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_cancel"
                 android:visibility="gone"
-                app:tint="@color/prime_text_primary"
-                tools:ignore="HardcodedText" />
+                app:tint="@color/prime_text_primary" />
         </FrameLayout>
 
         <!-- Center Content Container (Title or Search Input) -->
@@ -123,9 +127,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center_vertical"
                 android:maxLines="1"
-                android:text="Прайм"
+                android:text="@string/app_name"
                 android:textColor="@color/prime_text_primary"
-                android:textSize="19sp" />
+                android:textSize="18sp" />
 
             <EditText
                 android:id="@+id/etHeaderSearch"
@@ -134,7 +138,7 @@
                 android:layout_gravity="center_vertical"
                 android:background="@android:color/transparent"
                 android:gravity="center_vertical"
-                android:hint="Поиск собеседников"
+                android:hint="@string/chat_list_search_hint"
                 android:imeOptions="actionSearch"
                 android:importantForAutofill="no"
                 android:inputType="textNoSuggestions"
@@ -148,41 +152,50 @@
                 android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Selection Mode Overlay Container -->
+        <!-- Selection Mode Overlay Container (M3E Tonal Glass) -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/layoutHeaderSelectionMode"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:background="@drawable/bg_island_brand"
-            android:elevation="4dp"
             android:paddingHorizontal="4dp"
             android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
+            app:layout_constraintTop_toTopOf="parent"
+            tools:visibility="visible">
 
             <ImageButton
                 android:id="@+id/btnHeaderSelectionCancel"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Отменить выбор"
-                android:padding="12dp"
+                android:contentDescription="@string/action_cancel"
+                android:padding="14dp"
+                android:scaleType="centerInside"
                 android:src="@drawable/ic_cancel"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:tint="@color/white" />
+                app:tint="@color/prime_text_primary" />
 
-            <TextSwitcher
-                android:id="@+id/tsHeaderSelectionCount"
+            <FrameLayout
+                android:id="@+id/pillHeaderSelectionCount"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_height="32dp"
+                android:minWidth="32dp"
+                android:layout_marginStart="4dp"
+                android:paddingHorizontal="10dp"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toEndOf="@id/btnHeaderSelectionCancel"
-                app:layout_constraintTop_toTopOf="parent" />
+                app:layout_constraintTop_toTopOf="parent">
+
+                <TextSwitcher
+                    android:id="@+id/tsHeaderSelectionCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -196,42 +209,50 @@
                 <ImageButton
                     android:id="@+id/btnHeaderSelectionPin"
                     android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Закрепить"
-                    android:padding="10dp"
+                    android:contentDescription="@string/action_pin"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="14dp"
+                    android:scaleType="centerInside"
                     android:src="@drawable/ic_pin"
-                    app:tint="@color/white" />
+                    app:tint="@color/prime_text_primary" />
 
                 <ImageButton
                     android:id="@+id/btnHeaderSelectionMute"
                     android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Отключить звук"
-                    android:padding="10dp"
+                    android:contentDescription="@string/action_mute"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="14dp"
+                    android:scaleType="centerInside"
                     android:src="@drawable/ic_notifications_off"
-                    app:tint="@color/white" />
+                    app:tint="@color/prime_text_primary" />
 
                 <ImageButton
                     android:id="@+id/btnHeaderSelectionDelete"
                     android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Удалить чаты"
-                    android:padding="10dp"
+                    android:contentDescription="@string/action_delete"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="14dp"
+                    android:scaleType="centerInside"
                     android:src="@drawable/ic_trash"
-                    app:tint="@color/white" />
+                    app:tint="@color/prime_danger" />
 
                 <ImageButton
                     android:id="@+id/btnHeaderSelectionMore"
                     android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Больше"
-                    android:padding="10dp"
+                    android:contentDescription="@string/hub_action_more"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="14dp"
+                    android:scaleType="centerInside"
                     android:src="@drawable/ic_more_vert"
-                    app:tint="@color/white" />
+                    app:tint="@color/prime_text_primary" />
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
 
