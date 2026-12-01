@@ -13,18 +13,10 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import android.app.Activity
-import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.window.WindowSdkExtensions
-import androidx.window.embedding.DividerAttributes
-import androidx.window.embedding.EmbeddingAnimationBackground
-import androidx.window.embedding.EmbeddingAnimationParams
 import androidx.window.embedding.RuleController
-import androidx.window.embedding.SplitAttributes
-import androidx.window.embedding.SplitController
-import androidx.window.layout.FoldingFeature
 import com.google.android.material.color.DynamicColors
 import java.lang.ref.WeakReference
 
@@ -92,121 +84,7 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             PrimeBluetoothService.startService(this)
         } catch (_: Exception) {}
         
-        configureSplitEmbedding()
-    }
-
-    private fun configureSplitEmbedding() {
-        try {
-            RuleController.getInstance(this)
-                .setRules(RuleController.parseRules(this, R.xml.main_split_config))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        try {
-            if (WindowSdkExtensions.getInstance().extensionVersion >= 2) {
-                registerSplitAttributesCalculator()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    @androidx.window.RequiresWindowSdkExtension(version = 2)
-    private fun registerSplitAttributesCalculator() {
-        SplitController.getInstance(this).setSplitAttributesCalculator { params ->
-            if (!params.areDefaultConstraintsSatisfied) {
-                return@setSplitAttributesCalculator SplitAttributes.Builder()
-                    .setSplitType(SplitAttributes.SplitType.SPLIT_TYPE_EXPAND)
-                    .build()
-            }
-
-            val isDark = (params.parentConfiguration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-            val dividerColor = if (isDark) 0xFF334155.toInt() else 0xFFE2E8F0.toInt()
-            val animBgColor = if (isDark) 0xFF0F172A.toInt() else 0xFFF8FAFC.toInt()
-
-            val parentWidthDp = params.parentConfiguration.screenWidthDp
-            val defaultRatio = if (parentWidthDp >= 840) 0.36f else 0.40f
-            val minRatio = if (parentWidthDp >= 840) 0.25f else 0.28f
-            val maxRatio = 0.56f
-
-            val separatingVerticalFold = params.parentWindowLayoutInfo.displayFeatures
-                .asSequence()
-                .filterIsInstance<FoldingFeature>()
-                .firstOrNull {
-                    it.orientation == FoldingFeature.Orientation.VERTICAL && it.isSeparating
-                }
-
-            val splitType = if (separatingVerticalFold != null) {
-                SplitAttributes.SplitType.SPLIT_TYPE_HINGE
-            } else {
-                SplitAttributes.SplitType.ratio(defaultRatio)
-            }
-
-            val builder = SplitAttributes.Builder()
-                .setSplitType(splitType)
-                .setLayoutDirection(SplitAttributes.LayoutDirection.LEFT_TO_RIGHT)
-
-            if (WindowSdkExtensions.getInstance().extensionVersion >= 5) {
-                applyEmbeddingAnimationBackground(builder, animBgColor)
-            }
-
-            if (WindowSdkExtensions.getInstance().extensionVersion >= 6) {
-                applySplitDividerAttributes(
-                    builder = builder,
-                    dividerColor = dividerColor,
-                    minRatio = minRatio,
-                    maxRatio = maxRatio,
-                    hasSeparatingFold = separatingVerticalFold != null
-                )
-            }
-
-            builder.build()
-        }
-    }
-
-    @androidx.window.RequiresWindowSdkExtension(version = 5)
-    private fun applyEmbeddingAnimationBackground(
-        builder: SplitAttributes.Builder,
-        animBgColor: Int
-    ) {
-        val animBuilder = EmbeddingAnimationParams.Builder()
-            .setAnimationBackground(EmbeddingAnimationBackground.createColorBackground(animBgColor))
-        builder.setAnimationParams(animBuilder.build())
-    }
-
-    @androidx.window.RequiresWindowSdkExtension(version = 6)
-    private fun applySplitDividerAttributes(
-        builder: SplitAttributes.Builder,
-        dividerColor: Int,
-        minRatio: Float,
-        maxRatio: Float,
-        hasSeparatingFold: Boolean
-    ) {
-        if (!hasSeparatingFold) {
-            val dividerBuilder = DividerAttributes.DraggableDividerAttributes.Builder()
-                .setWidthDp(1)
-                .setColor(dividerColor)
-                .setDragRange(DividerAttributes.DragRange.SplitRatioDragRange(minRatio, maxRatio))
-            if (WindowSdkExtensions.getInstance().extensionVersion >= 7) {
-                enableDraggingToFullscreen(dividerBuilder)
-            }
-            builder.setDividerAttributes(dividerBuilder.build())
-        } else {
-            val fixedDivider = DividerAttributes.FixedDividerAttributes.Builder()
-                .setWidthDp(1)
-                .setColor(dividerColor)
-                .build()
-            builder.setDividerAttributes(fixedDivider)
-        }
-    }
-
-    @androidx.window.RequiresWindowSdkExtension(version = 7)
-    private fun enableDraggingToFullscreen(
-        dividerBuilder: DividerAttributes.DraggableDividerAttributes.Builder
-    ) {
-        dividerBuilder.setDraggingToFullscreenAllowed(true)
+        refreshSplitEmbeddingRules(this)
     }
 
     private fun createNotificationChannels() {
@@ -323,6 +201,16 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         }
         
         val activityStack = mutableListOf<WeakReference<Activity>>()
+
+        @JvmStatic
+        fun refreshSplitEmbeddingRules(context: Context) {
+            try {
+                RuleController.getInstance(context)
+                    .setRules(RuleController.parseRules(context, R.xml.main_split_config))
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
     
     private var activityReferences = 0

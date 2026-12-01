@@ -64,7 +64,9 @@ class SplashActivity : AppCompatActivity() {
                     putExtra("EXTRA_UNIT", sharedPreferences.getString("ban_unit", "S"))
                 }
             } else {
-                Intent(this, ChatListActivity::class.java)
+                Intent(this, ChatListActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
             }
         } else {
             Intent(this, HiActivity::class.java)

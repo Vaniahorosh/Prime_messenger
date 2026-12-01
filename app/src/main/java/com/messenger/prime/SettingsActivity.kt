@@ -427,6 +427,30 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun setCoverRoundedOutline(
+        view: View,
+        roundLeft: Boolean,
+        roundRight: Boolean,
+        radiusPx: Float
+    ) {
+        if (!roundLeft && !roundRight) {
+            view.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            view.clipToOutline = false
+            return
+        }
+        val rInt = radiusPx.toInt().coerceAtLeast(1)
+        view.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(target: View, outline: android.graphics.Outline) {
+                if (target.width <= 0 || target.height <= 0) return
+                val left = if (roundLeft) 0 else -rInt
+                val right = if (roundRight) target.width else target.width + rInt
+                outline.setRoundRect(left, 0, right, target.height, radiusPx)
+            }
+        }
+        view.clipToOutline = true
+        view.invalidateOutline()
+    }
+
     private fun applyAdaptiveLayout(b: ActivitySettingsContentBinding, insets: WindowInsetsCompat) {
         val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
         val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
@@ -447,8 +471,43 @@ class SettingsActivity : AppCompatActivity() {
         constraintSet.clone(mainContainer)
 
         val d = profile.density
+        val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
+
         if (profile.isTwoPaneHub) {
-            val leftWidthPx = SettingsAdaptiveHelper.computeTwoPaneLeftWidthPx(profile)
+            val leftWidthPx = SettingsAdaptiveHelper.computeTwoPaneLeftWidthPx(
+                profile = profile,
+                minDp = 308,
+                maxDp = 420
+            )
+            val coverHeight = topInset + (200 * d).toInt()
+
+            constraintSet.connect(b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.clear(b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.composeHeaderBackground.id, leftWidthPx)
+            constraintSet.constrainMaxWidth(b.composeHeaderBackground.id, 0)
+            constraintSet.constrainHeight(b.composeHeaderBackground.id, coverHeight)
+
+            constraintSet.connect(b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.clear(b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.ivProfileCover.id, leftWidthPx)
+            constraintSet.constrainMaxWidth(b.ivProfileCover.id, 0)
+            constraintSet.constrainHeight(b.ivProfileCover.id, coverHeight)
+
+            constraintSet.connect(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.START, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.connect(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.END, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.connect(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
+
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.START, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.END, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.TOP, b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.TOP)
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
+
+            b.btnEditCover?.let { btn ->
+                constraintSet.connect(btn.id, androidx.constraintlayout.widget.ConstraintSet.END, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+                constraintSet.setMargin(btn.id, androidx.constraintlayout.widget.ConstraintSet.END, (16 * d).toInt())
+            }
 
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.END, b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.START)
@@ -458,19 +517,28 @@ class SettingsActivity : AppCompatActivity() {
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.END, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
             constraintSet.constrainWidth(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
 
-            val coverHeight = (180 * d).toInt()
-            constraintSet.constrainHeight(b.composeHeaderBackground.id, coverHeight)
-            constraintSet.constrainHeight(b.ivProfileCover.id, coverHeight)
-
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.TOP)
-            constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (56 * d).toInt())
+            constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (92 * d).toInt())
 
-            constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
-            constraintSet.clear(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
-            constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (16 * d).toInt())
+            constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.TOP)
+            constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
+            constraintSet.setVerticalBias(b.layoutSettingsBodyContainer.id, 0.0f)
+            constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, topInset + (16 * d).toInt())
+
+            setCoverRoundedOutline(b.composeHeaderBackground, roundLeft = false, roundRight = true, radiusPx = 24f * d)
+            setCoverRoundedOutline(b.ivProfileCover, roundLeft = false, roundRight = true, radiusPx = 24f * d)
+
+            val leftDp = leftWidthPx / d
+            val photoSizeDp = when {
+                leftDp < 340f -> 168
+                leftDp < 385f -> 184
+                else -> 200
+            }
+            val leftColDp = if (leftDp < 355f) 84 else 96
+            val photoBias = if (leftDp < 370f) 0.72f else 0.66f
 
             b.photoCard.layoutParams?.let { lp ->
-                val size = (208 * d).toInt()
+                val size = (photoSizeDp * d).toInt()
                 if (lp.width != size || lp.height != size) {
                     lp.width = size
                     lp.height = size
@@ -478,19 +546,54 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
             (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
-                if (lp.horizontalBias != 0.5f) {
-                    lp.horizontalBias = 0.5f
+                if (lp.horizontalBias != photoBias) {
+                    lp.horizontalBias = photoBias
                     b.photoCard.layoutParams = lp
                 }
             }
             b.layoutLeftColumn.layoutParams?.let { lp ->
-                val colW = (104 * d).toInt()
+                val colW = (leftColDp * d).toInt()
                 if (lp.width != colW) {
                     lp.width = colW
                     b.layoutLeftColumn.layoutParams = lp
                 }
             }
         } else {
+            val maxWideCoverPx = if (profile.safeWidthDp >= 600f) (640 * d).toInt() else 0
+            val coverHeight = (240 * d).toInt()
+
+            constraintSet.connect(b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.connect(b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.constrainMaxWidth(b.composeHeaderBackground.id, maxWideCoverPx)
+            constraintSet.constrainHeight(b.composeHeaderBackground.id, coverHeight)
+
+            constraintSet.connect(b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.connect(b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.END, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.ivProfileCover.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.constrainMaxWidth(b.ivProfileCover.id, maxWideCoverPx)
+            constraintSet.constrainHeight(b.ivProfileCover.id, coverHeight)
+
+            constraintSet.connect(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.START, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.connect(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.END, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.connect(b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
+
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.START, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.START)
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.END, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+            constraintSet.constrainWidth(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.TOP, b.vProfileSheetOverlapAnchor.id, androidx.constraintlayout.widget.ConstraintSet.TOP)
+            constraintSet.connect(b.vProfileSheetBackground.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
+
+            b.btnEditCover?.let { btn ->
+                constraintSet.connect(btn.id, androidx.constraintlayout.widget.ConstraintSet.END, b.composeHeaderBackground.id, androidx.constraintlayout.widget.ConstraintSet.END)
+                constraintSet.setMargin(btn.id, androidx.constraintlayout.widget.ConstraintSet.END, (16 * d).toInt())
+            }
+
+            val shouldRoundSides = maxWideCoverPx > 0 && profile.safeWidthPx > maxWideCoverPx
+            setCoverRoundedOutline(b.composeHeaderBackground, roundLeft = shouldRoundSides, roundRight = shouldRoundSides, radiusPx = 24f * d)
+            setCoverRoundedOutline(b.ivProfileCover, roundLeft = shouldRoundSides, roundRight = shouldRoundSides, radiusPx = 24f * d)
+
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.START, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.START)
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.END, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.END)
             constraintSet.constrainWidth(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT)
@@ -501,11 +604,8 @@ class SettingsActivity : AppCompatActivity() {
 
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
             constraintSet.connect(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.BOTTOM, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.BOTTOM)
+            constraintSet.setVerticalBias(b.layoutSettingsBodyContainer.id, 0.5f)
             constraintSet.setMargin(b.layoutSettingsBodyContainer.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (12 * d).toInt())
-
-            val coverHeight = (240 * d).toInt()
-            constraintSet.constrainHeight(b.composeHeaderBackground.id, coverHeight)
-            constraintSet.constrainHeight(b.ivProfileCover.id, coverHeight)
 
             constraintSet.connect(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, androidx.constraintlayout.widget.ConstraintSet.PARENT_ID, androidx.constraintlayout.widget.ConstraintSet.TOP)
             constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (116 * d).toInt())

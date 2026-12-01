@@ -13,8 +13,6 @@ class ChatPlaceholderActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val config = resources.configuration
-        val isLargeScreen = config.screenWidthDp >= 600 || config.smallestScreenWidthDp >= 600
         val isEmbedded = try {
             androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this)
         } catch (_: Exception) {
@@ -22,8 +20,8 @@ class ChatPlaceholderActivity : AppCompatActivity() {
         }
 
         // Safety guard: ChatPlaceholderActivity must ONLY exist as a secondary (right-pane) embedded window on tablets/foldables.
-        // If it is ever brought to the front standalone or as primary on the left side, finish it immediately!
-        if (!isLargeScreen || !isEmbedded) {
+        // If it is ever brought to the front standalone, finish it immediately!
+        if (!isEmbedded) {
             finish()
             return
         }
@@ -54,9 +52,8 @@ class ChatPlaceholderActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val isLargeScreen = newConfig.screenWidthDp >= 600 || newConfig.smallestScreenWidthDp >= 600
         val isEmbedded = PrimeTransitions.isEmbedded(this)
-        if (!isLargeScreen || !isEmbedded) {
+        if (!isEmbedded) {
             finish()
             return
         }

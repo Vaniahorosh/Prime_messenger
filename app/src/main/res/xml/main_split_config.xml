@@ -16,9 +16,9 @@
             window:embeddingDividerType="draggable"
             window:embeddingDividerWidthDp="1"
             window:embeddingDividerColor="@color/prime_divider"
-            window:dragRangeMinRatio="0.26"
-            window:dragRangeMaxRatio="0.58"
-            window:isDraggingToFullscreenAllowed="true" />
+            window:dragRangeMinRatio="0.28"
+            window:dragRangeMaxRatio="0.52"
+            window:isDraggingToFullscreenAllowed="false" />
     </SplitPlaceholderRule>
 
     <!-- 2. Split Pair Rule: Primary Left Pane (ChatListActivity) + Secondary Right Pane (ChatPersonActivity, AiChatActivity) -->
@@ -41,9 +41,9 @@
             window:embeddingDividerType="draggable"
             window:embeddingDividerWidthDp="1"
             window:embeddingDividerColor="@color/prime_divider"
-            window:dragRangeMinRatio="0.26"
-            window:dragRangeMaxRatio="0.58"
-            window:isDraggingToFullscreenAllowed="true" />
+            window:dragRangeMinRatio="0.28"
+            window:dragRangeMaxRatio="0.52"
+            window:isDraggingToFullscreenAllowed="false" />
     </SplitPairRule>
 
     <!-- 3. Full Screen / Always Expand Rules for Auth, Media, Editor and Modal-like activities -->

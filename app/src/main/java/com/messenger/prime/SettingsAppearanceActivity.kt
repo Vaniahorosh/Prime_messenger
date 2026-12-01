@@ -365,6 +365,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             AppCompatDelegate.setDefaultNightMode(
                 WinterThemeManager.getNightModeForTheme(this, WinterThemeManager.THEME_WINTER)
             )
+            PrimeApplication.refreshSplitEmbeddingRules(this)
             styleWinterToggleGroups()
             setupSwatches()
             updateAccentUi()
@@ -413,6 +414,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 AppCompatDelegate.setDefaultNightMode(
                     WinterThemeManager.getNightModeForTheme(this, WinterThemeManager.THEME_WINTER)
                 )
+                PrimeApplication.refreshSplitEmbeddingRules(this)
                 setupSwatches()
                 sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(packageName))
                 sendBroadcast(Intent("com.messenger.prime.ACCENT_CHANGED").setPackage(packageName))
@@ -466,6 +468,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
             val mode = WinterThemeManager.getNightModeForTheme(this, newTheme)
             AppCompatDelegate.setDefaultNightMode(mode)
+            PrimeApplication.refreshSplitEmbeddingRules(this)
 
             if (newTheme == "teto_light" || newTheme == "teto_dark") {
                 val tetoColor = if (newTheme == "teto_light") 0xFFD80032.toInt() else 0xFFFF4D6D.toInt()
