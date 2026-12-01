@@ -363,20 +363,56 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 val homeIntent = Intent(this, ChatListActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
-                startActivity(homeIntent)
+                val animationsDisabled = PrimeTransitions.areAnimationsDisabled(this)
+                val options = if (animationsDisabled) {
+                    android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
+                } else {
+                    android.app.ActivityOptions.makeCustomAnimation(
+                        this,
+                        R.anim.prime_close_enter,
+                        R.anim.prime_close_exit
+                    ).toBundle()
+                }
+                if (animationsDisabled) {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(this, 0, 0)
+                } else {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(
+                        this,
+                        R.anim.prime_close_enter,
+                        R.anim.prime_close_exit
+                    )
+                }
+                startActivity(homeIntent, options)
+                finish()
+                if (animationsDisabled) {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(this, 0, 0)
+                } else {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(
+                        this,
+                        R.anim.prime_close_enter,
+                        R.anim.prime_close_exit
+                    )
+                }
+            } else {
+                PrimeTransitions.finishWithSwipeBack(this)
             }
-            finish()
         }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        val taskRootBackCallback = object : OnBackPressedCallback(isTaskRoot) {
+            override fun handleOnBackPressed() {
+                exitHub()
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, taskRootBackCallback)
+
+        val queryBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (currentQuery.isNotEmpty()) {
                     etHubQuery.setText("")
-                    return
                 }
-                exitHub()
             }
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, queryBackCallback)
 
         btnHubBack.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -406,6 +442,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 currentQuery = s?.toString()?.trim() ?: ""
+                queryBackCallback.isEnabled = currentQuery.isNotEmpty()
                 btnHubClear.visibility = if (currentQuery.isNotEmpty()) View.VISIBLE else View.GONE
                 scheduleRefresh(immediate = currentQuery.isEmpty())
             }
@@ -718,9 +755,6 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             tabModeFiles to (currentTab == TabMode.FILES)
         )
 
-        val strokePx = (1f * density).toInt().coerceAtLeast(1)
-        val activeStrokeColor = ColorUtils.setAlphaComponent(accentColor, if (isDark) 96 else 52)
-
         for ((tv, isSelected) in tabs) {
             if (isSelected) {
                 tv.setTextColor(accentColor)
@@ -728,7 +762,6 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 12f * density
                     setColor(activePillColor)
-                    setStroke(strokePx, activeStrokeColor)
                 }
             } else {
                 tv.setTextColor(secondaryColor)
@@ -794,23 +827,22 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
 
     private fun updateSubFilterChipStyles() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        val unselectedStroke = ContextCompat.getColor(this, R.color.chat_island_stroke)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
         val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
         val primaryText = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val unselectedFill = ColorUtils.setAlphaComponent(primaryText, if (isDark) 20 else 12)
         val keys = listOf("ALL", "MEDIA", "DOCS", "MUSIC", "UPDATES")
 
         for (i in 0 until llSubFilters.childCount) {
             val btn = llSubFilters.getChildAt(i) as? MaterialButton ?: continue
             val key = keys.getOrElse(i) { "ALL" }
+            btn.strokeWidth = 0
             if (key == currentCategoryFilter) {
                 btn.backgroundTintList = ColorStateList.valueOf(accentColor)
                 btn.setTextColor(onAccent)
-                btn.strokeWidth = 0
             } else {
-                btn.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                btn.backgroundTintList = ColorStateList.valueOf(unselectedFill)
                 btn.setTextColor(primaryText)
-                btn.strokeColor = ColorStateList.valueOf(unselectedStroke)
-                btn.strokeWidth = (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
             }
         }
     }
@@ -1876,8 +1908,9 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 llQueries.removeAllViews()
                 val context = itemView.context
                 val density = context.resources.displayMetrics.density
-                val chipStrokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
+                val isDark = SettingsSupport.isDarkThemeActive(context)
                 val primaryText = ContextCompat.getColor(context, R.color.prime_text_primary)
+                val chipFillColor = ColorUtils.setAlphaComponent(primaryText, if (isDark) 20 else 12)
                 val dangerText = ContextCompat.getColor(context, R.color.prime_danger)
 
                 for (query in item.queries) {
@@ -1898,8 +1931,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                             marginEnd = (8 * density).toInt()
                         }
                         setTextColor(primaryText)
-                        strokeColor = ColorStateList.valueOf(chipStrokeColor)
-                        strokeWidth = (1 * density).toInt().coerceAtLeast(1)
+                        backgroundTintList = ColorStateList.valueOf(chipFillColor)
+                        strokeWidth = 0
                         setOnClickListener {
                             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             item.onQueryClick(query)

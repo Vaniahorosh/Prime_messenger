@@ -857,7 +857,6 @@ object PrimeBottomNavHelper {
         val inactiveColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
         val smoothInterpolator = PathInterpolatorCompat.create(0.2f, 0.0f, 0.0f, 1.0f)
         val density = context.resources.displayMetrics.density
-        val strokePx = (1f * density).toInt().coerceAtLeast(1)
 
         indicatorView.visibility = View.VISIBLE
         indicatorView.animate().cancel()
@@ -870,7 +869,7 @@ object PrimeBottomNavHelper {
                 cornerRadius = 100f * density
             }
         pillDrawable.setColor(if (isActive) pillColors.fillColor else Color.TRANSPARENT)
-        pillDrawable.setStroke(strokePx, if (isActive) pillColors.strokeColor else Color.TRANSPARENT)
+        pillDrawable.setStroke(0, Color.TRANSPARENT)
         indicatorView.background = pillDrawable
 
         if (isActive) {

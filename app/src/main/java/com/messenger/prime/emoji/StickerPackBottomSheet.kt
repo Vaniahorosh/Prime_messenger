@@ -11,7 +11,6 @@ import android.view.WindowManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -333,7 +332,6 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
 
                             val previewContext = LocalContext.current
                             val previewShape = RoundedCornerShape(24.dp)
-                            val previewStroke = Color(androidx.core.content.ContextCompat.getColor(previewContext, R.color.chat_island_stroke))
                             val previewOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(previewContext))
 
                             Box(
@@ -344,8 +342,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                             ) {
                                 com.messenger.prime.BlurView(
                                     modifier = Modifier
-                                        .size(260.dp)
-                                        .border(1.dp, previewStroke, previewShape),
+                                        .size(260.dp),
                                     blurRadius = 20.dp,
                                     tint = previewOverlay,
                                     shape = previewShape

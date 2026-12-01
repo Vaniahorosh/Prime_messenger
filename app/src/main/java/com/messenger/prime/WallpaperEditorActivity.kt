@@ -481,8 +481,7 @@ class WallpaperEditorActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnBack.setOnClickListener {
-            finish()
-            PrimeTransitions.applyCloseTransition(this)
+            PrimeTransitions.finishWithSwipeBack(this)
         }
 
         binding.btnSave.setOnClickListener {

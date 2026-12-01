@@ -183,7 +183,13 @@ class LoginActivity : AppCompatActivity() {
                             b.tsTitle.setText(getDefaultLoginTitle())
 
                             b.loginBlurCard.setupBlur(b.rootConstraint, 20f)
-                            b.btnBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+                            b.btnBack.setOnClickListener {
+                                if (isRegistrationMode) {
+                                    onBackPressedDispatcher.onBackPressed()
+                                } else {
+                                    PrimeTransitions.finishWithSwipeBack(this@LoginActivity)
+                                }
+                            }
 
                             val animatableViews = listOf(b.btnBack, b.tsTitle, b.flLoginAvatar, b.loginBlurCard)
                             animatableViews.forEach {

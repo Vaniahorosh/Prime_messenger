@@ -376,7 +376,6 @@ fun PrimeEmojiStickerPanel(
                     .shadow(8.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (isDark) Color(0xFF233247) else Color(0xFFFFFFFF))
-                    .border(1.dp, brandAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .clickable {
                         performFeedback()
                         onDeleteBackwardRequested()
@@ -421,7 +420,6 @@ fun PrimeEmojiStickerPanel(
                 }
 
                 val previewShape = RoundedCornerShape(24.dp)
-                val previewStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
                 val previewOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(context))
 
                 Box(
@@ -432,8 +430,7 @@ fun PrimeEmojiStickerPanel(
                 ) {
                     com.messenger.prime.BlurView(
                         modifier = Modifier
-                            .size(260.dp)
-                            .border(1.dp, previewStroke, previewShape),
+                            .size(260.dp),
                         blurRadius = 20.dp,
                         tint = previewOverlay,
                         shape = previewShape
@@ -1073,10 +1070,16 @@ private fun StickersSectionContent(
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (isSelected) brandAccent.copy(alpha = 0.15f) else searchBg)
-                            .border(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = animatedBorderColor,
-                                shape = RoundedCornerShape(12.dp)
+                            .then(
+                                if (isSelected) {
+                                    Modifier.border(
+                                        width = 2.dp,
+                                        color = animatedBorderColor,
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             )
                             .combinedClickable(
                                 onClick = { onPackSelected(pack.id) },
@@ -1226,7 +1229,6 @@ private fun StickersSectionContent(
                                 .size(80.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(searchBg)
-                                .border(1.dp, brandAccent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                                 .clickable { onAddStickerClick(activePack.id) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1674,7 +1676,6 @@ private fun EmojiStickerSettingsDialog(
 ) {
     val context = LocalContext.current
     val onAccent = Color(ColorAccentManager.getOnAccentColor(ColorAccentManager.getCurrentAccentColor(context)))
-    val borderStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
 
     PrimeComposeBlurDialog(
         onDismissRequest = onDismiss,
@@ -1811,7 +1812,6 @@ private fun EmojiStickerSettingsDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(searchBg)
-                        .border(1.dp, borderStroke, RoundedCornerShape(14.dp))
                         .padding(12.dp)
                 ) {
                     Column {
@@ -1853,7 +1853,6 @@ private fun PrimeComposeBlurDialog(
 ) {
     val context = LocalContext.current
     val dialogShape = RoundedCornerShape(24.dp)
-    val islandStroke = Color(androidx.core.content.ContextCompat.getColor(context, R.color.chat_island_stroke))
     val blurOverlay = Color(com.messenger.prime.getDefaultBlurOverlayColor(context))
     val areAnimDisabled = remember(context) { PrimeTransitions.areAnimationsDisabled(context) }
 
@@ -1948,7 +1947,6 @@ private fun PrimeComposeBlurDialog(
                     .padding(20.dp)
                     .widthIn(max = 420.dp)
                     .fillMaxWidth()
-                    .border(1.dp, islandStroke, dialogShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null

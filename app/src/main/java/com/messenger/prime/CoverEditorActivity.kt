@@ -120,8 +120,7 @@ class CoverEditorActivity : AppCompatActivity() {
         }
 
         binding.btnCancel.setOnClickListener {
-            finish()
-            PrimeTransitions.applyCloseTransition(this)
+            PrimeTransitions.finishWithSwipeBack(this)
         }
         binding.btnApplyCover.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

@@ -18,8 +18,7 @@
         app:cardBackgroundColor="@color/prime_surface"
         app:cardCornerRadius="20dp"
         app:cardElevation="0dp"
-        app:strokeColor="@color/chat_island_stroke"
-        app:strokeWidth="1dp">
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"

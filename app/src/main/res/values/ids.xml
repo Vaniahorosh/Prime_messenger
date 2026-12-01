@@ -16,5 +16,7 @@
     <item name="tag_slider_msg_id" type="id" />
     <item name="tag_bubble_style_key" type="id" />
     <item name="tag_opaque_enforced" type="id" />
+    <item name="tag_predictive_back_controller" type="id" />
+    <item name="tag_predictive_back_finishing" type="id" />
     <item name="prime_split_divider_handle" type="id" />
 </resources>

@@ -57,23 +57,74 @@ object PrimePredictiveBack {
     private val emphasizedInterpolator = PathInterpolator(0.2f, 0.0f, 0.0f, 1.0f)
     private val springReleaseInterpolator = PathInterpolator(0.175f, 0.885f, 0.32f, 1.275f)
     private val finishInterpolator = DecelerateInterpolator(1.5f)
-    private val enterInterpolator = DecelerateInterpolator(1.5f)
 
     private val activeEnterAnimators = java.util.WeakHashMap<ComponentActivity, Animator>()
 
-    private fun isMultiPaneLayout(activity: ComponentActivity): Boolean {
+    enum class SwipeCloseStrategy {
+        NONE_DISABLED,
+        ROOT_OR_NO_PREVIOUS,
+        SYSTEM_OR_MODAL,
+        EMBEDDED_SPLIT,
+        XML_SIDE_CLOSE,
+        TRANSLUCENT_SWIPE
+    }
+
+    @JvmStatic
+    internal fun resolveSwipeCloseStrategy(
+        isTaskRoot: Boolean,
+        hasPreviousActivity: Boolean,
+        areAnimationsDisabled: Boolean,
+        isEmbedded: Boolean,
+        isTabletOrMultiPane: Boolean,
+        isFloatingModal: Boolean,
+        isBottomSheetOrDialog: Boolean,
+        canUseTranslucentOverlay: Boolean
+    ): SwipeCloseStrategy {
+        if (areAnimationsDisabled) return SwipeCloseStrategy.NONE_DISABLED
+        if (isFloatingModal || isBottomSheetOrDialog) return SwipeCloseStrategy.SYSTEM_OR_MODAL
+        if (isEmbedded) return SwipeCloseStrategy.EMBEDDED_SPLIT
+        if (isTaskRoot || !hasPreviousActivity) return SwipeCloseStrategy.ROOT_OR_NO_PREVIOUS
+        if (isTabletOrMultiPane || !canUseTranslucentOverlay) return SwipeCloseStrategy.XML_SIDE_CLOSE
+        return SwipeCloseStrategy.TRANSLUCENT_SWIPE
+    }
+
+    private fun isMultiPaneLayout(activity: android.app.Activity): Boolean {
         return PrimeTransitions.isEmbedded(activity) || PrimeTransitions.isTabletOrMultiPane(activity)
     }
 
-    private fun ensureWindowTranslucent(activity: ComponentActivity) {
-        if (isMultiPaneLayout(activity)) return
+    private fun isWindowThemeTranslucent(activity: android.app.Activity): Boolean {
+        return try {
+            val ta = activity.theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
+            val translucent = ta.getBoolean(0, false)
+            ta.recycle()
+            translucent
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun ensureWindowTranslucent(activity: android.app.Activity): Boolean {
+        if (isMultiPaneLayout(activity)) return false
         activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         activity.window.setFormat(PixelFormat.TRANSLUCENT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                activity.setTranslucent(true)
-            } catch (_: Throwable) {}
+            return try {
+                activity.setTranslucent(true) || isWindowThemeTranslucent(activity)
+            } catch (_: Throwable) {
+                isWindowThemeTranslucent(activity)
+            }
         }
+        return isWindowThemeTranslucent(activity)
+    }
+
+    @JvmStatic
+    fun isFinishingWithSwipe(activity: android.app.Activity): Boolean {
+        return activity.window?.decorView?.getTag(R.id.tag_predictive_back_finishing) == true
+    }
+
+    @JvmStatic
+    fun isFinishingWithXmlSideClose(activity: android.app.Activity): Boolean {
+        return activity.window?.decorView?.getTag(R.id.tag_predictive_back_finishing) == "xml_side_close"
     }
 
     @JvmStatic
@@ -82,28 +133,326 @@ object PrimePredictiveBack {
         activity: ComponentActivity,
         playEnterTransition: Boolean = false,
         targetView: View? = null,
+        deferTranslucency: Boolean = false,
         onBackCompleted: (() -> Unit)? = null
     ) {
-        if (activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null) {
-            // Do not attach custom gesture, allow system to handle "Back to Home".
-            return
-        }
         if (activity is MediaPlayerActivity && activity.intent.hasExtra("EXTRA_RECT")) {
             return
         }
         val isMultiPane = isMultiPaneLayout(activity)
-        if (!isMultiPane) {
+        val hasPrevious = !activity.isTaskRoot && PrimeApplication.getPreviousActivity(activity) != null
+
+        if (!isMultiPane && hasPrevious && !deferTranslucency) {
             ensureWindowTranslucent(activity)
-        } else {
+        } else if (isMultiPane) {
             PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(activity)
         }
-        if (playEnterTransition) {
+
+        if (playEnterTransition && hasPrevious) {
             playEnterTransition(activity, targetView)
         }
-        // On tablets/split screens, keep native Activity/ActivityEmbedding transitions and avoid full-screen phone swiper
-        if (!isMultiPane) {
-            GestureController(activity, targetView, onBackCompleted)
+
+        // Pre-warm translucency after horizontal nav_slide entrance completes on phones
+        // so subsequent finger swipe or back-arrow exit never sees a surface-conversion blink.
+        if (deferTranslucency && !isMultiPane && hasPrevious) {
+            activity.window?.decorView?.postDelayed({
+                if (!activity.isDestroyed && !activity.isFinishing && !isMultiPaneLayout(activity)) {
+                    ensureWindowTranslucent(activity)
+                }
+            }, 420L)
         }
+
+        val decor = activity.window?.decorView
+        if (decor?.getTag(R.id.tag_predictive_back_controller) !is GestureController) {
+            val controller = GestureController(activity, targetView, onBackCompleted)
+            decor?.setTag(R.id.tag_predictive_back_controller, controller)
+        }
+    }
+
+    /**
+     * Triggers the exact swipe-to-dismiss closing animation programmatically (e.g. from Back Arrows or Hub close).
+     * Automatically adapts to phone single-pane, tablet multi-pane, ActivityEmbedding splits,
+     * RTL layout direction, and disabled animations.
+     */
+    @JvmStatic
+    fun finishWithSwipeAnimation(activity: ComponentActivity) {
+        if (activity.isFinishing || activity.isDestroyed) return
+
+        val isMultiPane = isMultiPaneLayout(activity)
+        val canTranslucent = if (!isMultiPane && !PrimeTransitions.areAnimationsDisabled(activity) &&
+            !activity.isTaskRoot && PrimeApplication.getPreviousActivity(activity) != null
+        ) {
+            ensureWindowTranslucent(activity)
+        } else {
+            false
+        }
+
+        val strategy = resolveSwipeCloseStrategy(
+            isTaskRoot = activity.isTaskRoot,
+            hasPreviousActivity = PrimeApplication.getPreviousActivity(activity) != null,
+            areAnimationsDisabled = PrimeTransitions.areAnimationsDisabled(activity),
+            isEmbedded = PrimeTransitions.isEmbedded(activity),
+            isTabletOrMultiPane = PrimeTransitions.isTabletOrMultiPane(activity),
+            isFloatingModal = PrimeTransitions.isTabletFloatingModal(activity),
+            isBottomSheetOrDialog = isBottomSheetOrDialog(activity),
+            canUseTranslucentOverlay = canTranslucent
+        )
+
+        when (strategy) {
+            SwipeCloseStrategy.NONE_DISABLED -> {
+                activity.finish()
+                PrimeTransitions.applyExplicitCloseXmlTransition(activity, 0, 0)
+            }
+            SwipeCloseStrategy.SYSTEM_OR_MODAL -> {
+                PrimeTransitions.finishWithTransition(activity)
+            }
+            SwipeCloseStrategy.EMBEDDED_SPLIT -> {
+                activity.finish()
+                PrimeTransitions.applyCloseTransition(activity)
+            }
+            SwipeCloseStrategy.ROOT_OR_NO_PREVIOUS -> {
+                activity.finish()
+                PrimeTransitions.applyCloseTransition(activity)
+            }
+            SwipeCloseStrategy.XML_SIDE_CLOSE -> {
+                activity.window?.decorView?.setTag(R.id.tag_predictive_back_finishing, "xml_side_close")
+                PrimeTransitions.applyExplicitCloseXmlTransition(
+                    activity,
+                    R.anim.prime_close_enter,
+                    R.anim.prime_close_exit
+                )
+                activity.finish()
+                PrimeTransitions.applyExplicitCloseXmlTransition(
+                    activity,
+                    R.anim.prime_close_enter,
+                    R.anim.prime_close_exit
+                )
+            }
+            SwipeCloseStrategy.TRANSLUCENT_SWIPE -> {
+                val controller = activity.window?.decorView
+                    ?.getTag(R.id.tag_predictive_back_controller) as? GestureController
+                if (controller != null) {
+                    controller.executeFinishAnimation()
+                } else {
+                    runStandaloneSwipeExit(activity)
+                }
+            }
+        }
+    }
+
+    private fun runStandaloneSwipeExit(activity: ComponentActivity) {
+        val decor = activity.window?.decorView
+        if (decor?.getTag(R.id.tag_predictive_back_finishing) == true) return
+        val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
+        val rootContent = WinterThemeManager.findRealRootContent(contentGroup)
+            ?: contentGroup
+            ?: decor
+            ?: run {
+                activity.finish()
+                PrimeTransitions.applyExplicitCloseXmlTransition(
+                    activity,
+                    R.anim.prime_close_enter,
+                    R.anim.prime_close_exit
+                )
+                return
+            }
+
+        executeSwipeExitAnimator(
+            activity = activity,
+            rootContent = rootContent,
+            fromGesture = false,
+            isLeftEdge = rootContent.layoutDirection != View.LAYOUT_DIRECTION_RTL,
+            initialCornerRadiusPx = 0f,
+            originalOutlineProvider = rootContent.outlineProvider,
+            originalClipToOutline = rootContent.clipToOutline,
+            existingPreviousRoot = null,
+            existingDimOverlay = null,
+            onCompleted = {
+                activity.finish()
+                if (!isBottomSheetOrDialog(activity)) {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(activity, 0, 0)
+                }
+            }
+        )
+    }
+
+    private fun executeSwipeExitAnimator(
+        activity: ComponentActivity,
+        rootContent: View,
+        fromGesture: Boolean,
+        isLeftEdge: Boolean,
+        initialCornerRadiusPx: Float,
+        originalOutlineProvider: ViewOutlineProvider?,
+        originalClipToOutline: Boolean,
+        existingPreviousRoot: View?,
+        existingDimOverlay: View?,
+        onCompleted: () -> Unit
+    ) {
+        val decor = activity.window?.decorView
+        if (decor?.getTag(R.id.tag_predictive_back_finishing) == true) return
+        decor?.setTag(R.id.tag_predictive_back_finishing, true)
+
+        activeEnterAnimators.remove(activity)?.cancel()
+
+        val density = activity.resources.displayMetrics.density
+        val currentScreenWidth = rootContent.width.takeIf { it > 0 }?.toFloat()
+            ?: activity.resources.displayMetrics.widthPixels.toFloat()
+
+        val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
+        contentGroup?.findViewById<View>(R.id.winter_snow_overlay)
+            ?.takeIf { it.parent === contentGroup }
+            ?.alpha = 0f
+        contentGroup?.findViewById<View>(R.id.winter_new_year_overlay)
+            ?.takeIf { it.parent === contentGroup }
+            ?.alpha = 0f
+
+        var previousRootContent = existingPreviousRoot
+        var dimOverlayView = existingDimOverlay
+        var cornerRadiusPx = initialCornerRadiusPx
+
+        if (!fromGesture) {
+            ensureWindowTranslucent(activity)
+            rootContent.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            rootContent.pivotX = rootContent.width / 2f
+            rootContent.pivotY = rootContent.height / 2f
+            rootContent.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+                }
+            }
+            rootContent.clipToOutline = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                rootContent.outlineAmbientShadowColor = 0x40000000
+                rootContent.outlineSpotShadowColor = 0x60000000
+            }
+
+            val prevActivity = PrimeApplication.getPreviousActivity(activity)
+            if (prevActivity != null && !prevActivity.isDestroyed && !prevActivity.isFinishing) {
+                val prevRoot = prevActivity.findViewById<ViewGroup>(android.R.id.content)
+                if (prevRoot != null) {
+                    previousRootContent = prevRoot
+                    prevRoot.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    dimOverlayView = View(prevActivity).apply {
+                        setBackgroundColor(Color.BLACK)
+                        alpha = 0.3f
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                    prevRoot.addView(dimOverlayView)
+                    prevRoot.pivotX = prevRoot.width / 2f
+                    prevRoot.pivotY = prevRoot.height / 2f
+                    prevRoot.scaleX = 0.94f
+                    prevRoot.scaleY = 0.94f
+                }
+            }
+        }
+
+        val startScale = rootContent.scaleX
+        val startTransX = rootContent.translationX
+        val startTransZ = rootContent.translationZ
+        val prevStartScale = previousRootContent?.scaleX ?: 0.94f
+        val dimStartAlpha = dimOverlayView?.alpha ?: 0.3f
+
+        val shiftDirection = if (isLeftEdge) 1f else -1f
+        val targetScale = if (fromGesture) (startScale - 0.06f).coerceAtLeast(0.84f) else 0.90f
+        val targetTransX = if (fromGesture) {
+            startTransX + shiftDirection * maxOf(currentScreenWidth * 0.48f, 72f * density)
+        } else {
+            shiftDirection * (currentScreenWidth * 0.78f)
+        }
+        val targetCornerRadiusPx = maxOf(initialCornerRadiusPx, 28f * density)
+        val maxElevationPx = 16f * density
+
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (fromGesture) 210L else 260L
+            interpolator = if (fromGesture) finishInterpolator else emphasizedInterpolator
+        }
+
+        animator.addUpdateListener { anim ->
+            val frac = anim.animatedFraction
+            val newScale = startScale + ((targetScale - startScale) * frac)
+            rootContent.scaleX = newScale
+            rootContent.scaleY = newScale
+            rootContent.translationX = startTransX + ((targetTransX - startTransX) * frac)
+
+            if (!fromGesture) {
+                val cornerFrac = (frac / 0.35f).coerceIn(0f, 1f)
+                cornerRadiusPx = initialCornerRadiusPx + ((targetCornerRadiusPx - initialCornerRadiusPx) * cornerFrac)
+                rootContent.invalidateOutline()
+                rootContent.translationZ = startTransZ + ((maxElevationPx - startTransZ) * cornerFrac)
+                val fadeFrac = ((frac - 0.32f) / 0.68f).coerceIn(0f, 1f)
+                rootContent.alpha = 1f - fadeFrac
+            } else {
+                val cornerFrac = (frac / 0.5f).coerceIn(0f, 1f)
+                cornerRadiusPx = initialCornerRadiusPx + ((targetCornerRadiusPx - initialCornerRadiusPx) * cornerFrac)
+                rootContent.invalidateOutline()
+                rootContent.alpha = 1f - frac
+            }
+
+            previousRootContent?.let { prev ->
+                val pScale = prevStartScale + ((1f - prevStartScale) * frac)
+                prev.scaleX = pScale
+                prev.scaleY = pScale
+            }
+            dimOverlayView?.alpha = dimStartAlpha * (1f - frac)
+        }
+
+        fun restorePrev() {
+            previousRootContent?.let { prev ->
+                prev.scaleX = 1.0f
+                prev.scaleY = 1.0f
+                prev.alpha = 1.0f
+                prev.pivotX = prev.width / 2f
+                prev.pivotY = prev.height / 2f
+                prev.post {
+                    prev.setLayerType(View.LAYER_TYPE_NONE, null)
+                }
+                dimOverlayView?.let { dim ->
+                    (prev as? ViewGroup)?.removeView(dim)
+                }
+            }
+            previousRootContent = null
+            dimOverlayView = null
+        }
+
+        var destroyedEarly = false
+        val observer = object : androidx.lifecycle.LifecycleEventObserver {
+            override fun onStateChanged(
+                source: androidx.lifecycle.LifecycleOwner,
+                event: androidx.lifecycle.Lifecycle.Event
+            ) {
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) {
+                    destroyedEarly = true
+                    animator.cancel()
+                    restorePrev()
+                    rootContent.outlineProvider = originalOutlineProvider
+                    rootContent.clipToOutline = originalClipToOutline
+                    source.lifecycle.removeObserver(this)
+                }
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                activity.lifecycle.removeObserver(observer)
+                if (destroyedEarly) return
+                rootContent.alpha = 0f
+                rootContent.visibility = View.INVISIBLE
+                restorePrev()
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    onCompleted()
+                }
+            }
+
+            override fun onAnimationCancel(animation: Animator) {
+                activity.lifecycle.removeObserver(observer)
+                restorePrev()
+            }
+        })
+        animator.start()
     }
 
     @JvmStatic
@@ -313,13 +662,24 @@ object PrimePredictiveBack {
                     ?: activity.window.decorView
             }
 
-        val density = activity.resources.displayMetrics.density
-        val screenWidth = activity.resources.displayMetrics.widthPixels.toFloat()
-        val maxCornerRadiusPx = 32f * density
-        val maxShiftPx = 24f * density
-        val maxElevationPx = 16f * density
+        private val density: Float
+            get() = activity.resources.displayMetrics.density
+
+        private val screenWidth: Float
+            get() = rootContent.width.takeIf { it > 0 }?.toFloat()
+                ?: activity.resources.displayMetrics.widthPixels.toFloat()
+
+        private val maxCornerRadiusPx: Float
+            get() = 32f * density
+
+        private val maxShiftPx: Float
+            get() = 24f * density
+
+        private val maxElevationPx: Float
+            get() = 16f * density
 
         var isExecutingBack = false
+        var hasStartedBackGesture = false
         var currentCornerRadiusPx: Float = 0f
         var originalOutlineProvider: ViewOutlineProvider? = null
         var originalClipToOutline: Boolean = false
@@ -336,14 +696,21 @@ object PrimePredictiveBack {
         var velocityTracker: VelocityTracker? = null
         val touchSlop = ViewConfiguration.get(activity).scaledTouchSlop
 
+        private fun shouldInterceptBackCallback(): Boolean {
+            return !isMultiPaneLayout() &&
+                !PrimeTransitions.areAnimationsDisabled(activity) &&
+                !activity.isTaskRoot &&
+                PrimeApplication.getPreviousActivity(activity) != null
+        }
+
         init {
             // 1. Native Predictive Back Callback
-            val backCallback = object : OnBackPressedCallback(true) {
+            val backCallback = object : OnBackPressedCallback(shouldInterceptBackCallback()) {
                 override fun handleOnBackStarted(backEvent: BackEventCompat) {
-                    if (activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null) {
+                    if (!shouldInterceptBackCallback()) {
                         isEnabled = false
                         activity.onBackPressedDispatcher.onBackPressed()
-                        isEnabled = true
+                        isEnabled = shouldInterceptBackCallback()
                         return
                     }
                     startBackGesture(backEvent.swipeEdge)
@@ -351,6 +718,9 @@ object PrimePredictiveBack {
 
                 override fun handleOnBackProgressed(backEvent: BackEventCompat) {
                     if (!isEnabled || isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent)) return
+                    if (!hasStartedBackGesture) {
+                        startBackGesture(backEvent.swipeEdge)
+                    }
                     applyProgress(backEvent.progress, currentSwipeEdge == BackEventCompat.EDGE_LEFT, backEvent.touchY)
                 }
 
@@ -366,10 +736,23 @@ object PrimePredictiveBack {
             }
             activity.onBackPressedDispatcher.addCallback(activity, backCallback)
 
-            // Dynamically evaluate if we should enable the callback (so system Back to Home works)
+            // Dynamically evaluate callback state on resume and configuration change (fold/unfold/resize)
             activity.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
                 if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                    backCallback.isEnabled = !activity.isTaskRoot && PrimeApplication.getPreviousActivity(activity) != null
+                    backCallback.isEnabled = shouldInterceptBackCallback()
+                }
+            })
+            val configCallback = object : android.content.ComponentCallbacks {
+                override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+                    backCallback.isEnabled = shouldInterceptBackCallback()
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onLowMemory() = Unit
+            }
+            activity.registerComponentCallbacks(configCallback)
+            activity.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) {
+                    try { activity.unregisterComponentCallbacks(configCallback) } catch (_: Exception) {}
                 }
             })
 
@@ -377,7 +760,9 @@ object PrimePredictiveBack {
             val originalWindowCallback = activity.window.callback
             activity.window.callback = object : Window.Callback by originalWindowCallback {
                 override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                    if (isGestureLocked || activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null) {
+                    if (isGestureLocked || activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null ||
+                        PrimeTransitions.areAnimationsDisabled(activity)
+                    ) {
                         return originalWindowCallback.dispatchTouchEvent(event)
                     }
                     
@@ -588,6 +973,7 @@ object PrimePredictiveBack {
 
         private fun startBackGesture(edge: Int) {
             if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent)) return
+            hasStartedBackGesture = true
             currentSwipeEdge = edge
             activeEnterAnimators.remove(activity)?.cancel()
             val contentGroup = activity.findViewById<ViewGroup>(android.R.id.content)
@@ -676,74 +1062,94 @@ object PrimePredictiveBack {
             }
         }
 
-        private fun executeFinishAnimation() {
-            if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent)) {
+        fun executeFinishAnimation() {
+            if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent) ||
+                PrimeTransitions.areAnimationsDisabled(activity)
+            ) {
                 if (!isExecutingBack) {
-                    onBackCompleted?.invoke() ?: PrimeTransitions.finishWithTransition(activity)
+                    hasStartedBackGesture = false
+                    onBackCompleted?.invoke() ?: run {
+                        if (isMultiPaneLayout() && !PrimeTransitions.isEmbedded(activity) &&
+                            !PrimeTransitions.areAnimationsDisabled(activity)
+                        ) {
+                            activity.window?.decorView?.setTag(R.id.tag_predictive_back_finishing, "xml_side_close")
+                            PrimeTransitions.applyExplicitCloseXmlTransition(
+                                activity,
+                                R.anim.prime_close_enter,
+                                R.anim.prime_close_exit
+                            )
+                            activity.finish()
+                            PrimeTransitions.applyExplicitCloseXmlTransition(
+                                activity,
+                                R.anim.prime_close_enter,
+                                R.anim.prime_close_exit
+                            )
+                        } else {
+                            activity.finish()
+                            PrimeTransitions.applyCloseTransition(activity)
+                        }
+                    }
                 }
                 return
             }
-            isExecutingBack = true
 
-            val animator = ValueAnimator.ofFloat(0f, 1f)
-            animator.duration = 200
-            animator.interpolator = finishInterpolator
-
-            val startScale = rootContent.scaleX
-            val startTransX = rootContent.translationX
-            val prevStartScale = previousRootContent?.scaleX ?: 0.94f
-            val dimStartAlpha = dimOverlayView?.alpha ?: 0.3f
-
-            val isLeftEdge = currentSwipeEdge == BackEventCompat.EDGE_LEFT
-            val shiftDirection = if (isLeftEdge) 1f else -1f
-            val targetTransX = startTransX + (shiftDirection * maxShiftPx * 1.5f)
-
-            animator.addUpdateListener { anim ->
-                val frac = anim.animatedFraction
-                val newScale = startScale - (frac * 0.06f)
-                rootContent.scaleX = newScale
-                rootContent.scaleY = newScale
-                rootContent.alpha = 1f - frac
-                rootContent.translationX = startTransX + ((targetTransX - startTransX) * frac)
-
-                previousRootContent?.let { prev ->
-                    val pScale = prevStartScale + ((1f - prevStartScale) * frac)
-                    prev.scaleX = pScale
-                    prev.scaleY = pScale
+            if (!hasStartedBackGesture) {
+                // Triggered from a Back Arrow or non-gestural back tap: verify translucent swipe is supported
+                if (!ensureWindowTranslucent(activity)) {
+                    hasStartedBackGesture = false
+                    onBackCompleted?.invoke() ?: run {
+                        activity.window?.decorView?.setTag(R.id.tag_predictive_back_finishing, "xml_side_close")
+                        PrimeTransitions.applyExplicitCloseXmlTransition(
+                            activity,
+                            R.anim.prime_close_enter,
+                            R.anim.prime_close_exit
+                        )
+                        activity.finish()
+                        PrimeTransitions.applyExplicitCloseXmlTransition(
+                            activity,
+                            R.anim.prime_close_enter,
+                            R.anim.prime_close_exit
+                        )
+                    }
+                    return
                 }
-                dimOverlayView?.alpha = dimStartAlpha * (1f - frac)
             }
 
-            animator.addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    // Do not call resetViewProperties() to prevent the visual flash back to scale 1.0!
-                    // Keep the departing view fully invisible.
-                    rootContent.alpha = 0f
-                    rootContent.visibility = View.INVISIBLE
-                    
-                    resetPreviousViewProperties()
-                    
+            isExecutingBack = true
+            val wasFromGesture = hasStartedBackGesture
+            hasStartedBackGesture = false
+            val defaultLeftEdge = rootContent.layoutDirection != View.LAYOUT_DIRECTION_RTL
+            val isLeftEdge = if (wasFromGesture) currentSwipeEdge == BackEventCompat.EDGE_LEFT else defaultLeftEdge
+
+            executeSwipeExitAnimator(
+                activity = activity,
+                rootContent = rootContent,
+                fromGesture = wasFromGesture,
+                isLeftEdge = isLeftEdge,
+                initialCornerRadiusPx = currentCornerRadiusPx,
+                originalOutlineProvider = originalOutlineProvider,
+                originalClipToOutline = originalClipToOutline,
+                existingPreviousRoot = previousRootContent,
+                existingDimOverlay = dimOverlayView,
+                onCompleted = {
+                    previousRootContent = null
+                    dimOverlayView = null
                     if (onBackCompleted != null) {
                         onBackCompleted.invoke()
                     } else {
                         activity.finish()
                         if (!isBottomSheetOrDialog(activity)) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                                activity.overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
-                            } else {
-                                @Suppress("DEPRECATION")
-                                activity.overridePendingTransition(0, 0)
-                            }
+                            PrimeTransitions.applyExplicitCloseXmlTransition(activity, 0, 0)
                         }
                     }
                     rootContent.postDelayed({ isExecutingBack = false }, 100)
                 }
-            })
-            animator.start()
+            )
         }
 
         private fun executeCancelAnimation() {
             if (isExecutingBack || isMultiPaneLayout() || hasActiveBottomSheet(rootContent)) return
+            hasStartedBackGesture = false
 
             val animator = ValueAnimator.ofFloat(0f, 1f)
             animator.duration = 350
@@ -769,7 +1175,7 @@ object PrimePredictiveBack {
                 rootContent.invalidateOutline()
 
                 previousRootContent?.let { prev ->
-                    val pScale = prevStartScale + ((1.0f - prevStartScale) * frac)
+                    val pScale = prevStartScale + ((1f - prevStartScale) * frac)
                     prev.scaleX = pScale
                     prev.scaleY = pScale
                 }

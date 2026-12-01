@@ -2247,14 +2247,21 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             isEmbeddedChat = androidx.window.embedding.ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this);
         } catch (Exception ignored) {}
 
+        View.OnClickListener backClickListener = v -> {
+            if (chatBackCallback != null && chatBackCallback.isEnabled()) {
+                getOnBackPressedDispatcher().onBackPressed();
+            } else {
+                PrimeTransitions.finishWithSwipeBack(this);
+            }
+        };
         if (isEmbeddedChat && btnCloseEmbeddedChat != null) {
             btnBack.setVisibility(View.GONE);
             btnCloseEmbeddedChat.setVisibility(View.VISIBLE);
-            btnCloseEmbeddedChat.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+            btnCloseEmbeddedChat.setOnClickListener(backClickListener);
         } else {
             btnBack.setVisibility(View.VISIBLE);
             if (btnCloseEmbeddedChat != null) btnCloseEmbeddedChat.setVisibility(View.GONE);
-            btnBack.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+            btnBack.setOnClickListener(backClickListener);
         }
         if (ivChatAvatar != null) {
             ViewCompat.setTransitionName(ivChatAvatar, "transition_avatar");
@@ -6637,7 +6644,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             chip.setTextColor(onAccentColor);
         } else {
             bg.setColor(fillSurface);
-            bg.setStroke(Math.max(1, (int) (1f * density)), strokeColor);
             chip.setTextColor(textPrimary);
         }
         chip.setBackground(bg);

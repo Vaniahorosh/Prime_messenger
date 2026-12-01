@@ -518,7 +518,7 @@ class AiChatActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnAiBack.setOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
+            PrimeTransitions.finishWithSwipeBack(this)
         }
 
         // Open BlurView History Bottom Sheet
@@ -1803,8 +1803,7 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
                 val card = com.google.android.material.card.MaterialCardView(context).apply {
                     radius = 16 * scale
                     cardElevation = 2 * scale
-                    strokeWidth = (1 * scale).toInt()
-                    strokeColor = Color.parseColor("#33FFFFFF")
+                    strokeWidth = 0
                     setCardBackgroundColor(Color.parseColor("#1A000000"))
 
                     val iv = ImageView(context).apply {

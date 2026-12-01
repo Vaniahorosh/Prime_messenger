@@ -106,7 +106,7 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
             backBtn.tag = "do_not_tint"
             backBtn.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
             backBtn.iconTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.prime_text_primary))
-            backBtn.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            backBtn.setOnClickListener { PrimeTransitions.finishWithSwipeBack(this) }
         }
 
         applyToolbarBlur(blurBack, rootView, isDark, baseColor)

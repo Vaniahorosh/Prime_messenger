@@ -363,6 +363,19 @@ object PrimeTransitions {
      */
     @JvmStatic
     fun applyCloseTransition(activity: Activity) {
+        if (PrimePredictiveBack.isFinishingWithSwipe(activity)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                activity.overridePendingTransition(0, 0)
+            }
+            return
+        }
+        if (PrimePredictiveBack.isFinishingWithXmlSideClose(activity)) {
+            applyExplicitCloseXmlTransition(activity, R.anim.prime_close_enter, R.anim.prime_close_exit)
+            return
+        }
         val pendingNavAnim = navBarClosingAnim.remove(activity)
         if (pendingNavAnim != null) {
             if (areAnimationsDisabled(activity)) {
@@ -412,7 +425,7 @@ object PrimeTransitions {
             }
             return
         }
-        if (isNavBarSlideActivity(activity)) {
+        if (isNavBarSlideActivity(activity) && activity !is SearchHubActivity) {
             val homeForward = activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_HOME_FORWARD, true) ?: true
             val closeEnter = if (homeForward) R.anim.nav_slide_in_left else R.anim.nav_slide_in_right
             val closeExit = if (homeForward) R.anim.nav_slide_out_right else R.anim.nav_slide_out_left
@@ -437,9 +450,14 @@ object PrimeTransitions {
 
         val isTablet = isTabletOrMultiPane(activity)
         val isEmbedded = isEmbedded(activity)
-        // Disable XML transitions for phones (custom PrimePredictiveBack handles Exit transition)
-        val enterAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_enter
-        val exitAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_exit
+        val isDirectXmlFallback = activity is PhotoEditorActivity ||
+            activity is WallpaperEditorActivity ||
+            activity is CoverEditorActivity ||
+            activity is SearchHubActivity
+        // Disable XML transitions for phones handled by PrimePredictiveBack,
+        // while keeping crisp side-close fallback for excluded editors and Hub.
+        val enterAnim = if (isEmbedded || (!isTablet && !isDirectXmlFallback)) 0 else R.anim.prime_close_enter
+        val exitAnim = if (isEmbedded || (!isTablet && !isDirectXmlFallback)) 0 else R.anim.prime_close_exit
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(
@@ -447,6 +465,16 @@ object PrimeTransitions {
                 enterAnim,
                 exitAnim
             )
+        } else {
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(enterAnim, exitAnim)
+        }
+    }
+
+    @JvmStatic
+    fun applyExplicitCloseXmlTransition(activity: Activity, enterAnim: Int, exitAnim: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, enterAnim, exitAnim)
         } else {
             @Suppress("DEPRECATION")
             activity.overridePendingTransition(enterAnim, exitAnim)
@@ -525,6 +553,29 @@ object PrimeTransitions {
         LavaBackgroundState.onTransitionStart()
         activity.finish()
         applyCloseTransition(activity)
+    }
+
+    /**
+     * Closes the Activity using the same swipe-to-side dismissal animation as a finger swipe,
+     * optimal for phones, fullscreen tablets, split/embedded panes, RTL, and disabled animations.
+     */
+    @JvmStatic
+    fun finishWithSwipeBack(activity: Activity) {
+        LavaBackgroundState.onTransitionStart()
+        if (activity is androidx.activity.ComponentActivity) {
+            PrimePredictiveBack.finishWithSwipeAnimation(activity)
+            return
+        }
+        if (areAnimationsDisabled(activity)) {
+            activity.finish()
+            applyExplicitCloseXmlTransition(activity, 0, 0)
+        } else if (isEmbedded(activity)) {
+            activity.finish()
+            applyCloseTransition(activity)
+        } else {
+            activity.finish()
+            applyExplicitCloseXmlTransition(activity, R.anim.prime_close_enter, R.anim.prime_close_exit)
+        }
     }
 
     /**

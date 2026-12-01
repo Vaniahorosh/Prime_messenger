@@ -74,7 +74,6 @@ class PrimePopupMenu private constructor(
         val activity = (context as? Activity) ?: (anchorView.context as? Activity)
 
         val fallbackBgColor = if (isDark) Color.parseColor("#CC0F172A") else Color.parseColor("#EBF8FAFC")
-        val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
         val itemRippleColor = if (isDark) Color.parseColor("#24FFFFFF") else Color.parseColor("#140F172A")
         val itemTextColor = ContextCompat.getColor(context, R.color.prime_text_primary)
         val defaultIconColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
@@ -85,7 +84,6 @@ class PrimePopupMenu private constructor(
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 20f * density
                 setColor(if (activity != null) Color.TRANSPARENT else fallbackBgColor)
-                setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
             }
             background = bgDrawable
             outlineProvider = ViewOutlineProvider.BACKGROUND

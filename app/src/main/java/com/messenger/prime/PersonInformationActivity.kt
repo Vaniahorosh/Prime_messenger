@@ -113,6 +113,14 @@ class PersonInformationActivity : AppCompatActivity() {
         }
     }
 
+    private fun handleHeaderBackClick() {
+        when {
+            isSelectionBarVisible -> clearCurrentSelection()
+            isFloatingModal -> dismissModalWindow()
+            else -> PrimeTransitions.finishWithSwipeBack(this)
+        }
+    }
+
     private var mediaAdapter: PersonMediaAdapter? = null
     private var filesAdapter: PersonFilesAdapter? = null
     private var gifsAdapter: PersonMediaAdapter? = null
@@ -614,7 +622,7 @@ class PersonInformationActivity : AppCompatActivity() {
         setBlurAutoUpdateSafe(binding.blurStickyToolbar, isNotes)
 
         binding.btnStickyBack.setOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
+            handleHeaderBackClick()
         }
 
         if (isNotes) {
@@ -1776,7 +1784,7 @@ class PersonInformationActivity : AppCompatActivity() {
 
         // 1. Назад
         binding.btnBack.setOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
+            handleHeaderBackClick()
         }
 
         // 2. Просмотр фото

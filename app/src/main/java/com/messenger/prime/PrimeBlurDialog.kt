@@ -175,7 +175,6 @@ object PrimeBlurDialog {
         val isDark = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val itemTextColor = ContextCompat.getColor(activity, R.color.prime_text_primary)
         val itemBgColor = if (isDark) Color.parseColor("#14FFFFFF") else Color.parseColor("#0D0F172A")
-        val itemStrokeColor = ContextCompat.getColor(activity, R.color.chat_island_stroke)
         val padH = (16 * density).toInt()
         val padV = (12 * density).toInt()
         val marginV = (4 * density).toInt()
@@ -198,7 +197,6 @@ object PrimeBlurDialog {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 14f * density
                     setColor(itemBgColor)
-                    setStroke((1 * density).toInt().coerceAtLeast(1), itemStrokeColor)
                 }
                 background = android.graphics.drawable.RippleDrawable(
                     ColorStateList.valueOf(itemRippleColor),
@@ -270,7 +268,6 @@ object PrimeBlurDialog {
         val density = context.resources.displayMetrics.density
         val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val bgColor = if (isDark) Color.parseColor("#14FFFFFF") else Color.parseColor("#0D0F172A")
-        val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
         val padH = (14 * density).toInt()
         val padV = (12 * density).toInt()
 
@@ -291,22 +288,22 @@ object PrimeBlurDialog {
             setTextColor(ContextCompat.getColor(context, R.color.prime_text_primary))
             setHintTextColor(ContextCompat.getColor(context, R.color.prime_text_secondary))
             setPadding(padH, padV, padH, padV)
-            background = createInputBoxDrawable(context, bgColor, strokeColor)
+            background = createInputBoxDrawable(context, bgColor)
         }
     }
 
     @JvmStatic
+    @JvmOverloads
     fun createInputBoxDrawable(
         context: android.content.Context,
         fillColor: Int = if ((context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) Color.parseColor("#14FFFFFF") else Color.parseColor("#0D0F172A"),
-        strokeColor: Int = ContextCompat.getColor(context, R.color.chat_island_stroke)
+        @Suppress("UNUSED_PARAMETER") strokeColor: Int = ContextCompat.getColor(context, R.color.chat_island_stroke)
     ): GradientDrawable {
         val density = context.resources.displayMetrics.density
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 14f * density
             setColor(fillColor)
-            setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
         }
     }
 }

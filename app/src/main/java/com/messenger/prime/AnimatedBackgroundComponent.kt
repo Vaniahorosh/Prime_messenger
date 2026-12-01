@@ -277,14 +277,7 @@ fun GlassCard(
         },
         shape = RoundedCornerShape(32.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .border(
-                    width = 1.dp,
-                    color = if (darkTheme) Color.White.copy(alpha = 0.12f) else Color(0xFF0F172A).copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(32.dp)
-                )
-        ) {
+        Box {
             content()
         }
     }

@@ -963,11 +963,38 @@ class SettingsActivity : AppCompatActivity() {
                 val intent = Intent(this, ChatListActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
-                startActivity(intent)
+                val animationsDisabled = PrimeTransitions.areAnimationsDisabled(this)
+                val options = if (animationsDisabled) {
+                    android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
+                } else {
+                    android.app.ActivityOptions.makeCustomAnimation(
+                        this,
+                        R.anim.prime_close_enter,
+                        R.anim.prime_close_exit
+                    ).toBundle()
+                }
+                if (animationsDisabled) {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(this, 0, 0)
+                } else {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(
+                        this,
+                        R.anim.prime_close_enter,
+                        R.anim.prime_close_exit
+                    )
+                }
+                startActivity(intent, options)
                 finish()
-                PrimeTransitions.applyCloseTransition(this)
+                if (animationsDisabled) {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(this, 0, 0)
+                } else {
+                    PrimeTransitions.applyExplicitCloseXmlTransition(
+                        this,
+                        R.anim.prime_close_enter,
+                        R.anim.prime_close_exit
+                    )
+                }
             } else {
-                onBackPressedDispatcher.onBackPressed()
+                PrimeTransitions.finishWithSwipeBack(this)
             }
         }
 

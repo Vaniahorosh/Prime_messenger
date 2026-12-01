@@ -246,7 +246,6 @@ fun AnimatedSwipeableBottomSheet(
 
         val context = LocalContext.current
         val areAnimDisabled = remember(context) { PrimeTransitions.areAnimationsDisabled(context) }
-        val sheetStrokeColor = remember(context) { Color(ContextCompat.getColor(context, R.color.chat_island_stroke)) }
 
         LaunchedEffect(Unit) {
             if (areAnimDisabled) {
@@ -276,7 +275,6 @@ fun AnimatedSwipeableBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset { IntOffset(0, offsetY.value.toInt()) }
-                    .border(1.dp, sheetStrokeColor, sheetShape)
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(
                             onDragEnd = {
@@ -3680,7 +3678,6 @@ class ChatListActivity : AppCompatActivity() {
                                 modifier = Modifier
                                     .padding(24.dp)
                                     .fillMaxWidth()
-                                    .border(1.dp, islandStroke, dialogShape)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null
@@ -3794,7 +3791,6 @@ class ChatListActivity : AppCompatActivity() {
                                 modifier = Modifier
                                     .padding(24.dp)
                                     .fillMaxWidth()
-                                    .border(1.dp, islandStroke, dialogShape)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null
@@ -3902,7 +3898,6 @@ class ChatListActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .padding(24.dp)
                                 .fillMaxWidth()
-                                .border(1.dp, islandStroke, dialogShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
@@ -5116,7 +5111,6 @@ class ChatListActivity : AppCompatActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val isDark = SettingsSupport.isDarkThemeActive(this)
         val density = resources.displayMetrics.density
-        val strokePx = (1f * density).toInt().coerceAtLeast(1)
 
         val islandSurface = if (isDark) android.graphics.Color.parseColor("#131C2E") else android.graphics.Color.parseColor("#F3F6FA")
         var readableAccent = ColorUtils.setAlphaComponent(accentColor, 255)
@@ -5140,7 +5134,6 @@ class ChatListActivity : AppCompatActivity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 28f * density
             setColor(ColorUtils.setAlphaComponent(readableAccent, if (isDark) 52 else 28))
-            setStroke(strokePx, ColorUtils.setAlphaComponent(readableAccent, if (isDark) 115 else 68))
         }
 
         val countPillBg = GradientDrawable().apply {

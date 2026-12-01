@@ -903,7 +903,7 @@ class PhotoEditorActivity : AppCompatActivity() {
             if (currentToolIndex != -1 || mode == PIPETTE) {
                 onBackPressedDispatcher.onBackPressed()
             } else {
-                finish()
+                PrimeTransitions.finishWithSwipeBack(this)
             }
         }
         b.btnPickAnotherPhoto.setOnClickListener {

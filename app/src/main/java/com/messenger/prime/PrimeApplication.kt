@@ -236,11 +236,19 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             val isTabletOrMultiPane = PrimeTransitions.isTabletOrMultiPane(activity)
             val isEmbedded = PrimeTransitions.isEmbedded(activity)
 
+            val isHub = activity is SearchHubActivity
             if (isNavBarSlide && !isBottomSheet && !isRootActivity && !isModalTablet) {
                 PrimeTransitions.applyNavBarSlideOpenOnCreated(activity)
+                if (isHub) {
+                    PrimePredictiveBack.attach(
+                        activity = activity as ComponentActivity,
+                        playEnterTransition = false,
+                        deferTranslucency = true
+                    )
+                }
             } else {
                 if (activity is ComponentActivity && !isBottomSheet && !isRootActivity && !isModalTablet) {
-                    // Attach predictive back & touch swiper on phones, and subtle multi-pane support on tablets
+                    // Attach predictive back & touch swiper on phones, and dynamic fold/resize support on tablets
                     PrimePredictiveBack.attach(activity, playEnterTransition = savedInstanceState == null)
                 }
 

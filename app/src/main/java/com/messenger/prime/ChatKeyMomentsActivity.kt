@@ -185,7 +185,6 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
 
         adapter = KeyMomentsAdapter(
             accentColor = accentColor,
-            strokeColor = strokeColor,
             surfaceColor = surfaceFillColor,
             textPrimary = textPrimaryColor,
             textSecondary = textSecondaryColor,
@@ -250,14 +249,12 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 16f * density
             setColor(ColorUtils.setAlphaComponent(surfaceFillColor, 215))
-            setStroke((1f * density).toInt().coerceAtLeast(1), strokeColor)
         }
 
         layoutDateBadge.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 10f * density
             setColor(ColorUtils.setAlphaComponent(accentColor, 28))
-            setStroke((1f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(accentColor, 90))
         }
         findViewById<ImageView>(R.id.ivMomentsDateBadgeIcon).imageTintList = ColorStateList.valueOf(accentColor)
         tvDateBadge.setTextColor(accentColor)
@@ -393,7 +390,6 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
                     setColor(accentColor)
                 } else {
                     setColor(ColorUtils.setAlphaComponent(surfaceFillColor, 180))
-                    setStroke((1f * density).toInt().coerceAtLeast(1), strokeColor)
                 }
             }
             chip.setTextColor(if (selected) onAccentColor else textPrimaryColor)
@@ -681,7 +677,6 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
 
     private class KeyMomentsAdapter(
         private val accentColor: Int,
-        private val strokeColor: Int,
         private val surfaceColor: Int,
         private val textPrimary: Int,
         private val textSecondary: Int,
@@ -709,7 +704,6 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 16f * density
                 setColor(ColorUtils.setAlphaComponent(surfaceColor, 190))
-                setStroke((1f * density).toInt().coerceAtLeast(1), strokeColor)
             }
             holder.badge.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
