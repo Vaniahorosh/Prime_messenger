@@ -602,4 +602,94 @@
       }, 260);
     }, 3000);
   }
+  // 15. Real Global Heart Counter with Anti-Spam Protection & Floating Heart (matches SettingsAboutActivity.kt)
+  const heartBtn = document.getElementById('prime-heart-btn');
+  const heartCountEl = document.getElementById('heart-count');
+
+  if (heartBtn && heartCountEl) {
+    const HEART_API_BASE = 'https://abacus.jasoncameron.dev';
+    const HEART_NS = 'vaniahorosh-prime-messenger';
+    const HEART_KEY = 'hearts';
+    const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 1 heart per 24h per browser
+    const CACHE_KEY = 'prime-global-hearts';
+    const TS_KEY = 'prime-heart-last-ts';
+
+    let isSending = false;
+    const cachedVal = Number(localStorage.getItem(CACHE_KEY) || '1');
+    heartCountEl.textContent = String(cachedVal);
+
+    const hasCookieLock = () => document.cookie.split(';').some((c) => c.trim().startsWith('prime_hearted=1'));
+    const getLastTs = () => Number(localStorage.getItem(TS_KEY) || sessionStorage.getItem(TS_KEY) || '0');
+    const isRateLimited = () => hasCookieLock() || (Date.now() - getLastTs() < COOLDOWN_MS);
+
+    const syncLikedState = () => {
+      const limited = isRateLimited();
+      heartBtn.classList.toggle('is-liked', limited);
+      heartBtn.title = limited ? 'Вы уже поддержали создателей' : 'Поддержать создателей';
+    };
+    syncLikedState();
+
+    // Load live global count
+    fetch(`${HEART_API_BASE}/get/${HEART_NS}/${HEART_KEY}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.value === 'number') {
+          heartCountEl.textContent = String(data.value);
+          localStorage.setItem(CACHE_KEY, String(data.value));
+        }
+      })
+      .catch(() => {});
+
+    const spawnFloatingHeart = (x, y) => {
+      const el = document.createElement('div');
+      el.className = 'floating-heart';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    };
+
+    heartBtn.addEventListener('click', (e) => {
+      if (isSending) return;
+      if (isRateLimited()) {
+        heartBtn.classList.remove('is-shake');
+        void heartBtn.offsetWidth;
+        heartBtn.classList.add('is-shake');
+        return;
+      }
+
+      isSending = true;
+      const now = Date.now();
+      localStorage.setItem(TS_KEY, String(now));
+      sessionStorage.setItem(TS_KEY, String(now));
+      document.cookie = `prime_hearted=1; max-age=${24 * 60 * 60}; path=/; SameSite=Lax`;
+
+      const rect = heartBtn.getBoundingClientRect();
+      const fx = e.clientX || rect.left + rect.width / 2;
+      const fy = e.clientY || rect.top + rect.height / 2;
+      spawnFloatingHeart(fx, fy);
+
+      heartBtn.classList.add('is-popping');
+      setTimeout(() => heartBtn.classList.remove('is-popping'), 260);
+      syncLikedState();
+
+      const optimistic = Number(heartCountEl.textContent || '1') + 1;
+      heartCountEl.textContent = String(optimistic);
+      localStorage.setItem(CACHE_KEY, String(optimistic));
+
+      fetch(`${HEART_API_BASE}/hit/${HEART_NS}/${HEART_KEY}`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && typeof data.value === 'number') {
+            heartCountEl.textContent = String(data.value);
+            localStorage.setItem(CACHE_KEY, String(data.value));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(() => { isSending = false; }, 1500);
+        });
+    });
+  }
 })();

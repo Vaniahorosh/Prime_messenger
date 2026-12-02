@@ -1036,10 +1036,12 @@ body {
 }
 
 .prime-heart-badge {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 11px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 42, 85, 0.25);
   border-radius: 999px;
   background-color: rgba(255, 42, 85, 0.12);
   color: #ff2a55;
@@ -1048,6 +1050,47 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 280ms var(--m3e-spring), background-color 180ms var(--m3e-ease);
+}
+
+.prime-heart-badge:hover {
+  background-color: rgba(255, 42, 85, 0.2);
+}
+
+.prime-heart-badge.is-popping {
+  transform: scale(1.28);
+}
+
+.prime-heart-badge.is-liked {
+  background-color: rgba(255, 42, 85, 0.22);
+  border-color: rgba(255, 42, 85, 0.55);
+}
+
+.prime-heart-badge.is-shake {
+  animation: heartShake 320ms ease-in-out;
+}
+
+@keyframes heartShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.floating-heart {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  color: #ff2a55;
+  pointer-events: none;
+  z-index: 70;
+  animation: floatHeartUp 850ms var(--m3e-ease) forwards;
+}
+
+@keyframes floatHeartUp {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.7); }
+  40% { opacity: 1; transform: translate(-50%, -44px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -96px) scale(0.9); }
 }
 
 .prime-heart-badge svg {
