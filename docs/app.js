@@ -537,4 +537,38 @@
   if (shuffleBtn) {
     shuffleBtn.addEventListener('click', randomizeFrames);
   }
+  // 13. Gradual Reveal of Top Header Panel on Scroll
+  const headerWrap = document.querySelector('.header-wrap');
+  const heroPreview = document.querySelector('.hero-preview');
+  const urgentBanner = document.querySelector('.urgent-banner');
+
+  if (headerWrap) {
+    const updateHeaderReveal = () => {
+      if (menuDropdown && !menuDropdown.hidden) {
+        headerWrap.style.opacity = '1';
+        headerWrap.style.transform = 'translateY(0)';
+        headerWrap.classList.add('is-visible');
+        return;
+      }
+
+      const isMobile = window.innerWidth <= 900;
+      const anchorEl = isMobile ? heroPreview : urgentBanner;
+      let startY = 260;
+
+      if (anchorEl) {
+        const rect = anchorEl.getBoundingClientRect();
+        const docTop = rect.top + window.scrollY;
+        startY = isMobile ? Math.max(40, docTop - 140) : Math.max(120, docTop + rect.height - 80);
+      }
+
+      const progress = Math.max(0, Math.min(1, (window.scrollY - startY) / 140));
+      headerWrap.style.opacity = String(progress);
+      headerWrap.style.transform = `translateY(${((1 - progress) * -8).toFixed(1)}px)`;
+      headerWrap.classList.toggle('is-visible', progress > 0.15);
+    };
+
+    window.addEventListener('scroll', updateHeaderReveal, { passive: true });
+    window.addEventListener('resize', updateHeaderReveal, { passive: true });
+    updateHeaderReveal();
+  }
 })();

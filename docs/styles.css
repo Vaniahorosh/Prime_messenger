@@ -236,12 +236,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Top Floating Island */
+/* Top Floating Island (hidden at top while preserving layout space, reveals on scroll) */
 .header-wrap {
   position: sticky;
   top: max(10px, env(safe-area-inset-top));
   z-index: 30;
   padding: 0 16px;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity 160ms linear, transform 240ms var(--m3e-ease);
+}
+
+.header-wrap.is-visible {
+  pointer-events: auto;
 }
 
 .header-island {
