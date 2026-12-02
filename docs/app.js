@@ -351,10 +351,19 @@
     const maxFlakes = 140;
     const flakes = [];
 
-    // Snowdrift heightmap along the bottom of the screen
+    // Snowdrift heightmap along the bottom of the screen + on top of cards
     const driftCols = 64;
     const drifts = new Float32Array(driftCols);
-    const maxDriftHeight = 34;
+    const maxDriftHeight = 32;
+
+    const cardCols = 16;
+    const cardTargets = Array.from(document.querySelectorAll('.m3e-card, .btn-m3e-primary'));
+    const cardDrifts = cardTargets.map((el) => ({
+      el,
+      heights: new Float32Array(cardCols),
+      rect: null,
+    }));
+    const maxCardDrift = 12;
 
     // Cursor physics & idle snow accumulation
     const pointer = {
@@ -366,30 +375,32 @@
       lastMoveTs: 0,
     };
     const stuckFlakes = [];
-    const maxStuck = 22;
+    const maxStuck = 14;
+
+    const releaseStuckFlakes = (vx, vy) => {
+      while (stuckFlakes.length > 0) {
+        const sf = stuckFlakes.pop();
+        sf.x = pointer.x + sf.ox;
+        sf.y = pointer.y + sf.oy;
+        sf.vx = -vx * (0.45 + Math.random() * 0.45) + (Math.random() - 0.5) * 2.4;
+        sf.vy = -Math.abs(vy) * 0.2 - 0.6 + (Math.random() - 0.5) * 1.4;
+        sf.falling = true;
+        flakes.push(sf);
+        if (flakes.length > maxFlakes + 24) flakes.shift();
+      }
+    };
 
     const updatePointer = (x, y) => {
       const now = performance.now();
       if (pointer.active) {
         const dx = x - pointer.x;
         const dy = y - pointer.y;
-        const moved = Math.hypot(dx, dy);
-        if (moved > 2.5) {
-          pointer.vx = Math.max(-24, Math.min(24, dx * 0.45));
-          pointer.vy = Math.max(-24, Math.min(24, dy * 0.45));
+        if (dx !== 0 || dy !== 0) {
+          pointer.vx = Math.max(-22, Math.min(22, dx * 0.45));
+          pointer.vy = Math.max(-22, Math.min(22, dy * 0.45));
           pointer.lastMoveTs = now;
-
-          // Shake off accumulated cursor snow in the opposite / physical scatter direction
           if (stuckFlakes.length > 0) {
-            while (stuckFlakes.length > 0) {
-              const sf = stuckFlakes.pop();
-              sf.x = x + sf.ox;
-              sf.y = y + sf.oy;
-              sf.vx = -pointer.vx * (0.45 + Math.random() * 0.55) + (Math.random() - 0.5) * 3.5;
-              sf.vy = -pointer.vy * (0.35 + Math.random() * 0.45) - (1.2 + Math.random() * 2.2);
-              flakes.push(sf);
-              if (flakes.length > maxFlakes + 30) flakes.shift();
-            }
+            releaseStuckFlakes(pointer.vx, pointer.vy);
           }
         }
       } else {
@@ -402,6 +413,7 @@
 
     window.addEventListener('pointermove', (e) => updatePointer(e.clientX, e.clientY), { passive: true });
     window.addEventListener('pointerleave', () => {
+      if (stuckFlakes.length > 0) releaseStuckFlakes(0, 0);
       pointer.active = false;
       pointer.vx = 0;
       pointer.vy = 0;
@@ -419,10 +431,11 @@
     const makeFlake = (randomY = true) => ({
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -12,
-      r: 1.6 + Math.random() * 2.6,
+      r: 1.6 + Math.random() * 2.4,
       baseVy: 0.45 + Math.random() * 1.0,
       vx: (Math.random() - 0.5) * 0.3,
       vy: 0,
+      falling: false,
       phase: Math.random() * Math.PI * 2,
       rot: Math.random() * Math.PI,
       rotSpeed: (Math.random() - 0.5) * 0.025,
@@ -479,43 +492,39 @@
       }
     };
 
-    const renderDrifts = (isLight) => {
-      // Smooth & imperceptibly melt snowdrifts so they never pile up too high
+    const drawDriftCurve = (arr, cols, leftX, spanW, baseY, maxH, isLight) => {
       let anyDrift = false;
-      for (let i = 0; i < driftCols; i++) {
-        drifts[i] = Math.max(0, drifts[i] * 0.996 - 0.012);
-        if (drifts[i] > 0.2) anyDrift = true;
+      for (let i = 0; i < cols; i++) {
+        arr[i] = Math.max(0, arr[i] * 0.995 - 0.012);
+        if (arr[i] > 0.25) anyDrift = true;
       }
-      // Smooth neighboring columns
-      for (let i = 1; i < driftCols - 1; i++) {
-        drifts[i] = drifts[i] * 0.8 + (drifts[i - 1] + drifts[i + 1]) * 0.1;
+      for (let i = 1; i < cols - 1; i++) {
+        arr[i] = arr[i] * 0.8 + (arr[i - 1] + arr[i + 1]) * 0.1;
       }
       if (!anyDrift) return;
 
-      const stepX = width / (driftCols - 1);
-      const grad = ctx.createLinearGradient(0, height - maxDriftHeight, 0, height);
+      const stepX = spanW / (cols - 1);
+      const grad = ctx.createLinearGradient(0, baseY - maxH, 0, baseY);
       if (isLight) {
         grad.addColorStop(0, 'rgba(21, 75, 135, 0.16)');
-        grad.addColorStop(1, 'rgba(21, 75, 135, 0.04)');
+        grad.addColorStop(1, 'rgba(21, 75, 135, 0.03)');
       } else {
         grad.addColorStop(0, 'rgba(226, 232, 240, 0.22)');
-        grad.addColorStop(1, 'rgba(226, 232, 240, 0.06)');
+        grad.addColorStop(1, 'rgba(226, 232, 240, 0.05)');
       }
 
       ctx.beginPath();
-      ctx.moveTo(0, height);
-      ctx.lineTo(0, height - drifts[0]);
-      for (let i = 0; i < driftCols - 1; i++) {
-        const x0 = i * stepX;
-        const y0 = height - drifts[i];
-        const x1 = (i + 1) * stepX;
-        const y1 = height - drifts[i + 1];
-        const cx = (x0 + x1) / 2;
-        const cy = (y0 + y1) / 2;
-        ctx.quadraticCurveTo(x0, y0, cx, cy);
+      ctx.moveTo(leftX, baseY);
+      ctx.lineTo(leftX, baseY - arr[0]);
+      for (let i = 0; i < cols - 1; i++) {
+        const x0 = leftX + i * stepX;
+        const y0 = baseY - arr[i];
+        const x1 = leftX + (i + 1) * stepX;
+        const y1 = baseY - arr[i + 1];
+        ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
       }
-      ctx.lineTo(width, height - drifts[driftCols - 1]);
-      ctx.lineTo(width, height);
+      ctx.lineTo(leftX + spanW, baseY - arr[cols - 1]);
+      ctx.lineTo(leftX + spanW, baseY);
       ctx.closePath();
       ctx.fillStyle = grad;
       ctx.fill();
@@ -527,21 +536,32 @@
       const activeCount = Math.min(flakes.length, Math.round((intensity / 100) * maxFlakes));
       const isLight = html.getAttribute('data-theme') === 'light';
       const rgb = isLight ? '21, 75, 135' : '226, 232, 240';
-      const isIdle = pointer.active && (now - pointer.lastMoveTs > 1400);
+      const isIdle = pointer.active && intensity > 0 && (now - pointer.lastMoveTs > 2600);
       const cursorSpeed = Math.hypot(pointer.vx, pointer.vy);
 
-      // Decay pointer velocity smoothly
-      pointer.vx *= 0.86;
-      pointer.vy *= 0.86;
+      pointer.vx *= 0.85;
+      pointer.vy *= 0.85;
+
+      // Refresh visible card rects for snowdrifts on blocks
+      for (let c = 0; c < cardDrifts.length; c++) {
+        const cd = cardDrifts[c];
+        const r = cd.el.getBoundingClientRect();
+        cd.rect = (r.width > 40 && r.top > 68 && r.top < height - 30 && r.bottom > 0) ? r : null;
+      }
 
       for (let i = 0; i < activeCount; i++) {
         const f = flakes[i];
         f.phase += 0.015;
         f.rot += f.rotSpeed;
 
-        // Air resistance on impulse velocity
-        f.vx *= 0.94;
-        f.vy *= 0.94;
+        // Air drag & real gravity for thrown/shaken flakes
+        f.vx *= 0.955;
+        if (f.falling) {
+          f.vy += 0.14;
+          if (f.vy > 4.5) f.vy = 4.5;
+        } else {
+          f.vy *= 0.94;
+        }
 
         // Mouse repulsion when moving
         if (pointer.active && cursorSpeed > 0.6) {
@@ -551,41 +571,70 @@
           const radius = 110;
           if (dist > 0.1 && dist < radius) {
             const force = (1 - dist / radius) * 0.55;
-            // Repel away from cursor + push opposite to cursor travel
-            f.vx += (dx / dist) * force * 3.2 - pointer.vx * force * 0.25;
-            f.vy += (dy / dist) * force * 2.4 - pointer.vy * force * 0.2;
+            f.vx += (dx / dist) * force * 3.0 - pointer.vx * force * 0.25;
+            f.vy += (dy / dist) * force * 2.0 - pointer.vy * force * 0.18;
           }
         }
 
-        // Accumulate on idle cursor
+        // Accumulate on genuinely idle cursor
         if (isIdle && stuckFlakes.length < maxStuck) {
           const dx = f.x - pointer.x;
           const dy = f.y - (pointer.y - 4);
-          if (Math.hypot(dx, dy) < 22) {
-            f.ox = (Math.random() - 0.5) * 20;
-            f.oy = -2 - Math.random() * Math.min(14, stuckFlakes.length * 0.7);
+          if (Math.hypot(dx, dy) < 18) {
+            f.ox = (Math.random() - 0.5) * 16;
+            f.oy = -2 - Math.random() * Math.min(10, stuckFlakes.length * 0.6);
+            f.falling = false;
             stuckFlakes.push(f);
             flakes[i] = makeFlake(false);
             continue;
           }
         }
 
-        const fallSpeed = f.baseVy * (0.65 + intensity / 160);
+        const prevY = f.y;
+        const fallSpeed = f.falling ? 0 : f.baseVy * (0.65 + intensity / 160);
         f.y += fallSpeed + f.vy;
         f.x += f.vx + Math.sin(f.phase) * 0.25;
 
-        // Hit bottom snowdrift
-        const col = Math.max(0, Math.min(driftCols - 1, Math.floor((f.x / Math.max(1, width)) * driftCols)));
-        const groundY = height - drifts[col];
-        if (f.y >= groundY) {
-          if (intensity > 0 && drifts[col] < maxDriftHeight) {
-            drifts[col] = Math.min(maxDriftHeight, drifts[col] + f.r * 0.42);
+        // Check landing on top of visible blocks/cards
+        let landedOnBlock = false;
+        if (f.y > prevY && intensity > 0) {
+          for (let c = 0; c < cardDrifts.length; c++) {
+            const cd = cardDrifts[c];
+            const r = cd.rect;
+            if (!r) continue;
+            const pad = 14;
+            if (f.x >= r.left + pad && f.x <= r.right - pad && prevY <= r.top + 2 && f.y >= r.top) {
+              const col = Math.max(0, Math.min(cardCols - 1, Math.floor(((f.x - (r.left + pad)) / Math.max(1, r.width - pad * 2)) * cardCols)));
+              if (cd.heights[col] < maxCardDrift) {
+                cd.heights[col] = Math.min(maxCardDrift, cd.heights[col] + f.r * 0.35);
+              }
+              f.y = -12;
+              f.x = Math.random() * width;
+              f.vx = (Math.random() - 0.5) * 0.3;
+              f.vy = 0;
+              f.falling = false;
+              landedOnBlock = true;
+              break;
+            }
           }
-          f.y = -12;
-          f.x = Math.random() * width;
-          f.vx = (Math.random() - 0.5) * 0.3;
-          f.vy = 0;
         }
+
+        // Hit bottom snowdrift
+        if (!landedOnBlock) {
+          const col = Math.max(0, Math.min(driftCols - 1, Math.floor((f.x / Math.max(1, width)) * driftCols)));
+          const groundY = height - drifts[col];
+          if (f.y >= groundY) {
+            if (intensity > 0 && drifts[col] < maxDriftHeight) {
+              drifts[col] = Math.min(maxDriftHeight, drifts[col] + f.r * 0.42);
+            }
+            f.y = -12;
+            f.x = Math.random() * width;
+            f.vx = (Math.random() - 0.5) * 0.3;
+            f.vy = 0;
+            f.falling = false;
+          }
+        }
+
         if (f.x > width + 12) f.x = -12;
         if (f.x < -12) f.x = width + 12;
 
@@ -602,7 +651,16 @@
         }
       }
 
-      renderDrifts(isLight);
+      // Render snowdrifts on top of blocks & at bottom of screen
+      for (let c = 0; c < cardDrifts.length; c++) {
+        const cd = cardDrifts[c];
+        if (cd.rect) {
+          const pad = 14;
+          drawDriftCurve(cd.heights, cardCols, cd.rect.left + pad, cd.rect.width - pad * 2, cd.rect.top + 1, maxCardDrift, isLight);
+        }
+      }
+      drawDriftCurve(drifts, driftCols, 0, width, height, maxDriftHeight, isLight);
+
       requestAnimationFrame(tick);
     };
 
