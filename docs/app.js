@@ -41,9 +41,10 @@
     });
   });
 
-  // Scroll reveal animations
+  // Scroll reveal animations (safe opt-in with immediate check + fallback)
   const revealItems = document.querySelectorAll('[data-reveal]');
   if ('IntersectionObserver' in window) {
+    html.classList.add('js-anim');
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -53,9 +54,17 @@
           }
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.05, rootMargin: '0px 0px 80px 0px' }
     );
     revealItems.forEach((el) => observer.observe(el));
+    setTimeout(() => {
+      revealItems.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight + 120) {
+          el.classList.add('is-visible');
+        }
+      });
+    }, 350);
   } else {
     revealItems.forEach((el) => el.classList.add('is-visible'));
   }

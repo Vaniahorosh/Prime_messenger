@@ -4,7 +4,7 @@
   <p><strong>Всегда будь в прайме</strong></p>
   <p>
     Android-мессенджер с круглыми видеосообщениями, волновой перемоткой звука,
-    центром обновлений Prime Hub и прямым обменом по Wi-Fi и Bluetooth.
+    центром обновлений Prime Hub и прямым обменом по Bluetooth.
   </p>
   <p>
     <code>Android</code> · <code>Версия 0.65</code> · <code>app-release.apk (9.2 МБ)</code>

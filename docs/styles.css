@@ -198,14 +198,14 @@ body {
 [data-theme="dark"] .icon-moon { display: none; }
 [data-theme="light"] .icon-sun { display: none; }
 
-/* Scroll Reveal Animations */
-[data-reveal] {
+/* Scroll Reveal Animations (only hidden when JS enables .js-anim) */
+.js-anim [data-reveal] {
   opacity: 0;
   transform: translateY(12px);
   transition: opacity 420ms var(--ease), transform 420ms var(--ease);
 }
 
-[data-reveal].is-visible {
+.js-anim [data-reveal].is-visible {
   opacity: 1;
   transform: translateY(0);
 }
@@ -307,14 +307,14 @@ body {
 
 .showcase-card {
   width: 100%;
-  max-width: 340px;
+  max-width: 272px;
   background-color: var(--surface-card);
   border: 1px solid var(--hairline);
   border-radius: 20px;
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .showcase-top {
@@ -573,7 +573,7 @@ body {
   background-color: var(--accent);
 }
 
-/* Figure 2: Wi-Fi / BT Nodes */
+/* Figure 2: Bluetooth Nodes */
 .fig-nodes {
   width: 100%;
   display: flex;
@@ -808,6 +808,26 @@ body {
   }
 
   .nav-link {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    width: min(1080px, 100% - 32px);
+  }
+
+  .version-meta {
+    display: none;
+  }
+
+  #snow-slider {
+    width: 48px;
+  }
+}
+
+@media (max-width: 420px) {
+  .snow-value {
     display: none;
   }
 }
