@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="gemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4D9FFF"/>
+      <stop offset="55%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#3CAEA3"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" fill="#0F172A"/>
+  <path d="M60 16 C62 42 78 58 104 60 C78 62 62 78 60 104 C58 78 42 62 16 60 C42 58 58 42 60 16 Z" fill="url(#gemGrad)"/>
+</svg>
