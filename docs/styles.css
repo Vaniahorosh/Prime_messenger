@@ -232,13 +232,13 @@ body {
   position: sticky;
   top: max(10px, env(safe-area-inset-top));
   z-index: 30;
-  padding: 0 16px;
+  padding: 0;
   pointer-events: none;
 }
 
 .header-island {
-  height: 58px;
-  padding: 0 12px;
+  height: 60px;
+  padding: 6px 10px 6px 14px;
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -1296,6 +1296,12 @@ body {
 @media (max-width: 900px) {
   body { padding-bottom: 92px; }
   .header-nav { display: none; }
+
+  .header-island {
+    width: min(420px, calc(100% - 28px));
+    height: 60px;
+    padding: 6px 10px 6px 14px;
+  }
 
   /* Exact mobile "О приложении" layout */
   .about-shell {
