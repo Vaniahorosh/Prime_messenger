@@ -540,7 +540,7 @@
   // 13. Gradual Reveal of Top Header Panel on Scroll
   const headerWrap = document.querySelector('.header-wrap');
   const heroPreview = document.querySelector('.hero-preview');
-  const urgentBanner = document.querySelector('.urgent-banner');
+  const detailSheet = document.querySelector('.about-detail-sheet');
 
   if (headerWrap) {
     const updateHeaderReveal = () => {
@@ -551,13 +551,13 @@
       }
 
       const isMobile = window.innerWidth <= 900;
-      const anchorEl = isMobile ? heroPreview : urgentBanner;
+      const anchorEl = isMobile ? heroPreview : detailSheet;
       let startY = 260;
 
       if (anchorEl) {
         const rect = anchorEl.getBoundingClientRect();
         const docTop = rect.top + window.scrollY;
-        startY = isMobile ? Math.max(40, docTop - 140) : Math.max(120, docTop + rect.height - 80);
+        startY = isMobile ? Math.max(40, docTop - 140) : Math.max(120, docTop - 140);
       }
 
       const progress = Math.max(0, Math.min(1, (window.scrollY - startY) / 140));
