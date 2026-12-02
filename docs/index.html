@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261202l" />
+  <link rel="stylesheet" href="styles.css?v=20261202m" />
 </head>
 <body>
   <!-- Hidden M3E SVG ClipPaths for Random Avatar Frames -->
@@ -154,8 +154,10 @@
       <div class="hero-copy anim-enter" style="--d: 0ms;">
         <div class="hero-app-badge">
           <div class="app-icon-wrap">
-            <div class="app-icon-halo" aria-hidden="true"></div>
-            <img src="assets/logo.svg" alt="Иконка Prime Messenger" class="hero-app-icon" width="88" height="88" />
+            <svg class="app-icon-m3e-bg" viewBox="0 0 200 200" aria-hidden="true">
+              <path d="M100,8 L121,28 L149,21 L157,49 L185,57 L178,85 L196,106 L176,127 L183,155 L155,163 L147,191 L119,184 L98,200 L77,184 L49,191 L41,163 L13,155 L20,127 L2,106 L22,85 L15,57 L43,49 L51,21 L79,28 Z"/>
+            </svg>
+            <img src="assets/logo.svg" alt="Иконка Prime Messenger" class="hero-app-icon" width="70" height="70" />
           </div>
           <div class="app-badge-text">
             <span class="app-badge-name">Prime Messenger</span>
@@ -163,7 +165,9 @@
           </div>
         </div>
 
-        <h1 class="hero-title">Всегда будь в прайме</h1>
+        <div class="hi-slogan-wrap">
+          <h1 class="hero-title" id="hi-slogan-text">Всегда будь в прайме</h1>
+        </div>
         <p class="hero-subtitle">
           Удобный и быстрый мессенджер для Android: видеокружки 60 FPS, голосовые, темы «Тето» и «Зимняя», встроенный браузер, ИИ и общение по Bluetooth даже без интернета.
         </p>
@@ -741,6 +745,6 @@
     <img id="lightbox-img" src="" alt="Увеличенный скриншот Prime Messenger" />
   </div>
 
-  <script src="app.js?v=20261202l"></script>
+  <script src="app.js?v=20261202m"></script>
 </body>
 </html>

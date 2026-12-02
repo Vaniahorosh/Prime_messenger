@@ -571,4 +571,36 @@
     window.addEventListener('resize', updateHeaderReveal, { passive: true });
     updateHeaderReveal();
   }
+  // 14. Canonical HiActivity Slogan Switcher (slide_out_bottom + slide_in_top_alpha every 3000ms)
+  const sloganEl = document.getElementById('hi-slogan-text');
+  if (sloganEl) {
+    const hiSlogans = [
+      'Всегда будь в прайме',
+      'Мгновенные сообщения — быстрее',
+      'Всегда оставайся на связи',
+      'Полная защита и приватность',
+      'Интерфейс под ваш стиль',
+    ];
+    let sloganIdx = 0;
+
+    setInterval(() => {
+      let nextIdx;
+      do {
+        nextIdx = Math.floor(Math.random() * hiSlogans.length);
+      } while (nextIdx === sloganIdx);
+      sloganIdx = nextIdx;
+
+      sloganEl.classList.add('is-exiting');
+      setTimeout(() => {
+        sloganEl.textContent = hiSlogans[sloganIdx];
+        sloganEl.classList.remove('is-exiting');
+        sloganEl.classList.add('is-entering');
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            sloganEl.classList.remove('is-entering');
+          });
+        });
+      }, 260);
+    }, 3000);
+  }
 })();
