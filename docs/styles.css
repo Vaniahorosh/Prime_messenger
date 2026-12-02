@@ -508,12 +508,17 @@ body {
 
 .hero-app-icon {
   position: relative;
-  width: 66px;
-  height: 66px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.36);
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
   transition: transform 320ms var(--m3e-spring);
+}
+
+.slogan-accent {
+  color: var(--prime-blue);
 }
 
 .hero-app-badge:hover .hero-app-icon { transform: scale(1.06) rotate(-3deg); }
@@ -1307,9 +1312,9 @@ body {
   }
 
   .hero-app-icon {
-    width: 66px;
-    height: 66px;
-    border-radius: 20px;
+    width: 56px;
+    height: 56px;
+    border-radius: 0;
   }
 
   .app-badge-text {
