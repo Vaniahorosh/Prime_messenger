@@ -572,6 +572,28 @@ body {
 
 .btn-m3e-subtle:hover { color: var(--text-primary); border-color: var(--glass-border-strong); }
 
+.hero-warning-pill {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background-color: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.hero-warning-pill svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
 /* Auto-Cycling Real Screenshots Showcase */
 .hero-preview { display: flex; justify-content: flex-end; }
 
@@ -1332,11 +1354,6 @@ body {
     border-radius: 28px 28px 0 0;
     padding: 18px 16px 24px;
     margin-top: 0;
-  }
-
-  /* Replace Благодарности on mobile with the screenshots above */
-  #creators {
-    display: none;
   }
 
   .steps-row,
