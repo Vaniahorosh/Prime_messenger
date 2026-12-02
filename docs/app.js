@@ -18,8 +18,41 @@
     });
   }
 
-  // 2. Real screenshot switcher + lightbox zoom
-  const tabs = document.querySelectorAll('.screen-tab');
+  // 2. Active Navigation Sync (Desktop pills + Android bottom island)
+  const navTargets = document.querySelectorAll('[data-nav-target]');
+  const sections = ['top', 'install', 'features', 'changelog']
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+
+  const setActiveNav = (id) => {
+    navTargets.forEach((item) => {
+      item.classList.toggle('is-active', item.getAttribute('data-nav-target') === id);
+    });
+  };
+
+  navTargets.forEach((item) => {
+    item.addEventListener('click', () => {
+      const target = item.getAttribute('data-nav-target');
+      if (target) setActiveNav(target);
+    });
+  });
+
+  if ('IntersectionObserver' in window && sections.length) {
+    const navObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveNav(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: '-35% 0px -50% 0px' }
+    );
+    sections.forEach((sec) => navObserver.observe(sec));
+  }
+
+  // 3. Screenshot Segmented Switcher + Lightbox
+  const segBtns = document.querySelectorAll('.seg-btn');
   const imgs = document.querySelectorAll('.screen-img');
   const captionEl = document.getElementById('screen-caption');
   const zoomBtn = document.getElementById('screen-zoom-btn');
@@ -27,15 +60,15 @@
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxClose = document.getElementById('lightbox-close');
 
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const target = tab.getAttribute('data-screen');
-      const caption = tab.getAttribute('data-caption');
+  segBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-screen');
+      const caption = btn.getAttribute('data-caption');
 
-      tabs.forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle('is-active', active);
-        t.setAttribute('aria-selected', String(active));
+      segBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
       });
 
       imgs.forEach((img) => {
@@ -67,7 +100,45 @@
     });
   }
 
-  // 3. Interactive Install Checklist
+  // 4. Interactive Feature Filter Tabs
+  const filterTabs = document.querySelectorAll('[data-filter]');
+  const featureCards = document.querySelectorAll('.feature-card[data-category]');
+
+  filterTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const filter = tab.getAttribute('data-filter');
+      filterTabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+
+      featureCards.forEach((card) => {
+        const match = filter === 'all' || card.getAttribute('data-category') === filter;
+        card.hidden = !match;
+      });
+    });
+  });
+
+  // 5. Working Changelog Tabs
+  const clTabs = document.querySelectorAll('[data-cl-tab]');
+  const clPanes = document.querySelectorAll('[data-cl-pane]');
+
+  clTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-cl-tab');
+      clTabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      clPanes.forEach((pane) => {
+        pane.classList.toggle('is-active', pane.getAttribute('data-cl-pane') === target);
+      });
+    });
+  });
+
+  // 6. Interactive Install Checklist
   const steps = document.querySelectorAll('.step-item');
   const progressEl = document.getElementById('checklist-progress');
   const updateChecklist = () => {
@@ -83,7 +154,7 @@
     });
   });
 
-  // 4. Interactive WavySeekBar Audio Preview
+  // 7. Interactive WavySeekBar Audio Preview
   const wavyBtn = document.getElementById('wavy-play-btn');
   const wavyScrub = document.getElementById('wavy-scrub');
   const wavyFg = document.getElementById('wavy-fg');
@@ -93,9 +164,8 @@
   let wavyTimer = null;
 
   const renderWavy = () => {
-    const totalDash = 320;
     if (wavyFg) {
-      wavyFg.style.strokeDashoffset = String(Math.round(totalDash * (1 - wavyProgress)));
+      wavyFg.style.strokeDashoffset = String(Math.round(320 * (1 - wavyProgress)));
     }
     if (wavyTime) {
       const secs = Math.round(wavyProgress * 14);
@@ -128,7 +198,7 @@
     });
   }
 
-  // 5. Interactive Bluetooth Discovery Demo
+  // 8. Interactive Bluetooth Discovery Demo
   const btScanBtn = document.getElementById('bt-scan-btn');
   const btStatus = document.getElementById('bt-status');
   const btPeers = document.getElementById('bt-peers');
@@ -143,12 +213,12 @@
         btPeers.innerHTML =
           '<div class="bt-peer found">Pixel 8 · Рядом</div><div class="bt-peer found">Galaxy Tab · Готов</div>';
         btScanBtn.disabled = false;
-        btScanBtn.textContent = 'Обновить поиск';
-      }, 750);
+        btScanBtn.textContent = 'Обновить';
+      }, 700);
     });
   }
 
-  // 6. Interactive Draggable Tablet Split-Pane
+  // 9. Interactive Draggable Tablet Split-Pane (supports touch + mouse)
   const splitDemo = document.getElementById('split-demo');
   const splitLeft = document.getElementById('split-left');
   const splitHandle = document.getElementById('split-handle');
@@ -172,7 +242,7 @@
     });
   }
 
-  // 7. Adjustable Snowfall Canvas
+  // 10. Adjustable Snowfall Canvas
   const canvas = document.getElementById('snow-canvas');
   const slider = document.getElementById('snow-slider');
   const snowVal = document.getElementById('snow-value');
@@ -186,7 +256,7 @@
 
     let width = 0;
     let height = 0;
-    const maxFlakes = 160;
+    const maxFlakes = 140;
     const flakes = [];
 
     const resize = () => {
@@ -201,9 +271,9 @@
     const makeFlake = (randomY = true) => ({
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -10,
-      r: 1.1 + Math.random() * 2.2,
-      vy: 0.45 + Math.random() * 1.1,
-      vx: (Math.random() - 0.5) * 0.35,
+      r: 1.1 + Math.random() * 2.1,
+      vy: 0.45 + Math.random() * 1.05,
+      vx: (Math.random() - 0.5) * 0.32,
       phase: Math.random() * Math.PI * 2,
       alpha: 0.28 + Math.random() * 0.52,
     });
@@ -222,7 +292,7 @@
       ctx.clearRect(0, 0, width, height);
       const activeCount = Math.round((intensity / 100) * maxFlakes);
       const isLight = html.getAttribute('data-theme') === 'light';
-      const rgb = isLight ? '100, 116, 139' : '226, 232, 240';
+      const rgb = isLight ? '21, 75, 135' : '226, 232, 240';
 
       for (let i = 0; i < activeCount; i++) {
         const f = flakes[i];
@@ -248,7 +318,7 @@
     requestAnimationFrame(tick);
   }
 
-  // 8. Auto-updating Latest Release Sync from GitHub
+  // 11. Auto-updating Latest Release Sync from GitHub
   const repo = 'Vaniahorosh/Prime_messenger';
   const refreshBtn = document.getElementById('refresh-release-btn');
   const syncNote = document.getElementById('auto-sync-note');

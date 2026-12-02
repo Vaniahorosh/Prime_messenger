@@ -2,10 +2,10 @@
 <html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0F172A" />
   <title>Prime Messenger — Всегда будь в прайме</title>
-  <meta name="description" content="Prime Messenger для Android — современный мессенджер в стиле Material 3 Expressive с видеокружками, волновым плеером, Prime Hub, встроенным ИИ и обменом по Bluetooth. Всегда будь в прайме." />
+  <meta name="description" content="Prime Messenger для Android — мессенджер в стиле Material 3 Expressive с видеокружками, волновым плеером, Prime Hub, встроенным ИИ и обменом по Bluetooth. Всегда будь в прайме." />
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,11 +13,32 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Living M3E Brand Color Shapes Background -->
+  <div class="m3e-live-bg" aria-hidden="true">
+    <!-- M3E 4-Leaf Clover -->
+    <svg class="live-shape shape-clover" viewBox="0 0 200 200">
+      <path d="M100,14 C132,14 148,38 148,62 C172,62 186,80 186,100 C186,122 170,138 148,138 C148,162 130,186 100,186 C70,186 52,162 52,138 C30,138 14,122 14,100 C14,80 28,62 52,62 C52,38 68,14 100,14 Z"/>
+    </svg>
+    <!-- M3E Scallop / Flower -->
+    <svg class="live-shape shape-flower" viewBox="0 0 200 200">
+      <path d="M100,8 L121,28 L149,21 L157,49 L185,57 L178,85 L196,106 L176,127 L183,155 L155,163 L147,191 L119,184 L98,200 L77,184 L49,191 L41,163 L13,155 L20,127 L2,106 L22,85 L15,57 L43,49 L51,21 L79,28 Z"/>
+    </svg>
+    <!-- M3E Squircle -->
+    <svg class="live-shape shape-squircle" viewBox="0 0 200 200">
+      <path d="M100,10 C162,10 190,38 190,100 C190,162 162,190 100,190 C38,190 10,162 10,100 C10,38 38,10 100,10 Z"/>
+    </svg>
+    <!-- M3E Soft Pill / Arch -->
+    <svg class="live-shape shape-pill" viewBox="0 0 240 160">
+      <rect x="10" y="10" width="220" height="140" rx="70"/>
+    </svg>
+  </div>
+
+  <!-- Adjustable Snow Canvas -->
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
 
-  <!-- Floating M3E Island Header (matching Prime's top/bottom island style) -->
+  <!-- Floating M3E Glass Top Island -->
   <header class="header-wrap">
-    <div class="container header-island">
+    <div class="container header-island m3e-glass">
       <a href="#top" class="brand">
         <img src="assets/logo.svg" alt="Prime Messenger" class="brand-mark" width="30" height="30" />
         <span class="brand-name">Prime</span>
@@ -25,14 +46,15 @@
       </a>
 
       <nav class="header-nav" aria-label="Навигация">
-        <a href="#install" class="nav-link">Установка</a>
-        <a href="#features" class="nav-link">Возможности</a>
-        <a href="#changelog" class="nav-link">Изменения</a>
+        <a href="#top" class="nav-pill is-active" data-nav-target="top">Обзор</a>
+        <a href="#install" class="nav-pill" data-nav-target="install">Установка</a>
+        <a href="#features" class="nav-pill" data-nav-target="features">Фишки</a>
+        <a href="#changelog" class="nav-pill" data-nav-target="changelog">0.65</a>
       </nav>
 
       <div class="header-controls">
         <div class="snow-control" title="Интенсивность снега">
-          <svg class="snow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="snow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/>
           </svg>
           <label for="snow-slider" class="sr-only">Интенсивность снега</label>
@@ -41,102 +63,101 @@
         </div>
 
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Переключить тему" title="Переключить тему">
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
       </div>
     </div>
   </header>
 
   <main id="top" class="container">
-    <!-- Hero: Prime Colors + Real Screenshots -->
+    <!-- Hero -->
     <section class="hero">
       <div class="hero-copy">
         <div class="hero-status-row">
-          <span class="status-chip">
-            <span class="status-dot"></span>
-            <span id="release-status-text">Актуальная сборка для Android</span>
+          <span class="m3e-chip chip-teal">
+            <span class="chip-dot"></span>
+            <span>Material 3 Expressive · Android</span>
           </span>
           <span class="meta-mono" id="hero-meta-info">v0.65 · 9.2 МБ</span>
         </div>
 
         <h1 class="hero-title">Всегда будь в прайме</h1>
         <p class="hero-subtitle">
-          Android-мессенджер с интерфейсом Material 3 Expressive, зимней темой и живыми обоями,
-          круглыми видеосообщениями, Prime Hub и прямым обменом по Bluetooth.
+          Android-мессенджер с живым стеклом, зимней темой и M3E-фигурами, круглыми видеосообщениями, Prime Hub и прямым обменом по Bluetooth.
         </p>
 
-        <!-- Auto-Updating Install CTA -->
+        <!-- Auto-updating Primary Install Button -->
         <div class="hero-actions">
           <a id="download-btn"
              href="https://github.com/Vaniahorosh/Prime_messenger/releases/download/v0.65/app-release.apk"
              download="PrimeMessenger-v0.65.apk"
-             class="btn-prime-primary">
+             class="btn-m3e-primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span id="download-btn-label">Установить Prime 0.65</span>
+            <span id="download-btn-label">Установить Prime 0.65 (9.2 МБ)</span>
           </a>
 
           <a id="release-page-btn"
              href="https://github.com/Vaniahorosh/Prime_messenger/releases/tag/v0.65"
              target="_blank" rel="noopener noreferrer"
-             class="btn-prime-tonal">
-            <span>Релиз на GitHub</span>
+             class="btn-m3e-tonal">
+            <span>Релиз</span>
           </a>
 
-          <button id="refresh-release-btn" class="icon-btn" type="button" title="Проверить последнюю версию" aria-label="Проверить последнюю версию">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          <button id="refresh-release-btn" class="icon-btn" type="button" title="Проверить обновление на GitHub" aria-label="Проверить обновление">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
           </button>
         </div>
 
         <p class="auto-sync-note" id="auto-sync-note">
-          Кнопка автоматически подтягивает последний APK с GitHub Releases
+          Автообновление ссылки из GitHub Releases
         </p>
       </div>
 
-      <!-- Real Prime Messenger Screenshots Showcase -->
+      <!-- Real App Screenshots Showcase -->
       <div class="hero-preview">
-        <div class="phone-showcase">
+        <div class="phone-showcase m3e-glass">
           <div class="showcase-bar">
-            <span class="showcase-label" id="screen-caption">Чат · Зимняя тема и M3E обои</span>
-            <div class="screen-tabs" role="tablist" aria-label="Экраны приложения">
-              <button class="screen-tab is-active" type="button" role="tab" aria-selected="true" data-screen="chat" data-caption="Чат · Зимняя тема и M3E обои">Чат</button>
-              <button class="screen-tab" type="button" role="tab" aria-selected="false" data-screen="profile" data-caption="Профиль · Настройки и обложка">Профиль</button>
+            <span class="showcase-label" id="screen-caption">Чат · Зимняя тема</span>
+            <div class="m3e-segmented" role="tablist" aria-label="Экраны приложения">
+              <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-screen="chat" data-caption="Чат · Зимняя тема">Чат</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-screen="profile" data-caption="Профиль · Настройки">Профиль</button>
             </div>
           </div>
 
           <button class="screen-viewport" id="screen-zoom-btn" type="button" aria-label="Увеличить скриншот">
             <img src="assets/screen-chat.jpg" alt="Экран чата Prime Messenger" class="screen-img is-active" data-screen-img="chat" />
             <img src="assets/screen-profile.jpg" alt="Экран профиля и настроек Prime Messenger" class="screen-img" data-screen-img="profile" />
-            <span class="zoom-hint">Нажмите, чтобы увеличить</span>
+            <span class="zoom-hint">Нажмите для увеличения</span>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Interactive Install Checklist + Urgent Warning -->
+    <!-- Install Section with Interactive Checklist -->
     <section id="install" class="section">
-      <div class="prime-card install-card">
+      <div class="m3e-card m3e-glass install-card">
         <div class="urgent-banner" role="alert">
-          <div class="m3e-shape-icon shape-warning" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <div class="m3e-badge-shape badge-amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
           </div>
           <div>
             <h2>Перед установкой 0.65 обязательно удалите старую версию</h2>
             <p>
-              В версии 0.65 обновлена система безопасности и внутренняя сборка приложения, поэтому установка поверх старой версии не сработает. Отмечайте шаги ниже по мере установки:
+              В версии 0.65 обновлена система безопасности и внутренняя сборка приложения, поэтому установка поверх старой версии не сработает. Отмечайте шаги ниже:
             </p>
           </div>
         </div>
 
         <div class="checklist-head">
-          <span>Чек-лист установки</span>
+          <span>Быстрая установка</span>
           <span class="meta-mono" id="checklist-progress">0 / 3</span>
         </div>
 
         <div class="steps-grid">
           <button class="step-item" type="button" data-step="1" aria-pressed="false">
             <span class="step-check" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </span>
             <div class="step-text">
               <h3>1. Удалите старый Prime</h3>
@@ -146,7 +167,7 @@
 
           <button class="step-item" type="button" data-step="2" aria-pressed="false">
             <span class="step-check" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </span>
             <div class="step-text">
               <h3>2. Скачайте APK</h3>
@@ -156,34 +177,54 @@
 
           <button class="step-item" type="button" data-step="3" aria-pressed="false">
             <span class="step-check" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </span>
             <div class="step-text">
-              <h3>3. Запустите установку</h3>
-              <p>Откройте загруженный файл и войдите в аккаунт</p>
+              <h3>3. Установите и войдите</h3>
+              <p>Откройте загруженный файл на телефоне</p>
             </div>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Interactive Features Playground -->
+    <!-- Interactive Features with M3E Filter Tabs & M3E Shapes -->
     <section id="features" class="section">
-      <div class="section-header">
-        <h2>Попробуйте возможности прямо здесь</h2>
-        <p>Интерактивные макеты ключевых функций Prime Messenger</p>
+      <div class="section-top">
+        <div class="section-header">
+          <h2>Возможности и фигуры M3E</h2>
+          <p>Переключайте вкладки и тестируйте элементы прямо на странице</p>
+        </div>
+
+        <div class="m3e-tabs" role="tablist" aria-label="Фильтр возможностей">
+          <button class="m3e-tab is-active" type="button" role="tab" aria-selected="true" data-filter="all">Все</button>
+          <button class="m3e-tab" type="button" role="tab" aria-selected="false" data-filter="media">Медиа</button>
+          <button class="m3e-tab" type="button" role="tab" aria-selected="false" data-filter="bt">Bluetooth</button>
+          <button class="m3e-tab" type="button" role="tab" aria-selected="false" data-filter="hub">Hub и планшеты</button>
+        </div>
       </div>
 
       <div class="features-grid">
-        <!-- 1. Interactive WavySeekBar -->
-        <article class="prime-card feature-card">
+        <!-- 1. WavySeekBar + M3E Clover Shape -->
+        <article class="m3e-card m3e-glass feature-card" data-category="media">
+          <div class="feature-top">
+            <div class="m3e-shape-badge shape-bg-teal" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,3 C32,3 36,9 36,15 C42,15 45,19 45,24 C45,29 41,33 36,33 C36,39 32,45 24,45 C16,45 12,39 12,33 C7,33 3,29 3,24 C3,19 6,15 12,15 C12,9 16,3 24,3 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </div>
+            <div>
+              <h3>WavySeekBar и видеокружки</h3>
+              <p>Кликните по волне для перемотки</p>
+            </div>
+          </div>
+
           <div class="feature-demo">
-            <div class="wavy-player" id="wavy-player">
-              <button class="wavy-play-btn" id="wavy-play-btn" type="button" aria-label="Воспроизвести или поставить на паузу">
+            <div class="wavy-player">
+              <button class="wavy-play-btn" id="wavy-play-btn" type="button" aria-label="Воспроизвести или пауза">
                 <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                 <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
               </button>
-              <div class="wavy-scrub" id="wavy-scrub" title="Нажмите или потяните для перемотки">
+              <div class="wavy-scrub" id="wavy-scrub" title="Нажмите для перемотки">
                 <svg viewBox="0 0 240 32" preserveAspectRatio="none" class="wavy-svg">
                   <path class="wavy-bg" d="M0,16 Q7.5,4 15,16 T30,16 T45,16 T60,16 T75,16 T90,16 T105,16 T120,16 T135,16 T150,16 T165,16 T180,16 T195,16 T210,16 T225,16 T240,16" />
                   <path class="wavy-fg" id="wavy-fg" d="M0,16 Q7.5,4 15,16 T30,16 T45,16 T60,16 T75,16 T90,16 T105,16 T120,16 T135,16 T150,16 T165,16 T180,16 T195,16 T210,16 T225,16 T240,16" />
@@ -192,33 +233,49 @@
               <span class="meta-mono" id="wavy-time">0:06</span>
             </div>
           </div>
-          <div class="feature-body">
-            <h3>WavySeekBar и видеокружки</h3>
-            <p>Нажмите Play или кликните по волне, чтобы перемотать. В приложении также работает предпросмотр кадра при скраббинге видео.</p>
-          </div>
+          <p class="feature-desc">Волновая шкала для голосовых и предпросмотр кадра при скраббинге видеокружков и роликов.</p>
         </article>
 
-        <!-- 2. Interactive Bluetooth Discovery -->
-        <article class="prime-card feature-card">
+        <!-- 2. Bluetooth + M3E Scallop/Flower Shape -->
+        <article class="m3e-card m3e-glass feature-card" data-category="bt">
+          <div class="feature-top">
+            <div class="m3e-shape-badge shape-bg-blue" aria-hidden="true">
+              <svg class="m3e-svg-shape spin-slow" viewBox="0 0 48 48"><path d="M24,2 L29,7 L36,5 L38,12 L45,14 L43,21 L47,26 L42,31 L44,38 L37,40 L35,46 L28,44 L24,48 L20,44 L13,46 L11,40 L4,38 L6,31 L1,26 L5,21 L3,14 L10,12 L12,5 L19,7 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+            </div>
+            <div>
+              <h3>Обмен по Bluetooth</h3>
+              <p>Прямая связь без интернета</p>
+            </div>
+          </div>
+
           <div class="feature-demo">
             <div class="bt-demo">
               <div class="bt-head">
                 <span class="bt-status" id="bt-status">Готов к поиску рядом</span>
-                <button class="bt-scan-btn" id="bt-scan-btn" type="button">Найти по Bluetooth</button>
+                <button class="bt-scan-btn" id="bt-scan-btn" type="button">Найти рядом</button>
               </div>
               <div class="bt-peers" id="bt-peers">
-                <div class="bt-peer">Устройства появятся здесь</div>
+                <div class="bt-peer">Нажмите «Найти рядом»</div>
               </div>
             </div>
           </div>
-          <div class="feature-body">
-            <h3>Прямой обмен по Bluetooth</h3>
-            <p>Находите устройства рядом и общайтесь без интернета и мобильной сети, а заметки всегда доступны офлайн.</p>
-          </div>
+          <p class="feature-desc">Находите устройства рядом по Bluetooth и переписывайтесь напрямую, а заметки всегда открыты офлайн.</p>
         </article>
 
-        <!-- 3. Interactive Draggable Tablet Split-Pane -->
-        <article class="prime-card feature-card">
+        <!-- 3. Tablet Split-Pane + M3E Squircle -->
+        <article class="m3e-card m3e-glass feature-card" data-category="hub">
+          <div class="feature-top">
+            <div class="m3e-shape-badge shape-bg-blue" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 C39,2 46,9 46,24 C46,39 39,46 24,46 C9,46 2,39 2,24 C2,9 9,2 24,2 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="10" y1="4" x2="10" y2="20"/></svg>
+            </div>
+            <div>
+              <h3>Планшеты и split-pane</h3>
+              <p>Потяните границу между панелями</p>
+            </div>
+          </div>
+
           <div class="feature-demo">
             <div class="split-demo" id="split-demo">
               <div class="split-left" id="split-left">
@@ -235,14 +292,22 @@
               </div>
             </div>
           </div>
-          <div class="feature-body">
-            <h3>Планшетный режим (потяните границу)</h3>
-            <p>На широких экранах список чатов и переписка открываются рядом — ширину панелей можно плавно менять перетаскиванием.</p>
-          </div>
+          <p class="feature-desc">На широких экранах список чатов и переписка открываются рядом с перетаскиваемой границей.</p>
         </article>
 
-        <!-- 4. Prime Hub & AI -->
-        <article class="prime-card feature-card">
+        <!-- 4. Prime Hub & AI + M3E Soft Burst -->
+        <article class="m3e-card m3e-glass feature-card" data-category="hub">
+          <div class="feature-top">
+            <div class="m3e-shape-badge shape-bg-teal" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="14" transform="rotate(15 24 24)"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div>
+              <h3>Prime Hub, ИИ и Загрузки</h3>
+              <p>Единый центр управления</p>
+            </div>
+          </div>
+
           <div class="feature-demo">
             <div class="hub-demo">
               <div class="hub-row">
@@ -259,46 +324,51 @@
               </div>
             </div>
           </div>
-          <div class="feature-body">
-            <h3>Prime Hub, ИИ и Центр загрузок</h3>
-            <p>Единый центр обновлений, встроенный ИИ-чат, живой прогресс скачивания файлов и поддержка нескольких аккаунтов.</p>
-          </div>
+          <p class="feature-desc">Обновления через Hub, Центр загрузок с живым прогрессом, мультиаккаунт и выбор языка.</p>
         </article>
       </div>
     </section>
 
-    <!-- Changelog -->
+    <!-- Changelog with Working M3E Tabs -->
     <section id="changelog" class="section">
-      <div class="section-header">
-        <h2>Что нового в 0.65 по сравнению с 0.64</h2>
-        <p id="changelog-source">Список ключевых обновлений релиза</p>
+      <div class="section-top">
+        <div class="section-header">
+          <h2>Что нового в 0.65 по сравнению с 0.64</h2>
+          <p>Выберите раздел изменений</p>
+        </div>
+
+        <div class="m3e-tabs" role="tablist" aria-label="Разделы изменений">
+          <button class="m3e-tab is-active" type="button" role="tab" aria-selected="true" data-cl-tab="ui">Интерфейс</button>
+          <button class="m3e-tab" type="button" role="tab" aria-selected="false" data-cl-tab="media">Чаты и медиа</button>
+          <button class="m3e-tab" type="button" role="tab" aria-selected="false" data-cl-tab="hub">Hub и стабильность</button>
+        </div>
       </div>
 
-      <div class="changelog-grid">
-        <div class="prime-card changelog-col">
-          <h3>Интерфейс и темы</h3>
+      <div class="m3e-card m3e-glass changelog-panel">
+        <div class="cl-pane is-active" data-cl-pane="ui">
           <ul>
-            <li>Material 3 Expressive и настройка интенсивности размытия стекла (BlurView)</li>
-            <li>Обновлённый остров заголовка, иконка Hub и режим выделения сообщений</li>
-            <li>Закрытие экранов свайпом, зимние эффекты и новые обложки профиля</li>
+            <li>Обновлён стиль Material 3 Expressive и добавлена настройка интенсивности размытия стекла (BlurView)</li>
+            <li>Переработан верхний остров заголовка, иконка Hub и режим выделения сообщений</li>
+            <li>Добавлено единое закрытие экранов свайпом и зимние визуальные эффекты</li>
+            <li>Обновлены экраны настроек, редактора фото, текстового редактора и обложки профиля</li>
           </ul>
         </div>
 
-        <div class="prime-card changelog-col">
-          <h3>Чаты и медиа</h3>
+        <div class="cl-pane" data-cl-pane="media">
           <ul>
-            <li>Волновая шкала WavySeekBar и предпросмотр кадра при перемотке видео</li>
-            <li>Плавная анимация и точное кадрирование круглых видеосообщений</li>
-            <li>Мультивыбор вложений, новый экран пересылки и двустороннее удаление чатов</li>
+            <li>Добавлена волновая шкала перемотки WavySeekBar и предпросмотр кадра при скраббинге видео</li>
+            <li>Исправлено кадрирование круглых видеосообщений и улучшена анимация воспроизведения</li>
+            <li>Добавлен мультивыбор вложений, новый экран пересылки и двустороннее удаление чатов</li>
+            <li>Улучшены предпросмотры ссылок и синхронизация удалённых сообщений</li>
           </ul>
         </div>
 
-        <div class="prime-card changelog-col">
-          <h3>Hub, планшеты и стабильность</h3>
+        <div class="cl-pane" data-cl-pane="hub">
           <ul>
-            <li>Карточка обновления в Prime Hub и скачивание через резервные зеркала</li>
-            <li>Центр загрузок с живым прогрессом и двухпанельный режим для планшетов</li>
-            <li>Английская локализация, мультиаккаунт, быстрый старт чатов и исправление вылетов</li>
+            <li>Добавлена карточка доступного обновления в Prime Hub и скачивание через резервные зеркала</li>
+            <li>Появился Центр загрузок с отображением прогресса в реальном времени и сеткой</li>
+            <li>Оптимизирован двухпанельный режим для планшетов с перетаскиваемым разделителем</li>
+            <li>Добавлена английская локализация, мультиаккаунт, ускорен запуск чатов и исправлены вылеты</li>
           </ul>
         </div>
       </div>
@@ -306,17 +376,37 @@
   </main>
 
   <footer class="site-footer container">
-    <div class="footer-island">
+    <div class="footer-island m3e-glass">
       <div class="footer-brand">
         <img src="assets/logo.svg" alt="Prime" width="24" height="24" />
         <span>Prime Messenger · Всегда будь в прайме</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/Vaniahorosh/Prime_messenger/releases" target="_blank" rel="noopener noreferrer">Все релизы</a>
+        <a href="https://github.com/Vaniahorosh/Prime_messenger/releases" target="_blank" rel="noopener noreferrer">Релизы</a>
       </div>
     </div>
   </footer>
+
+  <!-- Android-style Floating Bottom Navigation Island (like Prime's bottom bar) -->
+  <nav class="mobile-bottom-nav m3e-glass" aria-label="Мобильная навигация">
+    <a href="#top" class="mob-nav-item is-active" data-nav-target="top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span>Обзор</span>
+    </a>
+    <a href="#install" class="mob-nav-item" data-nav-target="install">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Установка</span>
+    </a>
+    <a href="#features" class="mob-nav-item" data-nav-target="features">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+      <span>Фишки</span>
+    </a>
+    <a href="#changelog" class="mob-nav-item" data-nav-target="changelog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span>0.65</span>
+    </a>
+  </nav>
 
   <!-- Screenshot Lightbox Modal -->
   <div class="lightbox" id="lightbox" hidden aria-modal="true" role="dialog" aria-label="Просмотр скриншота">
