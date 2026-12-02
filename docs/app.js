@@ -20,7 +20,7 @@
 
   // 2. Active Navigation Sync (Desktop pills + Android bottom island)
   const navTargets = document.querySelectorAll('[data-nav-target]');
-  const sections = ['top', 'install', 'features', 'changelog']
+  const sections = ['top', 'install', 'features', 'creators', 'changelog']
     .map((id) => document.getElementById(id))
     .filter(Boolean);
 
@@ -268,21 +268,37 @@
     });
   }
 
-  // 10. Adjustable Snowfall Canvas
+  // 10. Adjustable Snowfall Canvas (Dots, M3E Shapes, or Mixed)
   const canvas = document.getElementById('snow-canvas');
   const slider = document.getElementById('snow-slider');
   const snowVal = document.getElementById('snow-value');
+  const snowModeBtn = document.getElementById('snow-mode-btn');
 
   if (canvas && slider) {
     const ctx = canvas.getContext('2d');
+    const modes = ['m3e', 'mixed', 'dots'];
+    const modeLabels = { m3e: 'M3E', mixed: 'Микс', dots: 'Точки' };
+    let snowMode = localStorage.getItem('prime-snow-mode') || 'm3e';
+    if (!modes.includes(snowMode)) snowMode = 'm3e';
+
     const savedSnow = localStorage.getItem('prime-snow');
     let intensity = savedSnow !== null ? Number(savedSnow) : 45;
     slider.value = String(intensity);
     if (snowVal) snowVal.textContent = `${intensity}%`;
+    if (snowModeBtn) snowModeBtn.textContent = modeLabels[snowMode];
+
+    if (snowModeBtn) {
+      snowModeBtn.addEventListener('click', () => {
+        const nextIdx = (modes.indexOf(snowMode) + 1) % modes.length;
+        snowMode = modes[nextIdx];
+        localStorage.setItem('prime-snow-mode', snowMode);
+        snowModeBtn.textContent = modeLabels[snowMode];
+      });
+    }
 
     let width = 0;
     let height = 0;
-    const maxFlakes = 140;
+    const maxFlakes = 130;
     const flakes = [];
 
     const resize = () => {
@@ -296,12 +312,15 @@
 
     const makeFlake = (randomY = true) => ({
       x: Math.random() * width,
-      y: randomY ? Math.random() * height : -10,
-      r: 1.1 + Math.random() * 2.1,
-      vy: 0.45 + Math.random() * 1.05,
-      vx: (Math.random() - 0.5) * 0.32,
+      y: randomY ? Math.random() * height : -12,
+      r: 1.6 + Math.random() * 2.6,
+      vy: 0.45 + Math.random() * 1.0,
+      vx: (Math.random() - 0.5) * 0.3,
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.28 + Math.random() * 0.52,
+      rot: Math.random() * Math.PI,
+      rotSpeed: (Math.random() - 0.5) * 0.025,
+      kind: Math.floor(Math.random() * 3),
+      alpha: 0.28 + Math.random() * 0.48,
     });
 
     resize();
@@ -314,6 +333,34 @@
       if (snowVal) snowVal.textContent = `${intensity}%`;
     });
 
+    const drawM3eFlake = (f, color) => {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.fillStyle = color;
+      const s = f.r * 1.35;
+      if (f.kind === 0) {
+        // Rounded square / squircle
+        ctx.beginPath();
+        ctx.roundRect(-s, -s, s * 2, s * 2, s * 0.55);
+        ctx.fill();
+      } else if (f.kind === 1) {
+        // 4-petal M3E clover
+        ctx.beginPath();
+        ctx.arc(-s * 0.45, 0, s * 0.55, 0, Math.PI * 2);
+        ctx.arc(s * 0.45, 0, s * 0.55, 0, Math.PI * 2);
+        ctx.arc(0, -s * 0.45, s * 0.55, 0, Math.PI * 2);
+        ctx.arc(0, s * 0.45, s * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Pill / diamond
+        ctx.beginPath();
+        ctx.roundRect(-s * 1.15, -s * 0.55, s * 2.3, s * 1.1, s * 0.55);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
     const tick = () => {
       ctx.clearRect(0, 0, width, height);
       const activeCount = Math.round((intensity / 100) * maxFlakes);
@@ -323,20 +370,27 @@
       for (let i = 0; i < activeCount; i++) {
         const f = flakes[i];
         f.phase += 0.015;
+        f.rot += f.rotSpeed;
         f.y += f.vy * (0.65 + intensity / 160);
         f.x += f.vx + Math.sin(f.phase) * 0.25;
 
-        if (f.y > height + 8) {
-          f.y = -8;
+        if (f.y > height + 12) {
+          f.y = -12;
           f.x = Math.random() * width;
         }
-        if (f.x > width + 8) f.x = -8;
-        if (f.x < -8) f.x = width + 8;
+        if (f.x > width + 12) f.x = -12;
+        if (f.x < -12) f.x = width + 12;
 
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb}, ${f.alpha})`;
-        ctx.fill();
+        const color = `rgba(${rgb}, ${f.alpha})`;
+        const useM3e = snowMode === 'm3e' || (snowMode === 'mixed' && i % 2 === 0);
+        if (useM3e) {
+          drawM3eFlake(f, color);
+        } else {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
       }
       requestAnimationFrame(tick);
     };
