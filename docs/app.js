@@ -348,8 +348,64 @@
 
     let width = 0;
     let height = 0;
-    const maxFlakes = 130;
+    const maxFlakes = 140;
     const flakes = [];
+
+    // Snowdrift heightmap along the bottom of the screen
+    const driftCols = 64;
+    const drifts = new Float32Array(driftCols);
+    const maxDriftHeight = 34;
+
+    // Cursor physics & idle snow accumulation
+    const pointer = {
+      x: -9999,
+      y: -9999,
+      vx: 0,
+      vy: 0,
+      active: false,
+      lastMoveTs: 0,
+    };
+    const stuckFlakes = [];
+    const maxStuck = 22;
+
+    const updatePointer = (x, y) => {
+      const now = performance.now();
+      if (pointer.active) {
+        const dx = x - pointer.x;
+        const dy = y - pointer.y;
+        const moved = Math.hypot(dx, dy);
+        if (moved > 2.5) {
+          pointer.vx = Math.max(-24, Math.min(24, dx * 0.45));
+          pointer.vy = Math.max(-24, Math.min(24, dy * 0.45));
+          pointer.lastMoveTs = now;
+
+          // Shake off accumulated cursor snow in the opposite / physical scatter direction
+          if (stuckFlakes.length > 0) {
+            while (stuckFlakes.length > 0) {
+              const sf = stuckFlakes.pop();
+              sf.x = x + sf.ox;
+              sf.y = y + sf.oy;
+              sf.vx = -pointer.vx * (0.45 + Math.random() * 0.55) + (Math.random() - 0.5) * 3.5;
+              sf.vy = -pointer.vy * (0.35 + Math.random() * 0.45) - (1.2 + Math.random() * 2.2);
+              flakes.push(sf);
+              if (flakes.length > maxFlakes + 30) flakes.shift();
+            }
+          }
+        }
+      } else {
+        pointer.lastMoveTs = now;
+      }
+      pointer.x = x;
+      pointer.y = y;
+      pointer.active = true;
+    };
+
+    window.addEventListener('pointermove', (e) => updatePointer(e.clientX, e.clientY), { passive: true });
+    window.addEventListener('pointerleave', () => {
+      pointer.active = false;
+      pointer.vx = 0;
+      pointer.vy = 0;
+    });
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -364,13 +420,16 @@
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -12,
       r: 1.6 + Math.random() * 2.6,
-      vy: 0.45 + Math.random() * 1.0,
+      baseVy: 0.45 + Math.random() * 1.0,
       vx: (Math.random() - 0.5) * 0.3,
+      vy: 0,
       phase: Math.random() * Math.PI * 2,
       rot: Math.random() * Math.PI,
       rotSpeed: (Math.random() - 0.5) * 0.025,
       kind: Math.floor(Math.random() * 3),
       alpha: 0.28 + Math.random() * 0.48,
+      ox: 0,
+      oy: 0,
     });
 
     resize();
@@ -390,12 +449,10 @@
       ctx.fillStyle = color;
       const s = f.r * 1.35;
       if (f.kind === 0) {
-        // Rounded square / squircle
         ctx.beginPath();
         ctx.roundRect(-s, -s, s * 2, s * 2, s * 0.55);
         ctx.fill();
       } else if (f.kind === 1) {
-        // 4-petal M3E clover
         ctx.beginPath();
         ctx.arc(-s * 0.45, 0, s * 0.55, 0, Math.PI * 2);
         ctx.arc(s * 0.45, 0, s * 0.55, 0, Math.PI * 2);
@@ -403,7 +460,6 @@
         ctx.arc(0, s * 0.45, s * 0.55, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Pill / diamond
         ctx.beginPath();
         ctx.roundRect(-s * 1.15, -s * 0.55, s * 2.3, s * 1.1, s * 0.55);
         ctx.fill();
@@ -411,37 +467,142 @@
       ctx.restore();
     };
 
+    const drawSingleFlake = (f, color, index) => {
+      const useM3e = snowMode === 'm3e' || (snowMode === 'mixed' && index % 2 === 0);
+      if (useM3e) {
+        drawM3eFlake(f, color);
+      } else {
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+    };
+
+    const renderDrifts = (isLight) => {
+      // Smooth & imperceptibly melt snowdrifts so they never pile up too high
+      let anyDrift = false;
+      for (let i = 0; i < driftCols; i++) {
+        drifts[i] = Math.max(0, drifts[i] * 0.996 - 0.012);
+        if (drifts[i] > 0.2) anyDrift = true;
+      }
+      // Smooth neighboring columns
+      for (let i = 1; i < driftCols - 1; i++) {
+        drifts[i] = drifts[i] * 0.8 + (drifts[i - 1] + drifts[i + 1]) * 0.1;
+      }
+      if (!anyDrift) return;
+
+      const stepX = width / (driftCols - 1);
+      const grad = ctx.createLinearGradient(0, height - maxDriftHeight, 0, height);
+      if (isLight) {
+        grad.addColorStop(0, 'rgba(21, 75, 135, 0.16)');
+        grad.addColorStop(1, 'rgba(21, 75, 135, 0.04)');
+      } else {
+        grad.addColorStop(0, 'rgba(226, 232, 240, 0.22)');
+        grad.addColorStop(1, 'rgba(226, 232, 240, 0.06)');
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, height - drifts[0]);
+      for (let i = 0; i < driftCols - 1; i++) {
+        const x0 = i * stepX;
+        const y0 = height - drifts[i];
+        const x1 = (i + 1) * stepX;
+        const y1 = height - drifts[i + 1];
+        const cx = (x0 + x1) / 2;
+        const cy = (y0 + y1) / 2;
+        ctx.quadraticCurveTo(x0, y0, cx, cy);
+      }
+      ctx.lineTo(width, height - drifts[driftCols - 1]);
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    };
+
     const tick = () => {
       ctx.clearRect(0, 0, width, height);
-      const activeCount = Math.round((intensity / 100) * maxFlakes);
+      const now = performance.now();
+      const activeCount = Math.min(flakes.length, Math.round((intensity / 100) * maxFlakes));
       const isLight = html.getAttribute('data-theme') === 'light';
       const rgb = isLight ? '21, 75, 135' : '226, 232, 240';
+      const isIdle = pointer.active && (now - pointer.lastMoveTs > 1400);
+      const cursorSpeed = Math.hypot(pointer.vx, pointer.vy);
+
+      // Decay pointer velocity smoothly
+      pointer.vx *= 0.86;
+      pointer.vy *= 0.86;
 
       for (let i = 0; i < activeCount; i++) {
         const f = flakes[i];
         f.phase += 0.015;
         f.rot += f.rotSpeed;
-        f.y += f.vy * (0.65 + intensity / 160);
+
+        // Air resistance on impulse velocity
+        f.vx *= 0.94;
+        f.vy *= 0.94;
+
+        // Mouse repulsion when moving
+        if (pointer.active && cursorSpeed > 0.6) {
+          const dx = f.x - pointer.x;
+          const dy = f.y - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          const radius = 110;
+          if (dist > 0.1 && dist < radius) {
+            const force = (1 - dist / radius) * 0.55;
+            // Repel away from cursor + push opposite to cursor travel
+            f.vx += (dx / dist) * force * 3.2 - pointer.vx * force * 0.25;
+            f.vy += (dy / dist) * force * 2.4 - pointer.vy * force * 0.2;
+          }
+        }
+
+        // Accumulate on idle cursor
+        if (isIdle && stuckFlakes.length < maxStuck) {
+          const dx = f.x - pointer.x;
+          const dy = f.y - (pointer.y - 4);
+          if (Math.hypot(dx, dy) < 22) {
+            f.ox = (Math.random() - 0.5) * 20;
+            f.oy = -2 - Math.random() * Math.min(14, stuckFlakes.length * 0.7);
+            stuckFlakes.push(f);
+            flakes[i] = makeFlake(false);
+            continue;
+          }
+        }
+
+        const fallSpeed = f.baseVy * (0.65 + intensity / 160);
+        f.y += fallSpeed + f.vy;
         f.x += f.vx + Math.sin(f.phase) * 0.25;
 
-        if (f.y > height + 12) {
+        // Hit bottom snowdrift
+        const col = Math.max(0, Math.min(driftCols - 1, Math.floor((f.x / Math.max(1, width)) * driftCols)));
+        const groundY = height - drifts[col];
+        if (f.y >= groundY) {
+          if (intensity > 0 && drifts[col] < maxDriftHeight) {
+            drifts[col] = Math.min(maxDriftHeight, drifts[col] + f.r * 0.42);
+          }
           f.y = -12;
           f.x = Math.random() * width;
+          f.vx = (Math.random() - 0.5) * 0.3;
+          f.vy = 0;
         }
         if (f.x > width + 12) f.x = -12;
         if (f.x < -12) f.x = width + 12;
 
-        const color = `rgba(${rgb}, ${f.alpha})`;
-        const useM3e = snowMode === 'm3e' || (snowMode === 'mixed' && i % 2 === 0);
-        if (useM3e) {
-          drawM3eFlake(f, color);
-        } else {
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fillStyle = color;
-          ctx.fill();
+        drawSingleFlake(f, `rgba(${rgb}, ${f.alpha})`, i);
+      }
+
+      // Draw snow piled on idle cursor
+      if (pointer.active && stuckFlakes.length > 0) {
+        for (let i = 0; i < stuckFlakes.length; i++) {
+          const sf = stuckFlakes[i];
+          sf.x = pointer.x + sf.ox;
+          sf.y = pointer.y + sf.oy;
+          drawSingleFlake(sf, `rgba(${rgb}, ${Math.min(0.9, sf.alpha + 0.2)})`, i);
         }
       }
+
+      renderDrifts(isLight);
       requestAnimationFrame(tick);
     };
 
