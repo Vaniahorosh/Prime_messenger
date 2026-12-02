@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
   <header class="site-header">
     <div class="container header-inner">
       <a href="#top" class="brand">
@@ -25,6 +27,16 @@
         <a href="#install" class="nav-link">Установка</a>
         <a href="#features" class="nav-link">Возможности</a>
         <a href="#changelog" class="nav-link">Изменения 0.65</a>
+
+        <div class="snow-control" title="Интенсивность снега">
+          <svg class="snow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/>
+          </svg>
+          <label for="snow-slider" class="sr-only">Интенсивность снега</label>
+          <input id="snow-slider" type="range" min="0" max="100" value="45" step="5" />
+          <span id="snow-value" class="snow-value">45%</span>
+        </div>
+
         <button id="theme-toggle" class="theme-btn" type="button" aria-label="Переключить тему" title="Переключить тему">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -36,7 +48,7 @@
   <main id="top" class="container">
     <!-- Asymmetric Split Hero -->
     <section class="hero">
-      <div class="hero-copy">
+      <div class="hero-copy" data-reveal>
         <div class="hero-meta">
           <span>Android</span>
           <span class="meta-sep">·</span>
@@ -67,75 +79,27 @@
         </div>
       </div>
 
-      <!-- Product Preview Moment: Real Prime Chat UI -->
-      <div class="hero-preview" aria-label="Пример интерфейса Prime Messenger">
-        <div class="phone-frame">
-          <div class="phone-island">
-            <div class="island-left">
-              <span class="avatar-dot">А</span>
-              <div>
-                <div class="island-name">Артём</div>
-                <div class="island-status">в сети · Wi-Fi Direct</div>
-              </div>
-            </div>
-            <span class="island-tag">Prime</span>
-          </div>
-
-          <div class="chat-stream">
-            <!-- Incoming circular video note figure -->
-            <div class="msg-row msg-in">
-              <div class="video-circle" title="Круглое видеосообщение">
-                <svg class="video-circle-scene" viewBox="0 0 96 96" fill="none">
-                  <rect width="96" height="96" rx="48" fill="#182235"/>
-                  <circle cx="48" cy="36" r="14" fill="#3CAEA3" fill-opacity="0.35"/>
-                  <path d="M24 84c4-16 14-24 24-24s20 8 24 24" fill="#3CAEA3" fill-opacity="0.25"/>
-                  <circle cx="48" cy="48" r="45" stroke="#3CAEA3" stroke-width="2" stroke-dasharray="180 60"/>
-                </svg>
-                <span class="video-badge">0:08</span>
-              </div>
-            </div>
-
-            <!-- Outgoing voice message with interactive WavySeekBar -->
-            <div class="msg-row msg-out">
-              <div class="voice-bubble">
-                <button id="wave-play-btn" class="wave-play-btn" type="button" aria-label="Воспроизвести голосовое">
-                  <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                  <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-                </button>
-                <div class="wave-track" id="wave-track" aria-hidden="true">
-                  <svg viewBox="0 0 180 28" preserveAspectRatio="none" class="wave-svg">
-                    <path class="wave-bg" d="M0,14 Q6,4 12,14 T24,14 T36,14 T48,14 T60,14 T72,14 T84,14 T96,14 T108,14 T120,14 T132,14 T144,14 T156,14 T168,14 T180,14" />
-                    <path class="wave-fg" d="M0,14 Q6,4 12,14 T24,14 T36,14 T48,14 T60,14 T72,14 T84,14 T96,14 T108,14 T120,14 T132,14 T144,14 T156,14 T168,14 T180,14" />
-                  </svg>
-                </div>
-                <span class="wave-time" id="wave-time">0:14</span>
-              </div>
-            </div>
-
-            <!-- Incoming text bubble -->
-            <div class="msg-row msg-in">
-              <div class="text-bubble">
-                Обновился до 0.65 — перемотка видео по кадрам и новый Hub работают плавно
-                <span class="msg-time">02:41</span>
-              </div>
+      <!-- Real App Screenshots Showcase -->
+      <div class="hero-preview" data-reveal>
+        <div class="showcase-card">
+          <div class="showcase-top">
+            <span class="showcase-caption" id="screen-caption">Чат · Зимняя тема и M3E обои</span>
+            <div class="screen-tabs" role="tablist" aria-label="Скриншоты приложения">
+              <button class="screen-tab is-active" type="button" role="tab" aria-selected="true" data-screen="chat" data-caption="Чат · Зимняя тема и M3E обои">Чат</button>
+              <button class="screen-tab" type="button" role="tab" aria-selected="false" data-screen="profile" data-caption="Профиль · Настройки и обложка">Профиль</button>
             </div>
           </div>
 
-          <!-- Bottom Hub Offer Strip -->
-          <div class="hub-strip">
-            <div class="hub-dot"></div>
-            <div class="hub-copy">
-              <strong>Prime Hub</strong>
-              <span>Доступна сборка 0.65 · Резервные зеркала</span>
-            </div>
-            <span class="hub-action">Готово</span>
+          <div class="screen-viewport">
+            <img src="assets/screen-chat.jpg" alt="Экран чата Prime Messenger 0.65" class="screen-img is-active" data-screen-img="chat" />
+            <img src="assets/screen-profile.jpg" alt="Экран профиля и настроек Prime Messenger 0.65" class="screen-img" data-screen-img="profile" />
           </div>
         </div>
       </div>
     </section>
 
     <!-- Urgent Clean Install Card -->
-    <section id="install" class="section">
+    <section id="install" class="section" data-reveal>
       <div class="install-panel">
         <div class="urgent-notice" role="alert">
           <svg class="urgent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
@@ -169,14 +133,13 @@
 
     <!-- Features with Concrete Visual Figures -->
     <section id="features" class="section">
-      <div class="section-header">
+      <div class="section-header" data-reveal>
         <h2>Основные возможности</h2>
         <p>Как устроены ключевые функции Prime Messenger и чем они полезны каждый день</p>
       </div>
 
       <div class="features-grid">
-        <!-- Feature 1: Video circles & Wavy player -->
-        <article class="feature-card">
+        <article class="feature-card" data-reveal>
           <div class="feature-figure" aria-hidden="true">
             <div class="fig-media">
               <div class="fig-circle-preview">
@@ -197,8 +160,7 @@
           </div>
         </article>
 
-        <!-- Feature 2: Wi-Fi & Bluetooth local transfer -->
-        <article class="feature-card">
+        <article class="feature-card" data-reveal>
           <div class="feature-figure" aria-hidden="true">
             <div class="fig-nodes">
               <div class="node-box">Телефон A</div>
@@ -215,8 +177,7 @@
           </div>
         </article>
 
-        <!-- Feature 3: Prime Hub & Prime AI -->
-        <article class="feature-card">
+        <article class="feature-card" data-reveal>
           <div class="feature-figure" aria-hidden="true">
             <div class="fig-hub">
               <div class="fig-hub-row">
@@ -239,8 +200,7 @@
           </div>
         </article>
 
-        <!-- Feature 4: Tablet split-pane & multi-account -->
-        <article class="feature-card">
+        <article class="feature-card" data-reveal>
           <div class="feature-figure" aria-hidden="true">
             <div class="fig-split">
               <div class="fig-pane-left">
@@ -265,13 +225,13 @@
 
     <!-- Changelog -->
     <section id="changelog" class="section">
-      <div class="section-header">
+      <div class="section-header" data-reveal>
         <h2>Что изменилось в 0.65 по сравнению с 0.64</h2>
         <p>Основные улучшения интерфейса, медиаплеера и стабильности</p>
       </div>
 
       <div class="changelog-grid">
-        <div class="changelog-col">
+        <div class="changelog-col" data-reveal>
           <h3>Интерфейс и навигация</h3>
           <ul>
             <li>Обновлён стиль Material 3 Expressive и добавлен ползунок интенсивности размытия стекла</li>
@@ -281,7 +241,7 @@
           </ul>
         </div>
 
-        <div class="changelog-col">
+        <div class="changelog-col" data-reveal>
           <h3>Чаты и медиа</h3>
           <ul>
             <li>Добавлена волновая шкала перемотки WavySeekBar и предпросмотр кадра при скраббинге видео</li>
@@ -291,7 +251,7 @@
           </ul>
         </div>
 
-        <div class="changelog-col">
+        <div class="changelog-col" data-reveal>
           <h3>Hub, устройства и стабильность</h3>
           <ul>
             <li>Добавлена карточка доступного обновления в Prime Hub и загрузка через резервные зеркала</li>
