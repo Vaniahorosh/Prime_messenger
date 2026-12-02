@@ -1216,11 +1216,130 @@ body {
   body { padding-bottom: 92px; }
   .header-nav { display: none; }
 
-  .hero { grid-template-columns: 1fr; padding: 24px 0; gap: 24px; }
-  .hero-actions { width: 100%; }
-  .btn-m3e-primary { flex: 1 1 220px; }
-  .hero-preview { justify-content: center; }
+  /* Exact mobile "О приложении" layout */
+  .about-shell {
+    width: 100%;
+    padding: 0;
+  }
 
+  .about-hero-stage {
+    grid-template-columns: 1fr;
+    padding: 20px 16px 28px;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hero-app-badge {
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .app-icon-wrap,
+  .hero-app-icon {
+    width: 88px;
+    height: 88px;
+  }
+
+  .app-icon-wrap {
+    border-radius: 50%;
+    background-color: rgba(77, 159, 255, 0.16);
+    padding: 8px;
+  }
+
+  .hero-app-icon {
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+  }
+
+  .app-badge-text {
+    align-items: center;
+  }
+
+  .app-badge-name {
+    font-size: 22px;
+    font-weight: 600;
+  }
+
+  .hero-title {
+    font-size: 24px;
+    margin-top: 2px;
+  }
+
+  .hero-subtitle {
+    display: none;
+  }
+
+  /* Centered full-width Download button */
+  .hero-actions {
+    width: 100%;
+    margin-top: 18px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .btn-m3e-primary {
+    width: 100%;
+    min-height: 64px;
+    border-radius: 24px;
+    font-size: 16px;
+    background: #1e293b;
+    border: 1px solid rgba(77, 159, 255, 0.25);
+    color: var(--prime-blue);
+    box-shadow: none;
+  }
+
+  [data-theme="light"] .btn-m3e-primary {
+    background: #ffffff;
+    border-color: rgba(21, 75, 135, 0.2);
+    color: var(--prime-blue);
+  }
+
+  .btn-m3e-subtle {
+    align-self: center;
+  }
+
+  /* Screenshots without captions or outer block on mobile */
+  .hero-preview {
+    justify-content: center;
+    padding: 4px 16px 8px;
+  }
+
+  .phone-showcase {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding: 0 18px 14px 0;
+    max-width: 248px;
+  }
+
+  .showcase-bar,
+  .zoom-hint {
+    display: none;
+  }
+
+  .about-detail-sheet {
+    border-radius: 28px 28px 0 0;
+    padding: 18px 16px 24px;
+    margin-top: 0;
+  }
+
+  /* Replace Благодарности on mobile with the screenshots above */
+  #creators {
+    display: none;
+  }
+
+  .steps-row,
   .steps-grid,
   .features-grid,
   .creators-grid,
