@@ -17,13 +17,13 @@
     });
   }
 
-  // Interactive WavySeekBar preview
+  // Interactive WavySeekBar preview inside the chat mockup
   const waveBtn = document.getElementById('wave-play-btn');
-  const wavePlayer = waveBtn ? waveBtn.closest('.wave-player') : null;
-  if (waveBtn && wavePlayer) {
+  const voiceBubble = waveBtn ? waveBtn.closest('.voice-bubble') : null;
+  if (waveBtn && voiceBubble) {
     waveBtn.addEventListener('click', () => {
       waveBtn.classList.toggle('playing');
-      wavePlayer.classList.toggle('playing');
+      voiceBubble.classList.toggle('playing');
     });
   }
 
@@ -38,21 +38,23 @@
 
       const navVer = document.getElementById('nav-version');
       const heroPill = document.getElementById('hero-version-pill');
-      const cardVer = document.getElementById('card-version');
       const releaseBtn = document.getElementById('release-page-btn');
       const downloadBtn = document.getElementById('download-btn');
-      const apkSpecs = document.getElementById('apk-specs');
+      const apkSizeMeta = document.getElementById('apk-size-meta');
 
       if (navVer) navVer.textContent = release.tag_name;
-      if (heroPill) heroPill.textContent = `Релиз ${version}`;
-      if (cardVer) cardVer.textContent = version;
+      if (heroPill) heroPill.textContent = `Версия ${version}`;
       if (releaseBtn && release.html_url) releaseBtn.href = release.html_url;
 
       if (apkAsset) {
-        if (downloadBtn) downloadBtn.href = apkAsset.browser_download_url;
-        if (apkSpecs) {
+        if (downloadBtn) {
+          downloadBtn.href = apkAsset.browser_download_url;
+          const span = downloadBtn.querySelector('span');
+          if (span) span.textContent = `Скачать APK ${version}`;
+        }
+        if (apkSizeMeta) {
           const mb = (apkAsset.size / (1024 * 1024)).toFixed(1);
-          apkSpecs.textContent = `${apkAsset.name} • ${mb} МБ • Android`;
+          apkSizeMeta.textContent = `${mb} МБ`;
         }
       }
     })
