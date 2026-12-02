@@ -545,8 +545,7 @@
   if (headerWrap) {
     const updateHeaderReveal = () => {
       if (menuDropdown && !menuDropdown.hidden) {
-        headerWrap.style.opacity = '1';
-        headerWrap.style.transform = 'translateY(0)';
+        headerWrap.style.setProperty('--island-reveal', '1');
         headerWrap.classList.add('is-visible');
         return;
       }
@@ -562,8 +561,7 @@
       }
 
       const progress = Math.max(0, Math.min(1, (window.scrollY - startY) / 140));
-      headerWrap.style.opacity = String(progress);
-      headerWrap.style.transform = `translateY(${((1 - progress) * -8).toFixed(1)}px)`;
+      headerWrap.style.setProperty('--island-reveal', progress.toFixed(3));
       headerWrap.classList.toggle('is-visible', progress > 0.15);
     };
 
