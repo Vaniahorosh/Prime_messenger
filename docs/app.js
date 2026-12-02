@@ -16,8 +16,8 @@
   const savedTheme = localStorage.getItem('prime-theme');
   if (savedTheme === 'light' || savedTheme === 'dark') {
     html.setAttribute('data-theme', savedTheme);
-  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-    html.setAttribute('data-theme', 'light');
+  } else {
+    html.setAttribute('data-theme', 'dark');
   }
   syncThemeLabel();
 
@@ -467,9 +467,8 @@
       }
     }
 
-    if (downloadLabel) downloadLabel.textContent = `Скачать для Android (${version} · ${sizeText})`;
+    if (downloadLabel) downloadLabel.textContent = 'Скачать';
     if (heroMeta) heroMeta.textContent = `Для Android · ${release.tag_name} · ${sizeText}`;
-    if (syncNote) syncNote.textContent = `Актуальная версия ${release.tag_name} загружена автоматически`;
   };
 
   const fetchLatestRelease = (manual = false) => {
