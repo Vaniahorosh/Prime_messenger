@@ -1,8 +1,9 @@
 (() => {
   const html = document.documentElement;
+
+  // 1. Theme toggle
   const themeBtn = document.getElementById('theme-toggle');
   const savedTheme = localStorage.getItem('prime-theme');
-
   if (savedTheme === 'light' || savedTheme === 'dark') {
     html.setAttribute('data-theme', savedTheme);
   } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
@@ -17,10 +18,14 @@
     });
   }
 
-  // Real screenshot switcher (Чат / Профиль)
+  // 2. Real screenshot switcher + lightbox zoom
   const tabs = document.querySelectorAll('.screen-tab');
   const imgs = document.querySelectorAll('.screen-img');
   const captionEl = document.getElementById('screen-caption');
+  const zoomBtn = document.getElementById('screen-zoom-btn');
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const lightboxClose = document.getElementById('lightbox-close');
 
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -41,35 +46,133 @@
     });
   });
 
-  // Scroll reveal animations (safe opt-in with immediate check + fallback)
-  const revealItems = document.querySelectorAll('[data-reveal]');
-  if ('IntersectionObserver' in window) {
-    html.classList.add('js-anim');
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.05, rootMargin: '0px 0px 80px 0px' }
-    );
-    revealItems.forEach((el) => observer.observe(el));
-    setTimeout(() => {
-      revealItems.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 120) {
-          el.classList.add('is-visible');
-        }
-      });
-    }, 350);
-  } else {
-    revealItems.forEach((el) => el.classList.add('is-visible'));
+  if (zoomBtn && lightbox && lightboxImg && lightboxClose) {
+    zoomBtn.addEventListener('click', () => {
+      const activeImg = document.querySelector('.screen-img.is-active');
+      if (!activeImg) return;
+      lightboxImg.src = activeImg.getAttribute('src');
+      lightbox.hidden = false;
+    });
+
+    const closeBox = () => {
+      lightbox.hidden = true;
+    };
+
+    lightboxClose.addEventListener('click', closeBox);
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeBox();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !lightbox.hidden) closeBox();
+    });
   }
 
-  // Controllable Snowfall Canvas
+  // 3. Interactive Install Checklist
+  const steps = document.querySelectorAll('.step-item');
+  const progressEl = document.getElementById('checklist-progress');
+  const updateChecklist = () => {
+    const done = document.querySelectorAll('.step-item.is-done').length;
+    if (progressEl) progressEl.textContent = `${done} / ${steps.length}`;
+  };
+  steps.forEach((step) => {
+    step.addEventListener('click', () => {
+      const next = !step.classList.contains('is-done');
+      step.classList.toggle('is-done', next);
+      step.setAttribute('aria-pressed', String(next));
+      updateChecklist();
+    });
+  });
+
+  // 4. Interactive WavySeekBar Audio Preview
+  const wavyBtn = document.getElementById('wavy-play-btn');
+  const wavyScrub = document.getElementById('wavy-scrub');
+  const wavyFg = document.getElementById('wavy-fg');
+  const wavyTime = document.getElementById('wavy-time');
+  let wavyPlaying = false;
+  let wavyProgress = 0.42;
+  let wavyTimer = null;
+
+  const renderWavy = () => {
+    const totalDash = 320;
+    if (wavyFg) {
+      wavyFg.style.strokeDashoffset = String(Math.round(totalDash * (1 - wavyProgress)));
+    }
+    if (wavyTime) {
+      const secs = Math.round(wavyProgress * 14);
+      wavyTime.textContent = `0:${secs < 10 ? '0' : ''}${secs}`;
+    }
+  };
+  renderWavy();
+
+  if (wavyBtn) {
+    wavyBtn.addEventListener('click', () => {
+      wavyPlaying = !wavyPlaying;
+      wavyBtn.classList.toggle('playing', wavyPlaying);
+      if (wavyPlaying) {
+        wavyTimer = setInterval(() => {
+          wavyProgress += 0.02;
+          if (wavyProgress >= 1) wavyProgress = 0;
+          renderWavy();
+        }, 120);
+      } else {
+        clearInterval(wavyTimer);
+      }
+    });
+  }
+
+  if (wavyScrub) {
+    wavyScrub.addEventListener('click', (e) => {
+      const rect = wavyScrub.getBoundingClientRect();
+      wavyProgress = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      renderWavy();
+    });
+  }
+
+  // 5. Interactive Bluetooth Discovery Demo
+  const btScanBtn = document.getElementById('bt-scan-btn');
+  const btStatus = document.getElementById('bt-status');
+  const btPeers = document.getElementById('bt-peers');
+
+  if (btScanBtn && btStatus && btPeers) {
+    btScanBtn.addEventListener('click', () => {
+      btScanBtn.disabled = true;
+      btStatus.textContent = 'Поиск устройств рядом...';
+      btPeers.innerHTML = '<div class="bt-peer">Сканирование Bluetooth...</div>';
+      setTimeout(() => {
+        btStatus.textContent = 'Найдено устройств: 2';
+        btPeers.innerHTML =
+          '<div class="bt-peer found">Pixel 8 · Рядом</div><div class="bt-peer found">Galaxy Tab · Готов</div>';
+        btScanBtn.disabled = false;
+        btScanBtn.textContent = 'Обновить поиск';
+      }, 750);
+    });
+  }
+
+  // 6. Interactive Draggable Tablet Split-Pane
+  const splitDemo = document.getElementById('split-demo');
+  const splitLeft = document.getElementById('split-left');
+  const splitHandle = document.getElementById('split-handle');
+
+  if (splitDemo && splitLeft && splitHandle) {
+    let dragging = false;
+    const onMove = (clientX) => {
+      const rect = splitDemo.getBoundingClientRect();
+      const pct = Math.max(28, Math.min(65, ((clientX - rect.left) / rect.width) * 100));
+      splitLeft.style.width = `${pct}%`;
+    };
+    splitHandle.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      splitHandle.setPointerCapture(e.pointerId);
+    });
+    splitHandle.addEventListener('pointermove', (e) => {
+      if (dragging) onMove(e.clientX);
+    });
+    splitHandle.addEventListener('pointerup', () => {
+      dragging = false;
+    });
+  }
+
+  // 7. Adjustable Snowfall Canvas
   const canvas = document.getElementById('snow-canvas');
   const slider = document.getElementById('snow-slider');
   const snowVal = document.getElementById('snow-value');
@@ -83,12 +186,11 @@
 
     let width = 0;
     let height = 0;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
     const maxFlakes = 160;
     const flakes = [];
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.floor(width * dpr);
@@ -103,13 +205,11 @@
       vy: 0.45 + Math.random() * 1.1,
       vx: (Math.random() - 0.5) * 0.35,
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.25 + Math.random() * 0.55,
+      alpha: 0.28 + Math.random() * 0.52,
     });
 
     resize();
-    for (let i = 0; i < maxFlakes; i++) {
-      flakes.push(makeFlake(true));
-    }
+    for (let i = 0; i < maxFlakes; i++) flakes.push(makeFlake(true));
     window.addEventListener('resize', resize);
 
     slider.addEventListener('input', () => {
@@ -148,38 +248,62 @@
     requestAnimationFrame(tick);
   }
 
-  // Sync latest release info from GitHub API (falls back to v0.65 defaults if offline/rate-limited)
+  // 8. Auto-updating Latest Release Sync from GitHub
   const repo = 'Vaniahorosh/Prime_messenger';
-  fetch(`https://api.github.com/repos/${repo}/releases/latest`)
-    .then((res) => (res.ok ? res.json() : null))
-    .then((release) => {
-      if (!release || !release.tag_name) return;
-      const version = release.tag_name.replace(/^v/i, '');
-      const apkAsset = (release.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
+  const refreshBtn = document.getElementById('refresh-release-btn');
+  const syncNote = document.getElementById('auto-sync-note');
 
-      const navVer = document.getElementById('nav-version');
-      const heroPill = document.getElementById('hero-version-pill');
-      const releaseBtn = document.getElementById('release-page-btn');
-      const downloadBtn = document.getElementById('download-btn');
-      const apkSizeMeta = document.getElementById('apk-size-meta');
+  const applyRelease = (release) => {
+    if (!release || !release.tag_name) return;
+    const version = release.tag_name.replace(/^v/i, '');
+    const apkAsset = (release.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
 
-      if (navVer) navVer.textContent = release.tag_name;
-      if (heroPill) heroPill.textContent = `Версия ${version}`;
-      if (releaseBtn && release.html_url) releaseBtn.href = release.html_url;
+    const navVer = document.getElementById('nav-version');
+    const heroMeta = document.getElementById('hero-meta-info');
+    const releaseBtn = document.getElementById('release-page-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const downloadLabel = document.getElementById('download-btn-label');
 
-      if (apkAsset) {
-        if (downloadBtn) {
-          downloadBtn.href = apkAsset.browser_download_url;
-          const span = downloadBtn.querySelector('span');
-          if (span) span.textContent = `Скачать APK ${version}`;
-        }
-        if (apkSizeMeta) {
-          const mb = (apkAsset.size / (1024 * 1024)).toFixed(1);
-          apkSizeMeta.textContent = `${mb} МБ`;
-        }
+    if (navVer) navVer.textContent = release.tag_name;
+    if (releaseBtn && release.html_url) releaseBtn.href = release.html_url;
+
+    let sizeText = '9.2 МБ';
+    if (apkAsset) {
+      sizeText = `${(apkAsset.size / (1024 * 1024)).toFixed(1)} МБ`;
+      if (downloadBtn) {
+        downloadBtn.href = apkAsset.browser_download_url;
+        downloadBtn.setAttribute('download', `PrimeMessenger-${release.tag_name}.apk`);
       }
-    })
-    .catch(() => {
-      // Keep built-in v0.65 fallback
-    });
+    }
+
+    if (downloadLabel) downloadLabel.textContent = `Установить Prime ${version} (${sizeText})`;
+    if (heroMeta) heroMeta.textContent = `${release.tag_name} · ${sizeText}`;
+    if (syncNote) syncNote.textContent = `Синхронизировано с GitHub Releases · актуальная версия ${release.tag_name}`;
+  };
+
+  const fetchLatestRelease = (manual = false) => {
+    if (refreshBtn && manual) refreshBtn.classList.add('is-spinning');
+    fetch(`https://api.github.com/repos/${repo}/releases/latest`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((release) => {
+        if (release) return release;
+        return fetch(`https://api.github.com/repos/${repo}/releases?per_page=1`, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : []))
+          .then((list) => (Array.isArray(list) ? list[0] : null));
+      })
+      .then((release) => {
+        if (release) applyRelease(release);
+      })
+      .catch(() => {
+        if (syncNote && manual) syncNote.textContent = 'Используется встроенная ссылка на v0.65';
+      })
+      .finally(() => {
+        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+      });
+  };
+
+  fetchLatestRelease(false);
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => fetchLatestRelease(true));
+  }
 })();
