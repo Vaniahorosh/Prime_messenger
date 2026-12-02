@@ -41,9 +41,7 @@
     const navObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveNav(entry.target.id);
-          }
+          if (entry.isIntersecting) setActiveNav(entry.target.id);
         });
       },
       { rootMargin: '-35% 0px -50% 0px' }
@@ -51,33 +49,59 @@
     sections.forEach((sec) => navObserver.observe(sec));
   }
 
-  // 3. Screenshot Segmented Switcher + Lightbox
-  const segBtns = document.querySelectorAll('.seg-btn');
+  // 3. Auto-Cycling Screenshot Switcher + Lightbox
+  const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
   const imgs = document.querySelectorAll('.screen-img');
   const captionEl = document.getElementById('screen-caption');
+  const progressBar = document.getElementById('slide-progress-bar');
   const zoomBtn = document.getElementById('screen-zoom-btn');
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxClose = document.getElementById('lightbox-close');
 
-  segBtns.forEach((btn) => {
+  let activeIndex = 0;
+  let slideElapsed = 0;
+  const slideDuration = 4500;
+  let slidePaused = false;
+
+  const activateScreen = (idx) => {
+    activeIndex = idx % segBtns.length;
+    const btn = segBtns[activeIndex];
+    if (!btn) return;
+    const target = btn.getAttribute('data-screen');
+    const caption = btn.getAttribute('data-caption');
+
+    segBtns.forEach((b, i) => {
+      const active = i === activeIndex;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+
+    imgs.forEach((img) => {
+      img.classList.toggle('is-active', img.getAttribute('data-screen-img') === target);
+    });
+
+    if (captionEl && caption) captionEl.textContent = caption;
+    slideElapsed = 0;
+    if (progressBar) progressBar.style.width = '0%';
+  };
+
+  segBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-screen');
-      const caption = btn.getAttribute('data-caption');
-
-      segBtns.forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-
-      imgs.forEach((img) => {
-        img.classList.toggle('is-active', img.getAttribute('data-screen-img') === target);
-      });
-
-      if (captionEl && caption) captionEl.textContent = caption;
+      activateScreen(idx);
     });
   });
+
+  setInterval(() => {
+    if (slidePaused || !segBtns.length) return;
+    slideElapsed += 100;
+    if (progressBar) {
+      progressBar.style.width = `${Math.min(100, (slideElapsed / slideDuration) * 100)}%`;
+    }
+    if (slideElapsed >= slideDuration) {
+      activateScreen(activeIndex + 1);
+    }
+  }, 100);
 
   if (zoomBtn && lightbox && lightboxImg && lightboxClose) {
     zoomBtn.addEventListener('click', () => {
@@ -85,10 +109,12 @@
       if (!activeImg) return;
       lightboxImg.src = activeImg.getAttribute('src');
       lightbox.hidden = false;
+      slidePaused = true;
     });
 
     const closeBox = () => {
       lightbox.hidden = true;
+      slidePaused = false;
     };
 
     lightboxClose.addEventListener('click', closeBox);
@@ -218,7 +244,7 @@
     });
   }
 
-  // 9. Interactive Draggable Tablet Split-Pane (supports touch + mouse)
+  // 9. Interactive Draggable Tablet Split-Pane
   const splitDemo = document.getElementById('split-demo');
   const splitLeft = document.getElementById('split-left');
   const splitHandle = document.getElementById('split-handle');
@@ -346,9 +372,9 @@
       }
     }
 
-    if (downloadLabel) downloadLabel.textContent = `Установить Prime ${version} (${sizeText})`;
-    if (heroMeta) heroMeta.textContent = `${release.tag_name} · ${sizeText}`;
-    if (syncNote) syncNote.textContent = `Синхронизировано с GitHub Releases · актуальная версия ${release.tag_name}`;
+    if (downloadLabel) downloadLabel.textContent = `Скачать для Android (${version} · ${sizeText})`;
+    if (heroMeta) heroMeta.textContent = `Для Android · ${release.tag_name} · ${sizeText}`;
+    if (syncNote) syncNote.textContent = `Актуальная версия ${release.tag_name} загружена автоматически`;
   };
 
   const fetchLatestRelease = (manual = false) => {
