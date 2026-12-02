@@ -73,7 +73,7 @@ body {
   border: 0;
 }
 
-/* Living M3E Brand Color Shapes Background (strictly Prime dark navy & blue tones) */
+/* Living M3E Shapes Wallpaper (matches MaterialShapesWallpaperView in Prime app) */
 .m3e-live-bg {
   position: fixed;
   inset: 0;
@@ -84,83 +84,73 @@ body {
 
 .live-mesh {
   position: absolute;
-  inset: -20%;
-  background:
-    radial-gradient(circle at 18% 22%, rgba(21, 75, 135, 0.45), transparent 52%),
-    radial-gradient(circle at 82% 28%, rgba(30, 98, 176, 0.32), transparent 48%),
-    radial-gradient(circle at 48% 82%, rgba(77, 159, 255, 0.22), transparent 54%);
-  animation: meshPulse 12s ease-in-out infinite alternate;
+  inset: 0;
+  background: radial-gradient(circle at 50% 18%, rgba(21, 75, 135, 0.22), transparent 60%);
 }
 
-[data-theme="light"] .live-mesh { opacity: 0.42; }
-
-@keyframes meshPulse {
-  0% { transform: scale(1) translate(0, 0); }
-  100% { transform: scale(1.08) translate(-2%, 2%); }
-}
+[data-theme="light"] .live-mesh { opacity: 0.25; }
 
 .live-shape {
   position: absolute;
-  filter: blur(50px);
-  opacity: 0.36;
+  filter: none;
+  opacity: 0.08;
   will-change: transform;
 }
 
-[data-theme="light"] .live-shape { opacity: 0.28; }
+[data-theme="light"] .live-shape { opacity: 0.06; }
 
 .shape-clover {
-  width: 360px;
-  height: 360px;
-  fill: #154b87;
+  width: 240px;
+  height: 240px;
+  fill: #4d9fff;
   top: 4%;
-  left: 2%;
-  animation: driftClover 11s ease-in-out infinite alternate;
+  left: 3%;
+  animation: driftClover 16s ease-in-out infinite alternate;
 }
 
 .shape-flower {
-  width: 350px;
-  height: 350px;
-  fill: #1e62b0;
-  top: 14%;
-  right: 4%;
-  animation: driftFlower 13s ease-in-out infinite alternate;
+  width: 220px;
+  height: 220px;
+  fill: #4d9fff;
+  top: 16%;
+  right: 5%;
+  animation: driftFlower 18s ease-in-out infinite alternate;
 }
 
 .shape-squircle {
-  width: 330px;
-  height: 330px;
-  fill: #154b87;
-  bottom: 6%;
-  left: 14%;
-  animation: driftSquircle 12s ease-in-out infinite alternate;
+  width: 200px;
+  height: 200px;
+  fill: #3b82f6;
+  bottom: 8%;
+  left: 12%;
+  animation: driftSquircle 17s ease-in-out infinite alternate;
 }
 
 .shape-pill {
-  width: 310px;
-  height: 210px;
+  width: 220px;
+  height: 150px;
   fill: #4d9fff;
-  bottom: 12%;
-  right: 12%;
-  opacity: 0.22;
-  animation: driftPill 14s ease-in-out infinite alternate;
+  bottom: 14%;
+  right: 10%;
+  animation: driftPill 19s ease-in-out infinite alternate;
 }
 
 .shape-diamond {
-  width: 280px;
-  height: 280px;
-  fill: #1e293b;
+  width: 180px;
+  height: 180px;
+  fill: #3caea3;
   top: 46%;
-  left: 40%;
-  animation: driftDiamond 15s ease-in-out infinite alternate;
+  left: 42%;
+  animation: driftDiamond 20s ease-in-out infinite alternate;
 }
 
 .shape-arch {
-  width: 260px;
-  height: 260px;
-  fill: #154b87;
-  top: 62%;
-  right: 26%;
-  animation: driftArch 16s ease-in-out infinite alternate;
+  width: 170px;
+  height: 170px;
+  fill: #4d9fff;
+  top: 64%;
+  right: 24%;
+  animation: driftArch 21s ease-in-out infinite alternate;
 }
 
 @keyframes driftClover {
@@ -769,23 +759,17 @@ body {
 
 .screen-viewport:hover .zoom-hint { opacity: 1; }
 
-/* About App Sheet & Surface Cards (exact match to activity_settings_about.xml) */
+/* About App Sheet & Flat #1E293B Surface Cards (strokeWidth=0, elevation=0) */
 .about-shell {
   padding-top: 8px;
 }
 
 .about-detail-sheet {
-  background-color: rgba(15, 23, 42, 0.88);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid var(--glass-border);
+  background-color: var(--bg);
+  border: none;
   border-radius: 28px;
   padding: 20px;
   margin-top: 8px;
-}
-
-[data-theme="light"] .about-detail-sheet {
-  background-color: rgba(248, 250, 252, 0.9);
 }
 
 .about-detail-sheet .section:first-child {
@@ -796,13 +780,15 @@ body {
   border-radius: 24px;
   padding: 20px;
   background-color: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: none;
   box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 [data-theme="light"] .m3e-card {
   background-color: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  border: 1px solid rgba(15, 23, 42, 0.06);
 }
 
 .section { padding: 32px 0 8px; }
@@ -818,8 +804,8 @@ body {
 
 .section-header { margin-bottom: 18px; }
 .section-top .section-header { margin-bottom: 0; }
-.section-header h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.015em; color: var(--prime-blue); }
-.section-header p { margin-top: 4px; color: var(--text-secondary); }
+.section-header h2 { font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--prime-blue); }
+.section-header p { margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
 
 /* Working M3E Tabs */
 .m3e-tabs {
