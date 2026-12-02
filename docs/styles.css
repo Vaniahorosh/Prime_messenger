@@ -469,8 +469,8 @@ body {
 
 .app-icon-wrap {
   position: relative;
-  width: 76px;
-  height: 76px;
+  width: 88px;
+  height: 88px;
   flex-shrink: 0;
   animation: iconFloat 4.5s ease-in-out infinite alternate;
 }
@@ -483,17 +483,17 @@ body {
 .app-icon-halo {
   position: absolute;
   inset: -6px;
-  border-radius: 24px;
-  background: linear-gradient(135deg, rgba(60, 174, 163, 0.55), rgba(59, 130, 246, 0.55));
+  border-radius: 26px;
+  background: linear-gradient(135deg, rgba(77, 159, 255, 0.45), rgba(21, 75, 135, 0.55));
   filter: blur(12px);
   opacity: 0.78;
 }
 
 .hero-app-icon {
   position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 22px;
+  width: 88px;
+  height: 88px;
+  border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 12px 28px rgba(2, 6, 23, 0.38);
   transition: transform 320ms var(--m3e-spring);
@@ -671,9 +671,43 @@ body {
 
 .screen-viewport:hover .zoom-hint { opacity: 1; }
 
-/* M3E Cards & Sections */
-.m3e-card { border-radius: 28px; padding: 22px; }
-.section { padding: 40px 0 8px; }
+/* About App Sheet & Surface Cards (exact match to activity_settings_about.xml) */
+.about-shell {
+  padding-top: 8px;
+}
+
+.about-detail-sheet {
+  background-color: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-border);
+  border-radius: 28px;
+  padding: 20px;
+  margin-top: 8px;
+}
+
+[data-theme="light"] .about-detail-sheet {
+  background-color: rgba(248, 250, 252, 0.9);
+}
+
+.about-detail-sheet .section:first-child {
+  padding-top: 0;
+}
+
+.m3e-card {
+  border-radius: 24px;
+  padding: 20px;
+  background-color: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+
+[data-theme="light"] .m3e-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.section { padding: 32px 0 8px; }
 
 .section-top {
   display: flex;

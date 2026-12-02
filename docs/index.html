@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261202g" />
+  <link rel="stylesheet" href="styles.css?v=20261202h" />
 </head>
 <body>
   <!-- Hidden M3E SVG ClipPaths for Random Avatar Frames -->
@@ -148,14 +148,14 @@
     </div>
   </header>
 
-  <main id="top" class="container">
-    <!-- Hero with Prominent App Icon + Auto-Cycling Screenshots -->
-    <section class="hero">
+  <main id="top" class="container about-shell">
+    <!-- Hero Stage (matches layoutAboutHeroStage) -->
+    <section class="hero about-hero-stage">
       <div class="hero-copy anim-enter" style="--d: 0ms;">
         <div class="hero-app-badge">
           <div class="app-icon-wrap">
             <div class="app-icon-halo" aria-hidden="true"></div>
-            <img src="assets/logo.svg" alt="Иконка Prime Messenger" class="hero-app-icon" width="76" height="76" />
+            <img src="assets/logo.svg" alt="Иконка Prime Messenger" class="hero-app-icon" width="88" height="88" />
           </div>
           <div class="app-badge-text">
             <span class="app-badge-name">Prime Messenger</span>
@@ -208,6 +208,9 @@
         </div>
       </div>
     </section>
+
+    <!-- Overlapping Detail Sheet (matches layoutDetailSheet in activity_settings_about.xml) -->
+    <div class="about-detail-sheet">
 
     <!-- Simple 3-Step Install Guide -->
     <section id="install" class="section anim-enter" style="--d: 140ms;">
@@ -643,6 +646,7 @@
         </div>
       </div>
     </section>
+    </div>
   </main>
 
   <footer class="site-footer container">
@@ -684,6 +688,6 @@
     <img id="lightbox-img" src="" alt="Увеличенный скриншот Prime Messenger" />
   </div>
 
-  <script src="app.js?v=20261202g"></script>
+  <script src="app.js?v=20261202h"></script>
 </body>
 </html>
