@@ -93,10 +93,19 @@
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxClose = document.getElementById('lightbox-close');
 
+  const phoneShowcase = document.querySelector('.phone-showcase');
   let activeIndex = 0;
   let slideElapsed = 0;
   const slideDuration = 4500;
-  let slidePaused = false;
+  let hoverPaused = false;
+  let lightboxPaused = false;
+
+  if (phoneShowcase) {
+    phoneShowcase.addEventListener('mouseenter', () => { hoverPaused = true; });
+    phoneShowcase.addEventListener('mouseleave', () => { hoverPaused = false; });
+    phoneShowcase.addEventListener('focusin', () => { hoverPaused = true; });
+    phoneShowcase.addEventListener('focusout', () => { hoverPaused = false; });
+  }
 
   const activateScreen = (idx) => {
     activeIndex = idx % segBtns.length;
@@ -127,7 +136,7 @@
   });
 
   setInterval(() => {
-    if (slidePaused || !segBtns.length) return;
+    if (hoverPaused || lightboxPaused || !segBtns.length) return;
     slideElapsed += 100;
     if (progressBar) {
       progressBar.style.width = `${Math.min(100, (slideElapsed / slideDuration) * 100)}%`;
@@ -143,12 +152,12 @@
       if (!activeImg) return;
       lightboxImg.src = activeImg.getAttribute('src');
       lightbox.hidden = false;
-      slidePaused = true;
+      lightboxPaused = true;
     });
 
     const closeBox = () => {
       lightbox.hidden = true;
-      slidePaused = false;
+      lightboxPaused = false;
     };
 
     lightboxClose.addEventListener('click', closeBox);
