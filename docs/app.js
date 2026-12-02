@@ -1,32 +1,29 @@
 (() => {
   const html = document.documentElement;
 
-  // 1. Three-dots site menu & Theme toggle
+  // 1. Меню сайта и переключение темы
   const menuBtn = document.getElementById('site-menu-btn');
   const menuDropdown = document.getElementById('site-menu-dropdown');
   const themeBtn = document.getElementById('theme-toggle');
   const themeLabel = document.getElementById('theme-label');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
 
-  const syncThemeLabel = () => {
-    if (themeLabel) {
-      themeLabel.textContent = html.getAttribute('data-theme') === 'light' ? 'Светлая' : 'Тёмная';
-    }
+  const syncThemeUi = () => {
+    const isLight = html.getAttribute('data-theme') === 'light';
+    if (themeLabel) themeLabel.textContent = isLight ? 'Светлая' : 'Тёмная';
+    if (themeMeta) themeMeta.setAttribute('content', isLight ? '#F8FAFC' : '#0F172A');
   };
 
   const savedTheme = localStorage.getItem('prime-theme');
-  if (savedTheme === 'light' || savedTheme === 'dark') {
-    html.setAttribute('data-theme', savedTheme);
-  } else {
-    html.setAttribute('data-theme', 'dark');
-  }
-  syncThemeLabel();
+  html.setAttribute('data-theme', savedTheme === 'light' ? 'light' : 'dark');
+  syncThemeUi();
 
   if (themeBtn) {
     themeBtn.addEventListener('click', () => {
       const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       html.setAttribute('data-theme', next);
       localStorage.setItem('prime-theme', next);
-      syncThemeLabel();
+      syncThemeUi();
     });
   }
 
@@ -52,9 +49,9 @@
     });
   }
 
-  // 2. Active Navigation Sync (Desktop pills + Android bottom island)
+  // 2. Синхронизация активного пункта навигации
   const navTargets = document.querySelectorAll('[data-nav-target]');
-  const sections = ['top', 'install', 'features', 'creators', 'changelog']
+  const sections = ['top', 'features', 'creators', 'changelog']
     .map((id) => document.getElementById(id))
     .filter(Boolean);
 
@@ -74,6 +71,10 @@
   if ('IntersectionObserver' in window && sections.length) {
     const navObserver = new IntersectionObserver(
       (entries) => {
+        if (window.scrollY < 80) {
+          setActiveNav('top');
+          return;
+        }
         entries.forEach((entry) => {
           if (entry.isIntersecting) setActiveNav(entry.target.id);
         });
@@ -81,13 +82,13 @@
       { rootMargin: '-35% 0px -50% 0px' }
     );
     sections.forEach((sec) => navObserver.observe(sec));
+    window.addEventListener('scroll', () => {
+      if (window.scrollY < 80) setActiveNav('top');
+    }, { passive: true });
   }
 
-  // 3. Auto-Cycling Screenshot Switcher + Lightbox
-  const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
-  const imgs = document.querySelectorAll('.screen-img');
-  const captionEl = document.getElementById('screen-caption');
-  const progressBar = document.getElementById('slide-progress-bar');
+  // 3. Автоматическая смена карточек скриншотов и лайтбокс
+  const imgs = Array.from(document.querySelectorAll('.screen-img'));
   const zoomBtn = document.getElementById('screen-zoom-btn');
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightbox-img');
@@ -108,39 +109,17 @@
   }
 
   const activateScreen = (idx) => {
-    activeIndex = idx % segBtns.length;
-    const btn = segBtns[activeIndex];
-    if (!btn) return;
-    const target = btn.getAttribute('data-screen');
-    const caption = btn.getAttribute('data-caption');
-
-    segBtns.forEach((b, i) => {
-      const active = i === activeIndex;
-      b.classList.toggle('is-active', active);
-      b.setAttribute('aria-selected', String(active));
+    if (!imgs.length) return;
+    activeIndex = idx % imgs.length;
+    imgs.forEach((img, i) => {
+      img.classList.toggle('is-active', i === activeIndex);
     });
-
-    imgs.forEach((img) => {
-      img.classList.toggle('is-active', img.getAttribute('data-screen-img') === target);
-    });
-
-    if (captionEl && caption) captionEl.textContent = caption;
     slideElapsed = 0;
-    if (progressBar) progressBar.style.width = '0%';
   };
 
-  segBtns.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      activateScreen(idx);
-    });
-  });
-
   setInterval(() => {
-    if (hoverPaused || lightboxPaused || !segBtns.length) return;
+    if (hoverPaused || lightboxPaused || imgs.length < 2) return;
     slideElapsed += 100;
-    if (progressBar) {
-      progressBar.style.width = `${Math.min(100, (slideElapsed / slideDuration) * 100)}%`;
-    }
     if (slideElapsed >= slideDuration) {
       activateScreen(activeIndex + 1);
     }
@@ -169,7 +148,7 @@
     });
   }
 
-  // 4. Interactive Feature Filter Tabs
+  // 4. Фильтр возможностей
   const filterTabs = document.querySelectorAll('[data-filter]');
   const featureCards = document.querySelectorAll('.feature-card[data-category]');
 
@@ -189,7 +168,7 @@
     });
   });
 
-  // 5. Working Changelog Tabs
+  // 5. Вкладки списка изменений
   const clTabs = document.querySelectorAll('[data-cl-tab]');
   const clPanes = document.querySelectorAll('[data-cl-pane]');
 
@@ -207,23 +186,7 @@
     });
   });
 
-  // 6. Interactive Install Checklist
-  const steps = document.querySelectorAll('.step-item');
-  const progressEl = document.getElementById('checklist-progress');
-  const updateChecklist = () => {
-    const done = document.querySelectorAll('.step-item.is-done').length;
-    if (progressEl) progressEl.textContent = `${done} / ${steps.length}`;
-  };
-  steps.forEach((step) => {
-    step.addEventListener('click', () => {
-      const next = !step.classList.contains('is-done');
-      step.classList.toggle('is-done', next);
-      step.setAttribute('aria-pressed', String(next));
-      updateChecklist();
-    });
-  });
-
-  // 7. Interactive WavySeekBar Audio Preview
+  // 6. Демо волновой перемотки звука
   const wavyBtn = document.getElementById('wavy-play-btn');
   const wavyScrub = document.getElementById('wavy-scrub');
   const wavyFg = document.getElementById('wavy-fg');
@@ -267,7 +230,7 @@
     });
   }
 
-  // 8. Interactive Bluetooth Discovery Demo
+  // 7. Демо поиска устройств рядом по Bluetooth
   const btScanBtn = document.getElementById('bt-scan-btn');
   const btStatus = document.getElementById('bt-status');
   const btPeers = document.getElementById('bt-peers');
@@ -275,19 +238,19 @@
   if (btScanBtn && btStatus && btPeers) {
     btScanBtn.addEventListener('click', () => {
       btScanBtn.disabled = true;
-      btStatus.textContent = 'Поиск устройств рядом...';
-      btPeers.innerHTML = '<div class="bt-peer">Сканирование Bluetooth...</div>';
+      btStatus.textContent = 'Идёт пример поиска рядом...';
+      btPeers.innerHTML = '<span class="bt-peer">Сканирование Bluetooth...</span>';
       setTimeout(() => {
-        btStatus.textContent = 'Найдено устройств: 2';
+        btStatus.textContent = 'Пример результата: 2 устройства';
         btPeers.innerHTML =
-          '<div class="bt-peer found">Pixel 8 · Рядом</div><div class="bt-peer found">Galaxy Tab · Готов</div>';
+          '<span class="bt-peer found">Телефон рядом</span><span class="bt-peer found">ПК · Prime Desktop</span>';
         btScanBtn.disabled = false;
-        btScanBtn.textContent = 'Обновить';
-      }, 700);
+        btScanBtn.textContent = 'Повторить';
+      }, 650);
     });
   }
 
-  // 9. Interactive Draggable Tablet Split-Pane
+  // 8. Перетаскиваемый разделитель в демо для планшета
   const splitDemo = document.getElementById('split-demo');
   const splitLeft = document.getElementById('split-left');
   const splitHandle = document.getElementById('split-handle');
@@ -296,7 +259,7 @@
     let dragging = false;
     const onMove = (clientX) => {
       const rect = splitDemo.getBoundingClientRect();
-      const pct = Math.max(28, Math.min(65, ((clientX - rect.left) / rect.width) * 100));
+      const pct = Math.max(28, Math.min(62, ((clientX - rect.left) / rect.width) * 100));
       splitLeft.style.width = `${pct}%`;
     };
     splitHandle.addEventListener('pointerdown', (e) => {
@@ -311,11 +274,12 @@
     });
   }
 
-  // 10. Adjustable Snowfall Canvas (Dots, M3E Shapes, or Mixed)
+  // 9. Настраиваемый снег на фоне (фигуры M3E, микс или точки)
   const canvas = document.getElementById('snow-canvas');
   const slider = document.getElementById('snow-slider');
   const snowVal = document.getElementById('snow-value');
   const snowModeChips = document.querySelectorAll('[data-snow-mode]');
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (canvas && slider) {
     const ctx = canvas.getContext('2d');
@@ -324,7 +288,7 @@
     if (!modes.includes(snowMode)) snowMode = 'm3e';
 
     const savedSnow = localStorage.getItem('prime-snow');
-    let intensity = savedSnow !== null ? Number(savedSnow) : 45;
+    let intensity = savedSnow !== null ? Number(savedSnow) : (prefersReducedMotion ? 0 : 35);
     slider.value = String(intensity);
     if (snowVal) snowVal.textContent = `${intensity}%`;
 
@@ -348,101 +312,69 @@
 
     let width = 0;
     let height = 0;
-    const maxFlakes = 140;
+    const maxFlakes = 110;
     const flakes = [];
-
-    // Snowdrift heightmap along the bottom of the screen + on top of cards
     const driftCols = 64;
     const drifts = new Float32Array(driftCols);
-    const maxDriftHeight = 32;
+    const maxDriftHeight = 24;
 
-    const cardCols = 16;
-    const cardTargets = Array.from(document.querySelectorAll('.m3e-card, .btn-m3e-primary'));
-    const cardDrifts = cardTargets.map((el) => ({
-      el,
-      heights: new Float32Array(cardCols),
-      rect: null,
-    }));
-    const maxCardDrift = 12;
-
-    // Cursor physics & idle snow accumulation
     const pointer = {
       x: -9999,
       y: -9999,
       vx: 0,
       vy: 0,
       active: false,
-      lastMoveTs: 0,
-    };
-    const stuckFlakes = [];
-    const maxStuck = 14;
-
-    const releaseStuckFlakes = (vx, vy) => {
-      while (stuckFlakes.length > 0) {
-        const sf = stuckFlakes.pop();
-        sf.x = pointer.x + sf.ox;
-        sf.y = pointer.y + sf.oy;
-        sf.vx = -vx * (0.45 + Math.random() * 0.45) + (Math.random() - 0.5) * 2.4;
-        sf.vy = -Math.abs(vy) * 0.2 - 0.6 + (Math.random() - 0.5) * 1.4;
-        sf.falling = true;
-        flakes.push(sf);
-        if (flakes.length > maxFlakes + 24) flakes.shift();
-      }
     };
 
-    const updatePointer = (x, y) => {
-      const now = performance.now();
+    window.addEventListener('pointermove', (e) => {
       if (pointer.active) {
-        const dx = x - pointer.x;
-        const dy = y - pointer.y;
-        if (dx !== 0 || dy !== 0) {
-          pointer.vx = Math.max(-22, Math.min(22, dx * 0.45));
-          pointer.vy = Math.max(-22, Math.min(22, dy * 0.45));
-          pointer.lastMoveTs = now;
-          if (stuckFlakes.length > 0) {
-            releaseStuckFlakes(pointer.vx, pointer.vy);
-          }
-        }
-      } else {
-        pointer.lastMoveTs = now;
+        pointer.vx = Math.max(-18, Math.min(18, (e.clientX - pointer.x) * 0.4));
+        pointer.vy = Math.max(-18, Math.min(18, (e.clientY - pointer.y) * 0.4));
       }
-      pointer.x = x;
-      pointer.y = y;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
       pointer.active = true;
-    };
+    }, { passive: true });
 
-    window.addEventListener('pointermove', (e) => updatePointer(e.clientX, e.clientY), { passive: true });
     window.addEventListener('pointerleave', () => {
-      if (stuckFlakes.length > 0) releaseStuckFlakes(0, 0);
       pointer.active = false;
       pointer.vx = 0;
       pointer.vy = 0;
     });
 
     const resize = () => {
+      const prevWidth = width;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (prevWidth > 0 && Math.abs(prevWidth - width) > 20) {
+        const scaleX = width / prevWidth;
+        for (let i = 0; i < flakes.length; i++) {
+          flakes[i].x = flakes[i].x * scaleX;
+          if (flakes[i].x > width || flakes[i].x < 0) {
+            flakes[i].x = Math.random() * width;
+          }
+        }
+        drifts.fill(0);
+      }
     };
 
     const makeFlake = (randomY = true) => ({
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -12,
-      r: 1.6 + Math.random() * 2.4,
-      baseVy: 0.45 + Math.random() * 1.0,
-      vx: (Math.random() - 0.5) * 0.3,
+      r: 1.5 + Math.random() * 2.2,
+      baseVy: 0.4 + Math.random() * 0.9,
+      vx: (Math.random() - 0.5) * 0.25,
       vy: 0,
-      falling: false,
       phase: Math.random() * Math.PI * 2,
       rot: Math.random() * Math.PI,
-      rotSpeed: (Math.random() - 0.5) * 0.025,
+      rotSpeed: (Math.random() - 0.5) * 0.02,
       kind: Math.floor(Math.random() * 3),
-      alpha: 0.28 + Math.random() * 0.48,
-      ox: 0,
-      oy: 0,
+      alpha: 0.22 + Math.random() * 0.38,
     });
 
     resize();
@@ -460,7 +392,7 @@
       ctx.translate(f.x, f.y);
       ctx.rotate(f.rot);
       ctx.fillStyle = color;
-      const s = f.r * 1.35;
+      const s = f.r * 1.3;
       if (f.kind === 0) {
         ctx.beginPath();
         ctx.roundRect(-s, -s, s * 2, s * 2, s * 0.55);
@@ -492,147 +424,78 @@
       }
     };
 
-    const drawDriftCurve = (arr, cols, leftX, spanW, baseY, maxH, isLight) => {
+    const drawDriftCurve = (isLight) => {
       let anyDrift = false;
-      for (let i = 0; i < cols; i++) {
-        arr[i] = Math.max(0, arr[i] * 0.995 - 0.012);
-        if (arr[i] > 0.25) anyDrift = true;
+      for (let i = 0; i < driftCols; i++) {
+        drifts[i] = Math.max(0, drifts[i] * 0.994 - 0.01);
+        if (drifts[i] > 0.25) anyDrift = true;
       }
-      for (let i = 1; i < cols - 1; i++) {
-        arr[i] = arr[i] * 0.8 + (arr[i - 1] + arr[i + 1]) * 0.1;
+      for (let i = 1; i < driftCols - 1; i++) {
+        drifts[i] = drifts[i] * 0.8 + (drifts[i - 1] + drifts[i + 1]) * 0.1;
       }
       if (!anyDrift) return;
 
-      const stepX = spanW / (cols - 1);
-      const grad = ctx.createLinearGradient(0, baseY - maxH, 0, baseY);
-      if (isLight) {
-        grad.addColorStop(0, 'rgba(21, 75, 135, 0.16)');
-        grad.addColorStop(1, 'rgba(21, 75, 135, 0.03)');
-      } else {
-        grad.addColorStop(0, 'rgba(226, 232, 240, 0.22)');
-        grad.addColorStop(1, 'rgba(226, 232, 240, 0.05)');
-      }
-
+      const stepX = width / (driftCols - 1);
       ctx.beginPath();
-      ctx.moveTo(leftX, baseY);
-      ctx.lineTo(leftX, baseY - arr[0]);
-      for (let i = 0; i < cols - 1; i++) {
-        const x0 = leftX + i * stepX;
-        const y0 = baseY - arr[i];
-        const x1 = leftX + (i + 1) * stepX;
-        const y1 = baseY - arr[i + 1];
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, height - drifts[0]);
+      for (let i = 0; i < driftCols - 1; i++) {
+        const x0 = i * stepX;
+        const y0 = height - drifts[i];
+        const x1 = (i + 1) * stepX;
+        const y1 = height - drifts[i + 1];
         ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
       }
-      ctx.lineTo(leftX + spanW, baseY - arr[cols - 1]);
-      ctx.lineTo(leftX + spanW, baseY);
+      ctx.lineTo(width, height - drifts[driftCols - 1]);
+      ctx.lineTo(width, height);
       ctx.closePath();
-      ctx.fillStyle = grad;
+      ctx.fillStyle = isLight ? 'rgba(21, 75, 135, 0.08)' : 'rgba(226, 232, 240, 0.10)';
       ctx.fill();
     };
 
     const tick = () => {
       ctx.clearRect(0, 0, width, height);
-      const now = performance.now();
       const activeCount = Math.min(flakes.length, Math.round((intensity / 100) * maxFlakes));
       const isLight = html.getAttribute('data-theme') === 'light';
       const rgb = isLight ? '21, 75, 135' : '226, 232, 240';
-      const isIdle = pointer.active && intensity > 0 && (now - pointer.lastMoveTs > 2600);
       const cursorSpeed = Math.hypot(pointer.vx, pointer.vy);
 
       pointer.vx *= 0.85;
       pointer.vy *= 0.85;
 
-      // Refresh visible card rects for snowdrifts on blocks
-      for (let c = 0; c < cardDrifts.length; c++) {
-        const cd = cardDrifts[c];
-        const r = cd.el.getBoundingClientRect();
-        cd.rect = (r.width > 40 && r.top > 68 && r.top < height - 30 && r.bottom > 0) ? r : null;
-      }
-
       for (let i = 0; i < activeCount; i++) {
         const f = flakes[i];
-        f.phase += 0.015;
+        f.phase += 0.014;
         f.rot += f.rotSpeed;
-
-        // Air drag & real gravity for thrown/shaken flakes
         f.vx *= 0.955;
-        if (f.falling) {
-          f.vy += 0.14;
-          if (f.vy > 4.5) f.vy = 4.5;
-        } else {
-          f.vy *= 0.94;
-        }
+        f.vy *= 0.94;
 
-        // Mouse repulsion when moving
         if (pointer.active && cursorSpeed > 0.6) {
           const dx = f.x - pointer.x;
           const dy = f.y - pointer.y;
           const dist = Math.hypot(dx, dy);
-          const radius = 110;
+          const radius = 96;
           if (dist > 0.1 && dist < radius) {
-            const force = (1 - dist / radius) * 0.55;
-            f.vx += (dx / dist) * force * 3.0 - pointer.vx * force * 0.25;
-            f.vy += (dy / dist) * force * 2.0 - pointer.vy * force * 0.18;
+            const force = (1 - dist / radius) * 0.45;
+            f.vx += (dx / dist) * force * 2.4 - pointer.vx * force * 0.2;
+            f.vy += (dy / dist) * force * 1.6 - pointer.vy * force * 0.15;
           }
         }
 
-        // Accumulate on genuinely idle cursor
-        if (isIdle && stuckFlakes.length < maxStuck) {
-          const dx = f.x - pointer.x;
-          const dy = f.y - (pointer.y - 4);
-          if (Math.hypot(dx, dy) < 18) {
-            f.ox = (Math.random() - 0.5) * 16;
-            f.oy = -2 - Math.random() * Math.min(10, stuckFlakes.length * 0.6);
-            f.falling = false;
-            stuckFlakes.push(f);
-            flakes[i] = makeFlake(false);
-            continue;
-          }
-        }
-
-        const prevY = f.y;
-        const fallSpeed = f.falling ? 0 : f.baseVy * (0.65 + intensity / 160);
+        const fallSpeed = f.baseVy * (0.65 + intensity / 160);
         f.y += fallSpeed + f.vy;
-        f.x += f.vx + Math.sin(f.phase) * 0.25;
+        f.x += f.vx + Math.sin(f.phase) * 0.22;
 
-        // Check landing on top of visible blocks/cards
-        let landedOnBlock = false;
-        if (f.y > prevY && intensity > 0) {
-          for (let c = 0; c < cardDrifts.length; c++) {
-            const cd = cardDrifts[c];
-            const r = cd.rect;
-            if (!r) continue;
-            const pad = 14;
-            if (f.x >= r.left + pad && f.x <= r.right - pad && prevY <= r.top + 2 && f.y >= r.top) {
-              const col = Math.max(0, Math.min(cardCols - 1, Math.floor(((f.x - (r.left + pad)) / Math.max(1, r.width - pad * 2)) * cardCols)));
-              if (cd.heights[col] < maxCardDrift) {
-                cd.heights[col] = Math.min(maxCardDrift, cd.heights[col] + f.r * 0.35);
-              }
-              f.y = -12;
-              f.x = Math.random() * width;
-              f.vx = (Math.random() - 0.5) * 0.3;
-              f.vy = 0;
-              f.falling = false;
-              landedOnBlock = true;
-              break;
-            }
+        const col = Math.max(0, Math.min(driftCols - 1, Math.floor((f.x / Math.max(1, width)) * driftCols)));
+        const groundY = height - drifts[col];
+        if (f.y >= groundY) {
+          if (intensity > 0 && drifts[col] < maxDriftHeight) {
+            drifts[col] = Math.min(maxDriftHeight, drifts[col] + f.r * 0.35);
           }
-        }
-
-        // Hit bottom snowdrift
-        if (!landedOnBlock) {
-          const col = Math.max(0, Math.min(driftCols - 1, Math.floor((f.x / Math.max(1, width)) * driftCols)));
-          const groundY = height - drifts[col];
-          if (f.y >= groundY) {
-            if (intensity > 0 && drifts[col] < maxDriftHeight) {
-              drifts[col] = Math.min(maxDriftHeight, drifts[col] + f.r * 0.42);
-            }
-            f.y = -12;
-            f.x = Math.random() * width;
-            f.vx = (Math.random() - 0.5) * 0.3;
-            f.vy = 0;
-            f.falling = false;
-          }
+          f.y = -12;
+          f.x = Math.random() * width;
+          f.vx = (Math.random() - 0.5) * 0.25;
+          f.vy = 0;
         }
 
         if (f.x > width + 12) f.x = -12;
@@ -641,40 +504,20 @@
         drawSingleFlake(f, `rgba(${rgb}, ${f.alpha})`, i);
       }
 
-      // Draw snow piled on idle cursor
-      if (pointer.active && stuckFlakes.length > 0) {
-        for (let i = 0; i < stuckFlakes.length; i++) {
-          const sf = stuckFlakes[i];
-          sf.x = pointer.x + sf.ox;
-          sf.y = pointer.y + sf.oy;
-          drawSingleFlake(sf, `rgba(${rgb}, ${Math.min(0.9, sf.alpha + 0.2)})`, i);
-        }
-      }
-
-      // Render snowdrifts on top of blocks & at bottom of screen
-      for (let c = 0; c < cardDrifts.length; c++) {
-        const cd = cardDrifts[c];
-        if (cd.rect) {
-          const pad = 14;
-          drawDriftCurve(cd.heights, cardCols, cd.rect.left + pad, cd.rect.width - pad * 2, cd.rect.top + 1, maxCardDrift, isLight);
-        }
-      }
-      drawDriftCurve(drifts, driftCols, 0, width, height, maxDriftHeight, isLight);
-
+      drawDriftCurve(isLight);
       requestAnimationFrame(tick);
     };
 
     requestAnimationFrame(tick);
   }
 
-  // 11. Auto-updating Latest Release Sync from GitHub
+  // 10. Актуализация последнего релиза с GitHub
   const repo = 'Vaniahorosh/Prime_messenger';
   const refreshBtn = document.getElementById('refresh-release-btn');
   const syncNote = document.getElementById('auto-sync-note');
 
   const applyRelease = (release) => {
     if (!release || !release.tag_name) return;
-    const version = release.tag_name.replace(/^v/i, '');
     const apkAsset = (release.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
 
     const navVer = document.getElementById('nav-version');
@@ -695,8 +538,8 @@
       }
     }
 
-    if (downloadLabel) downloadLabel.textContent = 'Скачать';
-    if (heroMeta) heroMeta.textContent = `Для Android · ${release.tag_name} · ${sizeText}`;
+    if (downloadLabel) downloadLabel.textContent = 'Скачать APK';
+    if (heroMeta) heroMeta.textContent = `Android 8.0+ · ${release.tag_name} · ${sizeText}`;
   };
 
   const fetchLatestRelease = (manual = false) => {
@@ -710,10 +553,13 @@
           .then((list) => (Array.isArray(list) ? list[0] : null));
       })
       .then((release) => {
-        if (release) applyRelease(release);
+        if (release) {
+          applyRelease(release);
+          if (syncNote && manual) syncNote.textContent = `Проверено: актуальная версия ${release.tag_name}`;
+        }
       })
       .catch(() => {
-        if (syncNote && manual) syncNote.textContent = 'Используется встроенная ссылка на v0.65';
+        if (syncNote && manual) syncNote.textContent = 'Используется прямая ссылка на v0.65';
       })
       .finally(() => {
         if (refreshBtn) refreshBtn.classList.remove('is-spinning');
@@ -724,7 +570,8 @@
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => fetchLatestRelease(true));
   }
-  // 12. Random M3E Avatar Frames on Every Visit (and click to cycle)
+
+  // 11. M3E-рамки аватаров
   const m3eFrames = [
     'm3e-frame-clover',
     'm3e-frame-flower',
@@ -756,72 +603,8 @@
   if (shuffleBtn) {
     shuffleBtn.addEventListener('click', randomizeFrames);
   }
-  // 13. Gradual Reveal of Top Header Panel on Scroll
-  const headerWrap = document.querySelector('.header-wrap');
-  const heroPreview = document.querySelector('.hero-preview');
-  const detailSheet = document.querySelector('.about-detail-sheet');
 
-  if (headerWrap) {
-    const updateHeaderReveal = () => {
-      if (menuDropdown && !menuDropdown.hidden) {
-        headerWrap.style.setProperty('--island-reveal', '1');
-        headerWrap.classList.add('is-visible');
-        return;
-      }
-
-      const isMobile = window.innerWidth <= 900;
-      const anchorEl = isMobile ? heroPreview : detailSheet;
-      let startY = 260;
-
-      if (anchorEl) {
-        const rect = anchorEl.getBoundingClientRect();
-        const docTop = rect.top + window.scrollY;
-        startY = isMobile ? Math.max(40, docTop - 140) : Math.max(120, docTop - 140);
-      }
-
-      const progress = Math.max(0, Math.min(1, (window.scrollY - startY) / 140));
-      headerWrap.style.setProperty('--island-reveal', progress.toFixed(3));
-      headerWrap.classList.toggle('is-visible', progress > 0.15);
-    };
-
-    window.addEventListener('scroll', updateHeaderReveal, { passive: true });
-    window.addEventListener('resize', updateHeaderReveal, { passive: true });
-    updateHeaderReveal();
-  }
-  // 14. Canonical HiActivity + HiPromoScreen Slogan Switcher (every 3000ms)
-  const sloganEl = document.getElementById('hi-slogan-text');
-  if (sloganEl) {
-    const hiSlogans = [
-      ['Всегда будьте в', 'Prime'],
-      ['Мгновенные сообщения', 'Быстрее'],
-      ['Всегда оставайтесь на', 'Связи'],
-      ['Полная защита и', 'Приватность'],
-      ['Интерфейс под ваш стиль и', 'Персонализация'],
-    ];
-    let sloganIdx = 0;
-
-    setInterval(() => {
-      let nextIdx;
-      do {
-        nextIdx = Math.floor(Math.random() * hiSlogans.length);
-      } while (nextIdx === sloganIdx);
-      sloganIdx = nextIdx;
-
-      const [prefix, accent] = hiSlogans[sloganIdx];
-      sloganEl.classList.add('is-exiting');
-      setTimeout(() => {
-        sloganEl.innerHTML = `${prefix} <span class="slogan-accent">${accent}</span>`;
-        sloganEl.classList.remove('is-exiting');
-        sloganEl.classList.add('is-entering');
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            sloganEl.classList.remove('is-entering');
-          });
-        });
-      }, 260);
-    }, 3000);
-  }
-  // 15. Real Global Heart Counter with Anti-Spam Protection & Floating Heart (matches SettingsAboutActivity.kt)
+  // 12. Счётчик сердец в разделе «Благодарности»
   const heartBtn = document.getElementById('prime-heart-btn');
   const heartCountEl = document.getElementById('heart-count');
 
@@ -829,7 +612,7 @@
     const HEART_API_BASE = 'https://abacus.jasoncameron.dev';
     const HEART_NS = 'vaniahorosh-prime-messenger';
     const HEART_KEY = 'hearts';
-    const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 1 heart per 24h per browser
+    const COOLDOWN_MS = 24 * 60 * 60 * 1000;
     const CACHE_KEY = 'prime-global-hearts';
     const TS_KEY = 'prime-heart-last-ts';
 
@@ -848,7 +631,6 @@
     };
     syncLikedState();
 
-    // Load live global count
     fetch(`${HEART_API_BASE}/get/${HEART_NS}/${HEART_KEY}`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -866,7 +648,7 @@
       el.style.top = `${y}px`;
       el.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
       document.body.appendChild(el);
-      setTimeout(() => el.remove(), 900);
+      setTimeout(() => el.remove(), 800);
     };
 
     heartBtn.addEventListener('click', (e) => {
@@ -890,7 +672,7 @@
       spawnFloatingHeart(fx, fy);
 
       heartBtn.classList.add('is-popping');
-      setTimeout(() => heartBtn.classList.remove('is-popping'), 260);
+      setTimeout(() => heartBtn.classList.remove('is-popping'), 200);
       syncLikedState();
 
       const optimistic = Number(heartCountEl.textContent || '1') + 1;
