@@ -1,20 +1,54 @@
 (() => {
   const html = document.documentElement;
 
-  // 1. Theme toggle
+  // 1. Three-dots site menu & Theme toggle
+  const menuBtn = document.getElementById('site-menu-btn');
+  const menuDropdown = document.getElementById('site-menu-dropdown');
   const themeBtn = document.getElementById('theme-toggle');
+  const themeLabel = document.getElementById('theme-label');
+
+  const syncThemeLabel = () => {
+    if (themeLabel) {
+      themeLabel.textContent = html.getAttribute('data-theme') === 'light' ? 'Светлая' : 'Тёмная';
+    }
+  };
+
   const savedTheme = localStorage.getItem('prime-theme');
   if (savedTheme === 'light' || savedTheme === 'dark') {
     html.setAttribute('data-theme', savedTheme);
   } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
     html.setAttribute('data-theme', 'light');
   }
+  syncThemeLabel();
 
   if (themeBtn) {
     themeBtn.addEventListener('click', () => {
       const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       html.setAttribute('data-theme', next);
       localStorage.setItem('prime-theme', next);
+      syncThemeLabel();
+    });
+  }
+
+  if (menuBtn && menuDropdown) {
+    const toggleMenu = (open) => {
+      menuDropdown.hidden = !open;
+      menuBtn.setAttribute('aria-expanded', String(open));
+    };
+
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMenu(menuDropdown.hidden);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!menuDropdown.hidden && !menuDropdown.contains(e.target) && e.target !== menuBtn) {
+        toggleMenu(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menuDropdown.hidden) toggleMenu(false);
     });
   }
 
@@ -272,12 +306,11 @@
   const canvas = document.getElementById('snow-canvas');
   const slider = document.getElementById('snow-slider');
   const snowVal = document.getElementById('snow-value');
-  const snowModeBtn = document.getElementById('snow-mode-btn');
+  const snowModeChips = document.querySelectorAll('[data-snow-mode]');
 
   if (canvas && slider) {
     const ctx = canvas.getContext('2d');
     const modes = ['m3e', 'mixed', 'dots'];
-    const modeLabels = { m3e: 'M3E', mixed: 'Микс', dots: 'Точки' };
     let snowMode = localStorage.getItem('prime-snow-mode') || 'm3e';
     if (!modes.includes(snowMode)) snowMode = 'm3e';
 
@@ -285,16 +318,24 @@
     let intensity = savedSnow !== null ? Number(savedSnow) : 45;
     slider.value = String(intensity);
     if (snowVal) snowVal.textContent = `${intensity}%`;
-    if (snowModeBtn) snowModeBtn.textContent = modeLabels[snowMode];
 
-    if (snowModeBtn) {
-      snowModeBtn.addEventListener('click', () => {
-        const nextIdx = (modes.indexOf(snowMode) + 1) % modes.length;
-        snowMode = modes[nextIdx];
-        localStorage.setItem('prime-snow-mode', snowMode);
-        snowModeBtn.textContent = modeLabels[snowMode];
+    const syncSnowChips = () => {
+      snowModeChips.forEach((chip) => {
+        chip.classList.toggle('is-active', chip.getAttribute('data-snow-mode') === snowMode);
       });
-    }
+    };
+    syncSnowChips();
+
+    snowModeChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const mode = chip.getAttribute('data-snow-mode');
+        if (mode && modes.includes(mode)) {
+          snowMode = mode;
+          localStorage.setItem('prime-snow-mode', snowMode);
+          syncSnowChips();
+        }
+      });
+    });
 
     let width = 0;
     let height = 0;
@@ -466,9 +507,16 @@
     'm3e-frame-pebble',
   ];
   const avatarSlots = document.querySelectorAll('[data-random-m3e]');
+  const randomizeFrames = () => {
+    avatarSlots.forEach((slot) => {
+      m3eFrames.forEach((c) => slot.classList.remove(c));
+      const randomClass = m3eFrames[Math.floor(Math.random() * m3eFrames.length)];
+      slot.classList.add(randomClass);
+    });
+  };
+  randomizeFrames();
+
   avatarSlots.forEach((slot) => {
-    const randomClass = m3eFrames[Math.floor(Math.random() * m3eFrames.length)];
-    slot.classList.add(randomClass);
     slot.addEventListener('click', () => {
       const current = m3eFrames.find((c) => slot.classList.contains(c));
       if (current) slot.classList.remove(current);
@@ -476,4 +524,9 @@
       slot.classList.add(m3eFrames[nextIdx]);
     });
   });
+
+  const shuffleBtn = document.getElementById('shuffle-frames-btn');
+  if (shuffleBtn) {
+    shuffleBtn.addEventListener('click', randomizeFrames);
+  }
 })();
