@@ -918,39 +918,40 @@ body {
 }
 
 .creator-photo-slot {
-  width: 96px;
-  height: 96px;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(60, 174, 163, 0.25));
-  border: 1.5px dashed var(--glass-border-strong);
-  display: grid;
-  place-items: center;
+  width: 108px;
+  height: 108px;
+  padding: 0;
+  border: none;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(60, 174, 163, 0.35));
+  display: block;
   overflow: hidden;
-  padding: 8px;
+  cursor: pointer;
+  clip-path: url(#m3e-clip-squircle);
   transition: transform 360ms var(--m3e-spring);
 }
 
 .creator-card:hover .creator-photo-slot {
-  transform: scale(1.06) rotate(4deg);
+  transform: scale(1.07) rotate(4deg);
+}
+
+.creator-photo-slot:active {
+  transform: scale(0.94);
 }
 
 .creator-photo-slot img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
-.photo-slot-label {
-  font-size: 11px;
-  color: var(--text-secondary);
-  line-height: 1.25;
-}
-
-/* Distinct M3E Photo Frame Shapes */
-.m3e-photo-clover { border-radius: 34% 66% 52% 48% / 44% 38% 62% 56%; }
-.m3e-photo-flower { border-radius: 50%; }
-.m3e-photo-squircle { border-radius: 28px; }
-.m3e-photo-diamond { border-radius: 22px; transform: rotate(6deg); }
-.m3e-photo-arch { border-radius: 48px 48px 18px 18px; }
+/* Randomizable M3E SVG Clip-Path Avatar Frames */
+.m3e-frame-clover { clip-path: url(#m3e-clip-clover); }
+.m3e-frame-flower { clip-path: url(#m3e-clip-flower); }
+.m3e-frame-squircle { clip-path: url(#m3e-clip-squircle); }
+.m3e-frame-diamond { clip-path: url(#m3e-clip-diamond); }
+.m3e-frame-arch { clip-path: url(#m3e-clip-arch); }
+.m3e-frame-pebble { clip-path: url(#m3e-clip-pebble); }
 
 .creator-role {
   display: inline-block;

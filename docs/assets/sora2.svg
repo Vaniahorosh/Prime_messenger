@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="soraGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#3CAEA3"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" fill="#0F172A"/>
+  <circle cx="60" cy="60" r="42" fill="url(#soraGrad)" opacity="0.22"/>
+  <path d="M60 22c21 0 38 17 38 38S81 98 60 98 22 81 22 60s17-38 38-38zm0 14c-13.3 0-24 10.7-24 24s10.7 24 24 24 24-10.7 24-24-10.7-24-24-24z" fill="url(#soraGrad)"/>
+  <text x="60" y="65" text-anchor="middle" fill="#F1F5F9" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700">Sora 2</text>
+</svg>

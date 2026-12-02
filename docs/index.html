@@ -10,9 +10,32 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261202d" />
+  <link rel="stylesheet" href="styles.css?v=20261202e" />
 </head>
 <body>
+  <!-- Hidden M3E SVG ClipPaths for Random Avatar Frames -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <clipPath id="m3e-clip-clover" clipPathUnits="objectBoundingBox">
+        <path d="M0.5,0.04 C0.68,0.04 0.76,0.18 0.76,0.31 C0.88,0.31 0.96,0.4 0.96,0.5 C0.96,0.62 0.88,0.7 0.76,0.7 C0.76,0.82 0.66,0.96 0.5,0.96 C0.34,0.96 0.24,0.82 0.24,0.7 C0.12,0.7 0.04,0.62 0.04,0.5 C0.04,0.4 0.12,0.31 0.24,0.31 C0.24,0.18 0.32,0.04 0.5,0.04 Z"/>
+      </clipPath>
+      <clipPath id="m3e-clip-flower" clipPathUnits="objectBoundingBox">
+        <path d="M0.5,0.03 L0.61,0.14 L0.75,0.1 L0.79,0.24 L0.93,0.28 L0.89,0.42 L0.98,0.53 L0.88,0.64 L0.92,0.78 L0.78,0.82 L0.74,0.96 L0.6,0.92 L0.49,0.99 L0.38,0.92 L0.24,0.96 L0.2,0.82 L0.06,0.78 L0.1,0.64 L0.01,0.53 L0.11,0.42 L0.07,0.28 L0.21,0.24 L0.25,0.1 L0.39,0.14 Z"/>
+      </clipPath>
+      <clipPath id="m3e-clip-squircle" clipPathUnits="objectBoundingBox">
+        <path d="M0.5,0.03 C0.82,0.03 0.97,0.18 0.97,0.5 C0.97,0.82 0.82,0.97 0.5,0.97 C0.18,0.97 0.03,0.82 0.03,0.5 C0.03,0.18 0.18,0.03 0.5,0.03 Z"/>
+      </clipPath>
+      <clipPath id="m3e-clip-diamond" clipPathUnits="objectBoundingBox">
+        <path d="M0.5,0.04 C0.62,0.04 0.67,0.16 0.76,0.24 C0.84,0.33 0.96,0.38 0.96,0.5 C0.96,0.62 0.84,0.67 0.76,0.76 C0.67,0.84 0.62,0.96 0.5,0.96 C0.38,0.96 0.33,0.84 0.24,0.76 C0.16,0.67 0.04,0.62 0.04,0.5 C0.04,0.38 0.16,0.33 0.24,0.24 C0.33,0.16 0.38,0.04 0.5,0.04 Z"/>
+      </clipPath>
+      <clipPath id="m3e-clip-arch" clipPathUnits="objectBoundingBox">
+        <path d="M0.08,0.5 C0.08,0.18 0.26,0.04 0.5,0.04 C0.74,0.04 0.92,0.18 0.92,0.5 L0.92,0.84 C0.92,0.92 0.86,0.96 0.78,0.96 L0.22,0.96 C0.14,0.96 0.08,0.92 0.08,0.84 Z"/>
+      </clipPath>
+      <clipPath id="m3e-clip-pebble" clipPathUnits="objectBoundingBox">
+        <path d="M0.52,0.04 C0.78,0.04 0.96,0.22 0.95,0.48 C0.94,0.74 0.76,0.96 0.48,0.96 C0.2,0.96 0.04,0.76 0.05,0.48 C0.06,0.2 0.26,0.04 0.52,0.04 Z"/>
+      </clipPath>
+    </defs>
+  </svg>
   <!-- Living M3E Brand Color Shapes Background -->
   <div class="m3e-live-bg" aria-hidden="true">
     <div class="live-mesh"></div>
@@ -397,95 +420,140 @@
       </div>
     </section>
 
-    <!-- Creators & Acknowledgments Section (with Photo Slots for User's Photos) -->
+    <!-- Creators & Acknowledgments Section (Random M3E Avatar Frames) -->
     <section id="creators" class="section">
       <div class="section-header">
         <h2>Создатели и благодарности</h2>
-        <p>Люди и проекты, благодаря которым появился Prime Messenger</p>
+        <p>При каждом заходе на сайт рамка M3E выбирается случайно — нажмите на аватарку, чтобы сменить фигуру</p>
       </div>
 
       <div class="creators-grid">
-        <!-- Creator 1: going (Главный разработчик) -->
         <article class="m3e-card m3e-glass creator-card">
-          <div class="creator-photo-slot m3e-photo-clover" id="photo-going" data-photo-slot="going">
-            <span class="photo-slot-label">Фото: going</span>
-          </div>
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/vaniahorosh.jpg" alt="VaniaHorosh" />
+          </button>
           <div class="creator-info">
             <span class="creator-role">Главный разработчик</span>
-            <h3>going (Vaniahorosh)</h3>
-            <p>Архитектура приложения, интерфейсы M3E, движок чатов, медиаплеер и сборки для Android.</p>
+            <h3>VaniaHorosh</h3>
+            <p>Архитектура приложения, интерфейсы M3E, движок чатов и сборки для Android.</p>
           </div>
         </article>
 
-        <!-- Creator 2: Иван (Автор идеи) -->
         <article class="m3e-card m3e-glass creator-card">
-          <div class="creator-photo-slot m3e-photo-flower" id="photo-ivan" data-photo-slot="ivan">
-            <span class="photo-slot-label">Фото: Иван</span>
-          </div>
-          <div class="creator-info">
-            <span class="creator-role">Автор идеи</span>
-            <h3>Иван</h3>
-            <p>Концепция Prime Messenger, направление развития функций и слоган «Всегда будь в прайме».</p>
-          </div>
-        </article>
-
-        <!-- Creator 3: Sora 2 / Vaniahorosh (Автор визуализации) -->
-        <article class="m3e-card m3e-glass creator-card">
-          <div class="creator-photo-slot m3e-photo-squircle" id="photo-visual" data-photo-slot="visual">
-            <span class="photo-slot-label">Фото: Визуализация</span>
-          </div>
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/sora2.svg" alt="Sora 2" />
+          </button>
           <div class="creator-info">
             <span class="creator-role">Автор визуализации</span>
-            <h3>Sora 2 / Vaniahorosh</h3>
-            <p>Визуальный стиль, графика, фирменный логотип и атмосфера оформления.</p>
+            <h3>Sora 2 / VaniaHorosh</h3>
+            <p>Визуальный стиль, графика и атмосфера оформления.</p>
           </div>
         </article>
 
-        <!-- Creator 4: Gemini & Claude Code (Помощник программиста) -->
         <article class="m3e-card m3e-glass creator-card">
-          <div class="creator-photo-slot m3e-photo-diamond" id="photo-ai" data-photo-slot="ai">
-            <span class="photo-slot-label">Фото: ИИ-помощники</span>
-          </div>
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/leha-tyler.jpg" alt="Леха Тайлер" />
+          </button>
           <div class="creator-info">
-            <span class="creator-role">Помощник программиста</span>
-            <h3>Gemini &amp; Claude Code</h3>
-            <p>Помощь с разработкой модулей, оптимизацией кода, локализацией и оформлением.</p>
+            <span class="creator-role">Благодарность</span>
+            <h3>Леха Тайлер</h3>
           </div>
         </article>
 
-        <!-- Creator 5: Автор серверной части (?) -->
         <article class="m3e-card m3e-glass creator-card">
-          <div class="creator-photo-slot m3e-photo-arch" id="photo-server" data-photo-slot="server">
-            <span class="photo-slot-label">Фото: Серверная часть</span>
-          </div>
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/grigoriy-hryunov.jpg" alt="Григорий Хрюнов" />
+          </button>
           <div class="creator-info">
-            <span class="creator-role">Автор серверной части</span>
-            <h3>? (Загадочный бэкенд)</h3>
-            <p>Отвечает за серверную магию, синхронизацию и доставку сообщений.</p>
+            <span class="creator-role">Благодарность</span>
+            <h3>Григорий Хрюнов</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/muzhik-ivolga.jpg" alt="Мужик Иволга" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Мужик Иволга</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/krevetka-kruto.jpg" alt="Креветки с акулами и круто" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Креветка круто</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/surgut.jpg" alt="Сургута не существует" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Сургута не существует</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/bochka.png" alt="Бочка регенератор" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Бочка регенератор</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/umneyshiy.jpg" alt="Умнейший сынище" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Умнейший сынище</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/tupeyshiy.jpg" alt="Тупейший сынище" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Тупейший сынище</h3>
+          </div>
+        </article>
+
+        <article class="m3e-card m3e-glass creator-card">
+          <button class="creator-photo-slot" type="button" data-random-m3e aria-label="Сменить M3E фигуру">
+            <img src="assets/credits/prime-era.jpg" alt="Моя прайм эра" />
+          </button>
+          <div class="creator-info">
+            <span class="creator-role">Благодарность</span>
+            <h3>Моя прайм эра</h3>
           </div>
         </article>
       </div>
 
-      <!-- Special Thanks / Прочие благодарности from strings.xml -->
+      <!-- Remaining Credits & Inspirations -->
       <div class="m3e-card m3e-glass thanks-card">
         <div class="thanks-head">
-          <h3>Особые благодарности</h3>
-          <p>Люди и мемы из раздела «О приложении», которые вдохновляют Prime</p>
+          <h3>Также в титрах</h3>
+          <p>Иван (автор идеи), Gemini &amp; Claude Code (помощники программиста) и другие герои Prime</p>
         </div>
         <div class="thanks-chips">
-          <span class="thanks-chip">Григорий Хрюнов</span>
-          <span class="thanks-chip">Креветки с акулами и круто</span>
-          <span class="thanks-chip">Бочка регенератор</span>
+          <span class="thanks-chip">Иван · Автор идеи</span>
+          <span class="thanks-chip">Gemini &amp; Claude Code</span>
           <span class="thanks-chip">Финский снайпер</span>
-          <span class="thanks-chip">Тупейший сынище</span>
-          <span class="thanks-chip">Умнейший сынище</span>
-          <span class="thanks-chip">Леха Тайлер</span>
-          <span class="thanks-chip">Сургута не существует</span>
           <span class="thanks-chip">Сырники</span>
           <span class="thanks-chip">Игра на виолончели</span>
           <span class="thanks-chip">Разгон ксеон</span>
-          <span class="thanks-chip">Мужик Иволга</span>
-          <span class="thanks-chip">Моя прайм эра</span>
           <span class="thanks-chip">Ждун</span>
         </div>
       </div>
@@ -576,6 +644,6 @@
     <img id="lightbox-img" src="" alt="Увеличенный скриншот Prime Messenger" />
   </div>
 
-  <script src="app.js?v=20261202d"></script>
+  <script src="app.js?v=20261202e"></script>
 </body>
 </html>

@@ -456,4 +456,24 @@
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => fetchLatestRelease(true));
   }
+  // 12. Random M3E Avatar Frames on Every Visit (and click to cycle)
+  const m3eFrames = [
+    'm3e-frame-clover',
+    'm3e-frame-flower',
+    'm3e-frame-squircle',
+    'm3e-frame-diamond',
+    'm3e-frame-arch',
+    'm3e-frame-pebble',
+  ];
+  const avatarSlots = document.querySelectorAll('[data-random-m3e]');
+  avatarSlots.forEach((slot) => {
+    const randomClass = m3eFrames[Math.floor(Math.random() * m3eFrames.length)];
+    slot.classList.add(randomClass);
+    slot.addEventListener('click', () => {
+      const current = m3eFrames.find((c) => slot.classList.contains(c));
+      if (current) slot.classList.remove(current);
+      const nextIdx = (m3eFrames.indexOf(current) + 1) % m3eFrames.length;
+      slot.classList.add(m3eFrames[nextIdx]);
+    });
+  });
 })();
