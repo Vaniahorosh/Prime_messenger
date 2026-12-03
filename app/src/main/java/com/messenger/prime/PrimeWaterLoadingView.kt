@@ -1,6 +1,5 @@
 package com.messenger.prime
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -10,19 +9,31 @@ import android.graphics.PathMeasure
 import android.graphics.RectF
 import android.graphics.Path as AndroidPath
 import android.util.AttributeSet
-import android.view.animation.LinearInterpolator
+import android.view.ViewConfiguration
+import android.view.animation.PathInterpolator
 import android.widget.ProgressBar
-import androidx.graphics.shapes.CornerRounding
+import androidx.core.graphics.ColorUtils
 import androidx.graphics.shapes.Morph
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.star
+import com.messenger.prime.shapes.M3EShapes
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.random.Random
 
 /**
- * Custom Loading View that replaces standard ProgressBar.
- * Supports both spinning/water filling morphing shapes AND border frame progress mode.
+ * Material 3 Expressive Loading & Video-Note Contour Progress View.
+ *
+ * Two operating modes:
+ * 1. Standard mode (`isBorderProgressMode = false`):
+ *    M3E LoadingIndicator — rotating filled shapes smoothly morphing across M3E geometries
+ *    (with an optional thin circular determinate track when `0 < progress < max` and `!isIndeterminate`).
+ * 2. Border progress mode (`isBorderProgressMode = true`):
+ *    M3E Circular/Contour Wavy Progress Indicator for video notes ("кружки") supporting both
+ *    circle and custom M3E shapes from [VideoNoteShapeHelper], animated contour wave while
+ *    playing/recording, M3E 4dp track gap, and exact perimeter touch scrubbing when paused.
  */
 class PrimeWaterLoadingView @JvmOverloads constructor(
     context: Context,
@@ -32,14 +43,24 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
 
     var isBorderProgressMode: Boolean = false
         set(value) {
-            field = value
-            if (value && !isIndeterminate) {
-                animator?.cancel()
-                animator = null
-            } else if (visibility == VISIBLE) {
-                startAnimation()
+            if (field != value) {
+                field = value
+                lastFrameTimeNanos = 0L
+                invalidate()
             }
-            invalidate()
+        }
+
+    /**
+     * Enables the M3E wavy contour animation along the video-note perimeter (e.g. while playing or recording).
+     * Automatically morphs smoothly down to 0dp (flat contour) when false or while user is scrubbing.
+     */
+    var isBorderWaveActive: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                lastFrameTimeNanos = 0L
+                invalidate()
+            }
         }
 
     var isScrubbingEnabled: Boolean = false
@@ -61,7 +82,7 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
     private var scrubDownX = 0f
     private var scrubDownY = 0f
     private var canScrubFromTouch = false
-    private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     fun isScrubbing(): Boolean = isUserScrubbing
 
@@ -75,28 +96,42 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
             }
         }
 
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 6f
-        color = Color.parseColor("#154B87")
-    }
+    private val density = resources.displayMetrics.density
 
-    private val waterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    // M3E LoadingIndicator paints
+    private val m3eShapePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#42A5F5")
+        color = ColorAccentManager.getCurrentAccentColor(context)
     }
 
+    private val m3eDeterminateTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.6f * density
+        strokeCap = Paint.Cap.ROUND
+        color = ColorUtils.setAlphaComponent(m3eShapePaint.color, 52)
+    }
+
+    private val m3eDeterminateActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.6f * density
+        strokeCap = Paint.Cap.ROUND
+        color = m3eShapePaint.color
+    }
+
+    // Border / Video-Note contour paints
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 3f * resources.displayMetrics.density
-        color = Color.parseColor("#40FFFFFF")
+        strokeWidth = 3.2f * density
+        strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#47FFFFFF")
     }
 
     private val activeProgressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 3.5f * resources.displayMetrics.density
-        color = Color.parseColor("#00E676")
+        strokeWidth = 3.8f * density
         strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = ColorAccentManager.getCurrentAccentColor(context)
     }
 
     private val thumbHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -106,13 +141,13 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
 
     private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#00E676")
+        color = ColorAccentManager.getCurrentAccentColor(context)
     }
 
     private val reusableNativePath = AndroidPath()
-    private val waterPath = AndroidPath()
     private val pathMeasure = PathMeasure()
     private val segmentPath = AndroidPath()
+    private val arcRect = RectF()
 
     private val sampleCount = 240
     private val sampleX = FloatArray(sampleCount + 1)
@@ -122,40 +157,42 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
     private var cachedPathShape = ""
     private var cachedPathLength = 0f
     private val tempPos = FloatArray(2)
+    private val tempTan = FloatArray(2)
 
-    private var morphProgress = 0f
-    private var rotationDegrees = 0f
-    private var waveOffset = 0f
-
-    private var animator: ValueAnimator? = null
-
-    // Shapes
-    private val shapes = listOf(
-        RoundedPolygon.star(numVerticesPerRadius = 4, innerRadius = 0.35f, rounding = CornerRounding(0.25f)),
-        RoundedPolygon.star(numVerticesPerRadius = 8, innerRadius = 0.75f, rounding = CornerRounding(0.35f)),
-        RoundedPolygon.star(numVerticesPerRadius = 5, innerRadius = 0.50f, rounding = CornerRounding(0.3f)),
-        RoundedPolygon.star(numVerticesPerRadius = 6, innerRadius = 0.82f, rounding = CornerRounding(0.4f)),
-        RoundedPolygon.star(numVerticesPerRadius = 3, innerRadius = 0.5f, rounding = CornerRounding(0.3f)),
-        RoundedPolygon.star(numVerticesPerRadius = 4, innerRadius = 0.8f, rounding = CornerRounding(0.2f))
-    )
-
+    // M3E LoadingIndicator animation state
+    private val shapes = M3EShapes.loadingIndicatorPolygons
     private var currentShapeIndex = 0
     private var nextShapeIndex = 1
     private var activeMorph = Morph(shapes[0], shapes[1])
+    private var morphRawProgress = 0f
+    private var rotationDegrees = 0f
+    private var lastFrameTimeNanos = 0L
+    private val morphInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+
+    // M3E Contour Wave state for border progress mode
+    private val maxBorderWaveAmplitudePx = 2.3f * density
+    private val borderTrackGapPx = 4.0f * density
+    private var currentBorderAmplitudePx = 0f
+    private var borderWavePhasePx = 0f
 
     init {
         progressDrawable = null
     }
 
     fun setIndicatorColor(color: Int) {
-        strokePaint.color = color
+        m3eShapePaint.color = color
+        m3eDeterminateActivePaint.color = color
+        m3eDeterminateTrackPaint.color = ColorUtils.setAlphaComponent(color, 52)
         activeProgressPaint.color = color
         thumbPaint.color = color
         invalidate()
     }
 
+    /**
+     * Kept for backwards API compatibility with existing callers.
+     */
     fun setWaterColor(color: Int) {
-        waterPaint.color = color
+        m3eDeterminateTrackPaint.color = ColorUtils.setAlphaComponent(color, 52)
         invalidate()
     }
 
@@ -177,64 +214,29 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
         invalidate()
     }
 
-    private fun startAnimation() {
-        if (isBorderProgressMode && !isIndeterminate) {
-            animator?.cancel()
-            animator = null
-            return
-        }
-        if (animator?.isStarted == true) return
-        animator?.cancel()
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 10000
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener {
-                if (!isBorderProgressMode) {
-                    morphProgress += 0.015f
-                    if (morphProgress >= 1f) {
-                        morphProgress = 0f
-                        currentShapeIndex = nextShapeIndex
-                        nextShapeIndex = Random.nextInt(shapes.size)
-                        while (nextShapeIndex == currentShapeIndex) {
-                            nextShapeIndex = Random.nextInt(shapes.size)
-                        }
-                        activeMorph = Morph(shapes[currentShapeIndex], shapes[nextShapeIndex])
-                    }
-
-                    rotationDegrees += 1.5f
-                    waveOffset += 0.05f
-                }
-                invalidate()
-            }
-            start()
-        }
-    }
-
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        lastFrameTimeNanos = 0L
         if (visibility == VISIBLE) {
-            startAnimation()
+            postInvalidateOnAnimation()
         }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        animator?.cancel()
-        animator = null
+        lastFrameTimeNanos = 0L
     }
 
     override fun onVisibilityChanged(changedView: android.view.View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
+        lastFrameTimeNanos = 0L
         if (visibility == VISIBLE) {
-            startAnimation()
-        } else {
-            animator?.cancel()
+            postInvalidateOnAnimation()
         }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredSize = (48 * resources.displayMetrics.density).toInt()
+        val desiredSize = (48 * density).toInt()
 
         val widthMode = MeasureSpec.getMode(widthMeasureSpec)
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
@@ -264,9 +266,9 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
         if (w == cachedPathW && h == cachedPathH && staticShapeType == cachedPathShape && cachedPathLength > 0f) {
             return
         }
-        val density = resources.displayMetrics.density
-        val strokeInset = 5.5f * density
-        val radius = (min(w, h) / 2f) - strokeInset
+        // Leave enough margin for outward contour wave peaks + stroke half-width
+        val strokeInset = 6.5f * density
+        val radius = max(1f, (min(w, h) / 2f) - strokeInset)
         reusableNativePath.rewind()
 
         val shapePath = VideoNoteShapeHelper.getShapePath(staticShapeType, w, h, strokeInset)
@@ -350,14 +352,13 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
         val cx = w / 2f
         val cy = h / 2f
         val minDim = min(w, h).coerceAtLeast(1f)
-        val density = resources.displayMetrics.density
 
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 scrubDownX = event.x
                 scrubDownY = event.y
                 isUserScrubbing = false
-                val distFromCenter = kotlin.math.hypot((event.x - cx).toDouble(), (event.y - cy).toDouble()).toFloat()
+                val distFromCenter = hypot((event.x - cx).toDouble(), (event.y - cy).toDouble()).toFloat()
                 val (_, distSq) = projectTouchToShapeFraction(event.x, event.y)
                 val bandPx = 44f * density
                 canScrubFromTouch = distSq <= (bandPx * bandPx) || distFromCenter >= (minDim * 0.22f)
@@ -371,7 +372,7 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
                 val dx = event.x - scrubDownX
                 val dy = event.y - scrubDownY
                 if (!isUserScrubbing) {
-                    val moved = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    val moved = hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     if (moved >= touchSlop) {
                         isUserScrubbing = true
                         onScrubStateChangeListener?.invoke(true)
@@ -433,89 +434,194 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
         ensureBorderPath(w, h)
         if (cachedPathLength <= 0f) return
 
-        // Track frame
-        canvas.drawPath(reusableNativePath, trackPaint)
-
-        // Active perimeter progress
-        pathMeasure.setPath(reusableNativePath, false)
         val fillPercent = if (max > 0) (progress.toFloat() / max.toFloat()).coerceIn(0f, 1f) else 0f
+        val activeLen = cachedPathLength * fillPercent
 
-        segmentPath.rewind()
-        pathMeasure.getSegment(0f, cachedPathLength * fillPercent, segmentPath, true)
-        canvas.drawPath(segmentPath, activeProgressPaint)
+        val shouldAnimateWave = isBorderWaveActive && !isUserScrubbing && fillPercent > 0.004f && visibility == VISIBLE
+        val targetAmplitude = if (shouldAnimateWave) maxBorderWaveAmplitudePx else 0f
+        val isAnimating = shouldAnimateWave || abs(currentBorderAmplitudePx - targetAmplitude) > 0.05f
 
-        // Show draggable perimeter handle on the shape's contour while paused or scrubbing
+        val now = System.nanoTime()
+        val dtSec = if (lastFrameTimeNanos > 0L && isAnimating) {
+            ((now - lastFrameTimeNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        } else {
+            0.016f
+        }
+        lastFrameTimeNanos = if (isAnimating) now else 0L
+
+        currentBorderAmplitudePx += (targetAmplitude - currentBorderAmplitudePx) * (14f * dtSec).coerceIn(0.08f, 0.5f)
+        if (shouldAnimateWave) {
+            val wavelength = computeContourWavelength(cachedPathLength, density)
+            borderWavePhasePx = (borderWavePhasePx + (22f * density) * dtSec) % wavelength
+        }
+        if (isAnimating && visibility == VISIBLE) {
+            postInvalidateOnAnimation()
+        } else {
+            currentBorderAmplitudePx = targetAmplitude
+        }
+
+        pathMeasure.setPath(reusableNativePath, false)
+
+        // 1. Inactive contour track (preserving M3E 4dp gap on both ends of active segment)
+        if (activeLen <= 0.5f * density) {
+            canvas.drawPath(reusableNativePath, trackPaint)
+        } else if (activeLen < cachedPathLength - borderTrackGapPx * 2.4f) {
+            val inactiveStart = activeLen + borderTrackGapPx
+            val inactiveEnd = cachedPathLength - borderTrackGapPx
+            if (inactiveEnd > inactiveStart + 1f) {
+                segmentPath.rewind()
+                pathMeasure.getSegment(inactiveStart, inactiveEnd, segmentPath, true)
+                canvas.drawPath(segmentPath, trackPaint)
+            }
+        }
+
+        // 2. Active contour progress (flat or animated M3E perimeter wave)
+        if (activeLen > 0.5f * density) {
+            val rampProgress = when {
+                fillPercent < 0.05f -> (fillPercent / 0.05f).coerceIn(0f, 1f)
+                fillPercent > 0.96f -> ((1f - fillPercent) / 0.04f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+            val effAmp = currentBorderAmplitudePx * rampProgress
+
+            if (effAmp < 0.1f) {
+                segmentPath.rewind()
+                pathMeasure.getSegment(0f, activeLen, segmentPath, true)
+                canvas.drawPath(segmentPath, activeProgressPaint)
+            } else {
+                drawWavyContourSegment(canvas, activeLen, effAmp)
+            }
+        }
+
+        // 3. Draggable handle dot on perimeter while paused or scrubbing
         if (isScrubbingEnabled || isUserScrubbing) {
-            val density = resources.displayMetrics.density
-            pathMeasure.getPosTan(cachedPathLength * fillPercent, tempPos, null)
+            pathMeasure.getPosTan(activeLen, tempPos, null)
             val dotRadius = if (isUserScrubbing) 5.5f * density else 4.2f * density
             canvas.drawCircle(tempPos[0], tempPos[1], dotRadius + 1.2f * density, thumbHaloPaint)
             canvas.drawCircle(tempPos[0], tempPos[1], dotRadius, thumbPaint)
         }
     }
 
-    @Synchronized
-    override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0 || h <= 0) return
+    private fun drawWavyContourSegment(canvas: Canvas, activeLen: Float, effAmp: Float) {
+        val wavelength = computeContourWavelength(cachedPathLength, density)
+        val fadeDistance = min(14f * density, activeLen * 0.3f).coerceAtLeast(1f)
+        val stepPx = max(2f, 2.0f * density)
 
-        if (isBorderProgressMode) {
-            drawBorderProgress(canvas, w, h)
-            return
+        segmentPath.rewind()
+        var s = 0f
+        var started = false
+        while (s <= activeLen) {
+            pathMeasure.getPosTan(s, tempPos, tempTan)
+            // For CW contour in screen coordinates (Y-down), outward normal is (tanY, -tanX)
+            val nx = tempTan[1]
+            val ny = -tempTan[0]
+            val d1 = min(1f, s / fadeDistance)
+            val d2 = min(1f, (activeLen - s) / fadeDistance)
+            val damping = min(d1, d2).coerceIn(0f, 1f)
+            val wave = sin((2.0 * PI * (s - borderWavePhasePx) / wavelength)).toFloat()
+            val offset = effAmp * damping * wave
+            val px = tempPos[0] + nx * offset
+            val py = tempPos[1] + ny * offset
+
+            if (!started) {
+                segmentPath.moveTo(px, py)
+                started = true
+            } else {
+                segmentPath.lineTo(px, py)
+            }
+
+            if (s == activeLen) break
+            s += stepPx
+            if (s > activeLen) s = activeLen
+        }
+        canvas.drawPath(segmentPath, activeProgressPaint)
+    }
+
+    private fun drawM3ELoadingIndicator(canvas: Canvas, w: Float, h: Float) {
+        val now = System.nanoTime()
+        val dtSec = if (lastFrameTimeNanos > 0L) {
+            ((now - lastFrameTimeNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        } else {
+            0.016f
+        }
+        lastFrameTimeNanos = now
+
+        // ~650ms per M3E morph step + smooth continuous rotation
+        morphRawProgress += dtSec * 1.55f
+        if (morphRawProgress >= 1f) {
+            morphRawProgress %= 1f
+            currentShapeIndex = nextShapeIndex
+            nextShapeIndex = (nextShapeIndex + 1) % shapes.size
+            activeMorph = Morph(shapes[currentShapeIndex], shapes[nextShapeIndex])
+        }
+        val easedMorph = morphInterpolator.getInterpolation(morphRawProgress.coerceIn(0f, 1f))
+        rotationDegrees = (rotationDegrees + dtSec * 115f) % 360f
+
+        if (visibility == VISIBLE) {
+            postInvalidateOnAnimation()
         }
 
-        val radius = min(w, h) * 0.45f
+        val showDeterminateRing = !isIndeterminate && max > 0
+        val minDim = min(w, h)
+        val shapeRadius = minDim * (if (showDeterminateRing) 0.31f else 0.42f)
 
         reusableNativePath.rewind()
-        val cubics = activeMorph.asCubics(morphProgress)
+        val cubics = activeMorph.asCubics(easedMorph)
         var isFirst = true
         cubics.forEach { cubic ->
             if (isFirst) {
-                reusableNativePath.moveTo(cubic.anchor0X * radius, cubic.anchor0Y * radius)
+                reusableNativePath.moveTo(cubic.anchor0X * shapeRadius, cubic.anchor0Y * shapeRadius)
                 isFirst = false
             }
             reusableNativePath.cubicTo(
-                cubic.control0X * radius, cubic.control0Y * radius,
-                cubic.control1X * radius, cubic.control1Y * radius,
-                cubic.anchor1X * radius, cubic.anchor1Y * radius
+                cubic.control0X * shapeRadius, cubic.control0Y * shapeRadius,
+                cubic.control1X * shapeRadius, cubic.control1Y * shapeRadius,
+                cubic.anchor1X * shapeRadius, cubic.anchor1Y * shapeRadius
             )
         }
         reusableNativePath.close()
 
+        val cx = w / 2f
+        val cy = h / 2f
+
+        if (showDeterminateRing) {
+            val ringRadius = (minDim / 2f) - 2.2f * density
+            arcRect.set(cx - ringRadius, cy - ringRadius, cx + ringRadius, cy + ringRadius)
+            canvas.drawOval(arcRect, m3eDeterminateTrackPaint)
+            val sweep = 360f * (progress.toFloat() / max.toFloat()).coerceIn(0f, 1f)
+            if (sweep > 0.5f) {
+                canvas.drawArc(arcRect, -90f, sweep, false, m3eDeterminateActivePaint)
+            }
+        }
+
         canvas.save()
-        canvas.translate(w / 2f, h / 2f)
-        canvas.rotate(rotationDegrees)
-
-        canvas.drawPath(reusableNativePath, strokePaint)
-        canvas.clipPath(reusableNativePath)
-
-        val fillPercentage = if (isIndeterminate) {
-            0.5f + 0.1f * sin(waveOffset * 3f)
-        } else {
-            if (max > 0) progress.toFloat() / max.toFloat() else 0f
-        }
-
-        val waterY = radius - (radius * 2 * fillPercentage)
-
-        waterPath.rewind()
-        waterPath.moveTo(-radius * 1.5f, waterY)
-
-        val waveAmplitude = radius * 0.15f
-        val waveFrequency = 1.5f / radius
-        var x = -radius * 1.5f
-        while (x <= radius * 1.5f) {
-            val y = waterY + waveAmplitude * sin((x + waveOffset * radius * 0.5f) * waveFrequency)
-            waterPath.lineTo(x, y)
-            x += 10f
-        }
-        waterPath.lineTo(radius * 1.5f, radius * 1.5f)
-        waterPath.lineTo(-radius * 1.5f, radius * 1.5f)
-        waterPath.close()
-
-        canvas.rotate(-rotationDegrees)
-        canvas.drawPath(waterPath, waterPaint)
-
+        canvas.translate(cx, cy)
+        // Combine steady rotation with subtle M3E morph-step quarter turn
+        canvas.rotate(rotationDegrees + easedMorph * 45f)
+        canvas.drawPath(reusableNativePath, m3eShapePaint)
         canvas.restore()
+    }
+
+    @Synchronized
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        if (isBorderProgressMode) {
+            drawBorderProgress(canvas, w, h)
+        } else {
+            drawM3ELoadingIndicator(canvas, w, h)
+        }
+    }
+
+    companion object {
+        @JvmStatic
+        fun computeContourWavelength(perimeterPx: Float, density: Float): Float {
+            if (perimeterPx <= 0f) return 32f * max(1f, density)
+            val targetPx = 32f * max(1f, density)
+            val waves = max(8, (perimeterPx / targetPx).roundToInt())
+            return perimeterPx / waves.toFloat()
+        }
     }
 }

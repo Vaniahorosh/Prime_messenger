@@ -281,6 +281,23 @@ object M3EShapes {
         )
     }
 
+    /**
+     * Canonical Material 3 Expressive LoadingIndicator morph sequence.
+     * Every shape is unit-radius and centered at (0, 0) for seamless Morph transitions.
+     */
+    val loadingIndicatorPolygons: List<RoundedPolygon> by lazy {
+        listOf(
+            softBurst,
+            cookie9Sided,
+            pentagon,
+            puffyDiamond,
+            sunny,
+            cookie4Sided,
+            flower,
+            cookie7Sided
+        )
+    }
+
     fun getRandomShape(exclude: RoundedPolygon? = null): RoundedPolygon {
         val pool = if (exclude != null) allPolygons.filter { it != exclude } else allPolygons
         return pool.random()

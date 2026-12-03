@@ -320,8 +320,10 @@ class PrimeVideoMessageRecorder(
                 if (vv.visibility == View.VISIBLE) {
                     if (vv.isPlaying) {
                         vv.pause()
+                        pbVideoRecordTime.isBorderWaveActive = false
                     } else {
                         vv.start()
+                        pbVideoRecordTime.isBorderWaveActive = true
                         handler.removeCallbacks(checkTrimLoopRunnable)
                         handler.post(checkTrimLoopRunnable)
                     }
@@ -360,10 +362,12 @@ class PrimeVideoMessageRecorder(
                         isRecordingPaused = false
                         segmentStartTimestamp = System.currentTimeMillis()
                         btnPauseResume?.setImageResource(R.drawable.ic_media_pause)
+                        pbVideoRecordTime.isBorderWaveActive = true
                         handler.post(recordingProgressRunnable)
                     } else {
                         rec.pause()
                         isRecordingPaused = true
+                        pbVideoRecordTime.isBorderWaveActive = false
                         if (segmentStartTimestamp > 0) {
                             accumulatedDurationMs += (System.currentTimeMillis() - segmentStartTimestamp)
                             segmentStartTimestamp = 0L
@@ -667,6 +671,7 @@ class PrimeVideoMessageRecorder(
 
         val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
         pbVideoRecordTime.isBorderProgressMode = true
+        pbVideoRecordTime.isBorderWaveActive = false
         pbVideoRecordTime.staticShapeType = shape
         pbVideoRecordTime.setIndicatorColor(accentColor)
         pbVideoRecordTime.max = 120000
@@ -758,6 +763,7 @@ class PrimeVideoMessageRecorder(
                             is VideoRecordEvent.Start -> {
                                 isRecordingStarting = false
                                 isRecording = true
+                                pbVideoRecordTime.isBorderWaveActive = true
                                 segmentStartTimestamp = System.currentTimeMillis()
                                 handler.removeCallbacks(recordingProgressRunnable)
                                 handler.post(recordingProgressRunnable)
@@ -773,6 +779,7 @@ class PrimeVideoMessageRecorder(
                             is VideoRecordEvent.Finalize -> {
                                 isRecordingStarting = false
                                 isRecording = false
+                                pbVideoRecordTime.isBorderWaveActive = false
                                 handler.removeCallbacks(recordingProgressRunnable)
 
                                 if (segmentStartTimestamp > 0) {
@@ -920,6 +927,7 @@ class PrimeVideoMessageRecorder(
 
                         pbVideoRecordTime.max = durationMs
                         pbVideoRecordTime.progress = 0
+                        pbVideoRecordTime.isBorderWaveActive = true
 
                         val formatMs = { ms: Float ->
                             val sec = (ms / 1000).toInt()

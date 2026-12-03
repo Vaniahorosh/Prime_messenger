@@ -315,7 +315,7 @@
                         app:layout_constraintStart_toEndOf="@id/btnCancelSelection"
                         app:layout_constraintTop_toTopOf="parent" />
 
-                    <!-- Действия мультивыбора справа: Переслать | Копировать | Удалить -->
+                    <!-- Действия мультивыбора справа: Ответить | Сохранить | Поделиться | Переслать | Копировать | Удалить -->
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="44dp"
@@ -326,9 +326,42 @@
                         app:layout_constraintTop_toTopOf="parent">
 
                         <ImageButton
-                            android:id="@+id/btnMultiForward"
-                            android:layout_width="44dp"
+                            android:id="@+id/btnMultiReply"
+                            android:layout_width="40dp"
                             android:layout_height="44dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Ответить на выбранное"
+                            android:src="@drawable/ic_reply"
+                            android:visibility="gone"
+                            app:tint="@color/prime_text_primary" />
+
+                        <ImageButton
+                            android:id="@+id/btnMultiSave"
+                            android:layout_width="40dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="2dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Сохранить в галерею"
+                            android:src="@drawable/ic_download"
+                            android:visibility="gone"
+                            app:tint="@color/prime_text_primary" />
+
+                        <ImageButton
+                            android:id="@+id/btnMultiShare"
+                            android:layout_width="40dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="2dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Поделиться выбранным"
+                            android:src="@drawable/ic_share"
+                            android:visibility="gone"
+                            app:tint="@color/prime_text_primary" />
+
+                        <ImageButton
+                            android:id="@+id/btnMultiForward"
+                            android:layout_width="40dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="2dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Переслать выбранное"
                             android:src="@drawable/ic_forward"
@@ -336,9 +369,9 @@
 
                         <ImageButton
                             android:id="@+id/btnMultiCopy"
-                            android:layout_width="44dp"
+                            android:layout_width="40dp"
                             android:layout_height="44dp"
-                            android:layout_marginStart="4dp"
+                            android:layout_marginStart="2dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Копировать выбранное"
                             android:src="@drawable/ic_copy"
@@ -346,9 +379,9 @@
 
                         <ImageButton
                             android:id="@+id/btnMultiDelete"
-                            android:layout_width="44dp"
+                            android:layout_width="40dp"
                             android:layout_height="44dp"
-                            android:layout_marginStart="4dp"
+                            android:layout_marginStart="2dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Удалить выбранное"
                             android:src="@drawable/ic_trash"
@@ -1019,15 +1052,13 @@
                             tools:text="45%" />
                     </LinearLayout>
 
-                    <ProgressBar
+                    <com.messenger.prime.WavyLinearProgressView
                         android:id="@+id/pbSendingProgressTrack"
-                        style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
-                        android:layout_height="3dp"
-                        android:layout_marginTop="6dp"
+                        android:layout_height="12dp"
+                        android:layout_marginTop="4dp"
                         android:max="100"
-                        android:progress="0"
-                        android:progressDrawable="@drawable/bg_progress_bar_custom" />
+                        android:progress="0" />
                 </LinearLayout>
 
                 <ImageButton

@@ -1203,10 +1203,12 @@ class ChatListActivity : AppCompatActivity() {
                                 b.layoutSendingProgress.animate().alpha(1f).setDuration(160).start()
                             }
                             b.pbSendingProgress.progress = progress
-                            b.pbSendingProgressTrack.progress = progress
+                            b.pbSendingProgressTrack.isWaveActive = true
+                            b.pbSendingProgressTrack.setProgress(progress, true)
                             b.tvSendingProgressTitle.text = "Отправка файла"
                             b.tvSendingProgressPercent.text = "$progress%"
                         } else {
+                            b.pbSendingProgressTrack.isWaveActive = false
                             if (b.layoutSendingProgress.visibility == View.VISIBLE) {
                                 b.layoutSendingProgress.animate().alpha(0f).setDuration(160).withEndAction {
                                     b.layoutSendingProgress.visibility = View.GONE

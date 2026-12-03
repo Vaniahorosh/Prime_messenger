@@ -191,6 +191,7 @@ class ChatListMediaIslandController(
                 binding.btnChatListMediaPlayPause.setImageResource(
                     if (bgVideo.isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play
                 )
+                binding.pbChatListMediaProgress.isWaveActive = bgVideo.isPlaying
                 binding.btnChatListMediaSpeed.visibility = View.VISIBLE
                 binding.btnChatListMediaSpeed.text = SpeedSliderPopupController.formatCompactSpeed(bgVideo.speed)
                 updateProgressBar(bgVideo.positionMs, bgVideo.durationMs)
@@ -218,6 +219,7 @@ class ChatListMediaIslandController(
                 binding.btnChatListMediaPlayPause.setImageResource(
                     if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play
                 )
+                binding.pbChatListMediaProgress.isWaveActive = isPlaying
                 binding.btnChatListMediaSpeed.visibility = View.VISIBLE
                 binding.btnChatListMediaSpeed.text = SpeedSliderPopupController.formatCompactSpeed(
                     SpeedSliderPopupController.getSavedSpeed(activity)
@@ -234,6 +236,7 @@ class ChatListMediaIslandController(
                 binding.btnChatListMediaPlayPause.setImageResource(
                     if (PrimeMusicManager.isPlaying()) R.drawable.ic_media_pause else R.drawable.ic_media_play
                 )
+                binding.pbChatListMediaProgress.isWaveActive = PrimeMusicManager.isPlaying()
                 binding.btnChatListMediaSpeed.visibility = View.GONE
                 speedPopupController.hideImmediate()
                 val durMs = PrimeMusicManager.getCurrentDuration().coerceAtLeast(musicTrack.durationMs)
@@ -242,6 +245,7 @@ class ChatListMediaIslandController(
             }
             else -> {
                 activeKind = ActiveKind.NONE
+                binding.pbChatListMediaProgress.isWaveActive = false
                 hideIsland()
             }
         }

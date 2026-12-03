@@ -113,4 +113,16 @@ class MultiMediaGridAndReplyTest {
         msg.multiMediaStyle = ChatMessage.MULTI_STYLE_COLLAGE
         assertFalse(msg.isGridMediaLayout)
     }
+
+    @Test
+    fun attachmentSelectionHelpers_filterAndComputeRemainingInOrder() {
+        val selected = MultiMediaLayoutHelper.filterIndicesInOrder(5, listOf(3, 1, 9, -1, 1))
+        assertEquals(listOf(1, 3), selected.toList())
+
+        val remainingPartial = MultiMediaLayoutHelper.computeRemainingIndices(5, setOf(1, 3))
+        assertEquals(listOf(0, 2, 4), remainingPartial.toList())
+
+        val remainingNone = MultiMediaLayoutHelper.computeRemainingIndices(3, setOf(0, 1, 2))
+        assertEquals(emptyList<Int>(), remainingNone.toList())
+    }
 }

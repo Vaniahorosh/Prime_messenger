@@ -944,6 +944,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
 
             b.pbVideoNotePreviewFrame.let { pb ->
                 pb.isBorderProgressMode = true
+                pb.isBorderWaveActive = true
                 pb.staticShapeType = shapeTag
                 pb.setIndicatorColor(accentColor)
                 pb.progress = 65

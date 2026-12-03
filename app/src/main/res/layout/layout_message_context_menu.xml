@@ -224,6 +224,65 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
+        <!-- Сохранить в галерею (Для медиа) -->
+        <LinearLayout
+            android:id="@+id/btnMenuSave"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_popup_item_ripple"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_download"
+                app:tint="@color/prime_text_primary" />
+
+            <TextView
+                android:id="@+id/tvMenuSaveText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="Сохранить в галерею"
+                android:textColor="@color/prime_text_primary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Поделиться (Для медиа) -->
+        <LinearLayout
+            android:id="@+id/btnMenuShare"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_popup_item_ripple"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_share"
+                app:tint="@color/prime_text_primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="Поделиться"
+                android:textColor="@color/prime_text_primary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
         <!-- Закрепить -->
         <LinearLayout
             android:id="@+id/btnMenuPin"

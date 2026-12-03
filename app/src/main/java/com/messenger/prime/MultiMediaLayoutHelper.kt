@@ -320,4 +320,31 @@ object MultiMediaLayoutHelper {
         }
         return ReplyWireParts(id, sender, text, attIdx)
     }
+
+    @JvmStatic
+    fun filterIndicesInOrder(totalCount: Int, selectedIndices: Collection<Int>?): IntArray {
+        if (totalCount <= 0 || selectedIndices.isNullOrEmpty()) return IntArray(0)
+        val result = ArrayList<Int>(selectedIndices.size)
+        for (i in 0 until totalCount) {
+            if (selectedIndices.contains(i)) {
+                result.add(i)
+            }
+        }
+        return result.toIntArray()
+    }
+
+    @JvmStatic
+    fun computeRemainingIndices(totalCount: Int, removedIndices: Collection<Int>?): IntArray {
+        if (totalCount <= 0) return IntArray(0)
+        if (removedIndices.isNullOrEmpty()) {
+            return IntArray(totalCount) { it }
+        }
+        val result = ArrayList<Int>(totalCount)
+        for (i in 0 until totalCount) {
+            if (!removedIndices.contains(i)) {
+                result.add(i)
+            }
+        }
+        return result.toIntArray()
+    }
 }

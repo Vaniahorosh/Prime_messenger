@@ -53,4 +53,28 @@
         android:layout_height="match_parent"
         android:alpha="0"
         android:visibility="gone" />
+
+    <View
+        android:id="@+id/vSliderSelectionOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/flSliderSelectionTapTarget"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/ivSliderSelectionCheck"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_circular_mode_idle"
+            android:contentDescription="Выбор вложения"
+            android:padding="5dp" />
+    </FrameLayout>
 </FrameLayout>

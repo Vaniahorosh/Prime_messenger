@@ -4,6 +4,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
@@ -25,6 +26,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.ImageViewCompat;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 /**
  * Lightweight, zero-allocation ViewGroup rendering 2..10 adaptive media tiles
@@ -40,13 +42,28 @@ public class AdaptiveMediaGridView extends ViewGroup {
         public final ImageView playBadge;
         public final TextView durationBadge;
         public final View highlightOverlay;
+        public final View selectionOverlay;
+        public final ImageView selectionCheck;
+        boolean lastSelectionMode = false;
+        boolean lastSelected = false;
+        int lastAccentColor = 0;
 
-        TileSlot(FrameLayout container, ImageView imageView, ImageView playBadge, TextView durationBadge, View highlightOverlay) {
+        TileSlot(
+                FrameLayout container,
+                ImageView imageView,
+                ImageView playBadge,
+                TextView durationBadge,
+                View highlightOverlay,
+                View selectionOverlay,
+                ImageView selectionCheck
+        ) {
             this.container = container;
             this.imageView = imageView;
             this.playBadge = playBadge;
             this.durationBadge = durationBadge;
             this.highlightOverlay = highlightOverlay;
+            this.selectionOverlay = selectionOverlay;
+            this.selectionCheck = selectionCheck;
         }
     }
 
@@ -119,6 +136,9 @@ public class AdaptiveMediaGridView extends ViewGroup {
         int durPadH = Math.round(5 * density);
         int durPadV = Math.round(2 * density);
         int durMargin = Math.round(5 * density);
+        int checkSize = Math.round(22 * density);
+        int checkMargin = Math.round(6 * density);
+        int checkPad = Math.round(4.5f * density);
 
         for (int i = 0; i < MAX_TILES; i++) {
             tileLayouts[i] = new MultiMediaLayoutHelper.TileLayout();
@@ -136,7 +156,7 @@ public class AdaptiveMediaGridView extends ViewGroup {
             play.setImageResource(R.drawable.ic_media_play);
             play.setBackgroundResource(R.drawable.bg_circular_mode_active);
             play.setPadding(playPad, playPad, playPad, playPad);
-            ImageViewCompat.setImageTintList(play, android.content.res.ColorStateList.valueOf(Color.WHITE));
+            ImageViewCompat.setImageTintList(play, ColorStateList.valueOf(Color.WHITE));
             play.setVisibility(GONE);
             FrameLayout.LayoutParams playLp = new FrameLayout.LayoutParams(playSize, playSize);
             playLp.gravity = Gravity.CENTER;
@@ -160,8 +180,21 @@ public class AdaptiveMediaGridView extends ViewGroup {
             highlight.setAlpha(0f);
             tile.addView(highlight, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
+            View selOverlay = new View(context);
+            selOverlay.setVisibility(GONE);
+            tile.addView(selOverlay, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+            ImageView selCheck = new ImageView(context);
+            selCheck.setPadding(checkPad, checkPad, checkPad, checkPad);
+            selCheck.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            selCheck.setVisibility(GONE);
+            FrameLayout.LayoutParams checkLp = new FrameLayout.LayoutParams(checkSize, checkSize);
+            checkLp.gravity = Gravity.TOP | Gravity.END;
+            checkLp.setMargins(checkMargin, checkMargin, checkMargin, checkMargin);
+            tile.addView(selCheck, checkLp);
+
             addView(tile);
-            slots[i] = new TileSlot(tile, iv, play, dur, highlight);
+            slots[i] = new TileSlot(tile, iv, play, dur, highlight, selOverlay, selCheck);
         }
     }
 
@@ -210,6 +243,10 @@ public class AdaptiveMediaGridView extends ViewGroup {
                 slots[i].container.setTag(R.id.tag_grid_load_key, null);
                 slots[i].imageView.setImageDrawable(null);
                 slots[i].highlightOverlay.setVisibility(GONE);
+                slots[i].selectionOverlay.setVisibility(GONE);
+                slots[i].selectionCheck.setVisibility(GONE);
+                slots[i].lastSelectionMode = false;
+                slots[i].lastSelected = false;
             }
         }
 
@@ -379,5 +416,79 @@ public class AdaptiveMediaGridView extends ViewGroup {
         });
         overlay.setTag(R.id.tag_highlight_animator, animator);
         animator.start();
+    }
+
+    public void updateSelectionState(boolean inSelectionMode, @Nullable boolean[] selectedFlags, int accentColor, int onAccentColor, boolean animateChange) {
+        for (int i = 0; i < activeCount; i++) {
+            TileSlot slot = slots[i];
+            if (slot == null) continue;
+            boolean isSelected = inSelectionMode && selectedFlags != null && i < selectedFlags.length && selectedFlags[i];
+
+            if (slot.lastSelectionMode == inSelectionMode
+                    && slot.lastSelected == isSelected
+                    && (!inSelectionMode || slot.lastAccentColor == accentColor)) {
+                continue;
+            }
+
+            boolean wasSelected = slot.lastSelected;
+            slot.lastSelectionMode = inSelectionMode;
+            slot.lastSelected = isSelected;
+            slot.lastAccentColor = accentColor;
+
+            if (!inSelectionMode) {
+                slot.selectionOverlay.setVisibility(GONE);
+                slot.selectionCheck.animate().cancel();
+                slot.selectionCheck.setVisibility(GONE);
+                slot.selectionCheck.setScaleX(1f);
+                slot.selectionCheck.setScaleY(1f);
+                continue;
+            }
+
+            slot.selectionCheck.setVisibility(VISIBLE);
+            if (isSelected) {
+                GradientDrawable ov = new GradientDrawable();
+                ov.setShape(GradientDrawable.RECTANGLE);
+                ov.setCornerRadius(Math.max(2f * density, seamRadiusPx));
+                ov.setColor(ColorUtils.setAlphaComponent(Color.BLACK, 64));
+                ov.setStroke(Math.max(2, Math.round(2.5f * density)), accentColor);
+                slot.selectionOverlay.setBackground(ov);
+                slot.selectionOverlay.setVisibility(VISIBLE);
+
+                GradientDrawable circle = new GradientDrawable();
+                circle.setShape(GradientDrawable.OVAL);
+                circle.setColor(accentColor);
+                circle.setStroke(Math.max(1, Math.round(1.5f * density)), Color.WHITE);
+                slot.selectionCheck.setBackground(circle);
+                slot.selectionCheck.setImageResource(R.drawable.ic_done);
+                ImageViewCompat.setImageTintList(slot.selectionCheck, ColorStateList.valueOf(onAccentColor));
+                slot.selectionCheck.setAlpha(1f);
+
+                if (animateChange && !wasSelected && !PrimeTransitions.areAnimationsDisabled(getContext())) {
+                    slot.selectionCheck.animate().cancel();
+                    slot.selectionCheck.setScaleX(0.7f);
+                    slot.selectionCheck.setScaleY(0.7f);
+                    slot.selectionCheck.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(140)
+                            .setInterpolator(new FastOutSlowInInterpolator())
+                            .start();
+                } else {
+                    slot.selectionCheck.setScaleX(1f);
+                    slot.selectionCheck.setScaleY(1f);
+                }
+            } else {
+                slot.selectionOverlay.setVisibility(GONE);
+                GradientDrawable circle = new GradientDrawable();
+                circle.setShape(GradientDrawable.OVAL);
+                circle.setColor(0x66000000);
+                circle.setStroke(Math.max(1, Math.round(1.5f * density)), 0xE6FFFFFF);
+                slot.selectionCheck.setBackground(circle);
+                slot.selectionCheck.setImageDrawable(null);
+                slot.selectionCheck.setAlpha(0.95f);
+                slot.selectionCheck.setScaleX(1f);
+                slot.selectionCheck.setScaleY(1f);
+            }
+        }
     }
 }

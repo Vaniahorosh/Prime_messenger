@@ -29,6 +29,7 @@ data class RemoteProfileData(
     val versionCode: Int = -1,
     val isDesktop: Boolean = false,
     val hasVideoNotes: Boolean = false,
+    val features: Set<String> = emptySet(),
     val presence: String? = null,
     val isCleanStart: Boolean = false
 )
@@ -656,7 +657,7 @@ object AccountManager {
         }
         sb.append(";status_b64=").append(myStatusB64)
         sb.append(";version=").append(versionCode)
-        sb.append(";platform=android;features=vn")
+        sb.append(";platform=android;features=").append(ChatProtocolCompat.HANDSHAKE_FEATURES)
         if (includeAvatarUri) {
             val avatarUri = AvatarManager.getMyAvatarUri(context).orEmpty()
             sb.append(";avatar=").append(avatarUri)
@@ -703,6 +704,7 @@ object AccountManager {
         var remoteVersion = -1
         var isDesktop = false
         var hasVideoNotes = false
+        var parsedFeatures: Set<String> = emptySet()
         var presence: String? = null
         var isCleanStart = false
 
@@ -726,7 +728,11 @@ object AccountManager {
                         remoteVersion = digits.toIntOrNull() ?: -1
                     }
                 }
-                p.startsWith("features=") -> hasVideoNotes = p.contains("vn")
+                p.startsWith("features=") -> {
+                    val rawFeat = p.substring(9).trim()
+                    parsedFeatures = ChatProtocolCompat.parseFeatures(rawFeat)
+                    hasVideoNotes = p.contains("vn")
+                }
                 p.startsWith("presence=") -> presence = p.substring(9).trim()
                 p.equals("clean=1", ignoreCase = true) || p.equals("clean=true", ignoreCase = true) -> {
                     isCleanStart = true
@@ -750,6 +756,7 @@ object AccountManager {
             versionCode = remoteVersion,
             isDesktop = isDesktop,
             hasVideoNotes = hasVideoNotes,
+            features = parsedFeatures,
             presence = presence,
             isCleanStart = isCleanStart
         )
