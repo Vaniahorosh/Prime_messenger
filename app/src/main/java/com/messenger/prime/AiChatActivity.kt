@@ -567,6 +567,24 @@ class AiChatActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnAiActionRight.setOnLongClickListener {
+            PluginRuntime.showGlobalCommandPalette(this, "ai_prime_chat", "Prime AI") { res ->
+                if (!isFinishing && !isDestroyed) {
+                    if (!res.insertText.isNullOrBlank()) {
+                        binding.etAiMessageInput.setText(res.insertText)
+                        binding.etAiMessageInput.setSelection(res.insertText.length)
+                    } else {
+                        val reply = res.replyText?.takeIf { it.isNotBlank() }
+                            ?: if (res.success) res.output else res.error
+                        if (reply.isNotBlank()) {
+                            addAiMessage(reply)
+                        }
+                    }
+                }
+            }
+            true
+        }
+
         binding.etAiMessageInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 sendCurrentPrompt()
@@ -600,6 +618,23 @@ class AiChatActivity : AppCompatActivity() {
         session.messages.add(messages.last())
         AiChatStorage.saveSession(this, session)
 
+        if (PluginRuntime.hasMatchingCommand(this, text)) {
+            PluginRuntime.dispatchCommandAsync(this, text, "ai_prime_chat", "Prime AI") { res ->
+                if (res != null && !isFinishing && !isDestroyed) {
+                    if (!res.insertText.isNullOrBlank()) {
+                        binding.etAiMessageInput.setText(res.insertText)
+                        binding.etAiMessageInput.setSelection(res.insertText.length)
+                    } else {
+                        val reply = res.replyText?.takeIf { it.isNotBlank() }
+                            ?: if (res.success) res.output.ifBlank { getString(R.string.settings_plugins_result_empty) }
+                            else "Ошибка плагина: ${res.error}"
+                        addAiMessage(reply)
+                    }
+                }
+            }
+            return
+        }
+
         val sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
         val apiKey = sp.getString("ai_api_key", "") ?: ""
         var systemPrompt = sp.getString("ai_system_prompt", "Вы полезный AI ассистент мессенджера Prime.") ?: ""
@@ -627,7 +662,7 @@ class AiChatActivity : AppCompatActivity() {
 - Открыть редактор текста: ```action:open_rich_editor```
 - Запустить плагин: ```action:run_plugin:ИмяПлагина```
 - Открыть плавающий виджет/оверлей: ```action:open_overlay```
-- Создать плагин: ```plugin:ИмяФайла.js\n// Код\n```
+- Создать плагин (поддерживаются .js, .lua, .py, .java, .bsh, .html, .sh, .json): ```plugin:ИмяФайла.js\n// @name Название\n// @command /cmd\n// @hook onCommand\n// Код\n```
 - Изменить цвет акцента: ```action:set_accent_color:#HEX```
 - Сменить тему приложения: ```action:change_theme:dark/light```
 - Создать новый чат: ```action:create_chat:Тема```
@@ -635,13 +670,13 @@ class AiChatActivity : AppCompatActivity() {
 - Открыть веб браузер (ссылку): ```action:open_url:https://google.com```
 - Создать кнопку с иконкой: ```button:Текст|Действие|иконка``` (иконки: settings, search, music, photo, file, add, done, trash, globe, pipette, prime)
 
-Для написания JS плагинов доступен объект Android:
-- UI и Навигация: Android.toast(msg), Android.notify(title, msg), Android.showDialog(title, message), Android.openSettings(), Android.openSearch(), Android.openMediaPlayer(), Android.openWallpaperEditor(), Android.openProfile(), Android.openChat(address), Android.openOverlay(), Android.openUrl(url)
-- Кастомизация: Android.setAccentColor(hexColor), Android.changeTheme(isDark: boolean)
-- Устройство: Android.vibrate(ms), Android.playSound(), Android.copyToClipboard(text), Android.getDeviceModel(), Android.getAndroidVersion(), Android.getAppVersion(), Android.getBatteryLevel()
-- Сеть и IO: Android.httpGet(urlStr), Android.writeFile(fileName, content), Android.readFile(fileName), Android.executeCommand(cmd)
-- Чаты и Пользователь: Android.getCurrentUser(), Android.getChatsJson(), Android.deleteChat(address), Android.clearChat(address), Android.deleteAllChats(), Android.sendMessage(address, text)
-- Интеграция с ОС: Android.shareText(text), Android.makeCall(phone), Android.sendSms(phone, text)
+Для написания JS/HTML плагинов доступен объект Prime (и Android), а для Lua/Python/BeanShell — объект prime:
+- UI, Виджеты и Навигация: Prime.toast(msg), Prime.notify(title, msg), Prime.showDialog(title, message), Prime.showHtml(title, html), Prime.attachBanner(title, htmlOrText, position), Prime.removeBanner(), Prime.getCurrentScreen(), Prime.openScreen(name), Prime.openSettings(), Prime.openSearch(), Prime.openDownloads(), Prime.openPluginsSettings(), Prime.openAiChat(), Prime.openMediaPlayer(), Prime.openWallpaperEditor(), Prime.openProfile(), Prime.openChat(address), Prime.openOverlay(), Prime.openUrl(url), Prime.runPlugin(nameOrId, args)
+- Музыка и Кастомизация: Prime.getCurrentTrackJson(), Prime.playTrack(queryOrPath), Prime.pauseMusic(), Prime.getThemeJson(), Prime.setAccentColor(hexColor), Prime.changeTheme(isDark)
+- Устройство: Prime.vibrate(ms), Prime.playSound(), Prime.copyToClipboard(text), Prime.getDeviceJson(), Prime.getBatteryLevel()
+- Сеть и Хранилище: Prime.httpGet(urlStr), Prime.httpPost(urlStr, body, contentType), Prime.httpRequest(method, url, body, headersJson), Prime.storageGet(key, def), Prime.storageSet(key, val), Prime.writeFile(relPath, content), Prime.readFile(relPath), Prime.executeCommand(cmd)
+- Чаты и Команды: Prime.getCurrentUser(), Prime.getChatsJson(), Prime.getMessagesJson(chatId, limit), Prime.sendMessage(address, text), Prime.setReplyText(text), Prime.setInsertText(text), Prime.setModifiedText(text)
+- Метаданные заголовка: // @name, // @command /cmd, // @hook onLoad|onAppForeground|onScreenOpen|onCommand|onMessage|onOutgoingMessage|onChatOpen|onPeerConnected|onMediaPlay|onThemeChanged|onSearch|onFileOpen, // @permissions ui,network,chats_read,chats_write,files,device
 
 $pluginsSummary
 
@@ -763,32 +798,43 @@ $systemPrompt
                 val pluginCode = match.groupValues[2].trim()
                 val ext = when {
                     pluginName.endsWith(".kt", ignoreCase = true) -> "Kotlin"
-                    pluginName.endsWith(".js", ignoreCase = true) -> "JS"
+                    pluginName.endsWith(".lua", ignoreCase = true) -> "Lua"
+                    pluginName.endsWith(".bsh", ignoreCase = true) -> "BeanShell"
+                    pluginName.endsWith(".js", ignoreCase = true) || pluginName.endsWith(".mjs", ignoreCase = true) -> "JS"
                     pluginName.endsWith(".py", ignoreCase = true) -> "Python"
-                    pluginName.endsWith(".html", ignoreCase = true) -> "HTML"
+                    pluginName.endsWith(".html", ignoreCase = true) || pluginName.endsWith(".htm", ignoreCase = true) -> "HTML"
                     pluginName.endsWith(".sh", ignoreCase = true) -> "Shell"
                     pluginName.endsWith(".json", ignoreCase = true) -> "JSON"
                     else -> "Java"
                 }
                 if (pluginName.isNotBlank() && pluginCode.isNotBlank()) {
                     PluginManager.createPluginFromCode(this, pluginName, pluginCode, ext)
-                    PrimeNotification.show(this, "⚡ AI создал плагин: $pluginName")
+                    PrimeNotification.show(this, "AI создал плагин: $pluginName")
                     pluginCreated = true
                 }
             }
 
             // Fallback: If user explicitly asked to create a plugin and AI outputted code block, save it as plugin automatically!
             if (!pluginCreated && (pLower.contains("создай плагин") || pLower.contains("напиши плагин"))) {
-                val codeBlockRegex = Regex("```(java|kotlin|python|js|json|html|sh)?\\s*\\n([\\s\\S]*?)```")
+                val codeBlockRegex = Regex("```(java|kotlin|lua|bsh|beanshell|python|py|js|javascript|json|html|sh)?\\s*\\n([\\s\\S]*?)```")
                 codeBlockRegex.find(responseText)?.let { match ->
                     val blockLang = match.groupValues[1].trim().lowercase()
                     val code = match.groupValues[2].trim()
                     if (code.isNotBlank()) {
-                        val autoExt = if (blockLang.isNotBlank()) blockLang else "js"
+                        val autoExt = when (blockLang) {
+                            "javascript" -> "js"
+                            "python" -> "py"
+                            "beanshell" -> "bsh"
+                            "kotlin" -> "kt"
+                            "" -> "js"
+                            else -> blockLang
+                        }
                         val autoName = "AI_Plugin_${System.currentTimeMillis() / 1000}.$autoExt"
                         val pluginType = when(autoExt) {
-                            "kt", "kotlin" -> "Kotlin"
-                            "py", "python" -> "Python"
+                            "kt" -> "Kotlin"
+                            "lua" -> "Lua"
+                            "bsh" -> "BeanShell"
+                            "py" -> "Python"
                             "html" -> "HTML"
                             "sh", "shell" -> "Shell"
                             "json" -> "JSON"
@@ -796,7 +842,7 @@ $systemPrompt
                             else -> "JS"
                         }
                         PluginManager.createPluginFromCode(this, autoName, code, pluginType)
-                        PrimeNotification.show(this, "⚡ AI автоматически установил плагин: $autoName")
+                        PrimeNotification.show(this, "AI автоматически установил плагин: $autoName")
                     }
                 }
             }

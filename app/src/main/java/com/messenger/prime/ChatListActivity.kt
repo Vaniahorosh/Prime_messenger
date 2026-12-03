@@ -4495,6 +4495,7 @@ class ChatListActivity : AppCompatActivity() {
 
     private fun handleIncomingChatIntent(incomingIntent: Intent?) {
         if (incomingIntent == null) return
+        if (PluginRuntime.handleIncomingPluginIntent(this, incomingIntent)) return
         if (incomingIntent.getBooleanExtra("EXTRA_ACTION_SCAN", false)) {
             incomingIntent.removeExtra("EXTRA_ACTION_SCAN")
             onStartChatClicked()
@@ -5118,6 +5119,9 @@ class ChatListActivity : AppCompatActivity() {
                 .addItem("Поиск", R.drawable.ic_search) {
                     openHeaderSearch()
                 }
+                .addItem(getString(R.string.settings_plugins_palette_title), R.drawable.ic_extension) {
+                    PluginRuntime.showGlobalCommandPalette(this)
+                }
                 .show()
             true
         }
@@ -5260,6 +5264,30 @@ class ChatListActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+
+        binding.layoutIslandHeader.etHeaderSearch.setOnEditorActionListener { _, actionId, event ->
+            val isSubmit = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                (event != null && event.keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.action == android.view.KeyEvent.ACTION_DOWN)
+            if (isSubmit) {
+                val query = binding.layoutIslandHeader.etHeaderSearch.text?.toString()?.trim().orEmpty()
+                if (query.startsWith("/") && PluginRuntime.hasMatchingCommand(this, query)) {
+                    closeHeaderSearch()
+                    PluginRuntime.dispatchCommandAsync(this, query) { res ->
+                        if (res != null && !isFinishing && !isDestroyed) {
+                            val txt = if (res.success) res.output else res.error
+                            if (txt.isNotBlank()) {
+                                PrimeNotification.show(this, txt.take(140))
+                            }
+                        }
+                    }
+                    return@setOnEditorActionListener true
+                } else if (query.isNotBlank()) {
+                    PluginRuntime.dispatchSearch(this, query, "ChatListActivity")
+                }
+            }
+            false
+        }
 
         if (mediaIslandController == null) {
             mediaIslandController = ChatListMediaIslandController(

@@ -586,6 +586,13 @@ object PrimeMusicManager {
     }
 
     private fun notifyTrackChanged(track: TrackItem?) {
+        if (track != null) {
+            PrimeApplication.appContext?.let { appCtx ->
+                try {
+                    PluginRuntime.dispatchMediaPlay(appCtx, track.title, track.artist, track.path)
+                } catch (_: Exception) {}
+            }
+        }
         handler.post {
             val toRemove = mutableListOf<WeakReference<PlayerListener>>()
             for (ref in listeners) {

@@ -11,36 +11,34 @@
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="64dp"
+    android:minHeight="68dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="16dp"
+    android:paddingHorizontal="12dp"
     android:paddingVertical="12dp">
 
-    <!-- File Type Icon / Badge -->
-    <FrameLayout
-        android:id="@+id/flPluginIconBadge"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="@drawable/bg_circular_mode_active"
-        android:backgroundTint="@color/prime_brand"
-        android:padding="8dp">
-
-        <ImageView
-            android:id="@+id/ivPluginIcon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/settings_plugins_icon_cd"
-            android:src="@drawable/ic_file"
-            android:tag="do_not_tint"
-            app:tint="@color/white" />
-    </FrameLayout>
+    <!-- Language Pill Badge -->
+    <TextView
+        android:id="@+id/tvPluginLangBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:background="@drawable/bg_editor_input_box"
+        android:fontFamily="monospace"
+        android:fontFeatureSettings="tnum"
+        android:gravity="center"
+        android:minWidth="44dp"
+        android:paddingHorizontal="8dp"
+        android:tag="do_not_tint"
+        android:textColor="@color/white"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        tools:text="LUA" />
 
     <!-- Plugin Details -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginEnd="4dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -53,51 +51,51 @@
             android:maxLines="1"
             android:textColor="@color/prime_text_primary"
             android:textSize="14sp"
-            tools:text="CustomPlugin.java" />
+            tools:text="Калькулятор" />
 
         <TextView
             android:id="@+id/tvPluginSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="2"
             android:textColor="@color/prime_text_secondary"
             android:textSize="12sp"
-            tools:text="Java • Активен" />
+            tools:text="JavaScript V8 · /calc · Активен" />
     </LinearLayout>
 
-    <!-- Run Plugin Button -->
+    <!-- Run Plugin Button (48dp touch target) -->
     <ImageView
         android:id="@+id/btnRunPlugin"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="4dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="10dp"
+        android:contentDescription="@string/settings_plugins_run"
+        android:padding="14dp"
         android:src="@drawable/ic_media_play"
         android:tag="do_not_tint"
-        app:tint="@color/prime_brand"
-        android:contentDescription="@string/settings_plugins_run" />
+        app:tint="@color/prime_brand" />
 
-    <!-- Enable / Disable Modern Material 3 Switch -->
+    <!-- Enable / Disable Switch -->
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/switchPluginEnable"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="4dp"
+        android:minHeight="48dp"
         app:showText="false" />
 
-    <!-- Delete Plugin Button -->
+    <!-- Delete Plugin Button (48dp touch target) -->
     <ImageView
         android:id="@+id/btnDeletePlugin"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="10dp"
+        android:contentDescription="@string/settings_plugins_delete"
+        android:padding="14dp"
         android:src="@drawable/ic_trash"
         android:tag="do_not_tint"
-        app:tint="@color/prime_text_secondary"
-        android:contentDescription="@string/settings_plugins_delete" />
+        app:tint="@color/prime_text_secondary" />
 
 </LinearLayout>

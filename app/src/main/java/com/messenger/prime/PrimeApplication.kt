@@ -83,6 +83,10 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             PrimeCompanionServer.start(this)
             PrimeBluetoothService.startService(this)
         } catch (_: Exception) {}
+
+        try {
+            PluginRuntime.onAppStart(this)
+        } catch (_: Exception) {}
         
         refreshSplitEmbeddingRules(this)
     }
@@ -278,6 +282,9 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
     override fun onActivityStarted(activity: Activity) {
         if (++activityReferences == 1 && !isActivityChangingConfigurations) {
             isAppInForeground = true
+            try {
+                PluginRuntime.dispatchAppForeground(activity)
+            } catch (_: Exception) {}
         }
     }
     override fun onActivityResumed(activity: Activity) {
@@ -297,11 +304,16 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             WinterThemeManager.attachOrUpdateOverlay(activity)
             WinterThemeManager.attachOrUpdateNewYearCelebration(activity)
         } catch (_: Exception) {}
+        try {
+            PluginRuntime.syncOverlaysForActivity(activity)
+            PluginRuntime.dispatchScreenOpen(activity, activity.javaClass.simpleName)
+        } catch (_: Exception) {}
     }
     override fun onActivityPaused(activity: Activity) {
         try {
             WinterThemeManager.pauseOverlay(activity)
             WinterThemeManager.pauseNewYearCelebration(activity)
+            PluginRuntime.detachOverlaysFromActivity(activity)
         } catch (_: Exception) {}
         if (currentActivityRef?.get() == activity) {
             currentActivityRef?.clear()
@@ -319,6 +331,7 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         try {
             WinterThemeManager.detachOverlay(activity)
             WinterThemeManager.detachNewYearCelebration(activity)
+            PluginRuntime.detachOverlaysFromActivity(activity)
         } catch (_: Exception) {}
         activityStack.removeAll { it.get() == null || it.get() == activity }
     }

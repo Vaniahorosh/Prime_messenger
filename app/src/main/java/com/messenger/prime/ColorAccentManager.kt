@@ -209,6 +209,10 @@ object ColorAccentManager {
             .putString("accent_type", ACCENT_TYPE_DEFAULT)
             .remove("accent_custom_color")
             .apply()
+        try {
+            val accentHex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and getCurrentAccentColor(context))
+            PluginRuntime.dispatchThemeChanged(context, WinterThemeManager.getEffectiveTheme(context), accentHex)
+        } catch (_: Exception) {}
     }
 
     @JvmStatic
@@ -218,6 +222,10 @@ object ColorAccentManager {
         sp.edit()
             .putString("accent_type", ACCENT_TYPE_SYSTEM)
             .apply()
+        try {
+            val accentHex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and getCurrentAccentColor(context))
+            PluginRuntime.dispatchThemeChanged(context, WinterThemeManager.getEffectiveTheme(context), accentHex)
+        } catch (_: Exception) {}
     }
 
     private val AVATAR_COLORS_INT = intArrayOf(
@@ -242,6 +250,10 @@ object ColorAccentManager {
             .putString("accent_type", ACCENT_TYPE_CUSTOM)
             .putInt("accent_custom_color", colorInt)
             .apply()
+        try {
+            val accentHex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and colorInt)
+            PluginRuntime.dispatchThemeChanged(context, WinterThemeManager.getEffectiveTheme(context), accentHex)
+        } catch (_: Exception) {}
     }
 
     @JvmStatic

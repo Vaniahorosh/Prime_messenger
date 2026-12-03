@@ -453,6 +453,19 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 if (currentQuery.isNotEmpty()) {
                     saveRecentSearch(currentQuery)
+                    if (currentQuery.startsWith("/") && PluginRuntime.hasMatchingCommand(this, currentQuery)) {
+                        hideKeyboard(v)
+                        PluginRuntime.dispatchCommandAsync(this, currentQuery) { res ->
+                            if (res != null && !isFinishing && !isDestroyed) {
+                                val txt = if (res.success) res.output else res.error
+                                if (txt.isNotBlank()) {
+                                    PrimeNotification.show(this, txt.take(140))
+                                }
+                            }
+                        }
+                        return@setOnEditorActionListener true
+                    }
+                    PluginRuntime.dispatchSearch(this, currentQuery, "SearchHubActivity")
                 }
                 hideKeyboard(v)
                 scheduleRefresh(immediate = true)
@@ -883,6 +896,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
     private fun setupAdapter() {
         adapter = HubContentAdapter(
             onChatClick = { chatItem -> openChat(chatItem) },
+            onPluginClick = { pluginResult -> runPluginFromHub(pluginResult) },
             onFileClick = { fileItem -> openFile(fileItem) },
             onShareFile = { fileItem -> shareFile(fileItem) },
             onFileMoreClick = { anchor, fileItem -> showFilePopupMenu(anchor, fileItem) },
@@ -1198,12 +1212,65 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             items.addAll(fileResults)
         }
 
+        if (query.isNotEmpty() && (tab == TabMode.ALL || tab == TabMode.CHATS)) {
+            val cmdToken = if (queryLower.startsWith("/")) queryLower.substringBefore(' ') else queryLower
+            val pluginResults = mutableListOf<HubItem.PluginResult>()
+            val enabledPlugins = PluginManager.getAllPlugins(this).filter { it.isEnabled }
+            for (plugin in enabledPlugins) {
+                val matchedCmd = plugin.commands.firstOrNull {
+                    it.lowercase(Locale.ROOT).contains(cmdToken) || matchesQuery(it)
+                }
+                val matchedMeta = matchesQuery(plugin.effectiveTitle()) ||
+                    matchesQuery(plugin.name) ||
+                    matchesQuery(plugin.description) ||
+                    matchesQuery(plugin.engineDisplayLabel())
+                if (matchedCmd != null || matchedMeta) {
+                    pluginResults.add(HubItem.PluginResult(plugin, matchedCmd))
+                }
+            }
+            if (pluginResults.isNotEmpty()) {
+                items.add(
+                    HubItem.SectionHeader(
+                        title = getString(R.string.hub_section_count_format, getString(R.string.hub_section_plugins), pluginResults.size),
+                        actionText = getString(R.string.settings_plugins_title),
+                        onActionClick = { startActivity(Intent(this, SettingsPluginsActivity::class.java)) }
+                    )
+                )
+                items.addAll(pluginResults)
+            }
+        }
+
         return items
+    }
+
+    private fun runPluginFromHub(result: HubItem.PluginResult) {
+        val raw = currentQuery.trim()
+        val argsText = if (result.matchedCommand != null && raw.startsWith(result.matchedCommand, ignoreCase = true)) {
+            raw.substringAfter(' ', "").trim()
+        } else {
+            ""
+        }
+        if (raw.isNotEmpty()) saveRecentSearch(raw)
+        val event = PluginEventContext(
+            hook = if (result.matchedCommand != null) PluginHook.ON_COMMAND else "manual",
+            args = argsText,
+            command = result.matchedCommand ?: "",
+            screen = "SearchHubActivity"
+        )
+        PluginExecutor.executeDetailedAsync(this, result.plugin, event) { res ->
+            if (!isFinishing && !isDestroyed) {
+                val msg = if (res.success) res.output else res.error
+                if (msg.isNotBlank()) {
+                    PrimeNotification.show(this, msg.take(140))
+                }
+            }
+        }
     }
 
     private fun updateEmptyStateVisibility(items: List<HubItem>, query: String, tab: TabMode) {
         val hasResults = items.any {
             it is HubItem.ChatResult ||
+                it is HubItem.PluginResult ||
                 it is HubItem.FileResult ||
                 it is HubItem.ActiveTransferResult ||
                 it is HubItem.UpdateBannerItem
@@ -1305,6 +1372,41 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         if (!file.exists()) {
             PrimeNotification.show(this, getString(R.string.hub_file_not_found))
             scheduleRefresh(immediate = true)
+            return
+        }
+
+        PluginRuntime.dispatchFileOpen(this, item.fileName, item.filePath, item.mimeType)
+
+        if (PluginManager.isPluginFileName(item.fileName)) {
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            val mime = item.mimeType.ifBlank { DownloadsManager.getMimeType(item.fileName) }
+            PrimeBlurDialog.show(
+                activity = this,
+                title = getString(R.string.settings_plugins_add_dialog_title),
+                message = item.fileName,
+                positiveText = getString(R.string.settings_plugins_install_btn),
+                negativeText = getString(R.string.hub_action_open),
+                iconRes = R.drawable.ic_extension,
+                onPositive = {
+                    val imported = PluginManager.importPluginFile(this, uri, item.fileName)
+                    if (imported != null) {
+                        PrimeNotification.show(this, getString(R.string.settings_plugins_imported_format, imported.effectiveTitle()))
+                    } else {
+                        PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
+                    }
+                },
+                onNegative = {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, mime)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(intent)
+                    } catch (_: Exception) {
+                        PrimeNotification.show(this, getString(R.string.hub_file_open_error))
+                    }
+                }
+            )
             return
         }
 
@@ -1513,10 +1615,16 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             val activeTransfer: ActiveTransfer,
             val progressSnapshot: Int = activeTransfer.progress
         ) : HubItem()
+
+        data class PluginResult(
+            val plugin: PluginItem,
+            val matchedCommand: String? = null
+        ) : HubItem()
     }
 
     private class HubContentAdapter(
         private val onChatClick: (HubItem.ChatResult) -> Unit,
+        private val onPluginClick: (HubItem.PluginResult) -> Unit,
         private val onFileClick: (DownloadItem) -> Unit,
         private val onShareFile: (DownloadItem) -> Unit,
         private val onFileMoreClick: (View, DownloadItem) -> Unit,
@@ -1538,6 +1646,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             const val TYPE_PERMISSION = 7
             const val TYPE_FILE_GRID = 8
             const val TYPE_UPDATE_CARD = 9
+            const val TYPE_PLUGIN = 10
         }
 
         fun snapshotItems(): List<HubItem> = items
@@ -1556,6 +1665,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                             oldItem.targetUsername == newItem.targetUsername &&
                                 oldItem.deviceAddress == newItem.deviceAddress &&
                                 oldItem.matchedMessageId == newItem.matchedMessageId
+                        oldItem is HubItem.PluginResult && newItem is HubItem.PluginResult ->
+                            oldItem.plugin.id == newItem.plugin.id && oldItem.matchedCommand == newItem.matchedCommand
                         oldItem is HubItem.FileResult && newItem is HubItem.FileResult ->
                             oldItem.downloadItem.id == newItem.downloadItem.id
                         oldItem is HubItem.ActiveTransferResult && newItem is HubItem.ActiveTransferResult ->
@@ -1575,6 +1686,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     val newItem = newItems[newItemPosition]
                     return when {
                         oldItem is HubItem.ChatResult && newItem is HubItem.ChatResult -> oldItem == newItem
+                        oldItem is HubItem.PluginResult && newItem is HubItem.PluginResult -> oldItem == newItem
                         oldItem is HubItem.FileResult && newItem is HubItem.FileResult -> oldItem == newItem
                         oldItem is HubItem.ActiveTransferResult && newItem is HubItem.ActiveTransferResult ->
                             oldItem.progressSnapshot == newItem.progressSnapshot &&
@@ -1606,6 +1718,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         override fun getItemViewType(position: Int): Int {
             return when (items[position]) {
                 is HubItem.ChatResult -> TYPE_CHAT
+                is HubItem.PluginResult -> TYPE_PLUGIN
                 is HubItem.FileResult -> if (isGrid()) TYPE_FILE_GRID else TYPE_FILE
                 is HubItem.ActiveTransferResult -> TYPE_TRANSFER
                 is HubItem.SectionHeader -> TYPE_HEADER
@@ -1620,6 +1733,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             val inflater = LayoutInflater.from(parent.context)
             return when (viewType) {
                 TYPE_CHAT -> ChatViewHolder(inflater.inflate(R.layout.item_global_search_result, parent, false))
+                TYPE_PLUGIN -> PluginViewHolder(inflater.inflate(R.layout.item_global_search_result, parent, false))
                 TYPE_TRANSFER -> TransferViewHolder(inflater.inflate(R.layout.item_active_transfer, parent, false))
                 TYPE_HEADER -> HeaderViewHolder(inflater.inflate(R.layout.item_hub_section_header, parent, false))
                 TYPE_STORAGE -> StorageViewHolder(inflater.inflate(R.layout.item_hub_storage_summary, parent, false), totalSpaceBytesProvider)
@@ -1634,6 +1748,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             when (val item = items[position]) {
                 is HubItem.ChatResult -> (holder as ChatViewHolder).bind(item, currentQuery, onChatClick)
+                is HubItem.PluginResult -> (holder as PluginViewHolder).bind(item, onPluginClick)
                 is HubItem.FileResult -> (holder as FileViewHolder).bind(item.downloadItem, onFileClick, onShareFile, onFileMoreClick)
                 is HubItem.ActiveTransferResult -> (holder as TransferViewHolder).bind(item, onCancelTransfer)
                 is HubItem.SectionHeader -> (holder as HeaderViewHolder).bind(item)
@@ -1645,6 +1760,30 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         }
 
         override fun getItemCount(): Int = items.size
+
+        class PluginViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val ivAvatar: ImageView = itemView.findViewById(R.id.ivResultAvatar)
+            private val tvTitle: TextView = itemView.findViewById(R.id.tvResultTitle)
+            private val tvBadge: TextView = itemView.findViewById(R.id.tvResultBadge)
+            private val tvTime: TextView = itemView.findViewById(R.id.tvResultTime)
+            private val tvSnippet: TextView = itemView.findViewById(R.id.tvResultSnippet)
+
+            fun bind(item: HubItem.PluginResult, onClick: (HubItem.PluginResult) -> Unit) {
+                val context = itemView.context
+                val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                tvTitle.text = item.matchedCommand ?: item.plugin.effectiveTitle()
+                tvBadge.visibility = View.VISIBLE
+                tvBadge.text = item.plugin.shortBadgeLabel()
+                tvTime.text = item.plugin.engineDisplayLabel()
+                tvSnippet.text = item.plugin.description.ifBlank { item.plugin.name }
+                ivAvatar.setImageResource(R.drawable.ic_extension)
+                ivAvatar.imageTintList = ColorStateList.valueOf(accentColor)
+                itemView.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClick(item)
+                }
+            }
+        }
 
         class ChatViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             private val ivAvatar: ImageView = itemView.findViewById(R.id.ivResultAvatar)

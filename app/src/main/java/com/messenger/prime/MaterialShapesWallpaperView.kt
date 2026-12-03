@@ -7,14 +7,15 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.RenderNode
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.AttributeSet
@@ -26,6 +27,8 @@ import androidx.graphics.shapes.toPath
 import com.messenger.prime.shapes.M3EShapes
 import java.io.File
 import java.util.EnumMap
+import java.util.concurrent.Executors
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -42,6 +45,59 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         private const val DEFAULT_ENTRANCE_DELAY_MS = 180L
         private const val WEAK_ENTRANCE_DELAY_MS = 240L
         private const val SPRITE_PAD_RATIO = 0.92f
+        private val imageDecodeExecutor = Executors.newSingleThreadExecutor()
+
+        fun computePhotoScale(
+            viewW: Float,
+            viewH: Float,
+            bmpW: Float,
+            bmpH: Float,
+            rotationDeg: Float,
+            userScale: Float
+        ): Float {
+            val rad = Math.toRadians(rotationDeg.toDouble())
+            val absCos = kotlin.math.abs(cos(rad)).toFloat()
+            val absSin = kotlin.math.abs(sin(rad)).toFloat()
+            val neededW = (viewW * absCos + viewH * absSin).coerceAtLeast(1f)
+            val neededH = (viewW * absSin + viewH * absCos).coerceAtLeast(1f)
+            val baseScale = maxOf(
+                neededW / bmpW.coerceAtLeast(1f),
+                neededH / bmpH.coerceAtLeast(1f)
+            )
+            return baseScale * userScale.coerceIn(1.0f, 4.0f)
+        }
+
+        fun clampPhotoOffset(
+            viewW: Float,
+            viewH: Float,
+            bmpW: Float,
+            bmpH: Float,
+            rotationDeg: Float,
+            userScale: Float,
+            dx: Float,
+            dy: Float
+        ): Pair<Float, Float> {
+            if (viewW <= 0f || viewH <= 0f || bmpW <= 0f || bmpH <= 0f) return 0f to 0f
+            val rad = Math.toRadians(rotationDeg.toDouble())
+            val cosR = cos(rad).toFloat()
+            val sinR = sin(rad).toFloat()
+            val absCos = kotlin.math.abs(cosR)
+            val absSin = kotlin.math.abs(sinR)
+            val neededW = (viewW * absCos + viewH * absSin).coerceAtLeast(1f)
+            val neededH = (viewW * absSin + viewH * absCos).coerceAtLeast(1f)
+            val scale = computePhotoScale(viewW, viewH, bmpW, bmpH, rotationDeg, userScale)
+            val maxLocalPanX = ((bmpW * scale - neededW) * 0.5f).coerceAtLeast(0f)
+            val maxLocalPanY = ((bmpH * scale - neededH) * 0.5f).coerceAtLeast(0f)
+
+            val localX = dx * cosR + dy * sinR
+            val localY = -dx * sinR + dy * cosR
+            val clampedLocalX = localX.coerceIn(-maxLocalPanX, maxLocalPanX)
+            val clampedLocalY = localY.coerceIn(-maxLocalPanY, maxLocalPanY)
+
+            val clampedDx = clampedLocalX * cosR - clampedLocalY * sinR
+            val clampedDy = clampedLocalX * sinR + clampedLocalY * cosR
+            return clampedDx to clampedDy
+        }
     }
 
     private enum class ShapeType {
@@ -107,6 +163,12 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     private var baseColor = Color.TRANSPARENT
     private var baseAlpha = 30
     private var cachedEffectiveBgColor = Color.parseColor("#0F172A")
+    private var cachedEffectiveBgEndColor: Int? = null
+    private val bgGradientPaint = Paint()
+    private var cachedBgShaderW = 0
+    private var cachedBgShaderH = 0
+    private var cachedBgShaderStart = 0
+    private var cachedBgShaderEnd = 0
     private var cachedIsTetoTheme = false
     private var isLowRamDeviceCached = false
     private var isWeakDeviceCached = false
@@ -227,28 +289,48 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
     }
 
     fun setLiveTempWallpaper(wallpaper: ChatWallpaper, bitmap: Bitmap? = null) {
+        val prevType = this.activeWallpaper?.type
+        val prevPatternType = this.activeWallpaper?.patternType
+        val prevScale = this.activeWallpaper?.scale
+        val prevOrientation = this.activeWallpaper?.layoutOrientation
+        val prevPatternOpacity = this.activeWallpaper?.patternOpacity
         this.activeWallpaper = wallpaper
         if (wallpaper.type == "IMAGE") {
             if (bitmap != null) {
                 this.customImageBitmap = bitmap
+                this.loadedImagePath = wallpaper.imagePath
             } else if (!wallpaper.imagePath.isNullOrEmpty()) {
-                val f = File(wallpaper.imagePath)
-                if (f.exists()) {
-                    try {
-                        this.customImageBitmap = BitmapFactory.decodeFile(f.absolutePath)
-                    } catch (_: Exception) {
-                        this.customImageBitmap = null
-                    }
+                if (wallpaper.imagePath != loadedImagePath || customImageBitmap == null || customImageBitmap?.isRecycled == true) {
+                    val path = wallpaper.imagePath
+                    this.loadedImagePath = path
+                    this.customImageBitmap = WallpaperManager.decodeSampledBitmapWithExif(path, 1600)
                 }
             }
         } else {
             this.customImageBitmap = null
+            this.loadedImagePath = null
         }
 
         updateThemeColors(skipImageDecode = true, forcePreviewShapes = wallpaper.type == "MATERIAL")
 
-        if (wallpaper.type == "MATERIAL" && width > 0 && height > 0) {
-            generateGridShapes(width, height)
+        val scaleChanged = kotlin.math.abs((prevScale ?: 1.0f) - wallpaper.scale) > 0.005f
+        val orientationChanged = prevOrientation != wallpaper.layoutOrientation
+        val opacityChanged = kotlin.math.abs((prevPatternOpacity ?: 1.0f) - wallpaper.patternOpacity) > 0.005f
+        if (wallpaper.type == "MATERIAL" && width > 0 && height > 0 &&
+            (shapes.isEmpty() || prevType != "MATERIAL" || prevPatternType != wallpaper.patternType || scaleChanged || orientationChanged)
+        ) {
+            val targetH = maxOf(height, maxStableHeight)
+            lastGridWidth = width
+            lastGridHeight = targetH
+            generateGridShapes(width, targetH)
+        } else if (wallpaper.type == "DEFAULT" && prevType == "MATERIAL" && width > 0 && height > 0 && (scaleChanged || orientationChanged)) {
+            val targetH = maxOf(height, maxStableHeight)
+            lastGridWidth = width
+            lastGridHeight = targetH
+            generateGridShapes(width, targetH)
+        } else if (opacityChanged) {
+            staticRenderNodeDirty = true
+            staticBitmapDirty = true
         }
 
         val isLoopingPattern = wallpaper.type == "PATTERN" &&
@@ -267,6 +349,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             hasAnimatedEntrance = true
             pendingEntranceAnimation = false
             staticRenderNodeDirty = true
+            staticBitmapDirty = true
         }
 
         invalidate()
@@ -289,15 +372,20 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
         if (!skipImageDecode) {
             if (wp.type == "IMAGE" && !wp.imagePath.isNullOrEmpty()) {
-                if (wp.imagePath != loadedImagePath || customImageBitmap == null || customImageBitmap?.isRecycled == true) {
-                    val f = File(wp.imagePath)
+                val targetPath = wp.imagePath
+                if (targetPath != loadedImagePath || customImageBitmap == null || customImageBitmap?.isRecycled == true) {
+                    val f = File(targetPath)
                     if (f.exists()) {
-                        try {
-                            customImageBitmap = BitmapFactory.decodeFile(f.absolutePath)
-                            loadedImagePath = wp.imagePath
-                        } catch (_: Exception) {
-                            customImageBitmap = null
-                            loadedImagePath = null
+                        loadedImagePath = targetPath
+                        val maxDim = if (width > 0 && width < 500) 768 else 2048
+                        imageDecodeExecutor.execute {
+                            val decoded = WallpaperManager.decodeSampledBitmapWithExif(targetPath, maxDim)
+                            post {
+                                if (activeWallpaper?.imagePath == targetPath) {
+                                    customImageBitmap = decoded
+                                    invalidate()
+                                }
+                            }
                         }
                     } else {
                         customImageBitmap = null
@@ -311,11 +399,11 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         }
 
         val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        isLavaEnabled = forcePreviewShapes || sharedPrefs.getBoolean("settings_lava_bg", true)
+        isLavaEnabled = (wp.type == "MATERIAL") || forcePreviewShapes || sharedPrefs.getBoolean("settings_lava_bg", true)
         val darkTheme = SettingsSupport.isDarkThemeActive(context)
 
         val customBgHex = wp.backgroundColor
-        val isDefaultBg = customBgHex.isNullOrBlank() || customBgHex.equals("#151D2A", ignoreCase = true) || customBgHex.equals("#0F172A", ignoreCase = true)
+        val isDefaultBg = wp.type == "DEFAULT" || customBgHex.isNullOrBlank() || customBgHex.equals("#151D2A", ignoreCase = true)
         cachedIsTetoTheme = ColorAccentManager.isTetoTheme(context)
 
         cachedEffectiveBgColor = when {
@@ -327,22 +415,32 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             else -> Color.parseColor("#F1F5F9")
         }
 
+        cachedEffectiveBgEndColor = if (wp.type != "DEFAULT" && !wp.backgroundColorEnd.isNullOrBlank()) {
+            try { Color.parseColor(wp.backgroundColorEnd) } catch (_: Exception) { null }
+        } else {
+            null
+        }
+        cachedBgShaderW = 0
+        cachedBgShaderH = 0
+
         // Luminance check to detect light vs dark background
         val red = Color.red(cachedEffectiveBgColor)
         val green = Color.green(cachedEffectiveBgColor)
         val blue = Color.blue(cachedEffectiveBgColor)
         val isLightBg = (0.299 * red + 0.587 * green + 0.114 * blue) > 160
 
-        if (cachedIsTetoTheme) {
+        val rawBaseAlpha = if (cachedIsTetoTheme) {
             baseColor = if (isLightBg) Color.parseColor("#D80032") else Color.parseColor("#FF4D6D")
-            baseAlpha = 36
+            38
         } else if (isLightBg) {
             baseColor = ColorAccentManager.getCurrentAccentColor(context)
-            baseAlpha = 42
+            44
         } else {
             baseColor = Color.parseColor("#E2E8F0")
-            baseAlpha = 24
+            30
         }
+        val opacityMul = if (wp.type == "MATERIAL") wp.patternOpacity.coerceIn(0.25f, 1.8f) else 1.0f
+        baseAlpha = (rawBaseAlpha * opacityMul).roundToInt().coerceIn(8, 130)
 
         paint.color = baseColor
         strokePaint.color = baseColor
@@ -427,14 +525,15 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
             // Avoid regenerating and re-animating the wallpaper when the keyboard opens/closes (width unchanged)
             val widthChanged = w != lastGridWidth
+            val isKeyboardShrink = !widthChanged && lastGridHeight > 0 && h < lastGridHeight && h >= lastGridHeight * 0.45f
             if (widthChanged) {
-                maxStableHeight = maxOf(h, resources.displayMetrics.heightPixels)
-            } else if (h > maxStableHeight) {
+                maxStableHeight = h
+            } else if (!isKeyboardShrink || h > maxStableHeight) {
                 maxStableHeight = h
             }
             val targetHeight = maxOf(h, maxStableHeight)
-            val needsMoreHeight = targetHeight > lastGridHeight
-            if (shapes.isEmpty() || widthChanged || needsMoreHeight) {
+            val heightChanged = targetHeight != lastGridHeight
+            if (shapes.isEmpty() || widthChanged || heightChanged) {
                 lastGridWidth = w
                 lastGridHeight = targetHeight
                 generateGridShapes(w, targetHeight)
@@ -458,12 +557,18 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         staticRenderNodeDirty = true
         staticBitmapDirty = true
         val density = resources.displayMetrics.density
-        val cellSizeDp = if (isWeakDeviceCached) 66 else 50
-        val cellSize = (cellSizeDp * density).toInt().coerceAtLeast(1)
-        val shapeBaseSize = (if (isWeakDeviceCached) 15.5f else 16f) * density
+        val scaleFactor = if (activeWallpaper?.type == "MATERIAL") {
+            (activeWallpaper?.scale ?: 1.0f).coerceIn(0.6f, 1.8f)
+        } else {
+            1.0f
+        }
+        val baseCellDp = if (isWeakDeviceCached) 66f else 50f
+        val cellSize = (baseCellDp * scaleFactor * density).roundToInt().coerceAtLeast(1)
+        val shapeBaseSize = (if (isWeakDeviceCached) 15.5f else 16f) * scaleFactor * density
+        val orientation = if (activeWallpaper?.type == "MATERIAL") activeWallpaper?.layoutOrientation ?: "spiral" else "spiral"
 
-        maxCols = (w / cellSize) + 1
-        maxRows = (h / cellSize) + 1
+        maxCols = (w / cellSize) + 2
+        maxRows = (h / cellSize) + 2
         val maxColRow = (maxCols + maxRows).coerceAtLeast(1)
 
         val types = when (activeWallpaper?.patternType) {
@@ -493,15 +598,21 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             )
         }
 
-        for (col in 0 until maxCols) {
-            for (row in 0 until maxRows) {
+        for (col in -1 until maxCols) {
+            for (row in -1 until maxRows) {
                 val cellSeed = (col.toLong() * 73856093L) xor (row.toLong() * 19349663L) xor 42L
                 val random = Random(cellSeed)
 
-                val offsetX = (random.nextFloat() - 0.5f) * 12 * density
-                val offsetY = (random.nextFloat() - 0.5f) * 12 * density
+                val jitterDp = when (orientation) {
+                    "grid" -> 2f
+                    "staggered" -> 4f
+                    else -> 12f
+                }
+                val offsetX = (random.nextFloat() - 0.5f) * jitterDp * density
+                val offsetY = (random.nextFloat() - 0.5f) * jitterDp * density
+                val staggerShift = if (orientation == "staggered" && Math.floorMod(row, 2) == 1) cellSize * 0.5f else 0f
 
-                val cx = (col * cellSize) + (cellSize / 2f) + offsetX
+                val cx = (col * cellSize) + (cellSize / 2f) + staggerShift + offsetX
                 val cy = (row * cellSize) + (cellSize / 2f) + offsetY
 
                 val isLogo = random.nextFloat() < 0.07f
@@ -511,10 +622,14 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
                     types[random.nextInt(types.size)]
                 }
 
-                val rot = random.nextFloat() * 360f
+                val rot = if (orientation == "grid") {
+                    (random.nextInt(8) * 45f)
+                } else {
+                    random.nextFloat() * 360f
+                }
                 val sizeVar = shapeBaseSize * (0.8f + random.nextFloat() * 0.4f)
                 val alphaVar = 0.7f + random.nextFloat() * 0.5f
-                val normDistance = (col + row).toFloat() / maxColRow
+                val normDistance = ((col.coerceAtLeast(0) + row.coerceAtLeast(0)).toFloat() / maxColRow).coerceIn(0f, 1f)
                 val waveJitter = (random.nextFloat() - 0.5f) * 0.05f
                 val waveStart = (normDistance * (1f - WAVE_WINDOW) + waveJitter).coerceIn(0f, 1f - WAVE_WINDOW)
 
@@ -639,6 +754,32 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         }
     }
 
+    private fun drawBackgroundLayer(canvas: Canvas, viewH: Int) {
+        val endColor = cachedEffectiveBgEndColor
+        if (endColor != null && width > 0 && viewH > 0) {
+            if (cachedBgShaderW != width ||
+                cachedBgShaderH != viewH ||
+                cachedBgShaderStart != cachedEffectiveBgColor ||
+                cachedBgShaderEnd != endColor
+            ) {
+                cachedBgShaderW = width
+                cachedBgShaderH = viewH
+                cachedBgShaderStart = cachedEffectiveBgColor
+                cachedBgShaderEnd = endColor
+                bgGradientPaint.shader = LinearGradient(
+                    0f, 0f,
+                    0f, viewH.toFloat(),
+                    cachedEffectiveBgColor,
+                    endColor,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(0f, 0f, width.toFloat(), viewH.toFloat(), bgGradientPaint)
+        } else {
+            canvas.drawColor(cachedEffectiveBgColor)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val wp = activeWallpaper ?: WallpaperManager.getActiveWallpaper(context, contactKey)
 
@@ -648,19 +789,47 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             val viewH = maxOf(height, maxStableHeight).toFloat()
 
             if (viewW > 0 && viewH > 0 && !bmp.isRecycled && bmp.width > 0 && bmp.height > 0) {
-                val scaleX = viewW / bmp.width
-                val scaleY = viewH / bmp.height
-                val scale = Math.max(scaleX, scaleY) * wp.scale
+                canvas.drawColor(cachedEffectiveBgColor)
+                val scale = computePhotoScale(
+                    viewW = viewW,
+                    viewH = viewH,
+                    bmpW = bmp.width.toFloat(),
+                    bmpH = bmp.height.toFloat(),
+                    rotationDeg = wp.rotation,
+                    userScale = wp.scale
+                )
 
-                val dx = (viewW - bmp.width * scale) / 2f + wp.offsetX
-                val dy = (viewH - bmp.height * scale) / 2f + wp.offsetY
+                val rawDx = if (wp.offsetXNorm != null) {
+                    wp.offsetXNorm * viewW
+                } else {
+                    val dmW = resources.displayMetrics.widthPixels.coerceAtLeast(1).toFloat()
+                    wp.offsetX * (viewW / dmW)
+                }
+                val rawDy = if (wp.offsetYNorm != null) {
+                    wp.offsetYNorm * viewH
+                } else {
+                    val dmH = resources.displayMetrics.heightPixels.coerceAtLeast(1).toFloat()
+                    wp.offsetY * (viewH / dmH)
+                }
+
+                val (clampedDx, clampedDy) = clampPhotoOffset(
+                    viewW = viewW,
+                    viewH = viewH,
+                    bmpW = bmp.width.toFloat(),
+                    bmpH = bmp.height.toFloat(),
+                    rotationDeg = wp.rotation,
+                    userScale = wp.scale,
+                    dx = rawDx,
+                    dy = rawDy
+                )
 
                 matrix3D.reset()
+                matrix3D.postTranslate(-bmp.width / 2f, -bmp.height / 2f)
                 matrix3D.postScale(scale, scale)
                 if (wp.rotation != 0f) {
-                    matrix3D.postRotate(wp.rotation, viewW / 2f, viewH / 2f)
+                    matrix3D.postRotate(wp.rotation)
                 }
-                matrix3D.postTranslate(dx, dy)
+                matrix3D.postTranslate(viewW / 2f + clampedDx, viewH / 2f + clampedDy)
 
                 canvas.drawBitmap(bmp, matrix3D, imageDrawPaint)
 
@@ -670,6 +839,8 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
                     dimPaint.alpha = (wp.dimOpacity * 255).toInt().coerceIn(0, 255)
                     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
                 }
+            } else {
+                canvas.drawColor(cachedEffectiveBgColor)
             }
             return
         }
@@ -679,39 +850,46 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             return
         }
 
-        // MATERIAL / DEFAULT mode: Draw cached background color
-        canvas.drawColor(cachedEffectiveBgColor)
-
-        if (!isLavaEnabled || shapes.isEmpty() || animProgress <= 0f) return
-
-        val progress = animProgress
+        // MATERIAL / DEFAULT mode: Draw cached background color/gradient
         val targetH = maxOf(height, lastGridHeight).coerceAtLeast(1)
-        if (progress >= 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated) {
-            val node = staticRenderNode as? RenderNode
-            if (node != null) {
-                if (staticRenderNodeDirty || !node.hasDisplayList()) {
-                    node.setPosition(0, 0, width, targetH)
-                    val recordingCanvas = node.beginRecording(width, targetH)
-                    drawShapesToCanvas(recordingCanvas, 1f, allowRotation = true)
-                    node.endRecording()
-                    staticRenderNodeDirty = false
+        drawBackgroundLayer(canvas, maxOf(height, targetH))
+
+        if (isLavaEnabled && shapes.isNotEmpty() && animProgress > 0f) {
+            val progress = animProgress
+            if (progress >= 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated) {
+                val node = staticRenderNode as? RenderNode
+                if (node != null) {
+                    if (staticRenderNodeDirty || !node.hasDisplayList()) {
+                        node.setPosition(0, 0, width, targetH)
+                        val recordingCanvas = node.beginRecording(width, targetH)
+                        drawShapesToCanvas(recordingCanvas, 1f, allowRotation = true)
+                        node.endRecording()
+                        staticRenderNodeDirty = false
+                    }
+                    canvas.drawRenderNode(node)
+                } else {
+                    drawShapesToCanvas(canvas, progress, allowRotation = true)
                 }
-                canvas.drawRenderNode(node)
-                return
+            } else if (progress >= 1f && !isLowRamDeviceCached && width > 0 && targetH > 0) {
+                val cachedBmp = getOrBuildStaticBitmapCache(width, targetH)
+                if (cachedBmp != null && !cachedBmp.isRecycled) {
+                    fullDstRect.set(0f, 0f, width.toFloat(), targetH.toFloat())
+                    canvas.drawBitmap(cachedBmp, null, fullDstRect, staticBitmapPaint)
+                } else {
+                    val allowRot = !isWeakDeviceCached || canvas.isHardwareAccelerated
+                    drawShapesToCanvas(canvas, progress, allowRotation = allowRot)
+                }
+            } else {
+                val allowRot = !isWeakDeviceCached || canvas.isHardwareAccelerated
+                drawShapesToCanvas(canvas, progress, allowRotation = allowRot)
             }
         }
 
-        if (progress >= 1f && !isLowRamDeviceCached && width > 0 && targetH > 0) {
-            val cachedBmp = getOrBuildStaticBitmapCache(width, targetH)
-            if (cachedBmp != null && !cachedBmp.isRecycled) {
-                fullDstRect.set(0f, 0f, width.toFloat(), targetH.toFloat())
-                canvas.drawBitmap(cachedBmp, null, fullDstRect, staticBitmapPaint)
-                return
-            }
+        if (wp.type == "MATERIAL" && wp.dimOpacity > 0f) {
+            dimPaint.color = Color.BLACK
+            dimPaint.alpha = (wp.dimOpacity * 255).toInt().coerceIn(0, 255)
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
         }
-
-        val allowRot = !isWeakDeviceCached || canvas.isHardwareAccelerated
-        drawShapesToCanvas(canvas, progress, allowRotation = allowRot)
     }
 
     private fun getOrBuildStaticBitmapCache(viewW: Int, viewH: Int): Bitmap? {
@@ -819,8 +997,30 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         }
     }
 
+    private fun parsePatternEmojis(raw: String): List<String> {
+        val tokens = raw.split(whitespaceRegex).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return emptyList()
+        val result = ArrayList<String>(tokens.size * 2)
+        val iterator = java.text.BreakIterator.getCharacterInstance()
+        for (token in tokens) {
+            iterator.setText(token)
+            var start = iterator.first()
+            var end = iterator.next()
+            while (end != java.text.BreakIterator.DONE) {
+                val cluster = token.substring(start, end)
+                if (cluster.isNotBlank()) {
+                    result.add(cluster)
+                }
+                start = end
+                end = iterator.next()
+            }
+        }
+        return result
+    }
+
     private fun drawEmojiPattern(canvas: Canvas, wp: ChatWallpaper) {
-        canvas.drawColor(cachedEffectiveBgColor)
+        val stableH = maxOf(height, maxStableHeight).coerceAtLeast(1)
+        drawBackgroundLayer(canvas, stableH)
 
         val emojis = wp.customEmojis.let {
             if (it.isNullOrBlank()) "😎 ⭐ 🌸 🔷" else it
@@ -828,59 +1028,72 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
 
         if (emojis != cachedPatternRaw) {
             cachedPatternRaw = emojis
-            cachedPatternParts = emojis.split(whitespaceRegex).filter { it.isNotBlank() }
+            cachedPatternParts = parsePatternEmojis(emojis)
         }
         val parts = cachedPatternParts
         if (parts.isEmpty()) return
 
         val density = resources.displayMetrics.density
-        patternTextPaint.textSize = 24f * density * wp.scale
+        val wpScale = wp.scale.coerceIn(0.5f, 2.0f)
+        patternTextPaint.textSize = 24f * density * wpScale
+        patternTextPaint.alpha = (wp.patternOpacity.coerceIn(0.15f, 1.0f) * 255).toInt().coerceIn(0, 255)
+        val fm = patternTextPaint.fontMetrics
+        val baselineShift = -(fm.ascent + fm.descent) / 2f
 
-        val cellW = 68f * density * wp.scale
-        val cellH = 68f * density * wp.scale
+        val cellW = 68f * density * wpScale
+        val cellH = 68f * density * wpScale
 
-        val stableH = maxOf(height, maxStableHeight).toFloat()
         val cols = (width / cellW).toInt() + 2
-        val rows = (stableH / cellH).toInt() + 2
+        val rows = (stableH.toFloat() / cellH).toInt() + 2
 
-        canvas.save()
-
-        if (wp.isAnimated && animProgress > 0f) {
-            when (wp.animationEffect) {
-                "float" -> {
-                    val animOffsetY = sin(animProgress * Math.PI.toFloat() * 2) * 10f * density
-                    canvas.translate(0f, animOffsetY)
-                }
-                "pulse" -> {
-                    val scale = 0.96f + sin(animProgress * Math.PI.toFloat() * 2) * 0.04f
-                    canvas.scale(scale, scale, width / 2f, stableH / 2f)
-                }
-                "rotate" -> {
-                    val rot = animProgress * 360f
-                    canvas.rotate(rot, width / 2f, stableH / 2f)
-                }
-            }
+        val isAnimatingPattern = wp.isAnimated && animProgress > 0f
+        val floatDx = if (isAnimatingPattern && wp.animationEffect == "float") {
+            cos(animProgress * Math.PI.toFloat() * 2f) * 4f * density
+        } else {
+            0f
+        }
+        val floatDy = if (isAnimatingPattern && wp.animationEffect == "float") {
+            sin(animProgress * Math.PI.toFloat() * 2f) * 10f * density
+        } else {
+            0f
+        }
+        val pulseScale = if (isAnimatingPattern && wp.animationEffect == "pulse") {
+            0.88f + (sin(animProgress * Math.PI.toFloat() * 2f) * 0.5f + 0.5f) * 0.24f
+        } else {
+            1f
+        }
+        val emojiRot = if (isAnimatingPattern && wp.animationEffect == "rotate") {
+            animProgress * 360f
+        } else {
+            0f
         }
 
-        for (r in 0 until rows) {
-            for (c in 0 until cols) {
-                val index = (r * cols + c) % parts.size
+        for (r in -2..rows + 1) {
+            for (c in -2..cols + 1) {
+                val index = Math.floorMod(r + c, parts.size)
                 val emojiStr = parts[index]
 
-                var x = c * cellW + (cellW / 2f)
-                val y = r * cellH + (cellH / 2f)
+                var x = c * cellW + (cellW / 2f) + floatDx
+                val y = r * cellH + (cellH / 2f) + floatDy
 
-                if (wp.layoutOrientation == "staggered" && r % 2 == 1) {
+                if (wp.layoutOrientation == "staggered" && Math.floorMod(r, 2) == 1) {
                     x += cellW / 2f
                 } else if (wp.layoutOrientation == "spiral") {
-                    x += (r % 3) * (cellW / 3f)
+                    x += Math.floorMod(r, 3) * (cellW / 3f)
                 }
 
-                canvas.drawText(emojiStr, x, y, patternTextPaint)
+                if (pulseScale != 1f || emojiRot != 0f) {
+                    canvas.save()
+                    canvas.translate(x, y)
+                    if (emojiRot != 0f) canvas.rotate(emojiRot)
+                    if (pulseScale != 1f) canvas.scale(pulseScale, pulseScale)
+                    canvas.drawText(emojiStr, 0f, baselineShift, patternTextPaint)
+                    canvas.restore()
+                } else {
+                    canvas.drawText(emojiStr, x, y + baselineShift, patternTextPaint)
+                }
             }
         }
-
-        canvas.restore()
 
         if (wp.dimOpacity > 0f) {
             dimPaint.color = Color.BLACK

@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- Hero-сцена плагинов -->
+        <!-- Hero stage -->
         <FrameLayout
             android:id="@+id/layoutPluginsHeroStage"
             android:layout_width="0dp"
@@ -39,7 +39,7 @@
                         android:layout_height="30dp"
                         android:layout_gravity="center"
                         android:contentDescription="@string/settings_plugins_title"
-                        android:src="@drawable/ic_pipette"
+                        android:src="@drawable/ic_extension"
                         android:tag="do_not_tint"
                         app:tint="@color/prime_brand" />
                 </FrameLayout>
@@ -57,14 +57,16 @@
                     android:textSize="18sp" />
 
                 <TextView
+                    android:id="@+id/tvHeroPluginsLanguages"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_editor_input_box"
                     android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
-                    android:text="Java • Kotlin • Python • JS • JSON"
+                    android:text="@string/settings_plugins_hero_languages"
                     android:textColor="@color/prime_text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -114,14 +116,136 @@
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintWidth_max="640dp">
 
+                        <!-- Card 1: File / Clipboard Import (No code editor) -->
                         <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardPlugins"
+                            android:id="@+id/cardImportPlugin"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             app:cardBackgroundColor="@color/prime_surface"
                             app:cardCornerRadius="24dp"
                             app:cardElevation="0dp"
-                            app:strokeWidth="0dp">
+                            app:strokeColor="@color/prime_divider"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:padding="20dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <ImageView
+                                        android:id="@+id/ivIconImportCard"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:contentDescription="@string/settings_plugins_import_card_title"
+                                        android:src="@drawable/ic_file"
+                                        app:tint="@color/prime_brand" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="16dp"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:id="@+id/tvTitleImportCard"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_plugins_import_card_title"
+                                            android:textColor="@color/prime_brand"
+                                            android:textSize="16sp" />
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="4dp"
+                                            android:text="@string/settings_plugins_import_card_sub"
+                                            android:textColor="@color/prime_text_secondary"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="16dp"
+                                    android:orientation="horizontal">
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnPickPluginFile"
+                                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginEnd="8dp"
+                                        android:layout_weight="1"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="48dp"
+                                        android:stateListAnimator="@null"
+                                        android:tag="do_not_tint"
+                                        android:text="@string/settings_plugins_pick_file_btn"
+                                        android:textAllCaps="false"
+                                        android:textColor="@color/white"
+                                        android:textSize="14sp"
+                                        app:backgroundTint="@color/prime_brand"
+                                        app:cornerRadius="16dp"
+                                        app:elevation="0dp"
+                                        app:icon="@drawable/ic_file"
+                                        app:iconGravity="textStart"
+                                        app:iconPadding="8dp"
+                                        app:iconSize="20dp"
+                                        app:iconTint="@color/white" />
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btnPasteClipboardPlugin"
+                                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:insetTop="0dp"
+                                        android:insetBottom="0dp"
+                                        android:minHeight="48dp"
+                                        android:stateListAnimator="@null"
+                                        android:tag="do_not_tint"
+                                        android:text="@string/settings_plugins_paste_clipboard_btn"
+                                        android:textAllCaps="false"
+                                        android:textColor="@color/prime_text_primary"
+                                        android:textSize="14sp"
+                                        app:backgroundTint="@color/prime_search_bg"
+                                        app:cornerRadius="16dp"
+                                        app:elevation="0dp"
+                                        app:icon="@drawable/ic_copy"
+                                        app:iconGravity="textStart"
+                                        app:iconPadding="8dp"
+                                        app:iconSize="20dp"
+                                        app:iconTint="@color/prime_text_primary"
+                                        app:strokeColor="@color/prime_divider"
+                                        app:strokeWidth="1dp" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <!-- Card 2: Installed Plugins -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/cardPlugins"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            app:cardBackgroundColor="@color/prime_surface"
+                            app:cardCornerRadius="24dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="@color/prime_divider"
+                            app:strokeWidth="1dp">
 
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -139,7 +263,8 @@
                                         android:id="@+id/ivIconPluginsCard"
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
-                                        android:src="@drawable/ic_pipette"
+                                        android:contentDescription="@string/settings_plugins_card_title"
+                                        android:src="@drawable/ic_extension"
                                         app:tint="@color/prime_brand" />
 
                                     <LinearLayout
@@ -161,7 +286,7 @@
                                         <TextView
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
-                                            android:layout_marginTop="2dp"
+                                            android:layout_marginTop="4dp"
                                             android:text="@string/settings_plugins_card_sub"
                                             android:textColor="@color/prime_text_secondary"
                                             android:textSize="12sp" />
@@ -170,8 +295,8 @@
                                     <com.google.android.material.button.MaterialButton
                                         android:id="@+id/btnAddPlugin"
                                         style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                                        android:layout_width="40dp"
-                                        android:layout_height="40dp"
+                                        android:layout_width="48dp"
+                                        android:layout_height="48dp"
                                         android:contentDescription="@string/settings_plugins_add"
                                         android:insetLeft="0dp"
                                         android:insetTop="0dp"
@@ -179,12 +304,14 @@
                                         android:insetBottom="0dp"
                                         android:padding="0dp"
                                         android:stateListAnimator="@null"
+                                        android:tag="do_not_tint"
                                         app:backgroundTint="@color/prime_brand"
-                                        app:cornerRadius="20dp"
+                                        app:cornerRadius="24dp"
                                         app:elevation="0dp"
                                         app:icon="@drawable/ic_add"
                                         app:iconGravity="textStart"
                                         app:iconPadding="0dp"
+                                        app:iconSize="20dp"
                                         app:iconTint="@color/white"
                                         app:strokeWidth="0dp" />
                                 </LinearLayout>
@@ -200,7 +327,7 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:gravity="center"
-                                    android:paddingVertical="20dp"
+                                    android:paddingVertical="16dp"
                                     android:text="@string/settings_plugins_empty_notice"
                                     android:textColor="@color/prime_text_secondary"
                                     android:textSize="13sp" />
@@ -212,6 +339,7 @@
                                     android:orientation="vertical" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
+
                     </LinearLayout>
                 </androidx.constraintlayout.widget.ConstraintLayout>
             </androidx.core.widget.NestedScrollView>

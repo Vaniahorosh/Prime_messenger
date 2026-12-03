@@ -733,6 +733,13 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
                     ChatHistoryManager.saveMessage(this, fromAddress, msg);
                 }
+                PluginRuntime.dispatchIncomingMessage(
+                    this,
+                    displayName,
+                    fromAddress != null && !fromAddress.isEmpty() ? fromAddress : displayName,
+                    parsed.realText,
+                    parsed.msgId
+                );
                 saveBackgroundLastMessageToChatList(displayName, fromAddress, parsed.realText);
                 showMessageNotification(this, displayName, parsed.realText, fromAddress, null, parsed.msgId);
             } else if (type == 0x02) { // TYPE_PHOTO

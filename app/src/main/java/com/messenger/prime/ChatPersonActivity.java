@@ -2437,6 +2437,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
         }
         tvChatName.setText(formatDisplayName(targetUsername));
+        PluginRuntime.dispatchChatOpen(
+                this,
+                deviceAddress != null ? deviceAddress : "",
+                targetUsername != null ? targetUsername : ""
+        );
         MaterialShapesWallpaperView initWallpaper = findViewById(R.id.vWallpaperBackground);
         if (initWallpaper != null) {
             initWallpaper.setContactKey(targetUsername);
@@ -3522,7 +3527,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         if (btnSend != null) {
             btnSend.setOnClickListener(v -> {
-                if (!isConnectionActive()) {
+                String preText = etMessage != null ? etMessage.getText().toString().trim() : "";
+                boolean isPluginCommand = currentPendingAttachment == null
+                        && !isEditMode
+                        && !preText.isEmpty()
+                        && PluginRuntime.hasMatchingCommand(ChatPersonActivity.this, preText);
+
+                if (!isConnectionActive() && !isPluginCommand) {
                     PrimeNotification.show(ChatPersonActivity.this, "Действие недоступно: нет подключения к собеседнику");
                     return;
                 }
@@ -3531,7 +3542,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (ColorAccentManager.isTetoTheme(ChatPersonActivity.this) && ColorAccentManager.isTetoSoundEnabled(ChatPersonActivity.this)) {
                     TetoVoiceSynthesizer.playTetoMicroChime();
                 }
-                String text = etMessage.getText().toString().trim();
+                String text = preText;
 
                 if (currentPendingAttachment != null && currentPendingAttachment.items != null && !currentPendingAttachment.items.isEmpty()) {
                     List<PendingAttachmentItem> sendItems = new ArrayList<>(currentPendingAttachment.items);
@@ -3600,8 +3611,60 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     etMessage.setText("");
                     exitEditMode();
                     PrimeNotification.INSTANCE.show(ChatPersonActivity.this, "Сообщение изменено", null);
-                } else {
-                    if (!text.isEmpty()) {
+                } else if (isPluginCommand) {
+                    etMessage.setText("");
+                    String addr = deviceAddress != null ? deviceAddress : "";
+                    String name = targetUsername != null ? targetUsername : "";
+                    PluginRuntime.dispatchCommandAsync(ChatPersonActivity.this, text, addr, name, res -> {
+                        if (res == null) return kotlin.Unit.INSTANCE;
+                        if (!res.getSuccess()) {
+                            String err = res.getError().isEmpty() ? "Ошибка команды плагина" : res.getError();
+                            PrimeNotification.INSTANCE.show(ChatPersonActivity.this, err, null);
+                            return kotlin.Unit.INSTANCE;
+                        }
+                        String reply = res.getReplyText();
+                        String insert = res.getInsertText();
+                        String out = res.getOutput();
+                        if (reply != null && !reply.trim().isEmpty()) {
+                            if (isConnectionActive()) {
+                                sendText(reply.trim());
+                            } else {
+                                etMessage.setText(reply.trim());
+                                etMessage.setSelection(etMessage.getText().length());
+                                PrimeNotification.INSTANCE.show(ChatPersonActivity.this, "Результат вставлен в поле ввода", null);
+                            }
+                        } else if (insert != null && !insert.trim().isEmpty()) {
+                            etMessage.setText(insert.trim());
+                            etMessage.setSelection(etMessage.getText().length());
+                        } else if (out != null && !out.trim().isEmpty()) {
+                            if (out.length() > 140 || out.contains("\n")) {
+                                PrimeBlurDialog.show(
+                                        ChatPersonActivity.this,
+                                        text.split("\\s+")[0],
+                                        out,
+                                        "Понятно",
+                                        null
+                                );
+                            } else {
+                                PrimeNotification.INSTANCE.show(ChatPersonActivity.this, out, null);
+                            }
+                        }
+                        updateActionButtonsVisibility(true);
+                        return kotlin.Unit.INSTANCE;
+                    });
+                } else if (!text.isEmpty()) {
+                    if (PluginRuntime.hasOutgoingMessageHooks(ChatPersonActivity.this)) {
+                        etMessage.setText("");
+                        String addr = deviceAddress != null ? deviceAddress : "";
+                        String name = targetUsername != null ? targetUsername : "";
+                        PluginRuntime.processOutgoingMessageAsync(ChatPersonActivity.this, text, addr, name, (finalText, cancelled) -> {
+                            if (!Boolean.TRUE.equals(cancelled) && finalText != null && !finalText.trim().isEmpty()) {
+                                sendText(finalText);
+                            }
+                            updateActionButtonsVisibility(true);
+                            return kotlin.Unit.INSTANCE;
+                        });
+                    } else {
                         sendText(text);
                         etMessage.setText("");
                     }
@@ -6801,6 +6864,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             return kotlin.Unit.INSTANCE;
         });
 
+        menu.addItem("Команды плагинов", R.drawable.ic_extension, false, () -> {
+            showPluginCommandsDialog();
+            return kotlin.Unit.INSTANCE;
+        });
+
         List<ChatHistoryManager.PinnedMessageItem> pinnedList = ChatHistoryManager.getPinnedMessages(this, targetUsername, deviceAddress);
         if (pinnedList != null && !pinnedList.isEmpty()) {
             menu.addItem("Показать закреп.", R.drawable.ic_pin, false, () -> {
@@ -6893,6 +6961,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             return kotlin.Unit.INSTANCE;
         });
 
+        menu.addItem("Команды плагинов", R.drawable.ic_extension, false, () -> {
+            showPluginCommandsDialog();
+            return kotlin.Unit.INSTANCE;
+        });
+
         menu.addItem("Удалить чат", R.drawable.ic_trash, true, () -> {
             String displayTitleName = (targetUsername != null && !BluetoothAdapter.checkBluetoothAddress(targetUsername)) ? targetUsername : "собеседником";
             PrimeBlurDialog.show(
@@ -6914,6 +6987,57 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         });
 
         menu.show();
+    }
+
+    private void showPluginCommandsDialog() {
+        List<PluginCommandInfo> commands = PluginRuntime.getAvailableCommands(this);
+        if (commands.isEmpty()) {
+            PrimeBlurDialog.show(
+                    this,
+                    "Команды плагинов",
+                    "Активных команд пока нет. Добавьте файлы плагинов или готовые пакеты в настройках.",
+                    "Открыть плагины",
+                    "Закрыть",
+                    R.drawable.ic_extension,
+                    false,
+                    null,
+                    () -> {
+                        isOpeningSubActivity = true;
+                        startActivity(new Intent(this, SettingsPluginsActivity.class));
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    () -> kotlin.Unit.INSTANCE
+            );
+            return;
+        }
+
+        String[] items = new String[commands.size() + 1];
+        for (int i = 0; i < commands.size(); i++) {
+            PluginCommandInfo info = commands.get(i);
+            items[i] = info.getCommand() + "  ·  " + info.getPluginTitle();
+        }
+        items[commands.size()] = "Управление плагинами…";
+
+        PrimeBlurDialog.showList(
+                this,
+                "Команды плагинов",
+                items,
+                R.drawable.ic_extension,
+                (index, label) -> {
+                    if (index == commands.size()) {
+                        isOpeningSubActivity = true;
+                        startActivity(new Intent(this, SettingsPluginsActivity.class));
+                    } else if (etMessage != null) {
+                        PluginCommandInfo selected = commands.get(index);
+                        String insert = selected.getCommand() + " ";
+                        etMessage.setText(insert);
+                        etMessage.setSelection(insert.length());
+                        etMessage.requestFocus();
+                        updateActionButtonsVisibility(true);
+                    }
+                    return kotlin.Unit.INSTANCE;
+                }
+        );
     }
 
     private boolean isChatMuted() {
@@ -9520,6 +9644,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                         sendLocalAvatar(true);
                         sendLocalCover(true);
+                        PluginRuntime.dispatchPeerConnected(
+                                ChatPersonActivity.this,
+                                deviceAddress != null ? deviceAddress : "",
+                                targetUsername != null ? targetUsername : ""
+                        );
                     } else if (textData.startsWith("HANDSHAKE_ACK:")) {
                         connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable);
                         updateInputVisibility(true);
@@ -10923,6 +11052,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 saveLastMessageToChatListForUser(sender, parsed.realText, MessageStatus.NONE, true, isRemoteUserOnline ? "ONLINE" : "OFFLINE");
                 showBackgroundNotification(sender, parsed.realText);
             }
+            PluginRuntime.dispatchIncomingMessage(
+                    getApplicationContext(),
+                    sender,
+                    deviceAddress != null && !deviceAddress.isEmpty() ? deviceAddress : sender,
+                    parsed.realText,
+                    parsed.msgId
+            );
         }
 
         private void processBackgroundPhotoMessage(byte[] fullPayload) {
@@ -15443,10 +15579,16 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         boolean hasAttachment = currentPendingAttachment != null && currentPendingAttachment.items != null && !currentPendingAttachment.items.isEmpty();
         boolean shouldShowSend = hasText || hasAttachment;
 
+        String trimmedInput = etMessage.getText() != null ? etMessage.getText().toString().trim() : "";
+        boolean isPluginCmd = currentPendingAttachment == null
+                && !isEditMode
+                && trimmedInput.startsWith("/")
+                && PluginRuntime.hasMatchingCommand(this, trimmedInput);
+
         boolean active = isConnectionActive();
         float targetAlpha = active ? 1.0f : 0.4f;
-        btnSend.setEnabled(active && shouldShowSend);
-        btnSend.setClickable(active && shouldShowSend);
+        btnSend.setEnabled((active || isPluginCmd) && shouldShowSend);
+        btnSend.setClickable((active || isPluginCmd) && shouldShowSend);
         btnVoiceVideoNote.setEnabled(active && !shouldShowSend);
         btnVoiceVideoNote.setClickable(active && !shouldShowSend);
         if (btnAttach != null) {

@@ -5568,6 +5568,49 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 mime = "*/*";
             }
 
+            final String candidateFileName = (fallbackFileName != null && !fallbackFileName.trim().isEmpty())
+                    ? fallbackFileName.trim()
+                    : (uri.getLastPathSegment() != null ? uri.getLastPathSegment() : "");
+            PluginRuntime.dispatchFileOpen(context, candidateFileName, filePath, mime);
+            if (act != null && PluginManager.INSTANCE.isPluginFileName(candidateFileName)) {
+                final Uri pluginUri = uri;
+                final String finalMime = mime;
+                PrimeBlurDialog.show(
+                        act,
+                        "Файл плагина",
+                        "Установить «" + candidateFileName + "» в систему плагинов Prime?",
+                        "Установить",
+                        "Открыть файл",
+                        R.drawable.ic_extension,
+                        false,
+                        null,
+                        () -> {
+                            PluginItem imported = PluginManager.INSTANCE.importPluginFile(act, pluginUri, candidateFileName);
+                            if (imported != null) {
+                                PrimeNotification.INSTANCE.show(act, "Плагин «" + imported.effectiveTitle() + "» установлен", null);
+                            } else {
+                                PrimeNotification.INSTANCE.show(act, "Не удалось установить файл плагина", null);
+                            }
+                            return kotlin.Unit.INSTANCE;
+                        },
+                        () -> {
+                            launchExternalFileViewer(context, act, pluginUri, finalMime, candidateFileName);
+                            return kotlin.Unit.INSTANCE;
+                        }
+                );
+                return;
+            }
+
+            launchExternalFileViewer(context, act, uri, mime, candidateFileName);
+        } catch (Exception e) {
+            if (act != null) {
+                PrimeNotification.INSTANCE.show(act, "Ошибка при открытии файла: " + e.getMessage(), null);
+            }
+        }
+    }
+
+    private static void launchExternalFileViewer(Context context, Activity act, Uri uri, String mime, String fileLabel) {
+        try {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri, mime);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -5596,7 +5639,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
             }
         } catch (Exception e) {
-            Log.e("ChatAdapter", "Failed to open file: " + filePath, e);
+            Log.e("ChatAdapter", "Failed to open file: " + fileLabel, e);
             if (act != null) {
                 PrimeNotification.INSTANCE.show(act, "Не удалось открыть файл", null);
             }

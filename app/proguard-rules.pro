@@ -37,3 +37,14 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Preserve Plugin SDK / LuaJ / BeanShell / DEX plugin bridges
+-keep class com.messenger.prime.PrimePluginBridge { *; }
+-keep class com.messenger.prime.AndroidPluginBridge { *; }
+-keep class com.messenger.prime.PluginItem { *; }
+-keep class com.messenger.prime.PluginEventContext { *; }
+-keep class com.messenger.prime.PluginExecutionResult { *; }
+-dontwarn org.luaj.**
+-dontwarn bsh.**
+-keep class org.luaj.** { *; }
+-keep class bsh.** { *; }

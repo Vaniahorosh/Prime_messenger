@@ -89,9 +89,11 @@ dependencies {
     implementation(libs.androidx.camera.video)
     implementation(libs.androidx.camera.view)
 
-    // WebKit & JSON Parsing for Plugins & AI
+    // WebKit, JSON & Scripting Engines for Plugins & AI
     implementation(libs.androidx.webkit)
     implementation(libs.gson)
+    implementation(libs.luaj.jse)
+    implementation(libs.bsh)
 
     // Testing
     testImplementation(libs.junit)

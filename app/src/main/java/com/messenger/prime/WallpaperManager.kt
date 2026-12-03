@@ -1,8 +1,12 @@
 package com.messenger.prime
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.graphics.drawable.Drawable
 import android.view.View
+import androidx.exifinterface.media.ExifInterface
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomViewTarget
 import com.bumptech.glide.request.transition.Transition
@@ -26,7 +30,11 @@ data class ChatWallpaper(
     val dimOpacity: Float = 0.2f,
     val animationEffect: String = "float",
     val isAnimated: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val patternOpacity: Float = 0.65f,
+    val backgroundColorEnd: String? = null,
+    val offsetXNorm: Float? = null,
+    val offsetYNorm: Float? = null
 )
 
 object WallpaperManager {
@@ -34,6 +42,7 @@ object WallpaperManager {
     const val ACTION_WALLPAPER_CHANGED = "com.messenger.prime.WALLPAPER_CHANGED"
     const val EXTRA_CONTACT_KEY = "contact_key"
     const val EXTRA_CONTACT_NAME = "contact_name"
+    const val EXTRA_WALLPAPER_ID = "wallpaper_id"
 
     private const val PREFS_NAME = "PrimeLocalDB"
     private const val KEY_WALLPAPERS_JSON = "custom_wallpapers_json_v1"
@@ -68,6 +77,67 @@ object WallpaperManager {
     }
 
     @JvmStatic
+    fun decodeSampledBitmapWithExif(path: String, maxDim: Int = 2048): Bitmap? {
+        return try {
+            val file = File(path)
+            if (!file.exists()) return null
+
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, boundsOpts)
+            if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+
+            var sampleSize = 1
+            while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
+                sampleSize *= 2
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = BitmapFactory.decodeFile(path, decodeOpts) ?: return null
+
+            val orientation = try {
+                ExifInterface(path).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } catch (_: Throwable) {
+                ExifInterface.ORIENTATION_NORMAL
+            }
+
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.postRotate(90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.postRotate(270f)
+                    matrix.postScale(-1f, 1f)
+                }
+            }
+
+            if (matrix.isIdentity) {
+                decoded
+            } else {
+                val transformed = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+                if (transformed !== decoded) {
+                    decoded.recycle()
+                }
+                transformed
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    @JvmStatic
     fun getWallpapersList(context: Context): List<ChatWallpaper> {
         val list = mutableListOf<ChatWallpaper>()
         list.add(getDefaultWallpaper(context))
@@ -82,10 +152,18 @@ object WallpaperManager {
                 val id = obj.optString("id")
                 val name = obj.optString("name")
                 val type = obj.optString("type")
-                val imagePath = if (obj.has("imagePath")) obj.optString("imagePath") else null
-                val patternType = if (obj.has("patternType")) obj.optString("patternType") else "shapes"
-                val customEmojis = if (obj.has("customEmojis")) obj.optString("customEmojis") else null
-                val backgroundColor = if (obj.has("backgroundColor")) obj.optString("backgroundColor") else "#151D2A"
+                val imagePath = if (obj.has("imagePath") && !obj.isNull("imagePath")) {
+                    obj.optString("imagePath").takeIf { it.isNotBlank() }
+                } else null
+                val patternType = if (obj.has("patternType") && !obj.isNull("patternType")) {
+                    obj.optString("patternType")
+                } else "shapes"
+                val customEmojis = if (obj.has("customEmojis") && !obj.isNull("customEmojis")) {
+                    obj.optString("customEmojis")
+                } else null
+                val backgroundColor = if (obj.has("backgroundColor") && !obj.isNull("backgroundColor")) {
+                    obj.optString("backgroundColor")
+                } else "#151D2A"
                 val layoutOrientation = obj.optString("layoutOrientation", "grid")
                 val scale = obj.optDouble("scale", 1.0).toFloat()
                 val offsetX = obj.optDouble("offsetX", 0.0).toFloat()
@@ -95,9 +173,43 @@ object WallpaperManager {
                 val animationEffect = obj.optString("animationEffect", "float")
                 val isAnimated = obj.optBoolean("isAnimated", true)
                 val createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                val defaultPatternOpacity = if (type == "MATERIAL") 1.0 else 0.65
+                val patternOpacity = obj.optDouble("patternOpacity", defaultPatternOpacity).toFloat()
+                val backgroundColorEnd = if (obj.has("backgroundColorEnd") && !obj.isNull("backgroundColorEnd")) {
+                    obj.optString("backgroundColorEnd").takeIf { it.isNotBlank() }
+                } else null
+                val offsetXNorm = if (obj.has("offsetXNorm") && !obj.isNull("offsetXNorm")) {
+                    obj.optDouble("offsetXNorm").toFloat().takeIf { it.isFinite() }
+                } else null
+                val offsetYNorm = if (obj.has("offsetYNorm") && !obj.isNull("offsetYNorm")) {
+                    obj.optDouble("offsetYNorm").toFloat().takeIf { it.isFinite() }
+                } else null
 
                 if (id.isNotBlank() && name.isNotBlank() && list.none { it.id == id }) {
-                    list.add(ChatWallpaper(id, name, type, imagePath, patternType, customEmojis, backgroundColor, layoutOrientation, scale, offsetX, offsetY, rotation, dimOpacity, animationEffect, isAnimated, createdAt))
+                    list.add(
+                        ChatWallpaper(
+                            id = id,
+                            name = name,
+                            type = type,
+                            imagePath = imagePath,
+                            patternType = patternType,
+                            customEmojis = customEmojis,
+                            backgroundColor = backgroundColor,
+                            layoutOrientation = layoutOrientation,
+                            scale = scale,
+                            offsetX = offsetX,
+                            offsetY = offsetY,
+                            rotation = rotation,
+                            dimOpacity = dimOpacity,
+                            animationEffect = animationEffect,
+                            isAnimated = isAnimated,
+                            createdAt = createdAt,
+                            patternOpacity = patternOpacity,
+                            backgroundColorEnd = backgroundColorEnd,
+                            offsetXNorm = offsetXNorm,
+                            offsetYNorm = offsetYNorm
+                        )
+                    )
                 }
             }
         } catch (e: Exception) {
@@ -183,6 +295,12 @@ object WallpaperManager {
 
     @JvmStatic
     fun applyToView(view: View, contactKey: String? = null) {
+        if (view is MaterialShapesWallpaperView) {
+            view.setContactKey(contactKey)
+            view.refreshWallpaper()
+            return
+        }
+
         val context = view.context
         val wp = getActiveWallpaper(context, contactKey)
 
@@ -201,10 +319,6 @@ object WallpaperManager {
                     })
                 return
             }
-        }
-
-        if (view is MaterialShapesWallpaperView) {
-            view.updateThemeColors()
         }
     }
 
@@ -228,6 +342,10 @@ object WallpaperManager {
             obj.put("animationEffect", wp.animationEffect)
             obj.put("isAnimated", wp.isAnimated)
             obj.put("createdAt", wp.createdAt)
+            obj.put("patternOpacity", wp.patternOpacity)
+            if (wp.backgroundColorEnd != null) obj.put("backgroundColorEnd", wp.backgroundColorEnd)
+            if (wp.offsetXNorm != null) obj.put("offsetXNorm", wp.offsetXNorm)
+            if (wp.offsetYNorm != null) obj.put("offsetYNorm", wp.offsetYNorm)
             jsonArray.put(obj)
         }
 

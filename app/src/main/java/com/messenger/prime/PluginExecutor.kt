@@ -1,519 +1,195 @@
 package com.messenger.prime
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.graphics.Color
-import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
-import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebView
-import android.widget.LinearLayout
+import bsh.Interpreter
+import dalvik.system.DexClassLoader
+import org.json.JSONArray
 import org.json.JSONObject
+import org.luaj.vm2.Globals
+import org.luaj.vm2.LuaBoolean
+import org.luaj.vm2.LuaString
+import org.luaj.vm2.LuaTable
+import org.luaj.vm2.LuaValue
+import org.luaj.vm2.Varargs
+import org.luaj.vm2.lib.VarArgFunction
+import org.luaj.vm2.lib.jse.JsePlatform
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.io.PrintStream
 import java.util.Locale
-
-class AndroidPluginBridge(private val context: Context, private val pluginName: String) {
-
-    @JavascriptInterface
-    fun log(message: String) {
-        android.util.Log.d("PrimePlugin", "[$pluginName]: $message")
-    }
-
-    @JavascriptInterface
-    fun toast(message: String) {
-        Handler(Looper.getMainLooper()).post {
-            PrimeNotification.show(
-                context,
-                PrimeLocaleManager.getString(context, R.string.plugin_toast_format, pluginName, message)
-            )
-        }
-    }
-
-    @JavascriptInterface
-    fun notify(title: String, message: String) {
-        Handler(Looper.getMainLooper()).post {
-            PrimeNotification.show(context, "$title: $message")
-        }
-    }
-
-    @JavascriptInterface
-    fun openSettings() {
-        context.startActivity(Intent(context, SettingsActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-    }
-
-    @JavascriptInterface
-    fun openSearch() {
-        context.startActivity(Intent(context, SearchHubActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-    }
-
-    @JavascriptInterface
-    fun openMediaPlayer() {
-        context.startActivity(Intent(context, MediaPlayerActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-    }
-
-    @JavascriptInterface
-    fun openWallpaperEditor() {
-        context.startActivity(Intent(context, WallpaperEditorActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-    }
-
-    @JavascriptInterface
-    fun openProfile() {
-        context.startActivity(Intent(context, PersonInformationActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-    }
-
-    @JavascriptInterface
-    fun setAccentColor(hexColor: String) {
-        try {
-            val colorInt = Color.parseColor(hexColor)
-            ColorAccentManager.setAccentCustom(context, colorInt)
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun copyToClipboard(text: String) {
-        try {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-            val clip = android.content.ClipData.newPlainText("Plugin Output", text)
-            clipboard?.setPrimaryClip(clip)
-            toast(PrimeLocaleManager.getString(context, R.string.plugin_copied_format, text))
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun httpGet(urlStr: String): String {
-        return try {
-            val conn = URL(urlStr).openConnection() as HttpURLConnection
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            if (conn.responseCode in 200..299) {
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } else {
-                PrimeLocaleManager.getString(context, R.string.plugin_http_error_format, conn.responseCode)
-            }
-        } catch (e: Exception) {
-            PrimeLocaleManager.getString(context, R.string.plugin_network_error_format, e.localizedMessage ?: "")
-        }
-    }
-
-    @JavascriptInterface
-    fun getChatsJson(): String {
-        return try {
-            ChatHistoryManager.getPersistedChatsJson(context)
-        } catch (e: Exception) {
-            "[]"
-        }
-    }
-
-    @JavascriptInterface
-    fun getCurrentUser(): String {
-        return ChatHistoryManager.getCurrentUser(context)
-    }
-
-    @JavascriptInterface
-    fun openOverlay() {
-        try {
-            PrimeOverlayService.toggleOverlayService(context)
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun openChat(address: String) {
-        try {
-            val name = ChatHistoryManager.getDisplayNameForAddress(context, address)
-            val intent = Intent(context, ChatPersonActivity::class.java).apply {
-                putExtra("device_address", address)
-                putExtra("device_name", name)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun openUrl(urlStr: String) {
-        try {
-            val act = context as? androidx.fragment.app.FragmentActivity
-            if (act != null) {
-                com.messenger.prime.browser.AppBrowserManager.openUrl(act, urlStr)
-            } else {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(urlStr))
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
-            }
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun deleteChat(address: String) {
-        try {
-            val displayName = ChatHistoryManager.getDisplayNameForAddress(context, address)
-            val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-            val currentUser = sp.getString("current_user", "") ?: ""
-            val myName = AvatarManager.getMyDisplayName(context)
-            val payload = "DELETE_CHAT:login=$currentUser;name=$myName".toByteArray(Charsets.UTF_8)
-            val sent = BluetoothSocketHolder.sendPacket(address, displayName, 8.toByte(), payload)
-            if (!sent) {
-                BluetoothConnectionManager.getInstance().sendPacket(address, 8.toByte(), payload)
-            }
-            if (address.equals("PrimeDesktop", ignoreCase = true) || AvatarManager.isDesktopContact(context, displayName, address)) {
-                PrimeCompanionServer.broadcastPacket(8.toByte(), payload)
-            }
-            Thread {
-                try { Thread.sleep(200) } catch (_: Exception) {}
-                BluetoothConnectionManager.getInstance().blockMacAddress(address, 0, "Chat deleted via plugin")
-                PrimeBluetoothService.cancelReconnect(context, address)
-                PrimeBluetoothService.cancelReconnect(context, displayName)
-                BluetoothConnectionManager.getInstance().disconnect(address)
-                BluetoothSocketHolder.removeConnection(address, displayName)
-                DeviceBindingManager.unbindDeviceSecurely(context, displayName, address)
-                AvatarManager.clearContactAvatar(context, displayName, displayName, address)
-                ChatHistoryManager.deleteHistoryCompletely(context, displayName, address)
-                PrimeNotification.cancelNotificationForUser(context, displayName, address)
-                val intent = Intent("com.messenger.prime.CHAT_DELETED").apply {
-                    `package` = context.packageName
-                    putExtra("EXTRA_ADDRESS", address)
-                    putExtra("EXTRA_NAME", displayName)
-                }
-                context.sendBroadcast(intent)
-            }.start()
-            toast(PrimeLocaleManager.getString(context, R.string.plugin_chat_deleted))
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun clearChat(address: String) {
-        try {
-            ChatHistoryManager.deleteHistory(context, address)
-            toast(PrimeLocaleManager.getString(context, R.string.plugin_chat_cleared))
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun deleteAllChats() {
-        try {
-            val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-            sp.edit().remove(ChatHistoryManager.getPersistedChatsKey(context)).apply()
-            toast(PrimeLocaleManager.getString(context, R.string.plugin_all_chats_deleted))
-            ChatListNotifier.notifyChanged()
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun changeTheme(isDark: Boolean) {
-        try {
-            val newTheme = if (isDark) "dark" else "light"
-            val sharedPrefs = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-            sharedPrefs.edit().putString("app_theme", newTheme).apply()
-            
-            val mode = if (isDark) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
-            androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
-
-            WinterThemeManager.refreshAllAttachedOverlays()
-            context.sendBroadcast(Intent("com.messenger.prime.THEME_CHANGED").setPackage(context.packageName))
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun shareText(text: String) {
-        try {
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(
-                Intent.createChooser(intent, PrimeLocaleManager.getString(context, R.string.plugin_share_chooser))
-                    .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            )
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun makeCall(phoneNumber: String) {
-        try {
-            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber")).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun sendSms(phoneNumber: String, text: String) {
-        try {
-            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phoneNumber")).apply {
-                putExtra("sms_body", text)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun getDeviceModel(): String {
-        return Build.MODEL ?: "Unknown"
-    }
-
-    @JavascriptInterface
-    fun getAndroidVersion(): String {
-        return Build.VERSION.RELEASE ?: "Unknown"
-    }
-    
-    @JavascriptInterface
-    fun getAppVersion(): String {
-        return try {
-            val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "1.0"
-        } catch (e: Exception) {
-            "1.0"
-        }
-    }
-    
-    @JavascriptInterface
-    fun getBatteryLevel(): Int {
-        return try {
-            val intentFilter = android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-            val batteryStatus = context.registerReceiver(null, intentFilter)
-            val level = batteryStatus?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-            val scale = batteryStatus?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
-            if (level != -1 && scale != -1) {
-                (level * 100 / scale.toFloat()).toInt()
-            } else -1
-        } catch (e: Exception) {
-            -1
-        }
-    }
-
-    @JavascriptInterface
-    fun writeFile(fileName: String, content: String): Boolean {
-        return try {
-            val file = File(context.filesDir, fileName)
-            file.writeText(content, Charsets.UTF_8)
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    @JavascriptInterface
-    fun readFile(fileName: String): String {
-        return try {
-            val file = File(context.filesDir, fileName)
-            if (file.exists()) file.readText(Charsets.UTF_8) else ""
-        } catch (e: Exception) {
-            ""
-        }
-    }
-
-    @JavascriptInterface
-    fun executeCommand(command: String): String {
-        // Safe limited shell execution wrapper (only basic commands like ping, ls)
-        return try {
-            val process = Runtime.getRuntime().exec(command)
-            val reader = java.io.BufferedReader(java.io.InputStreamReader(process.inputStream))
-            val output = java.lang.StringBuilder()
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                output.append(line).append("\n")
-            }
-            process.waitFor()
-            output.toString()
-        } catch (e: Exception) {
-            PrimeLocaleManager.getString(context, R.string.plugin_cmd_error_format, e.localizedMessage ?: "")
-        }
-    }
-
-    @JavascriptInterface
-    fun vibrate(durationMs: Long) {
-        try {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator?.vibrate(android.os.VibrationEffect.createOneShot(durationMs, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator?.vibrate(durationMs)
-            }
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun playSound() {
-        try {
-            val ringtoneUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
-            val ringtone = android.media.RingtoneManager.getRingtone(context, ringtoneUri)
-            ringtone.play()
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
-    fun showDialog(title: String, message: String) {
-        Handler(Looper.getMainLooper()).post {
-            try {
-                val activity = context as? Activity
-                if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
-                    PrimeBlurDialog.show(
-                        activity = activity,
-                        title = title,
-                        message = message,
-                        positiveText = "Понятно",
-                        negativeText = null
-                    )
-                } else {
-                    android.app.AlertDialog.Builder(context, R.style.Theme_Prime_AlertDialog)
-                        .setTitle(title)
-                        .setMessage(message)
-                        .setPositiveButton("OK", null)
-                        .show()
-                }
-            } catch (_: Exception) {}
-        }
-    }
-
-    @JavascriptInterface
-    fun sendMessage(address: String, text: String) {
-        try {
-            val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            val senderLogin = ChatHistoryManager.getCurrentUser(context)
-            val msgId = senderLogin + "_" + System.currentTimeMillis() + "_" + java.util.UUID.randomUUID().toString().substring(0, 8)
-            val msg = ChatMessage(text, timeStr, senderLogin, true, null, System.currentTimeMillis(), null, msgId)
-            
-            try {
-                val isConnected = BluetoothConnectionManager.getInstance().isConnected(address)
-                msg.messageStatus = if (isConnected) MessageStatus.SENT else MessageStatus.SENDING
-            } catch (e: Exception) {}
-
-            ChatHistoryManager.saveMessage(context, address, msg)
-            ChatListNotifier.notifyChanged()
-            
-            val payload = (msgId + ":::" + text).toByteArray(Charsets.UTF_8)
-            BluetoothConnectionManager.getInstance().sendPacket(address, 0x01.toByte(), payload)
-        } catch (_: Exception) {}
-    }
-}
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 object PluginExecutor {
 
+    private val asyncExecutor = Executors.newCachedThreadPool()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     fun executePlugin(context: Context, plugin: PluginItem, inputArgs: String = ""): String {
-        if (!plugin.isEnabled) {
+        val event = PluginEventContext(hook = "manual", args = inputArgs)
+        val res = executeDetailed(context, plugin, event)
+        return if (res.success) {
+            res.output.ifBlank {
+                PrimeLocaleManager.getString(context, R.string.plugin_executed_toast_format, plugin.effectiveTitle())
+            }
+        } else {
+            PrimeLocaleManager.getString(
+                context,
+                R.string.plugin_err_exec_format,
+                plugin.effectiveTitle(),
+                res.error.ifBlank { "Unknown error" }
+            )
+        }
+    }
+
+    fun executeDetailedAsync(
+        context: Context,
+        plugin: PluginItem,
+        event: PluginEventContext = PluginEventContext(),
+        onComplete: (PluginExecutionResult) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val uiCtx = context
+        asyncExecutor.execute {
+            val res = executeDetailed(uiCtx, plugin, event)
+            mainHandler.post {
+                onComplete(res)
+            }
+            // Keep appCtx referenced cleanly
+            appCtx.hashCode()
+        }
+    }
+
+    fun executeDetailed(
+        context: Context,
+        plugin: PluginItem,
+        event: PluginEventContext = PluginEventContext()
+    ): PluginExecutionResult {
+        val startMs = System.currentTimeMillis()
+        if (!plugin.isEnabled && event.hook == "manual") {
             PluginManager.togglePlugin(context, plugin.id, true)
         }
 
+        val isBinary = plugin.isBinaryRuntime()
         var code = plugin.codeContent
-        if (code.isBlank() && plugin.filePath.isNotBlank()) {
+        if (!isBinary && code.isBlank() && plugin.filePath.isNotBlank()) {
             try {
                 val f = File(plugin.filePath)
                 if (f.exists()) code = f.readText(Charsets.UTF_8)
             } catch (_: Exception) {}
         }
 
-        if (code.isBlank()) {
-            return PrimeLocaleManager.getString(context, R.string.plugin_err_empty_format, plugin.name)
+        if (!isBinary && code.isBlank()) {
+            val err = PrimeLocaleManager.getString(context, R.string.plugin_err_empty_format, plugin.effectiveTitle())
+            return PluginExecutionResult(success = false, error = err)
         }
 
-        return try {
-            val result = when (plugin.fileType.uppercase()) {
-                "JAVA", "KOTLIN" -> executeJavaKotlinPlugin(context, plugin, code, inputArgs)
-                "JS", "JAVASCRIPT" -> executeJsPlugin(context, plugin, code, inputArgs)
-                "PY", "PYTHON" -> executePythonPlugin(context, plugin, code, inputArgs)
-                "HTML", "HTM" -> executeHtmlPlugin(context, plugin, code)
-                "SH", "SHELL", "BASH" -> executeShellPlugin(context, plugin, code)
-                "JSON" -> executeJsonPlugin(context, plugin, code)
-                else -> executeGenericPlugin(context, plugin, code, inputArgs)
+        val bridge = PrimePluginBridge(context, plugin, event)
+        val result = try {
+            when (plugin.fileType.uppercase(Locale.US)) {
+                "JS", "JAVASCRIPT" -> executeJsPlugin(context, plugin, code, bridge, event)
+                "LUA" -> executeLuaPlugin(code, bridge, event)
+                "PY", "PYTHON" -> executePythonPlugin(code, bridge, event)
+                "JAVA", "BSH", "BEANSHELL" -> executeBeanShellPlugin(context, plugin, code, bridge, event)
+                "DEX", "JAR", "APK" -> executeDexPlugin(context, plugin, bridge, event)
+                "HTML", "HTM" -> executeHtmlPlugin(plugin, code, bridge)
+                "SH", "SHELL", "BASH" -> executeShellPlugin(context, plugin, code, bridge, event)
+                "JSON" -> executeJsonPlugin(plugin, code, bridge, event)
+                "KT", "KOTLIN" -> PluginExecutionResult(
+                    success = false,
+                    error = "Исходный файл .kt требует компиляции в .jar или .dex (Android DEX/JAR загружаются напрямую через DexClassLoader)."
+                )
+                else -> PluginExecutionResult(
+                    success = false,
+                    error = "Неподдерживаемый тип плагина: ${plugin.fileType}"
+                )
             }
-            PrimeNotification.show(
-                context,
-                PrimeLocaleManager.getString(context, R.string.plugin_executed_toast_format, plugin.name)
+        } catch (e: Throwable) {
+            PluginExecutionResult(
+                success = false,
+                error = e.localizedMessage ?: e.javaClass.simpleName,
+                logs = bridge.getCollectedLogs()
             )
-            result
-        } catch (e: Exception) {
-            PrimeLocaleManager.getString(context, R.string.plugin_err_exec_format, plugin.name, e.localizedMessage ?: "")
         }
+
+        val durationMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        val mergedLogs = (result.logs + bridge.getCollectedLogs()).distinct()
+        val finalResult = result.copy(
+            logs = mergedLogs,
+            durationMs = durationMs,
+            replyText = result.replyText ?: bridge.replyText,
+            insertText = result.insertText ?: bridge.insertText,
+            modifiedText = result.modifiedText ?: bridge.modifiedText,
+            cancelAction = result.cancelAction || bridge.cancelAction
+        )
+
+        PluginManager.updateExecutionStats(
+            context = context.applicationContext,
+            pluginId = plugin.id,
+            durationMs = durationMs,
+            output = finalResult.output,
+            error = finalResult.error
+        )
+
+        if (event.hook == "manual") {
+            mainHandler.post {
+                if (finalResult.success) {
+                    PrimeNotification.show(
+                        context,
+                        PrimeLocaleManager.getString(context, R.string.plugin_executed_toast_format, plugin.effectiveTitle())
+                    )
+                } else {
+                    PrimeNotification.show(
+                        context,
+                        "${plugin.effectiveTitle()}: ${finalResult.error.take(90)}"
+                    )
+                }
+            }
+        }
+
+        return finalResult
     }
 
-    private fun executeJavaKotlinPlugin(
-        context: Context,
-        plugin: PluginItem,
-        code: String,
-        inputArgs: String
-    ): String {
-        val outputs = mutableListOf<String>()
-        val bridge = AndroidPluginBridge(context, plugin.name)
-
-        // 1. Toast / Notification Commands
-        val toastRegex = Regex("(?:Toast\\.makeText|showToast|toast)\\s*\\([^,]*?,?\\s*\"([^\"]+)\"")
-        toastRegex.findAll(code).forEach { match ->
-            val msg = match.groupValues[1]
-            bridge.toast(msg)
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_toast_log, msg))
-        }
-
-        // 2. Navigation Actions
-        if (code.contains("SettingsActivity") || code.contains("openSettings") || code.contains("open_settings")) {
-            bridge.openSettings()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_settings))
-        }
-
-        if (code.contains("GlobalSearchActivity") || code.contains("openSearch") || code.contains("open_search")) {
-            bridge.openSearch()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_search))
-        }
-
-        if (code.contains("MediaPlayerActivity") || code.contains("openMediaPlayer") || code.contains("open_media_player")) {
-            bridge.openMediaPlayer()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_player))
-        }
-
-        if (code.contains("WallpaperEditorActivity") || code.contains("openWallpaper") || code.contains("open_wallpaper_editor")) {
-            bridge.openWallpaperEditor()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_wallpaper))
-        }
-
-        if (code.contains("PersonInformationActivity") || code.contains("openProfile") || code.contains("open_profile")) {
-            bridge.openProfile()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_profile))
-        }
-
-        // 3. Color Accent Changes
-        val colorRegex = Regex("(?:setAccentColor|set_accent_color|Color\\.parseColor)\\s*\\(\\s*\"(#\\w+)\"")
-        colorRegex.find(code)?.let { match ->
-            val hex = match.groupValues[1]
-            bridge.setAccentColor(hex)
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_color_set, hex))
-        }
-
-        // 4. Println / Return / Output extraction
-        val printRegex = Regex("(?:System\\.out\\.println|println|return|log)\\s*\\(\\s*\"([^\"]+)\"")
-        printRegex.findAll(code).forEach { match ->
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_log, match.groupValues[1]))
-        }
-
-        if (outputs.isEmpty()) {
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_processed, code.length))
-        }
-
-        return PrimeLocaleManager.getString(context, R.string.plugin_java_result_header, plugin.name, outputs.joinToString("\n• "))
-    }
+    // --- 1. JavaScript (Chromium V8 via WebView with Promise + console capture) ---
 
     private fun executeJsPlugin(
         context: Context,
         plugin: PluginItem,
         code: String,
-        inputArgs: String
-    ): String {
-        var jsResult = PrimeLocaleManager.getString(context, R.string.plugin_js_default_ok)
-        val handler = Handler(Looper.getMainLooper())
-        handler.post {
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            // Dispatch asynchronously if someone called legacy sync executePlugin on UI thread
+            mainHandler.post {
+                asyncExecutor.execute {
+                    executeJsPlugin(context, plugin, code, bridge, event)
+                }
+            }
+            return PluginExecutionResult(
+                success = true,
+                output = "JS-плагин '${plugin.effectiveTitle()}' запущен",
+                logs = bridge.getCollectedLogs()
+            )
+        }
+
+        val latch = CountDownLatch(1)
+        var jsSuccess = false
+        var jsReturnStr = ""
+        var jsErrorStr = ""
+        val jsLogs = mutableListOf<String>()
+
+        mainHandler.post {
+            var webView: WebView? = null
             try {
-                val webView = WebView(context)
+                webView = WebView(context.applicationContext)
                 webView.settings.javaScriptEnabled = true
                 webView.settings.allowFileAccess = false
                 webView.settings.allowContentAccess = false
@@ -521,175 +197,695 @@ object PluginExecutor {
                 webView.settings.allowFileAccessFromFileURLs = false
                 @Suppress("DEPRECATION")
                 webView.settings.allowUniversalAccessFromFileURLs = false
-                webView.addJavascriptInterface(AndroidPluginBridge(context, plugin.name), "Android")
+
+                webView.webChromeClient = object : WebChromeClient() {
+                    override fun onConsoleMessage(cm: ConsoleMessage?): Boolean {
+                        if (cm != null) {
+                            val msg = cm.message() ?: ""
+                            jsLogs.add("[console.${cm.messageLevel().name.lowercase(Locale.US)}] $msg")
+                            bridge.log(msg)
+                        }
+                        return true
+                    }
+                }
+
+                val completionCallback = object {
+                    @JavascriptInterface
+                    fun finish(ok: Boolean, resultText: String?, errText: String?) {
+                        jsSuccess = ok
+                        jsReturnStr = resultText ?: ""
+                        jsErrorStr = errText ?: ""
+                        mainHandler.post {
+                            try { webView.destroy() } catch (_: Exception) {}
+                        }
+                        latch.countDown()
+                    }
+                }
+
+                webView.addJavascriptInterface(bridge, "Prime")
+                webView.addJavascriptInterface(bridge, "Android")
+                webView.addJavascriptInterface(completionCallback, "__PrimeCompletion")
+
+                val ctxJson = event.toJsonObject().toString()
+                val argsQuoted = JSONObject.quote(event.args)
+                val hookName = JSONObject.quote(event.hook)
 
                 val wrappedCode = """
                     (function() {
-                        try {
-                            if (typeof Android !== 'undefined') {
-                                Android.log("JS Plugin Initialized");
+                        const args = $argsQuoted;
+                        const __hook = $hookName;
+                        ${if (event.hook != "manual") "const ctx = $ctxJson;" else ""}
+                        function __serialize(v) {
+                            if (v === undefined || v === null) return "";
+                            if (typeof v === "object") {
+                                try { return JSON.stringify(v); } catch (_) { return String(v); }
                             }
+                            return String(v);
+                        }
+                        try {
                             $code
-                            return "SUCCESS";
-                        } catch(e) {
-                            return "ERROR: " + e.message;
+                            let __hookRes = undefined;
+                            if (__hook === "onCommand" && typeof onCommand === "function") {
+                                __hookRes = onCommand($ctxJson);
+                            } else if (__hook === "onMessage" && typeof onMessage === "function") {
+                                __hookRes = onMessage($ctxJson);
+                            } else if (__hook === "onOutgoingMessage" && typeof onOutgoingMessage === "function") {
+                                __hookRes = onOutgoingMessage($ctxJson);
+                            } else if (__hook === "onChatOpen" && typeof onChatOpen === "function") {
+                                __hookRes = onChatOpen($ctxJson);
+                            } else if (__hook === "onPeerConnected" && typeof onPeerConnected === "function") {
+                                __hookRes = onPeerConnected($ctxJson);
+                            } else if (__hook === "onAppForeground" && typeof onAppForeground === "function") {
+                                __hookRes = onAppForeground($ctxJson);
+                            } else if (__hook === "onScreenOpen" && typeof onScreenOpen === "function") {
+                                __hookRes = onScreenOpen($ctxJson);
+                            } else if (__hook === "onMediaPlay" && typeof onMediaPlay === "function") {
+                                __hookRes = onMediaPlay($ctxJson);
+                            } else if (__hook === "onThemeChanged" && typeof onThemeChanged === "function") {
+                                __hookRes = onThemeChanged($ctxJson);
+                            } else if (__hook === "onSearch" && typeof onSearch === "function") {
+                                __hookRes = onSearch($ctxJson);
+                            } else if (__hook === "onFileOpen" && typeof onFileOpen === "function") {
+                                __hookRes = onFileOpen($ctxJson);
+                            } else if (__hook === "onLoad" && typeof onLoad === "function") {
+                                __hookRes = onLoad($ctxJson);
+                            } else if (__hook === "manual" && typeof main === "function") {
+                                __hookRes = main(args);
+                            }
+                            Promise.resolve(__hookRes).then(function(resolved) {
+                                __PrimeCompletion.finish(true, __serialize(resolved), "");
+                            }).catch(function(err) {
+                                __PrimeCompletion.finish(false, "", err && err.message ? err.message : String(err));
+                            });
+                        } catch (e) {
+                            __PrimeCompletion.finish(false, "", (e && e.stack) ? e.stack : String(e));
                         }
                     })();
                 """.trimIndent()
 
-                webView.evaluateJavascript(wrappedCode, ValueCallback { value ->
-                    jsResult = PrimeLocaleManager.getString(context, R.string.plugin_js_exec_result, value ?: "")
-                })
-            } catch (e: Exception) {
-                jsResult = PrimeLocaleManager.getString(context, R.string.plugin_js_error, e.localizedMessage ?: "")
+                webView.evaluateJavascript(wrappedCode, null)
+            } catch (e: Throwable) {
+                jsSuccess = false
+                jsErrorStr = e.localizedMessage ?: "WebView init error"
+                try { webView?.destroy() } catch (_: Exception) {}
+                latch.countDown()
             }
         }
-        return PrimeLocaleManager.getString(context, R.string.plugin_js_result_header, plugin.name, jsResult)
+
+        val completed = latch.await(8, TimeUnit.SECONDS)
+        if (!completed) {
+            return PluginExecutionResult(
+                success = false,
+                error = "Таймаут выполнения JS (8 сек)",
+                logs = jsLogs + bridge.getCollectedLogs()
+            )
+        }
+
+        if (!jsSuccess) {
+            return PluginExecutionResult(
+                success = false,
+                error = jsErrorStr.ifBlank { "Ошибка выполнения JS" },
+                logs = jsLogs + bridge.getCollectedLogs()
+            )
+        }
+
+        val outText = bridge.explicitResult
+            ?: jsReturnStr.takeIf { it.isNotBlank() }
+            ?: jsLogs.joinToString("\n").takeIf { it.isNotBlank() }
+            ?: PrimeLocaleManager.getString(context, R.string.plugin_js_default_ok)
+
+        return PluginExecutionResult(
+            success = true,
+            output = outText,
+            logs = jsLogs + bridge.getCollectedLogs()
+        )
     }
 
+    // --- 2. Lua 5.2 VM (LuaJ) ---
+
+    private fun executeLuaPlugin(
+        code: String,
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        val globals: Globals = JsePlatform.standardGlobals()
+        val prints = mutableListOf<String>()
+
+        // Override print to capture output cleanly
+        globals.set("print", object : VarArgFunction() {
+            override fun invoke(args: Varargs): Varargs {
+                val sb = StringBuilder()
+                for (i in 1..args.narg()) {
+                    if (i > 1) sb.append('\t')
+                    sb.append(args.arg(i).tojstring())
+                }
+                val line = sb.toString()
+                prints.add(line)
+                bridge.log(line)
+                return NONE
+            }
+        })
+
+        // Restrict unsafe os.exit / raw io
+        globals.set("io", LuaValue.NIL)
+        val osVal = globals.get("os")
+        if (osVal.istable()) {
+            osVal.set("exit", LuaValue.NIL)
+            osVal.set("execute", LuaValue.NIL)
+            osVal.set("remove", LuaValue.NIL)
+            osVal.set("rename", LuaValue.NIL)
+        }
+
+        val primeTable = createLuaPrimeTable(bridge)
+        globals.set("prime", primeTable)
+        globals.set("Prime", primeTable)
+        globals.set("args", LuaValue.valueOf(event.args))
+
+        val ctxTable = LuaTable().apply {
+            event.toMap().forEach { (k, v) -> set(k, LuaValue.valueOf(v)) }
+        }
+        if (event.hook != "manual") {
+            globals.set("ctx", ctxTable)
+        }
+
+        val chunk = globals.load(code, "plugin.lua")
+        var retVal = chunk.call()
+
+        val hookFnName = when (event.hook) {
+            PluginHook.ON_COMMAND -> "onCommand"
+            PluginHook.ON_MESSAGE -> "onMessage"
+            PluginHook.ON_OUTGOING_MESSAGE -> "onOutgoingMessage"
+            PluginHook.ON_CHAT_OPEN -> "onChatOpen"
+            PluginHook.ON_PEER_CONNECTED -> "onPeerConnected"
+            PluginHook.ON_APP_FOREGROUND -> "onAppForeground"
+            PluginHook.ON_SCREEN_OPEN -> "onScreenOpen"
+            PluginHook.ON_MEDIA_PLAY -> "onMediaPlay"
+            PluginHook.ON_THEME_CHANGED -> "onThemeChanged"
+            PluginHook.ON_SEARCH -> "onSearch"
+            PluginHook.ON_FILE_OPEN -> "onFileOpen"
+            PluginHook.ON_LOAD -> "onLoad"
+            else -> "main"
+        }
+        val hookFn = globals.get(hookFnName)
+        if (hookFn.isfunction()) {
+            retVal = if (event.hook == "manual") hookFn.call(LuaValue.valueOf(event.args)) else hookFn.call(ctxTable)
+        }
+
+        val retStr = if (!retVal.isnil()) retVal.tojstring() else ""
+        val out = bridge.explicitResult
+            ?: retStr.takeIf { it.isNotBlank() }
+            ?: prints.joinToString("\n").takeIf { it.isNotBlank() }
+            ?: "Lua-скрипт выполнен"
+
+        return PluginExecutionResult(
+            success = true,
+            output = out,
+            logs = prints + bridge.getCollectedLogs()
+        )
+    }
+
+    private fun createLuaPrimeTable(bridge: PrimePluginBridge): LuaTable {
+        val t = LuaTable()
+        fun fn(block: (Varargs) -> LuaValue) = object : VarArgFunction() {
+            override fun invoke(args: Varargs): Varargs = block(args)
+        }
+
+        t.set("log", fn { a -> bridge.log(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("toast", fn { a -> bridge.toast(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("notify", fn { a -> bridge.notify(a.optjstring(1, ""), a.optjstring(2, "")); LuaValue.NIL })
+        t.set("showDialog", fn { a -> bridge.showDialog(a.optjstring(1, ""), a.optjstring(2, "")); LuaValue.NIL })
+        t.set("showHtml", fn { a -> bridge.showHtml(a.optjstring(1, ""), a.optjstring(2, "")); LuaValue.NIL })
+        t.set("copy", fn { a -> bridge.copyToClipboard(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("copyToClipboard", fn { a -> bridge.copyToClipboard(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("vibrate", fn { a -> bridge.vibrate(a.optlong(1, 100L)); LuaValue.NIL })
+        t.set("playSound", fn { _ -> bridge.playSound(); LuaValue.NIL })
+
+        t.set("openSettings", fn { _ -> bridge.openSettings(); LuaValue.NIL })
+        t.set("openSearch", fn { _ -> bridge.openSearch(); LuaValue.NIL })
+        t.set("openMediaPlayer", fn { _ -> bridge.openMediaPlayer(); LuaValue.NIL })
+        t.set("openWallpaperEditor", fn { _ -> bridge.openWallpaperEditor(); LuaValue.NIL })
+        t.set("openProfile", fn { _ -> bridge.openProfile(); LuaValue.NIL })
+        t.set("openChat", fn { a -> bridge.openChat(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("openUrl", fn { a -> bridge.openUrl(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("getCurrentScreen", fn { _ -> LuaString.valueOf(bridge.getCurrentScreen()) })
+        t.set("openAiChat", fn { _ -> bridge.openAiChat(); LuaValue.NIL })
+        t.set("openPluginsSettings", fn { _ -> bridge.openPluginsSettings(); LuaValue.NIL })
+        t.set("openDownloads", fn { _ -> bridge.openDownloads(); LuaValue.NIL })
+        t.set("openScreen", fn { a -> bridge.openScreen(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("runPlugin", fn { a -> LuaString.valueOf(bridge.runPlugin(a.optjstring(1, ""), a.optjstring(2, ""))) })
+        t.set("getCurrentTrackJson", fn { _ -> LuaString.valueOf(bridge.getCurrentTrackJson()) })
+        t.set("playTrack", fn { a -> LuaBoolean.valueOf(bridge.playTrack(a.optjstring(1, ""))) })
+        t.set("pauseMusic", fn { _ -> bridge.pauseMusic(); LuaValue.NIL })
+        t.set("attachBanner", fn { a -> bridge.attachBanner(a.optjstring(1, ""), a.optjstring(2, ""), a.optjstring(3, "bottom")); LuaValue.NIL })
+        t.set("removeBanner", fn { _ -> bridge.removeBanner(); LuaValue.NIL })
+
+        t.set("getCurrentUser", fn { _ -> LuaString.valueOf(bridge.getCurrentUser()) })
+        t.set("getChatsJson", fn { _ -> LuaString.valueOf(bridge.getChatsJson()) })
+        t.set("getMessagesJson", fn { a -> LuaString.valueOf(bridge.getMessagesJson(a.optjstring(1, ""), a.optint(2, 30))) })
+        t.set("sendMessage", fn { a -> LuaBoolean.valueOf(bridge.sendMessage(a.optjstring(1, ""), a.optjstring(2, ""))) })
+
+        t.set("setResult", fn { a -> bridge.setResult(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("setReplyText", fn { a -> bridge.setReplyText(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("setInsertText", fn { a -> bridge.setInsertText(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("setModifiedText", fn { a -> bridge.setModifiedText(a.optjstring(1, "")); LuaValue.NIL })
+        t.set("setCancelAction", fn { a -> bridge.setCancelAction(a.optboolean(1, false)); LuaValue.NIL })
+
+        t.set("storageGet", fn { a -> LuaString.valueOf(bridge.storageGet(a.optjstring(1, ""), a.optjstring(2, ""))) })
+        t.set("storageSet", fn { a -> bridge.storageSet(a.optjstring(1, ""), a.optjstring(2, "")); LuaValue.NIL })
+        t.set("storageRemove", fn { a -> bridge.storageRemove(a.optjstring(1, "")); LuaValue.NIL })
+
+        t.set("httpGet", fn { a -> LuaString.valueOf(bridge.httpGet(a.optjstring(1, ""))) })
+        t.set("httpPost", fn { a -> LuaString.valueOf(bridge.httpPost(a.optjstring(1, ""), a.optjstring(2, ""), a.optjstring(3, "application/json"))) })
+        t.set("httpRequest", fn { a -> LuaString.valueOf(bridge.httpRequest(a.optjstring(1, "GET"), a.optjstring(2, ""), a.optjstring(3, ""), a.optjstring(4, ""))) })
+
+        t.set("writeFile", fn { a -> LuaBoolean.valueOf(bridge.writeFile(a.optjstring(1, ""), a.optjstring(2, ""))) })
+        t.set("readFile", fn { a -> LuaString.valueOf(bridge.readFile(a.optjstring(1, ""))) })
+        t.set("getDeviceJson", fn { _ -> LuaString.valueOf(bridge.getDeviceJson()) })
+        t.set("getThemeJson", fn { _ -> LuaString.valueOf(bridge.getThemeJson()) })
+        t.set("setAccentColor", fn { a -> bridge.setAccentColor(a.optjstring(1, "#4D9FFF")); LuaValue.NIL })
+        t.set("changeTheme", fn { a -> bridge.changeTheme(a.optboolean(1, true)); LuaValue.NIL })
+        t.set("exec", fn { a -> LuaString.valueOf(bridge.executeCommand(a.optjstring(1, ""))) })
+        return t
+    }
+
+    // --- 3. Python 3 Core Interpreter ---
+
     private fun executePythonPlugin(
+        code: String,
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        val (ret, prints) = PluginPythonEngine.execute(code, bridge, event)
+        val out = bridge.explicitResult
+            ?: ret?.takeIf { it != Unit }?.let { PluginPythonEngine.formatValue(it) }?.takeIf { it.isNotBlank() && it != "None" }
+            ?: prints.joinToString("\n").takeIf { it.isNotBlank() }
+            ?: "Python-скрипт выполнен"
+        return PluginExecutionResult(
+            success = true,
+            output = out,
+            logs = prints + bridge.getCollectedLogs()
+        )
+    }
+
+    // --- 4. Java / BeanShell Interpreter ---
+
+    private fun executeBeanShellPlugin(
         context: Context,
         plugin: PluginItem,
         code: String,
-        inputArgs: String
-    ): String {
-        val outputs = mutableListOf<String>()
-        val bridge = AndroidPluginBridge(context, plugin.name)
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        val outBytes = ByteArrayOutputStream()
+        val errBytes = ByteArrayOutputStream()
+        val outPs = PrintStream(outBytes, true, Charsets.UTF_8.name())
+        val errPs = PrintStream(errBytes, true, Charsets.UTF_8.name())
 
-        val printRegex = Regex("""print\s*\(\s*["']([^"']+)["']\s*\)""")
-        printRegex.findAll(code).forEach { match ->
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_py_print, match.groupValues[1]))
+        val interp = Interpreter()
+        interp.setOut(outPs)
+        interp.setErr(errPs)
+        interp.set("prime", bridge)
+        interp.set("Prime", bridge)
+        interp.set("context", context.applicationContext)
+        interp.set("args", event.args)
+        interp.set("ctx", event.toMap())
+
+        // Strip `package ...;` line so standard .java files evaluate directly in BeanShell
+        val cleaned = code.replaceFirst(Regex("""^\s*package\s+[\w.]+\s*;"""), "")
+        var evalResult = interp.eval(cleaned)
+
+        // If the script defined a public class, instantiate it and call lifecycle method if present
+        val classMatch = Regex("""(?:public\s+)?class\s+(\w+)""").find(cleaned)
+        if (classMatch != null) {
+            val className = classMatch.groupValues[1]
+            val methodToCall = when (event.hook) {
+                PluginHook.ON_COMMAND -> "onCommand"
+                PluginHook.ON_MESSAGE -> "onMessage"
+                PluginHook.ON_OUTGOING_MESSAGE -> "onOutgoingMessage"
+                PluginHook.ON_CHAT_OPEN -> "onChatOpen"
+                PluginHook.ON_PEER_CONNECTED -> "onPeerConnected"
+                PluginHook.ON_APP_FOREGROUND -> "onAppForeground"
+                PluginHook.ON_SCREEN_OPEN -> "onScreenOpen"
+                PluginHook.ON_MEDIA_PLAY -> "onMediaPlay"
+                PluginHook.ON_THEME_CHANGED -> "onThemeChanged"
+                PluginHook.ON_SEARCH -> "onSearch"
+                PluginHook.ON_FILE_OPEN -> "onFileOpen"
+                PluginHook.ON_LOAD -> "onLoad"
+                else -> "onExecute"
+            }
+            try {
+                val instance = interp.eval("new $className()")
+                if (instance != null) {
+                    val mBridgeCtx = instance.javaClass.methods.firstOrNull {
+                        it.name == methodToCall && it.parameterCount == 2
+                    }
+                    val mOneArg = instance.javaClass.methods.firstOrNull {
+                        it.name == methodToCall && it.parameterCount == 1
+                    }
+                    val mZeroArg = instance.javaClass.methods.firstOrNull {
+                        it.name == methodToCall && it.parameterCount == 0
+                    }
+                    evalResult = when {
+                        mBridgeCtx != null -> mBridgeCtx.invoke(instance, bridge, event.toMap())
+                        mOneArg != null -> {
+                            val pType = mOneArg.parameterTypes[0]
+                            when {
+                                pType.isAssignableFrom(PrimePluginBridge::class.java) -> mOneArg.invoke(instance, bridge)
+                                pType.isAssignableFrom(Map::class.java) -> mOneArg.invoke(instance, event.toMap())
+                                else -> mOneArg.invoke(instance, event.args)
+                            }
+                        }
+                        mZeroArg != null -> mZeroArg.invoke(instance)
+                        else -> evalResult
+                    }
+                }
+            } catch (_: Exception) {}
+        } else if (event.hook != "manual") {
+            val fnName = event.hook
+            try {
+                val fnRes = interp.eval("if (this.namespace.getMethod(\"$fnName\", new Class[]{ java.util.Map.class }) != null) $fnName(ctx);")
+                if (fnRes != null) evalResult = fnRes
+            } catch (_: Exception) {}
         }
 
-        val toastRegex = Regex("""(?:toast|print_toast)\s*\(\s*["']([^"']+)["']\s*\)""")
-        toastRegex.findAll(code).forEach { match ->
-            val msg = match.groupValues[1]
-            bridge.toast(msg)
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_py_toast, msg))
-        }
+        val stdOut = outBytes.toString(Charsets.UTF_8.name()).trim()
+        val stdErr = errBytes.toString(Charsets.UTF_8.name()).trim()
+        val logs = mutableListOf<String>()
+        if (stdOut.isNotBlank()) logs.addAll(stdOut.lines())
+        if (stdErr.isNotBlank()) logs.addAll(stdErr.lines().map { "[ERR] $it" })
 
-        if (code.contains("open_settings") || code.contains("Settings")) {
-            bridge.openSettings()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_settings))
-        }
+        val outText = bridge.explicitResult
+            ?: evalResult?.toString()?.takeIf { it.isNotBlank() && it != "void" }
+            ?: stdOut.takeIf { it.isNotBlank() }
+            ?: "Java / BeanShell плагин '${plugin.effectiveTitle()}' выполнен"
 
-        if (code.contains("open_search") || code.contains("Search")) {
-            bridge.openSearch()
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_search))
-        }
-
-        if (outputs.isEmpty()) {
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_py_executed, code.length))
-        }
-
-        return PrimeLocaleManager.getString(context, R.string.plugin_py_result_header, plugin.name, outputs.joinToString("\n• "))
+        return PluginExecutionResult(
+            success = stdErr.isBlank() || evalResult != null || stdOut.isNotBlank(),
+            output = outText,
+            error = if (evalResult == null && stdOut.isBlank()) stdErr else "",
+            logs = logs + bridge.getCollectedLogs()
+        )
     }
 
-    private fun executeHtmlPlugin(
+    // --- 5. Compiled Android DEX / JAR / APK (DexClassLoader) ---
+
+    private fun executeDexPlugin(
         context: Context,
         plugin: PluginItem,
-        code: String
-    ): String {
-        Handler(Looper.getMainLooper()).post {
-            try {
-                val act = context as? Activity ?: return@post
-                val layout = LinearLayout(act).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                }
-                val webView = WebView(act).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (340 * resources.displayMetrics.density).toInt())
-                    settings.javaScriptEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    @Suppress("DEPRECATION")
-                    settings.allowFileAccessFromFileURLs = false
-                    @Suppress("DEPRECATION")
-                    settings.allowUniversalAccessFromFileURLs = false
-                    addJavascriptInterface(AndroidPluginBridge(act, plugin.name), "Android")
-                    loadDataWithBaseURL("file:///android_asset/", code, "text/html", "UTF-8", null)
-                }
-                layout.addView(webView)
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        val srcFile = File(plugin.filePath)
+        if (!srcFile.exists() || srcFile.length() == 0L) {
+            return PluginExecutionResult(success = false, error = "DEX/JAR файл не найден")
+        }
 
-                PrimeBlurDialog.show(
-                    activity = act,
-                    title = PrimeLocaleManager.getString(act, R.string.plugin_html_dialog_title, plugin.name),
-                    customView = layout,
-                    positiveText = PrimeLocaleManager.getString(act, R.string.settings_close),
-                    negativeText = null
-                )
-            } catch (e: Exception) {
-                e.printStackTrace()
+        val dexCacheDir = File(context.codeCacheDir, "plugins_dex")
+        if (!dexCacheDir.exists()) dexCacheDir.mkdirs()
+        val safeBinary = File(dexCacheDir, "${plugin.id}_${srcFile.name}")
+        if (!safeBinary.exists() || safeBinary.length() != srcFile.length()) {
+            srcFile.copyTo(safeBinary, overwrite = true)
+        }
+        // Required on Android 14+ (W^X enforcement)
+        safeBinary.setReadOnly()
+
+        val optDir = File(dexCacheDir, "opt_${plugin.id}")
+        if (!optDir.exists()) optDir.mkdirs()
+
+        val loader = DexClassLoader(
+            safeBinary.absolutePath,
+            optDir.absolutePath,
+            null,
+            context.classLoader
+        )
+
+        val baseSimple = plugin.name.substringBeforeLast('.').replace(Regex("[^a-zA-Z0-9_]"), "")
+        val candidates = buildList {
+            if (plugin.entryClass.isNotBlank()) add(plugin.entryClass.trim())
+            add("com.messenger.prime.plugin.$baseSimple")
+            add("com.messenger.prime.plugins.$baseSimple")
+            add("com.messenger.prime.plugin.PluginMain")
+            add("com.messenger.prime.plugins.PluginMain")
+            add("PluginMain")
+            add("Main")
+            if (baseSimple.isNotBlank()) add(baseSimple)
+        }.distinct()
+
+        var loadedClass: Class<*>? = null
+        for (name in candidates) {
+            try {
+                loadedClass = loader.loadClass(name)
+                break
+            } catch (_: ClassNotFoundException) {}
+        }
+
+        if (loadedClass == null) {
+            return PluginExecutionResult(
+                success = false,
+                error = "Класс точки входа не найден. Укажите // @entry package.ClassName или manifest.json { \"entryClass\": \"...\" }."
+            )
+        }
+
+        val instance = loadedClass.getDeclaredConstructor().newInstance()
+        val methodName = when (event.hook) {
+            PluginHook.ON_COMMAND -> "onCommand"
+            PluginHook.ON_MESSAGE -> "onMessage"
+            PluginHook.ON_OUTGOING_MESSAGE -> "onOutgoingMessage"
+            PluginHook.ON_CHAT_OPEN -> "onChatOpen"
+            PluginHook.ON_PEER_CONNECTED -> "onPeerConnected"
+            PluginHook.ON_APP_FOREGROUND -> "onAppForeground"
+            PluginHook.ON_SCREEN_OPEN -> "onScreenOpen"
+            PluginHook.ON_MEDIA_PLAY -> "onMediaPlay"
+            PluginHook.ON_THEME_CHANGED -> "onThemeChanged"
+            PluginHook.ON_SEARCH -> "onSearch"
+            PluginHook.ON_FILE_OPEN -> "onFileOpen"
+            PluginHook.ON_LOAD -> "onLoad"
+            else -> "onExecute"
+        }
+
+        val methods = loadedClass.methods
+        val targetMethod = methods.firstOrNull { it.name == methodName }
+            ?: methods.firstOrNull { it.name == "onExecute" }
+            ?: methods.firstOrNull { it.name == "run" }
+            ?: return PluginExecutionResult(
+                success = false,
+                error = "У класса ${loadedClass.name} не найден метод $methodName / onExecute / run"
+            )
+
+        val invokeArgs = Array<Any?>(targetMethod.parameterCount) { idx ->
+            val pType = targetMethod.parameterTypes[idx]
+            when {
+                pType.isAssignableFrom(PrimePluginBridge::class.java) -> bridge
+                pType.isAssignableFrom(Context::class.java) -> context.applicationContext
+                pType.isAssignableFrom(Map::class.java) -> event.toMap()
+                pType.isAssignableFrom(JSONObject::class.java) -> event.toJsonObject()
+                pType == String::class.java -> event.args
+                else -> null
             }
         }
-        return PrimeLocaleManager.getString(context, R.string.plugin_html_launched, plugin.name)
+
+        val ret = targetMethod.invoke(instance, *invokeArgs)
+        val out = bridge.explicitResult
+            ?: ret?.toString()?.takeIf { it.isNotBlank() && it != "kotlin.Unit" }
+            ?: "DEX/JAR плагин '${loadedClass.simpleName}' выполнен"
+
+        return PluginExecutionResult(
+            success = true,
+            output = out,
+            logs = bridge.getCollectedLogs()
+        )
     }
+
+    // --- 6. HTML5 Mini-App ---
+
+    private fun executeHtmlPlugin(
+        plugin: PluginItem,
+        code: String,
+        bridge: PrimePluginBridge
+    ): PluginExecutionResult {
+        bridge.showHtml(plugin.effectiveTitle(), code)
+        return PluginExecutionResult(
+            success = true,
+            output = PrimeLocaleManager.getString(
+                PrimeApplication.appContext ?: return PluginExecutionResult(true, "HTML5"),
+                R.string.plugin_html_launched,
+                plugin.effectiveTitle()
+            ),
+            logs = bridge.getCollectedLogs()
+        )
+    }
+
+    // --- 7. Real Shell Script Execution (Sandbox + ProcessBuilder) ---
 
     private fun executeShellPlugin(
         context: Context,
         plugin: PluginItem,
-        code: String
-    ): String {
-        val outputs = mutableListOf<String>()
-        val lines = code.split("\n")
-        for (line in lines) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("echo ")) {
-                val msg = trimmed.removePrefix("echo ").removeSurrounding("\"", "'").trim()
-                outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_sh_echo, msg))
-            }
+        code: String,
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        if (!plugin.permissions.contains(PluginPermission.SHELL)) {
+            return PluginExecutionResult(
+                success = false,
+                error = "Для запуска .sh скриптов включите разрешение «Оболочка (Shell)» в настройках плагина."
+            )
         }
-        if (outputs.isEmpty()) {
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_sh_executed, code.length))
+        val sandboxDir = PluginSandbox.getSandboxDir(context, plugin.id)
+        val scriptFile = File(sandboxDir, "script.sh")
+        scriptFile.writeText(code.replace("\r\n", "\n"), Charsets.UTF_8)
+
+        val pb = ProcessBuilder("/system/bin/sh", scriptFile.absolutePath)
+            .directory(sandboxDir)
+            .redirectErrorStream(true)
+        val env = pb.environment()
+        env["PRIME_ARGS"] = event.args
+        env["PRIME_HOOK"] = event.hook
+        env["PRIME_COMMAND"] = event.command
+        env["PRIME_CHAT_ADDRESS"] = event.chatAddress
+        env["PRIME_CHAT_NAME"] = event.chatName
+        env["PRIME_USER"] = ChatHistoryManager.getCurrentUser(context)
+
+        val process = pb.start()
+        val finished = process.waitFor(10, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            return PluginExecutionResult(
+                success = false,
+                error = "Таймаут выполнения Shell-скрипта (10 сек)"
+            )
         }
-        return PrimeLocaleManager.getString(context, R.string.plugin_sh_result_header, plugin.name, outputs.joinToString("\n• "))
+        val out = process.inputStream.bufferedReader().use { it.readText() }.trim()
+        val exitCode = process.exitValue()
+        if (out.isNotBlank()) bridge.log(out)
+
+        return PluginExecutionResult(
+            success = exitCode == 0,
+            output = out.ifBlank { "Exit code: $exitCode" },
+            error = if (exitCode != 0) "Exit code $exitCode: $out" else "",
+            logs = bridge.getCollectedLogs()
+        )
     }
 
-    private fun executeJsonPlugin(context: Context, plugin: PluginItem, code: String): String {
-        val outputs = mutableListOf<String>()
-        val bridge = AndroidPluginBridge(context, plugin.name)
-        try {
-            val json = JSONObject(code)
-            val action = json.optString("action", "")
-            val message = json.optString("message", "")
-            val color = json.optString("color", "")
+    // --- 8. JSON Declarative Rules & Commands ---
 
-            if (message.isNotBlank()) {
-                bridge.toast(message)
-                outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_json_message, message))
-            }
-
-            when (action.lowercase()) {
-                "open_settings" -> {
-                    bridge.openSettings()
-                    outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_settings))
-                }
-                "open_search" -> {
-                    bridge.openSearch()
-                    outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_search))
-                }
-                "open_media_player" -> {
-                    bridge.openMediaPlayer()
-                    outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_java_open_player))
-                }
-            }
-
-            if (color.isNotBlank()) {
-                bridge.setAccentColor(color)
-                outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_json_color, color))
-            }
-        } catch (e: Exception) {
-            outputs.add(PrimeLocaleManager.getString(context, R.string.plugin_json_error, e.localizedMessage ?: ""))
-        }
-        return PrimeLocaleManager.getString(context, R.string.plugin_json_result_header, plugin.name, outputs.joinToString("\n• "))
-    }
-
-    private fun executeGenericPlugin(
-        context: Context,
+    private fun executeJsonPlugin(
         plugin: PluginItem,
         code: String,
-        inputArgs: String
-    ): String {
-        return PrimeLocaleManager.getString(context, R.string.plugin_generic_activated, plugin.name, plugin.fileType, code.length)
+        bridge: PrimePluginBridge,
+        event: PluginEventContext
+    ): PluginExecutionResult {
+        val json = JSONObject(code)
+        val outputs = mutableListOf<String>()
+
+        fun applyActionObj(obj: JSONObject) {
+            obj.optString("toast").takeIf { it.isNotBlank() }?.let {
+                bridge.toast(it); outputs.add(it)
+            }
+            obj.optString("notify").takeIf { it.isNotBlank() }?.let {
+                bridge.notify(plugin.effectiveTitle(), it); outputs.add(it)
+            }
+            obj.optString("message").takeIf { it.isNotBlank() }?.let {
+                bridge.toast(it); outputs.add(it)
+            }
+            obj.optString("reply").takeIf { it.isNotBlank() }?.let {
+                bridge.setReplyText(it); outputs.add(it)
+            }
+            obj.optString("insert").takeIf { it.isNotBlank() }?.let {
+                bridge.setInsertText(it); outputs.add(it)
+            }
+            val color = obj.optString("accent").ifBlank { obj.optString("color") }
+            if (color.isNotBlank()) {
+                bridge.setAccentColor(color)
+                outputs.add("Акцент: $color")
+            }
+            when (obj.optString("open").ifBlank { obj.optString("action") }.lowercase(Locale.US)) {
+                "settings", "open_settings" -> { bridge.openSettings(); outputs.add("Открыты Настройки") }
+                "search", "open_search" -> { bridge.openSearch(); outputs.add("Открыт Поиск") }
+                "player", "media_player", "open_media_player" -> { bridge.openMediaPlayer(); outputs.add("Открыт Медиаплеер") }
+                "wallpaper", "open_wallpaper" -> { bridge.openWallpaperEditor(); outputs.add("Открыт Редактор обоев") }
+                "profile", "open_profile" -> { bridge.openProfile(); outputs.add("Открыт Профиль") }
+                "ai", "open_ai" -> { bridge.openAiChat(); outputs.add("Открыт AI-чат") }
+                "plugins", "open_plugins" -> { bridge.openPluginsSettings(); outputs.add("Открыты Плагины") }
+                "downloads", "open_downloads" -> { bridge.openDownloads(); outputs.add("Открыты Загрузки") }
+            }
+            obj.optString("banner").takeIf { it.isNotBlank() }?.let { txt ->
+                bridge.attachBanner(plugin.effectiveTitle(), txt, obj.optString("bannerPosition", "bottom"))
+                outputs.add(txt)
+            }
+            obj.optString("httpGet").takeIf { it.isNotBlank() }?.let { url ->
+                val resp = bridge.httpGet(url)
+                if (resp.isNotBlank()) outputs.add(resp.take(300))
+            }
+        }
+
+        val ruleTargetText = when (event.hook) {
+            PluginHook.ON_MESSAGE -> event.messageText
+            PluginHook.ON_SCREEN_OPEN -> event.screen.ifBlank { event.args }
+            PluginHook.ON_SEARCH -> event.args
+            PluginHook.ON_MEDIA_PLAY -> event.args
+            PluginHook.ON_THEME_CHANGED -> event.args
+            PluginHook.ON_FILE_OPEN -> event.args
+            PluginHook.ON_APP_FOREGROUND -> event.screen.ifBlank { "foreground" }
+            else -> ""
+        }
+
+        if (event.hook == PluginHook.ON_COMMAND && event.command.isNotBlank()) {
+            val cmdsObj = json.optJSONObject("commands")
+            val cmdCfg = cmdsObj?.optJSONObject(event.command)
+                ?: cmdsObj?.optJSONObject(event.command.removePrefix("/"))
+            if (cmdCfg != null) {
+                applyActionObj(cmdCfg)
+            }
+        } else if (ruleTargetText.isNotBlank()) {
+            val rules: JSONArray? = json.optJSONArray("rules")
+            if (rules != null) {
+                for (i in 0 until rules.length()) {
+                    val rule = rules.optJSONObject(i) ?: continue
+                    val ruleHook = rule.optString("hook", "").trim()
+                    if (ruleHook.isNotBlank()) {
+                        val normalizedRuleHook = PluginHook.normalize(ruleHook)
+                        if (normalizedRuleHook != null && normalizedRuleHook != event.hook) continue
+                    }
+                    val trigger = rule.optString("trigger", "contains").lowercase(Locale.US)
+                    val pattern = rule.optString("pattern", "")
+                    if (pattern.isBlank()) continue
+                    val matched = when (trigger) {
+                        "equals" -> ruleTargetText.equals(pattern, ignoreCase = true)
+                        "startswith" -> ruleTargetText.startsWith(pattern, ignoreCase = true)
+                        "regex" -> Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(ruleTargetText)
+                        else -> ruleTargetText.contains(pattern, ignoreCase = true)
+                    }
+                    if (matched) {
+                        applyActionObj(rule)
+                        val autoReply = rule.optString("autoReply", rule.optString("reply", ""))
+                        if (autoReply.isNotBlank() && event.chatAddress.isNotBlank()) {
+                            bridge.sendMessage(event.chatAddress, autoReply)
+                        }
+                    }
+                }
+            }
+        } else {
+            applyActionObj(json)
+            json.optJSONArray("actions")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { applyActionObj(it) }
+                }
+            }
+            if (outputs.isEmpty()) {
+                val cmdsObj = json.optJSONObject("commands")
+                if (cmdsObj != null) {
+                    val firstKey = cmdsObj.keys().asSequence().firstOrNull()
+                    if (firstKey != null) {
+                        cmdsObj.optJSONObject(firstKey)?.let { applyActionObj(it) }
+                    }
+                }
+            }
+        }
+
+        return PluginExecutionResult(
+            success = true,
+            output = outputs.joinToString("\n").ifBlank { "JSON-плагин выполнен" },
+            logs = bridge.getCollectedLogs()
+        )
     }
 }

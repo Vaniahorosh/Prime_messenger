@@ -1,22 +1,30 @@
 package com.messenger.prime
 
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.Gravity
 import android.view.View
-import android.widget.ArrayAdapter
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Spinner
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.messenger.prime.databinding.ActivitySettingsPluginsBinding
 import com.messenger.prime.shapes.M3EDrawable
@@ -33,26 +41,9 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
     }
 
     private val pluginFilePickerLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK && result.data?.data != null) {
-                val uri = result.data?.data ?: return@registerForActivityResult
-                var name: String? = null
-                try {
-                    contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                            if (idx >= 0) name = cursor.getString(idx)
-                        }
-                    }
-                } catch (_: Exception) {}
-                val plugin = PluginManager.importPluginFile(this, uri, name)
-                if (plugin != null) {
-                    refreshPluginsList()
-                    PrimeNotification.show(this, getString(R.string.settings_plugins_imported_format, plugin.name))
-                } else {
-                    PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
-                }
-            }
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isEmpty()) return@registerForActivityResult
+            importSelectedUris(uris)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +61,7 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
             heroHeightFraction = 0.28f,
             heroMinDp = 208,
             heroMaxDp = 256,
-            animatedCards = listOf(b.cardPlugins)
+            animatedCards = listOf(b.cardImportPlugin, b.cardPlugins)
         )
 
         configureDetailAction(
@@ -82,6 +73,7 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
         }
 
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
         val isDark = SettingsSupport.isDarkThemeActive(this)
 
         b.flPluginsHeroBadge.background = M3EDrawable(
@@ -90,11 +82,24 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
         )
         b.ivPluginsHeroIcon.imageTintList = ColorStateList.valueOf(accentColor)
 
+        SettingsSupport.applyM3EBadgeIcon(b.ivIconImportCard, accentColor, M3EShapes.circle, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconPluginsCard, accentColor, M3EShapes.gem, isDark)
+
+        b.tvTitleImportCard.setTextColor(accentColor)
         b.tvTitlePluginsCard.setTextColor(accentColor)
+
+        b.btnPickPluginFile.tag = "do_not_tint"
+        b.btnPickPluginFile.backgroundTintList = ColorStateList.valueOf(accentColor)
+        b.btnPickPluginFile.setTextColor(onAccent)
+        b.btnPickPluginFile.iconTint = ColorStateList.valueOf(onAccent)
+        b.btnPickPluginFile.setOnClickListener { openPluginFilePicker() }
+
+        b.btnPasteClipboardPlugin.tag = "do_not_tint"
+        b.btnPasteClipboardPlugin.setOnClickListener { importFromClipboard() }
+
         b.btnAddPlugin.tag = "do_not_tint"
         b.btnAddPlugin.backgroundTintList = ColorStateList.valueOf(accentColor)
-        b.btnAddPlugin.iconTint = ColorStateList.valueOf(ColorAccentManager.getOnAccentColor(accentColor))
+        b.btnAddPlugin.iconTint = ColorStateList.valueOf(onAccent)
         b.btnAddPlugin.setOnClickListener { showAddPluginDialog() }
 
         try {
@@ -108,6 +113,20 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
 
         refreshPluginsList()
         ColorAccentManager.tintViewTree(b.root, accentColor)
+        handleIncomingPluginIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingPluginIntent(intent)
+    }
+
+    private fun handleIncomingPluginIntent(incomingIntent: Intent?) {
+        if (incomingIntent == null) return
+        if (PluginRuntime.handleIncomingPluginIntent(this, incomingIntent)) {
+            refreshPluginsList()
+        }
     }
 
     override fun onDestroy() {
@@ -115,16 +134,129 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
         super.onDestroy()
     }
 
+    private fun openPluginFilePicker() {
+        try {
+            pluginFilePickerLauncher.launch(arrayOf("*/*"))
+        } catch (_: Exception) {
+            PrimeNotification.show(this, getString(R.string.settings_plugins_picker_error))
+        }
+    }
+
+    private fun importSelectedUris(uris: List<Uri>) {
+        var importedCount = 0
+        var lastPlugin: PluginItem? = null
+        for (uri in uris) {
+            val fileName = resolveDisplayName(uri)
+            val imported = PluginManager.importPluginFile(this, uri, fileName)
+            if (imported != null) {
+                importedCount++
+                lastPlugin = imported
+            }
+        }
+        refreshPluginsList()
+        when {
+            importedCount == 1 && lastPlugin != null -> {
+                PrimeNotification.show(
+                    this,
+                    getString(R.string.settings_plugins_imported_format, lastPlugin.effectiveTitle())
+                )
+            }
+            importedCount > 1 -> {
+                PrimeNotification.show(
+                    this,
+                    getString(R.string.settings_plugins_imported_many_format, importedCount)
+                )
+            }
+            else -> {
+                PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
+            }
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) return cursor.getString(idx)
+                }
+            }
+        } catch (_: Exception) {}
+        return uri.lastPathSegment?.substringAfterLast('/')
+    }
+
+    private fun importFromClipboard() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
+        val rawText = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+
+        if (rawText.isBlank()) {
+            PrimeNotification.show(this, getString(R.string.settings_plugins_clipboard_empty))
+            return
+        }
+
+        val (detectedType, detectedExt) = PluginManager.detectTypeFromContent(rawText)
+        val parsed = PluginManifestParser.parseFromCode("plugin.$detectedExt", detectedType, rawText)
+        val defaultName = (parsed.displayName.takeIf { it.isNotBlank() && it != "plugin" } ?: "plugin")
+            .replace(Regex("[/\\\\:*?\"<>|\\s]+"), "_") + ".$detectedExt"
+
+        val density = resources.displayMetrics.density
+        val pad8 = (8 * density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, pad8, 0, pad8)
+        }
+        val etFileName = PrimeBlurDialog.createStyledInput(
+            context = this,
+            hint = defaultName,
+            initialText = defaultName
+        )
+        container.addView(etFileName)
+
+        PrimeBlurDialog.show(
+            activity = this,
+            title = getString(R.string.settings_plugins_add_source_clipboard),
+            message = "$detectedType · ${rawText.lines().size} строк",
+            positiveText = getString(R.string.settings_plugins_install_btn),
+            negativeText = getString(R.string.action_cancel),
+            iconRes = R.drawable.ic_copy,
+            customView = container,
+            onPositive = {
+                val chosenName = etFileName.text.toString().trim().ifBlank { defaultName }
+                val plugin = PluginManager.importPluginFromText(
+                    context = this,
+                    rawText = rawText,
+                    suggestedName = chosenName,
+                    explicitType = detectedType
+                )
+                if (plugin != null) {
+                    refreshPluginsList()
+                    PrimeNotification.show(
+                        this,
+                        getString(R.string.settings_plugins_imported_format, plugin.effectiveTitle())
+                    )
+                } else {
+                    PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
+                }
+            }
+        )
+    }
+
     private fun refreshPluginsList() {
         val list = PluginManager.getAllPlugins(this)
         val activeCount = list.count { it.isEnabled }
+        val commandCount = list.filter { it.isEnabled }.sumOf { it.commands.size }
         val summaryText = if (list.isEmpty()) {
             getString(R.string.settings_plugins_summary_empty)
         } else {
-            getString(R.string.settings_plugins_summary_active_format, activeCount, list.size)
+            getString(R.string.settings_plugins_summary_active_format, activeCount, list.size, commandCount)
         }
         updateDetailSubtitle(b.root, summaryText)
         b.tvHeroPluginsCount.text = summaryText
+
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+        val density = resources.displayMetrics.density
 
         b.containerPluginsList.removeAllViews()
         if (list.isEmpty()) {
@@ -134,29 +266,45 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
             b.tvEmptyPluginsNotice.visibility = View.GONE
             b.containerPluginsList.visibility = View.VISIBLE
 
-            val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-            val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
-
             list.forEach { plugin ->
                 val row = layoutInflater.inflate(R.layout.item_plugin_row, b.containerPluginsList, false)
-                val flBadge = row.findViewById<View>(R.id.flPluginIconBadge)
-                val ivIcon = row.findViewById<ImageView>(R.id.ivPluginIcon)
+                val tvBadge = row.findViewById<TextView>(R.id.tvPluginLangBadge)
                 val tvName = row.findViewById<TextView>(R.id.tvPluginName)
                 val tvSubtitle = row.findViewById<TextView>(R.id.tvPluginSubtitle)
                 val switchEnable = row.findViewById<MaterialSwitch>(R.id.switchPluginEnable)
                 val btnDelete = row.findViewById<View>(R.id.btnDeletePlugin)
                 val btnRun = row.findViewById<ImageView>(R.id.btnRunPlugin)
 
-                flBadge?.backgroundTintList = ColorStateList.valueOf(accentColor)
-                ivIcon?.imageTintList = ColorStateList.valueOf(onAccent)
-                btnRun?.imageTintList = ColorStateList.valueOf(accentColor)
+                tvBadge?.apply {
+                    text = plugin.shortBadgeLabel()
+                    val badgeColor = if (plugin.isEnabled) accentColor else ContextCompat.getColor(
+                        this@SettingsPluginsActivity,
+                        R.color.prime_text_secondary
+                    )
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 10f * density
+                        setColor(badgeColor)
+                    }
+                    setTextColor(if (plugin.isEnabled) onAccent else Color.WHITE)
+                }
 
-                tvName.text = plugin.name
+                btnRun?.imageTintList = ColorStateList.valueOf(accentColor)
+                tvName.text = plugin.effectiveTitle()
+
                 val statusStr = getString(
                     if (plugin.isEnabled) R.string.settings_plugins_status_active
                     else R.string.settings_plugins_status_disabled
                 )
-                tvSubtitle.text = getString(R.string.settings_plugins_subtitle_format, plugin.fileType, statusStr)
+                val metaParts = mutableListOf(plugin.engineDisplayLabel())
+                if (plugin.commands.isNotEmpty()) {
+                    metaParts.add(plugin.commands.joinToString(", "))
+                }
+                metaParts.add(statusStr)
+                if (plugin.lastDurationMs > 0L) {
+                    metaParts.add("${plugin.lastDurationMs} ms")
+                }
+                tvSubtitle.text = metaParts.joinToString(" · ")
 
                 switchEnable.setOnCheckedChangeListener(null)
                 switchEnable.isChecked = plugin.isEnabled
@@ -166,15 +314,32 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
                 }
 
                 btnRun?.setOnClickListener {
-                    val execResult = PluginExecutor.executePlugin(this, plugin)
-                    PrimeNotification.show(this, execResult.take(120))
+                    btnRun.isEnabled = false
+                    btnRun.alpha = 0.45f
+                    PluginExecutor.executeDetailedAsync(
+                        context = this,
+                        plugin = plugin,
+                        event = PluginEventContext(hook = "manual")
+                    ) { res ->
+                        if (!isFinishing && !isDestroyed) {
+                            btnRun.isEnabled = true
+                            btnRun.alpha = 1f
+                            val msg = if (res.success) {
+                                res.output.ifBlank { getString(R.string.settings_plugins_result_empty) }
+                            } else {
+                                res.error.ifBlank { getString(R.string.settings_plugins_import_error) }
+                            }
+                            PrimeNotification.show(this, msg.take(140))
+                            refreshPluginsList()
+                        }
+                    }
                 }
 
                 btnDelete.setOnClickListener {
                     PrimeBlurDialog.show(
                         activity = this,
                         title = getString(R.string.settings_plugins_delete_dialog_title),
-                        message = getString(R.string.settings_plugins_delete_dialog_msg, plugin.name),
+                        message = getString(R.string.settings_plugins_delete_dialog_msg, plugin.effectiveTitle()),
                         positiveText = getString(R.string.action_delete),
                         negativeText = getString(R.string.action_cancel),
                         isPositiveDanger = true,
@@ -186,7 +351,7 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
                     )
                 }
 
-                row.setOnClickListener { showPluginCodeViewerDialog(plugin) }
+                row.setOnClickListener { showPluginInspectorDialog(plugin) }
                 b.containerPluginsList.addView(row)
             }
         }
@@ -198,170 +363,343 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
             title = getString(R.string.settings_plugins_add_dialog_title),
             items = arrayOf(
                 getString(R.string.settings_plugins_add_source_file),
-                getString(R.string.settings_plugins_add_source_manual)
+                getString(R.string.settings_plugins_add_source_clipboard)
             ),
             iconRes = R.drawable.ic_add,
             onItemSelected = { index, _ ->
                 if (index == 0) {
-                    try {
-                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            type = "*/*"
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                        }
-                        pluginFilePickerLauncher.launch(intent)
-                    } catch (_: Exception) {
-                        PrimeNotification.show(this, getString(R.string.settings_plugins_picker_error))
-                    }
+                    openPluginFilePicker()
                 } else {
-                    showManualPluginCreationDialog()
+                    importFromClipboard()
                 }
             }
         )
     }
 
-    private fun showManualPluginCreationDialog() {
+    private fun showPluginInspectorDialog(plugin: PluginItem) {
         val density = resources.displayMetrics.density
         val pad4 = (4 * density).toInt()
         val pad8 = (8 * density).toInt()
         val pad12 = (12 * density).toInt()
         val pad16 = (16 * density).toInt()
-        val primaryColor = ContextCompat.getColor(this@SettingsPluginsActivity, R.color.prime_text_primary)
+
+        val textPrimary = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val dividerColor = ContextCompat.getColor(this, R.color.prime_divider)
+        val searchBg = ContextCompat.getColor(this, R.color.prime_search_bg)
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
         val mediumFont = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
-        val layout = LinearLayout(this).apply {
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true
+        }
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, pad4, 0, pad4)
         }
+        scroll.addView(root)
 
-        val tvLabelName = TextView(this).apply {
-            text = getString(R.string.settings_plugins_manual_name_label)
-            setTextColor(primaryColor)
-            textSize = 13.5f
-            typeface = mediumFont
-            setPadding(0, 0, 0, pad8)
+        // Metadata summary block
+        val metaLines = buildList {
+            add("${plugin.engineDisplayLabel()} · v${plugin.version}")
+            if (plugin.author.isNotBlank()) add("Автор: ${plugin.author}")
+            add("Файл: ${plugin.name}")
+            if (plugin.description.isNotBlank()) add(plugin.description)
+            if (plugin.commands.isNotEmpty()) add("Команды: ${plugin.commands.joinToString(", ")}")
+            if (plugin.hooks.isNotEmpty()) add("Хуки: ${plugin.hooks.joinToString(", ")}")
         }
-        val etName = PrimeBlurDialog.createStyledInput(
-            context = this@SettingsPluginsActivity,
-            hint = getString(R.string.settings_plugins_manual_name_hint)
-        )
+        val tvMeta = TextView(this).apply {
+            text = metaLines.joinToString("\n")
+            setTextColor(textSecondary)
+            textSize = 12.5f
+            fontFeatureSettings = "tnum"
+            setLineSpacing(0f, 1.25f)
+        }
+        root.addView(tvMeta)
 
-        val tvLabelLang = TextView(this).apply {
-            text = getString(R.string.settings_plugins_manual_lang_label)
-            setTextColor(primaryColor)
-            textSize = 13.5f
+        // Optional arguments input
+        val etArgs = PrimeBlurDialog.createStyledInput(
+            context = this,
+            hint = getString(R.string.settings_plugins_inspector_args_hint)
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = pad12
+            }
+        }
+        root.addView(etArgs)
+
+        // Output console label + read-only box
+        val tvConsoleLabel = TextView(this).apply {
+            text = getString(R.string.settings_plugins_inspector_output)
+            setTextColor(textPrimary)
+            textSize = 13f
             typeface = mediumFont
             setPadding(0, pad16, 0, pad8)
         }
-        val languages = arrayOf(
-            "Java (.java)", "Kotlin (.kt)", "Python (.py)",
-            "JavaScript (.js)", "HTML (.html)", "Shell (.sh)", "JSON (.json)"
-        )
-        val spinnerLang = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@SettingsPluginsActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                languages
-            )
-            background = PrimeBlurDialog.createInputBoxDrawable(this@SettingsPluginsActivity)
+        root.addView(tvConsoleLabel)
+
+        val tvConsole = TextView(this).apply {
+            typeface = Typeface.MONOSPACE
+            fontFeatureSettings = "tnum"
+            textSize = 12f
+            setTextColor(textPrimary)
+            setTextIsSelectable(true)
+            setPadding(pad12, pad12, pad12, pad12)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 14f * density
+                setColor(searchBg)
+                setStroke((1 * density).toInt(), dividerColor)
+            }
+            text = formatInspectorConsole(plugin)
+        }
+        root.addView(tvConsole)
+
+        // Action row: Run | Source (read-only) | Share
+        val actionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = pad12
+            }
+        }
+
+        val btnRun = MaterialButton(this).apply {
+            tag = "do_not_tint"
+            text = getString(R.string.settings_plugins_inspector_run)
+            isAllCaps = false
+            textSize = 13f
+            typeface = mediumFont
             minimumHeight = (48 * density).toInt()
-            setPadding(pad12, 0, pad12, 0)
+            cornerRadius = (14 * density).toInt()
+            stateListAnimator = null
+            elevation = 0f
+            backgroundTintList = ColorStateList.valueOf(accentColor)
+            setTextColor(onAccent)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        btnRun.setOnClickListener {
+            val argsInput = etArgs.text.toString().trim()
+            btnRun.isEnabled = false
+            btnRun.text = getString(R.string.settings_plugins_inspector_running)
+            PluginExecutor.executeDetailedAsync(
+                context = this,
+                plugin = plugin,
+                event = PluginEventContext(hook = "manual", args = argsInput)
+            ) { res ->
+                if (!isFinishing && !isDestroyed) {
+                    btnRun.isEnabled = true
+                    btnRun.text = getString(R.string.settings_plugins_inspector_run)
+                    val updated = PluginManager.getAllPlugins(this).find { it.id == plugin.id } ?: plugin
+                    tvConsole.text = formatExecutionResultConsole(res, updated)
+                    refreshPluginsList()
+                }
+            }
+        }
+        actionsRow.addView(btnRun)
+
+        if (!plugin.isBinaryRuntime()) {
+            val btnSource = MaterialButton(this).apply {
+                tag = "do_not_tint"
+                text = getString(R.string.settings_plugins_inspector_view_code)
+                isAllCaps = false
+                textSize = 13f
+                typeface = mediumFont
+                minimumHeight = (48 * density).toInt()
+                cornerRadius = (14 * density).toInt()
+                stateListAnimator = null
+                elevation = 0f
+                backgroundTintList = ColorStateList.valueOf(searchBg)
+                setTextColor(textPrimary)
+                strokeColor = ColorStateList.valueOf(dividerColor)
+                strokeWidth = (1 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = pad8
+                }
+                setOnClickListener { showReadOnlySourceDialog(plugin) }
+            }
+            actionsRow.addView(btnSource)
         }
 
-        val tvLabelCode = TextView(this).apply {
-            text = getString(R.string.settings_plugins_manual_code_label)
-            setTextColor(primaryColor)
-            textSize = 13.5f
+        val btnShare = MaterialButton(this).apply {
+            tag = "do_not_tint"
+            text = getString(R.string.settings_plugins_inspector_share)
+            isAllCaps = false
+            textSize = 13f
+            typeface = mediumFont
+            minimumHeight = (48 * density).toInt()
+            cornerRadius = (14 * density).toInt()
+            stateListAnimator = null
+            elevation = 0f
+            backgroundTintList = ColorStateList.valueOf(searchBg)
+            setTextColor(textPrimary)
+            strokeColor = ColorStateList.valueOf(dividerColor)
+            strokeWidth = (1 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = pad8
+            }
+            setOnClickListener { sharePluginFile(plugin) }
+        }
+        actionsRow.addView(btnShare)
+        root.addView(actionsRow)
+
+        // Permissions section
+        val tvPermsLabel = TextView(this).apply {
+            text = getString(R.string.settings_plugins_inspector_perms)
+            setTextColor(textPrimary)
+            textSize = 13f
             typeface = mediumFont
             setPadding(0, pad16, 0, pad8)
         }
-        val etCode = PrimeBlurDialog.createStyledInput(
-            context = this@SettingsPluginsActivity,
-            hint = getString(R.string.settings_plugins_manual_code_hint),
-            maxLines = 10,
-            minLines = 6
-        )
+        root.addView(tvPermsLabel)
 
-        layout.addView(tvLabelName)
-        layout.addView(etName)
-        layout.addView(tvLabelLang)
-        layout.addView(spinnerLang)
-        layout.addView(tvLabelCode)
-        layout.addView(etCode)
+        val currentPerms = plugin.permissions.toMutableSet()
+        for (perm in PluginPermission.ALL) {
+            val permRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (48 * density).toInt()
+            }
+            val tvPerm = TextView(this).apply {
+                text = permissionDisplayName(perm)
+                setTextColor(textPrimary)
+                textSize = 13f
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val sw = MaterialSwitch(this).apply {
+                isChecked = currentPerms.contains(perm)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) currentPerms.add(perm) else currentPerms.remove(perm)
+                    PluginManager.updatePluginPermissions(this@SettingsPluginsActivity, plugin.id, currentPerms)
+                    plugin.permissions = currentPerms.toMutableSet()
+                }
+            }
+            permRow.addView(tvPerm)
+            permRow.addView(sw)
+            root.addView(permRow)
+        }
 
         PrimeBlurDialog.show(
             activity = this,
-            title = getString(R.string.settings_plugins_manual_title),
-            message = getString(R.string.settings_plugins_manual_desc),
-            positiveText = getString(R.string.settings_plugins_manual_create_btn),
-            negativeText = getString(R.string.action_cancel),
-            iconRes = R.drawable.ic_add,
-            customView = layout,
+            title = plugin.effectiveTitle(),
+            message = null,
+            positiveText = getString(R.string.settings_close),
+            negativeText = null,
+            iconRes = R.drawable.ic_extension,
+            customView = scroll
+        )
+    }
+
+    private fun showReadOnlySourceDialog(plugin: PluginItem) {
+        val density = resources.displayMetrics.density
+        val pad12 = (12 * density).toInt()
+        val textPrimary = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val searchBg = ContextCompat.getColor(this, R.color.prime_search_bg)
+        val dividerColor = ContextCompat.getColor(this, R.color.prime_divider)
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true
+        }
+        val tvCode = TextView(this).apply {
+            text = plugin.codeContent.ifBlank { getString(R.string.plugin_ai_section_empty).trim() }
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            setTextColor(textPrimary)
+            setTextIsSelectable(true)
+            setPadding(pad12, pad12, pad12, pad12)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 14f * density
+                setColor(searchBg)
+                setStroke((1 * density).toInt(), dividerColor)
+            }
+        }
+        scroll.addView(tvCode)
+
+        PrimeBlurDialog.show(
+            activity = this,
+            title = plugin.name,
+            message = getString(R.string.settings_plugins_source_readonly_title),
+            positiveText = getString(R.string.settings_plugins_copy),
+            negativeText = getString(R.string.settings_close),
+            iconRes = R.drawable.ic_file,
+            customView = scroll,
             onPositive = {
-                val nameInput = etName.text.toString().trim()
-                val langIndex = spinnerLang.selectedItemPosition
-                val ext = when (langIndex) {
-                    1 -> "Kotlin"
-                    2 -> "Python"
-                    3 -> "JS"
-                    4 -> "HTML"
-                    5 -> "Shell"
-                    6 -> "JSON"
-                    else -> "Java"
-                }
-                val defaultExt = when (ext) {
-                    "Kotlin" -> ".kt"
-                    "Python" -> ".py"
-                    "JS" -> ".js"
-                    "HTML" -> ".html"
-                    "Shell" -> ".sh"
-                    "JSON" -> ".json"
-                    else -> ".java"
-                }
-                val name = when {
-                    nameInput.contains(".") -> nameInput
-                    nameInput.isNotBlank() -> "$nameInput$defaultExt"
-                    else -> "Plugin$defaultExt"
-                }
-                val code = etCode.text.toString().trim()
-                val plugin = PluginManager.createPluginFromCode(this, name, code, ext)
-                refreshPluginsList()
-                PrimeNotification.show(this, getString(R.string.settings_plugins_created_format, plugin.name))
+                val cm = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText(plugin.name, plugin.codeContent))
+                PrimeNotification.show(this, getString(R.string.plugin_copied_format, plugin.name))
             }
         )
     }
 
-    private fun showPluginCodeViewerDialog(plugin: PluginItem) {
-        val density = resources.displayMetrics.density
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
+    private fun sharePluginFile(plugin: PluginItem) {
+        val file = PluginManager.exportPluginToCacheFile(this, plugin)
+        if (file == null || !file.exists()) {
+            PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
+            return
         }
-
-        val etCode = PrimeBlurDialog.createStyledInput(
-            context = this@SettingsPluginsActivity,
-            initialText = plugin.codeContent,
-            maxLines = 14,
-            minLines = 8
-        )
-
-        layout.addView(etCode)
-
-        PrimeBlurDialog.show(
-            activity = this,
-            title = getString(R.string.settings_plugins_viewer_title_format, plugin.name),
-            message = getString(R.string.settings_plugins_viewer_msg_format, plugin.fileType),
-            positiveText = getString(R.string.settings_plugins_save_run),
-            negativeText = getString(R.string.settings_close),
-            iconRes = R.drawable.ic_file,
-            customView = layout,
-            onPositive = {
-                val newCode = etCode.text.toString().trim()
-                plugin.codeContent = newCode
-                PluginManager.savePlugin(this, plugin)
-                refreshPluginsList()
-                val execResult = PluginExecutor.executePlugin(this, plugin)
-                PrimeNotification.show(this, execResult.take(120))
+        try {
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "*/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        )
+            startActivity(Intent.createChooser(intent, plugin.name))
+        } catch (_: Exception) {
+            PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
+        }
+    }
+
+    private fun formatInspectorConsole(plugin: PluginItem): String {
+        val logs = PluginLogBuffer.getLogs(plugin.id)
+        val parts = mutableListOf<String>()
+        if (plugin.lastDurationMs > 0L) {
+            parts.add("Последний запуск: ${plugin.lastDurationMs} ms")
+        }
+        if (plugin.lastError.isNotBlank()) {
+            parts.add("ERROR: ${plugin.lastError}")
+        } else if (plugin.lastOutput.isNotBlank()) {
+            parts.add(plugin.lastOutput)
+        }
+        if (logs.isNotEmpty()) {
+            parts.add("--- Logs ---")
+            parts.addAll(logs.takeLast(12))
+        }
+        return if (parts.isEmpty()) getString(R.string.settings_plugins_result_empty)
+        else parts.joinToString("\n")
+    }
+
+    private fun formatExecutionResultConsole(res: PluginExecutionResult, plugin: PluginItem): String {
+        val parts = mutableListOf<String>()
+        parts.add("Время: ${res.durationMs} ms")
+        if (!res.success) {
+            parts.add("ERROR: ${res.error}")
+        } else {
+            parts.add(res.output.ifBlank { getString(R.string.settings_plugins_result_empty) })
+        }
+        val logs = (res.logs + PluginLogBuffer.getLogs(plugin.id)).distinct().takeLast(12)
+        if (logs.isNotEmpty()) {
+            parts.add("--- Logs ---")
+            parts.addAll(logs)
+        }
+        return parts.joinToString("\n")
+    }
+
+    private fun permissionDisplayName(perm: String): String = when (perm) {
+        PluginPermission.UI -> "Интерфейс и диалоги (ui)"
+        PluginPermission.NETWORK -> "Сеть и HTTP-запросы (network)"
+        PluginPermission.CHATS_READ -> "Чтение чатов и сообщений (chats_read)"
+        PluginPermission.CHATS_WRITE -> "Отправка сообщений (chats_write)"
+        PluginPermission.FILES -> "Локальные файлы песочницы (files)"
+        PluginPermission.DEVICE -> "Данные устройства и темы (device)"
+        PluginPermission.SHELL -> "Shell-команды (shell)"
+        else -> perm
     }
 }
