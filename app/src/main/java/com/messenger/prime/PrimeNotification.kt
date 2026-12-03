@@ -61,6 +61,8 @@ object PrimeNotification {
                 "ACTION_PLAY_PAUSE" -> PrimeMusicManager.togglePlayPause(context)
                 "ACTION_NEXT" -> PrimeMusicManager.playNextTrack(context)
                 "ACTION_PREV" -> PrimeMusicManager.playPreviousTrack(context)
+                "ACTION_VIDEO_NOTE_PLAY_PAUSE" -> VideoNoteMediaSessionManager.handleNotificationAction("ACTION_VIDEO_NOTE_PLAY_PAUSE")
+                "ACTION_VIDEO_NOTE_STOP" -> VideoNoteMediaSessionManager.handleNotificationAction("ACTION_VIDEO_NOTE_STOP")
             }
         }
     }
@@ -862,12 +864,25 @@ object PrimeNotification {
             notificationManager?.createNotificationChannel(channel)
         }
 
+        val sourceChat = PrimeMusicManager.activeSourceChat
         val openIntent = Intent(context, ChatListActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (sourceChat != null) {
+                if (sourceChat.isNotes) {
+                    putExtra("EXTRA_CHAT_NAME", "Заметки")
+                    putExtra("EXTRA_DEVICE_ADDRESS", "notes_chat_item")
+                } else {
+                    if (sourceChat.chatName.isNotEmpty()) putExtra("EXTRA_CHAT_NAME", sourceChat.chatName)
+                    if (sourceChat.deviceAddress.isNotEmpty()) putExtra("EXTRA_DEVICE_ADDRESS", sourceChat.deviceAddress)
+                }
+                if (!sourceChat.messageId.isNullOrEmpty()) {
+                    putExtra("EXTRA_TARGET_MESSAGE_ID", sourceChat.messageId)
+                }
+            }
         }
         val pendingOpenIntent = PendingIntent.getActivity(
             context,
-            0,
+            2001,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

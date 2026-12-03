@@ -19,4 +19,6 @@
     <item name="tag_predictive_back_controller" type="id" />
     <item name="tag_predictive_back_finishing" type="id" />
     <item name="prime_split_divider_handle" type="id" />
+    <item name="tag_grid_load_key" type="id" />
+    <item name="tag_highlight_animator" type="id" />
 </resources>

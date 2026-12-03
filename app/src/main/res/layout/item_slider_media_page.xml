@@ -46,4 +46,11 @@
         android:textSize="10sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <View
+        android:id="@+id/vSliderHighlightOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:visibility="gone" />
 </FrameLayout>

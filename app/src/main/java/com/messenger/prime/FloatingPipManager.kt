@@ -115,6 +115,10 @@ class FloatingPipManager(
         videoView.start()
     }
 
+    fun isPlaying(): Boolean = videoView.isPlaying
+
+    fun getDuration(): Int = videoView.duration
+
     fun seekTo(msec: Int) {
         videoView.seekTo(msec)
     }

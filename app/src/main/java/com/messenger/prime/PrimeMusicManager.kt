@@ -1,11 +1,12 @@
 package com.messenger.prime
 
-import android.app.Activity
-import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
@@ -17,11 +18,13 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Log
+import android.util.LruCache
 import java.io.File
 import java.io.FileOutputStream
 import java.lang.ref.WeakReference
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 data class TrackItem(
     val id: String,
@@ -44,22 +47,67 @@ object PrimeMusicManager {
     }
 
     private val listeners = CopyOnWriteArrayList<WeakReference<PlayerListener>>()
+    private val ioExecutor = Executors.newFixedThreadPool(2) { r ->
+        Thread(r, "PrimeMusicIO").apply { isDaemon = true }
+    }
+    private val coverCache = LruCache<String, Bitmap>(24)
 
     private var mediaPlayer: MediaPlayer? = null
     private var currentTrack: TrackItem? = null
     private var currentPlaylist: List<TrackItem> = emptyList()
     private var currentTrackIndex: Int = -1
+    private var isPrepared: Boolean = false
+    private var playbackGeneration: Long = 0L
+
+    @Volatile
+    var activeSourceChat: ActiveMediaSource? = null
+
+    @Volatile
+    var isRepeatOneEnabled: Boolean = false
+        private set
 
     var mediaSession: MediaSessionCompat? = null
         private set
+
+    @Volatile
+    private var appContextRef: Context? = null
+
+    private var audioManager: AudioManager? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var wasPlayingBeforeTransientLoss = false
+
+    private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        val ctx = appContextRef ?: return@OnAudioFocusChangeListener
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                wasPlayingBeforeTransientLoss = false
+                if (isPlaying()) {
+                    togglePlayPause(ctx)
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (isPlaying()) {
+                    wasPlayingBeforeTransientLoss = true
+                    togglePlayPause(ctx)
+                }
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (wasPlayingBeforeTransientLoss && !isPlaying() && currentTrack != null) {
+                    wasPlayingBeforeTransientLoss = false
+                    togglePlayPause(ctx)
+                }
+            }
+        }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val progressRunnable = object : Runnable {
         override fun run() {
             val mp = mediaPlayer
-            if (mp != null && mp.isPlaying) {
-                val pos = mp.currentPosition.toLong()
-                val dur = mp.duration.toLong().coerceAtLeast(1L)
+            if (mp != null && isPrepared && mp.isPlaying) {
+                val pos = try { mp.currentPosition.toLong() } catch (_: Exception) { 0L }
+                val dur = try { mp.duration.toLong().coerceAtLeast(1L) } catch (_: Exception) { 1L }
                 notifyProgress(pos, dur)
                 handler.postDelayed(this, 250)
             }
@@ -70,9 +118,7 @@ object PrimeMusicManager {
         handler.post {
             try {
                 PrimeNotification.show(context, text)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            } catch (_: Exception) {}
         }
     }
 
@@ -80,8 +126,13 @@ object PrimeMusicManager {
         listeners.removeAll { it.get() == null || it.get() === listener }
         listeners.add(WeakReference(listener))
         val mp = mediaPlayer
-        if (mp != null) {
-            listener.onProgressUpdated(mp.currentPosition.toLong(), mp.duration.toLong().coerceAtLeast(1L))
+        val track = currentTrack
+        if (mp != null && isPrepared && track != null) {
+            val pos = try { mp.currentPosition.toLong().coerceAtLeast(0L) } catch (_: Exception) { 0L }
+            val dur = try { mp.duration.toLong().coerceAtLeast(track.durationMs.coerceAtLeast(1L)) } catch (_: Exception) { track.durationMs.coerceAtLeast(1L) }
+            listener.onProgressUpdated(pos, dur)
+        } else if (track != null) {
+            listener.onProgressUpdated(0L, track.durationMs.coerceAtLeast(1L))
         }
     }
 
@@ -89,39 +140,108 @@ object PrimeMusicManager {
         listeners.removeAll { it.get() == null || it.get() === listener }
     }
 
-    fun isPlaying(): Boolean = mediaPlayer?.isPlaying == true
+    fun isPlaying(): Boolean = try {
+        isPrepared && mediaPlayer?.isPlaying == true
+    } catch (_: Exception) {
+        false
+    }
 
-    fun getCurrentPosition(): Long = mediaPlayer?.currentPosition?.toLong() ?: 0L
+    fun getCurrentPosition(): Long = try {
+        if (isPrepared) mediaPlayer?.currentPosition?.toLong()?.coerceAtLeast(0L) ?: 0L else 0L
+    } catch (_: Exception) {
+        0L
+    }
 
-    fun getCurrentDuration(): Long = mediaPlayer?.duration?.toLong() ?: 0L
+    fun getCurrentDuration(): Long {
+        val mpDur = try {
+            if (isPrepared) mediaPlayer?.duration?.toLong() ?: 0L else 0L
+        } catch (_: Exception) {
+            0L
+        }
+        return if (mpDur > 0L) mpDur else (currentTrack?.durationMs ?: 0L)
+    }
 
     fun getCurrentTrack(): TrackItem? = currentTrack
 
     fun getCurrentPlaylist(): List<TrackItem> = currentPlaylist
 
+    fun toggleRepeatOne(): Boolean {
+        isRepeatOneEnabled = !isRepeatOneEnabled
+        return isRepeatOneEnabled
+    }
+
+    fun setRepeatOne(enabled: Boolean) {
+        isRepeatOneEnabled = enabled
+    }
+
     private fun initMediaSessionIfNeeded(context: Context) {
-        if (mediaSession != null) return
         val appContext = context.applicationContext
+        appContextRef = appContext
+        val existing = mediaSession
+        if (existing != null) {
+            if (!existing.isActive) existing.isActive = true
+            return
+        }
         val session = MediaSessionCompat(appContext, "PrimeMusicSession")
         session.setCallback(object : MediaSessionCompat.Callback() {
             override fun onPlay() {
-                togglePlayPause(appContext)
+                if (!isPlaying()) togglePlayPause(appContext)
             }
+
             override fun onPause() {
-                togglePlayPause(appContext)
+                if (isPlaying()) togglePlayPause(appContext)
             }
+
             override fun onSkipToNext() {
                 playNextTrack(appContext)
             }
+
             override fun onSkipToPrevious() {
                 playPreviousTrack(appContext)
             }
+
             override fun onSeekTo(pos: Long) {
                 seekTo(pos.toInt())
+            }
+
+            override fun onStop() {
+                stopAndReleasePlayer(appContext)
             }
         })
         session.isActive = true
         mediaSession = session
+    }
+
+    private fun requestAudioFocus(context: Context) {
+        val am = audioManager ?: (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.also {
+            audioManager = it
+        } ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val req = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(audioFocusChangeListener, handler)
+                .build()
+                .also { audioFocusRequest = it }
+            am.requestAudioFocus(req)
+        } else {
+            @Suppress("DEPRECATION")
+            am.requestAudioFocus(audioFocusChangeListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val am = audioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            am.abandonAudioFocus(audioFocusChangeListener)
+        }
     }
 
     private fun updateService(context: Context) {
@@ -147,7 +267,13 @@ object PrimeMusicManager {
         }
     }
 
-    fun playTrack(context: Context, track: TrackItem, playlist: List<TrackItem> = listOf(track)) {
+    @JvmOverloads
+    fun playTrack(
+        context: Context,
+        track: TrackItem,
+        playlist: List<TrackItem> = listOf(track),
+        sourceChat: ActiveMediaSource? = activeSourceChat
+    ) {
         val appContext = context.applicationContext
         val cleanPath = track.path.replace("file://", "").trim()
 
@@ -156,61 +282,125 @@ object PrimeMusicManager {
             return
         }
 
+        val isRemoteOrContent = cleanPath.startsWith("content://") ||
+            cleanPath.startsWith("http://") ||
+            cleanPath.startsWith("https://")
+        if (!isRemoteOrContent && !File(cleanPath).exists()) {
+            showToastOnUi(appContext, "Файл не найден на устройстве")
+            return
+        }
+
+        // Stop other active voice/video players cleanly before starting music
+        try {
+            if (PrimeMediaPlaybackService.currentVoiceMessageId != null) {
+                val stopVoice = Intent(appContext, PrimeMediaPlaybackService::class.java).apply {
+                    action = "STOP_VOICE"
+                }
+                appContext.startService(stopVoice)
+            }
+        } catch (_: Throwable) {}
+        try {
+            PrimeVideoNoteBackgroundManager.stop(appContext)
+        } catch (_: Throwable) {}
+
         val realTrack = track.copy(path = cleanPath)
+        val gen = ++playbackGeneration
 
         initMediaSessionIfNeeded(appContext)
+        activeSourceChat = sourceChat
         currentPlaylist = if (playlist.isNotEmpty()) playlist else listOf(realTrack)
-        val foundIdx = currentPlaylist.indexOfFirst { it.path == realTrack.path }
+        val foundIdx = currentPlaylist.indexOfFirst { it.path.replace("file://", "").trim() == cleanPath }
         currentTrackIndex = if (foundIdx >= 0) foundIdx else 0
         currentTrack = realTrack
+        isPrepared = false
+        wasPlayingBeforeTransientLoss = false
 
-        stopAndReleasePlayer()
+        releaseCurrentPlayerAsync()
 
         try {
             val mp = MediaPlayer().apply {
-                if (cleanPath.startsWith("content://") || cleanPath.startsWith("http://") || cleanPath.startsWith("https://")) {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                if (isRemoteOrContent) {
                     setDataSource(appContext, Uri.parse(cleanPath))
                 } else {
-                    val file = File(cleanPath)
-                    if (!file.exists()) {
-                        showToastOnUi(appContext, "Файл не найден на устройстве")
-                        return
-                    }
-                    setDataSource(file.absolutePath)
+                    setDataSource(File(cleanPath).absolutePath)
                 }
-                prepareAsync()
                 setOnPreparedListener { player ->
+                    if (gen != playbackGeneration) {
+                        releasePlayerAsync(player)
+                        return@setOnPreparedListener
+                    }
                     try {
+                        isPrepared = true
+                        requestAudioFocus(appContext)
                         player.start()
                         val dur = player.duration.toLong().coerceAtLeast(1L)
-                        currentTrack = realTrack.copy(durationMs = dur, durationStr = formatDuration(dur))
-                        
+                        val updatedTrack = realTrack.copy(durationMs = dur, durationStr = formatDuration(dur))
+                        currentTrack = updatedTrack
+
+                        updateMediaSessionMetadataAsync(updatedTrack, gen)
                         handler.post {
-                            notifyTrackChanged(currentTrack)
+                            notifyTrackChanged(updatedTrack)
                             notifyPlaybackState(true)
+                            notifyProgress(0L, dur)
                             updateService(appContext)
                         }
+                        handler.removeCallbacks(progressRunnable)
                         handler.post(progressRunnable)
                     } catch (e: Exception) {
                         Log.e("PrimeMusic", "Error starting player", e)
                     }
                 }
-                setOnCompletionListener {
+                setOnCompletionListener { player ->
+                    if (gen != playbackGeneration) return@setOnCompletionListener
                     handler.post {
-                        notifyPlaybackState(false)
-                        playNextTrack(appContext)
+                        if (isRepeatOneEnabled) {
+                            try {
+                                player.seekTo(0)
+                                player.start()
+                                val dur = player.duration.toLong().coerceAtLeast(1L)
+                                notifyProgress(0L, dur)
+                                notifyPlaybackState(true)
+                                handler.removeCallbacks(progressRunnable)
+                                handler.post(progressRunnable)
+                            } catch (e: Exception) {
+                                Log.e("PrimeMusic", "Repeat playback failed", e)
+                            }
+                        } else if (currentPlaylist.size > 1) {
+                            notifyPlaybackState(false)
+                            playNextTrack(appContext)
+                        } else {
+                            handler.removeCallbacks(progressRunnable)
+                            try {
+                                player.seekTo(0)
+                            } catch (_: Exception) {}
+                            val dur = try { player.duration.toLong().coerceAtLeast(1L) } catch (_: Exception) { 1L }
+                            notifyProgress(0L, dur)
+                            notifyPlaybackState(false)
+                            updateService(appContext)
+                        }
                     }
                 }
                 setOnErrorListener { _, what, extra ->
                     Log.e("PrimeMusic", "MediaPlayer error: what=$what extra=$extra")
+                    isPrepared = false
                     handler.post {
                         notifyPlaybackState(false)
+                        showToastOnUi(appContext, "Ошибка воспроизведения аудио")
                     }
                     true
                 }
+                prepareAsync()
             }
             mediaPlayer = mp
-            updateMediaSessionMetadata(realTrack)
+            updateMediaSessionMetadataAsync(realTrack, gen)
+            notifyTrackChanged(realTrack)
+            notifyProgress(0L, realTrack.durationMs.coerceAtLeast(1L))
         } catch (e: Exception) {
             Log.e("PrimeMusic", "Error setting up player for: ${realTrack.title}", e)
             showToastOnUi(appContext, "Ошибка воспроизведения аудио")
@@ -223,10 +413,10 @@ object PrimeMusicManager {
     fun togglePlayPause(context: Context) {
         val appContext = context.applicationContext
         val mp = mediaPlayer
-        if (mp == null) {
+        if (mp == null || !isPrepared) {
             val track = currentTrack
             if (track != null) {
-                playTrack(appContext, track, currentPlaylist)
+                playTrack(appContext, track, currentPlaylist, activeSourceChat)
             }
             return
         }
@@ -234,14 +424,17 @@ object PrimeMusicManager {
         try {
             if (mp.isPlaying) {
                 mp.pause()
-                handler.post { notifyPlaybackState(false) }
+                abandonAudioFocus()
                 handler.removeCallbacks(progressRunnable)
+                handler.post { notifyPlaybackState(false) }
             } else {
+                requestAudioFocus(appContext)
                 mp.start()
                 handler.post { notifyPlaybackState(true) }
+                handler.removeCallbacks(progressRunnable)
                 handler.post(progressRunnable)
             }
-            currentTrack?.let { updateMediaSessionMetadata(it) }
+            currentTrack?.let { updateMediaSessionMetadataAsync(it, playbackGeneration) }
             updateService(appContext)
         } catch (e: Exception) {
             Log.e("PrimeMusic", "Error toggling play pause", e)
@@ -252,66 +445,144 @@ object PrimeMusicManager {
         if (currentPlaylist.isEmpty()) return
         currentTrackIndex = (currentTrackIndex + 1) % currentPlaylist.size
         val nextTrack = currentPlaylist[currentTrackIndex]
-        playTrack(context, nextTrack, currentPlaylist)
+        playTrack(context, nextTrack, currentPlaylist, activeSourceChat)
     }
 
     fun playPreviousTrack(context: Context) {
         if (currentPlaylist.isEmpty()) return
         currentTrackIndex = if (currentTrackIndex - 1 < 0) currentPlaylist.size - 1 else currentTrackIndex - 1
         val prevTrack = currentPlaylist[currentTrackIndex]
-        playTrack(context, prevTrack, currentPlaylist)
+        playTrack(context, prevTrack, currentPlaylist, activeSourceChat)
     }
 
     fun seekTo(positionMs: Int) {
+        val mp = mediaPlayer ?: return
+        if (!isPrepared) return
         try {
-            mediaPlayer?.seekTo(positionMs)
+            val dur = mp.duration.coerceAtLeast(1)
+            val clamped = positionMs.coerceIn(0, dur)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                mp.seekTo(clamped.toLong(), MediaPlayer.SEEK_CLOSEST)
+            } else {
+                mp.seekTo(clamped)
+            }
+            notifyProgress(clamped.toLong(), dur.toLong())
+            notifyPlaybackState(mp.isPlaying)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("PrimeMusic", "Error seeking", e)
         }
     }
 
     @JvmOverloads
     fun stopAndReleasePlayer(context: Context? = null) {
+        playbackGeneration++
+        isPrepared = false
+        wasPlayingBeforeTransientLoss = false
         handler.removeCallbacks(progressRunnable)
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        } catch (_: Exception) {}
-        mediaPlayer = null
-        handler.post { notifyPlaybackState(false) }
+        releaseCurrentPlayerAsync()
+        abandonAudioFocus()
+
         if (context != null) {
+            currentTrack = null
+            currentPlaylist = emptyList()
+            currentTrackIndex = -1
+            activeSourceChat = null
+            try {
+                mediaSession?.setPlaybackState(
+                    PlaybackStateCompat.Builder()
+                        .setState(PlaybackStateCompat.STATE_STOPPED, 0L, 0f)
+                        .build()
+                )
+                mediaSession?.isActive = false
+            } catch (_: Exception) {}
+            notifyPlaybackState(false)
+            notifyTrackChanged(null)
             stopService(context)
+        } else {
+            notifyPlaybackState(false)
         }
     }
 
-    private fun updateMediaSessionMetadata(track: TrackItem) {
-        val metadataBuilder = MediaMetadataCompat.Builder()
+    private fun releaseCurrentPlayerAsync() {
+        val old = mediaPlayer
+        mediaPlayer = null
+        if (old != null) {
+            releasePlayerAsync(old)
+        }
+    }
+
+    private fun releasePlayerAsync(mp: MediaPlayer) {
+        try {
+            mp.setOnPreparedListener(null)
+            mp.setOnCompletionListener(null)
+            mp.setOnErrorListener(null)
+        } catch (_: Exception) {}
+        ioExecutor.execute {
+            try { mp.stop() } catch (_: Exception) {}
+            try { mp.release() } catch (_: Exception) {}
+        }
+    }
+
+    fun loadCoverBitmap(coverPath: String?, maxDim: Int = 512): Bitmap? {
+        if (coverPath.isNullOrEmpty()) return null
+        val key = "$coverPath#$maxDim"
+        coverCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
+
+        val f = File(coverPath)
+        if (!f.exists()) return null
+        return try {
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.absolutePath, boundsOpts)
+            if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+            var sampleSize = 1
+            while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeFile(f.absolutePath, decodeOpts)?.also { bmp ->
+                coverCache.put(key, bmp)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun updateMediaSessionMetadataAsync(track: TrackItem, expectedGen: Long) {
+        val coverPath = track.coverPath
+        val cachedBmp = coverPath?.let { coverCache.get("$it#384")?.takeIf { bmp -> !bmp.isRecycled } }
+
+        val baseBuilder = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, track.title)
             .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, track.artist)
             .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Prime Collection")
-            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, track.durationMs)
+            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, track.durationMs.coerceAtLeast(0L))
 
-        if (!track.coverPath.isNullOrEmpty()) {
-            val f = File(track.coverPath)
-            if (f.exists()) {
-                try {
-                    val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(f.absolutePath, boundsOpts)
-                    var sampleSize = 1
-                    while (boundsOpts.outWidth / sampleSize > 384 || boundsOpts.outHeight / sampleSize > 384) {
-                        sampleSize *= 2
-                    }
-                    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                    val bmp = BitmapFactory.decodeFile(f.absolutePath, decodeOpts)
-                    if (bmp != null) {
-                        metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bmp)
-                        metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, bmp)
-                    }
-                } catch (_: Exception) {}
-            }
+        if (cachedBmp != null) {
+            baseBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, cachedBmp)
+            baseBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, cachedBmp)
+            mediaSession?.setMetadata(baseBuilder.build())
+            return
         }
 
-        mediaSession?.setMetadata(metadataBuilder.build())
+        mediaSession?.setMetadata(baseBuilder.build())
+
+        if (!coverPath.isNullOrEmpty()) {
+            ioExecutor.execute {
+                val bmp = loadCoverBitmap(coverPath, 384) ?: return@execute
+                handler.post {
+                    if (expectedGen != playbackGeneration) return@post
+                    val current = currentTrack ?: return@post
+                    val fullBuilder = MediaMetadataCompat.Builder()
+                        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, current.title)
+                        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, current.artist)
+                        .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Prime Collection")
+                        .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, current.durationMs.coerceAtLeast(0L))
+                        .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bmp)
+                        .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, bmp)
+                    mediaSession?.setMetadata(fullBuilder.build())
+                }
+            }
+        }
     }
 
     private fun notifyTrackChanged(track: TrackItem?) {
@@ -333,19 +604,26 @@ object PrimeMusicManager {
 
     private fun notifyPlaybackState(isPlaying: Boolean) {
         handler.post {
-            val state = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
-            val pos = mediaPlayer?.currentPosition?.toLong() ?: 0L
+            val state = if (currentTrack == null) {
+                PlaybackStateCompat.STATE_STOPPED
+            } else if (isPlaying) {
+                PlaybackStateCompat.STATE_PLAYING
+            } else {
+                PlaybackStateCompat.STATE_PAUSED
+            }
+            val pos = getCurrentPosition()
 
             mediaSession?.setPlaybackState(
                 PlaybackStateCompat.Builder()
-                    .setState(state, pos, 1f)
+                    .setState(state, pos, if (isPlaying) 1f else 0f)
                     .setActions(
                         PlaybackStateCompat.ACTION_PLAY or
                                 PlaybackStateCompat.ACTION_PAUSE or
                                 PlaybackStateCompat.ACTION_PLAY_PAUSE or
                                 PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
                                 PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
-                                PlaybackStateCompat.ACTION_SEEK_TO
+                                PlaybackStateCompat.ACTION_SEEK_TO or
+                                PlaybackStateCompat.ACTION_STOP
                     )
                     .build()
             )
@@ -395,16 +673,14 @@ object PrimeMusicManager {
             MediaStore.Audio.Media.SIZE
         )
 
-        val selection: String? = null
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
-
         val foundPaths = HashSet<String>()
 
         try {
             val cursor = context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
-                selection,
+                null,
                 null,
                 sortOrder
             )
@@ -464,7 +740,8 @@ object PrimeMusicManager {
         if (path.isEmpty()) return false
         val savedDir = File(context.filesDir, "saved_music")
         if (!savedDir.exists()) return false
-        val fileName = File(path).name
+        val fileName = File(path.replace("file://", "").trim()).name
+        if (fileName.isEmpty()) return false
         return savedDir.listFiles()?.any { it.name == fileName } == true
     }
 
@@ -474,8 +751,11 @@ object PrimeMusicManager {
             val savedDir = File(context.filesDir, "saved_music")
             if (!savedDir.exists()) savedDir.mkdirs()
 
-            val srcFile = File(sourcePath.replace("file://", ""))
+            val srcFile = File(sourcePath.replace("file://", "").trim())
             val targetFile = File(savedDir, if (srcFile.name.isNotBlank()) srcFile.name else "music_${System.currentTimeMillis()}.mp3")
+            if (targetFile.exists() && targetFile.length() > 0L) {
+                return null
+            }
 
             if (srcFile.exists()) {
                 srcFile.copyTo(targetFile, overwrite = true)
@@ -485,6 +765,8 @@ object PrimeMusicManager {
                         input.copyTo(output)
                     }
                 }
+            } else {
+                return null
             }
 
             val meta = extractMetadata(context, targetFile.absolutePath)

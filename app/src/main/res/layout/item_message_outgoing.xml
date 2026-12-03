@@ -156,6 +156,7 @@
                         android:id="@+id/tvVideoNoteTimeBadge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
                         android:textColor="@color/white"
                         android:textSize="10sp"
                         tools:text="14:23" />
@@ -234,68 +235,12 @@
                     android:visibility="gone" />
             </FrameLayout>
 
-            <!-- Вариант 2: Сетка для 2 элементов -->
-            <LinearLayout
+            <!-- Вариант 2: Адаптивная сетка для 2..10 элементов -->
+            <com.messenger.prime.AdaptiveMediaGridView
                 android:id="@+id/layoutGridMedia"
                 android:layout_width="match_parent"
-                android:layout_height="120dp"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <FrameLayout
-                    android:id="@+id/layoutGridTile1"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="1.5dp">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/ivGridTile1"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:scaleType="centerCrop"
-                        app:shapeAppearanceOverlay="@style/Rounded16dpImageView" />
-
-                    <ImageView
-                        android:id="@+id/ivGridPlay1"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/bg_circular_mode_active"
-                        android:contentDescription="Видео"
-                        android:padding="6dp"
-                        android:src="@drawable/ic_media_play"
-                        android:visibility="gone"
-                        app:tint="@color/white" />
-                </FrameLayout>
-
-                <FrameLayout
-                    android:id="@+id/layoutGridTile2"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:layout_marginStart="1.5dp">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/ivGridTile2"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:scaleType="centerCrop"
-                        app:shapeAppearanceOverlay="@style/Rounded16dpImageView" />
-
-                    <ImageView
-                        android:id="@+id/ivGridPlay2"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/bg_circular_mode_active"
-                        android:contentDescription="Видео"
-                        android:padding="6dp"
-                        android:src="@drawable/ic_media_play"
-                        android:visibility="gone"
-                        app:tint="@color/white" />
-                </FrameLayout>
-            </LinearLayout>
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
 
             <!-- Вариант 3: Слайдер (ViewPager2) для 3, 4, 5 элементов -->
             <FrameLayout
@@ -466,7 +411,8 @@
         <LinearLayout
             android:id="@+id/layoutVoiceContainer"
             android:layout_width="256dp"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
             android:layout_marginBottom="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -495,13 +441,14 @@
                 <com.messenger.prime.VoiceMessageItemView
                     android:id="@+id/voiceWaveform"
                     android:layout_width="match_parent"
-                    android:layout_height="24dp" />
+                    android:layout_height="28dp" />
 
                 <TextView
                     android:id="@+id/tvVoiceDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="#B3FFFFFF"
                     android:textSize="12sp"
                     android:fontFamily="sans-serif-medium"
@@ -637,6 +584,16 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
                 android:background="@color/white" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/ivQuotedThumb"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="6dp"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
 
             <LinearLayout
                 android:layout_width="0dp"

@@ -74,6 +74,7 @@ class TextureVideoView @JvmOverloads constructor(
     var autoPlayOnPrepared: Boolean = true
 
     private var isSeeking = false
+    private var userPaused = false
     private val loopHandler = Handler(Looper.getMainLooper())
     private val loopRunnable = object : Runnable {
         override fun run() {
@@ -169,6 +170,8 @@ class TextureVideoView @JvmOverloads constructor(
         stopPlayback(clearPath = false)
         hasRenderedFirstFrame = false
         isPreparing = true
+        userPaused = false
+        prefetchMetadata(context, path)
 
         try {
             val surf = Surface(surfaceTexture)
@@ -246,7 +249,7 @@ class TextureVideoView @JvmOverloads constructor(
                     } else {
                         loopDurationMs
                     }
-                    if (autoPlayOnPrepared) {
+                    if (autoPlayOnPrepared && !userPaused) {
                         start()
                     }
                     onPreparedListener?.onPrepared(mp)
@@ -254,7 +257,7 @@ class TextureVideoView @JvmOverloads constructor(
                 setOnSeekCompleteListener { mp ->
                     isSeeking = false
                     try {
-                        if (autoPlayOnPrepared && !mp.isPlaying) {
+                        if (autoPlayOnPrepared && !userPaused && !mp.isPlaying) {
                             mp.start()
                         }
                         if (effectiveLoopDurationMs > 0 || loopVideo || onProgressUpdateListener != null) {
@@ -293,6 +296,7 @@ class TextureVideoView @JvmOverloads constructor(
     }
 
     fun start() {
+        userPaused = false
         try {
             mediaPlayer?.start()
             if (effectiveLoopDurationMs > 0 || loopVideo || onProgressUpdateListener != null) {
@@ -305,6 +309,7 @@ class TextureVideoView @JvmOverloads constructor(
     }
 
     fun pause() {
+        userPaused = true
         loopHandler.removeCallbacks(loopRunnable)
         try {
             mediaPlayer?.pause()
@@ -318,30 +323,49 @@ class TextureVideoView @JvmOverloads constructor(
         loopHandler.removeCallbacksAndMessages(null)
         isSeeking = false
         isPreparing = false
+        userPaused = false
         hasRenderedFirstFrame = false
         effectiveLoopDurationMs = 0
         if (clearPath) {
             videoPath = null
         }
-        mediaPlayer?.let { mp ->
+        val mpToRelease = mediaPlayer
+        val surfaceToRelease = nativeSurface
+        val wasPrepared = isPrepared
+        mediaPlayer = null
+        nativeSurface = null
+        isPrepared = false
+
+        if (mpToRelease != null) {
             try {
-                mp.setOnPreparedListener(null)
-                mp.setOnCompletionListener(null)
-                mp.setOnSeekCompleteListener(null)
-                mp.setOnErrorListener(null)
-                mp.setOnVideoSizeChangedListener(null)
-                mp.stop()
-                mp.release()
-            } catch (e: Exception) {
-                // ignored
+                mpToRelease.setOnPreparedListener(null)
+                mpToRelease.setOnCompletionListener(null)
+                mpToRelease.setOnSeekCompleteListener(null)
+                mpToRelease.setOnErrorListener(null)
+                mpToRelease.setOnVideoSizeChangedListener(null)
+            } catch (_: Exception) {}
+        }
+
+        if (mpToRelease != null || surfaceToRelease != null) {
+            releaseExecutor.execute {
+                if (mpToRelease != null) {
+                    try {
+                        if (wasPrepared) {
+                            mpToRelease.stop()
+                        }
+                    } catch (_: Exception) {}
+                    try {
+                        mpToRelease.setSurface(null)
+                    } catch (_: Exception) {}
+                    try {
+                        mpToRelease.release()
+                    } catch (_: Exception) {}
+                }
+                try {
+                    surfaceToRelease?.release()
+                } catch (_: Exception) {}
             }
         }
-        mediaPlayer = null
-        isPrepared = false
-        try {
-            nativeSurface?.release()
-        } catch (_: Exception) {}
-        nativeSurface = null
     }
 
     val isPlaying: Boolean
@@ -353,10 +377,21 @@ class TextureVideoView @JvmOverloads constructor(
     val currentPosition: Int
         get() = try { mediaPlayer?.currentPosition ?: 0 } catch (e: Exception) { 0 }
 
-    fun seekTo(msec: Int) {
+    @JvmOverloads
+    fun seekTo(msec: Int, closestFrame: Boolean = true) {
         try {
-            mediaPlayer?.seekTo(msec)
+            val mp = mediaPlayer ?: return
+            if (!isPrepared) return
+            val dur = mp.duration
+            val safeMsec = if (dur > 0) msec.coerceIn(0, dur) else msec.coerceAtLeast(0)
+            isSeeking = true
+            if (closestFrame && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                mp.seekTo(safeMsec.toLong(), MediaPlayer.SEEK_CLOSEST)
+            } else {
+                mp.seekTo(safeMsec)
+            }
         } catch (e: Exception) {
+            isSeeking = false
             e.printStackTrace()
         }
     }
@@ -379,29 +414,65 @@ class TextureVideoView @JvmOverloads constructor(
 
     companion object {
         private val rotationCache = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        private val releaseExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "PrimeVideoRelease").apply { isDaemon = true }
+        }
+        private val metadataExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "PrimeVideoMeta").apply { isDaemon = true }
+        }
+
+        @JvmStatic
+        fun prefetchMetadata(context: Context, path: String?) {
+            if (path.isNullOrEmpty() || rotationCache.containsKey(path)) return
+            val appContext = context.applicationContext
+            metadataExecutor.execute {
+                if (rotationCache.containsKey(path)) return@execute
+                val rot = readRotationDegreesSync(appContext, path)
+                rotationCache[path] = rot
+            }
+        }
+
+        private fun readRotationDegreesSync(context: Context, path: String): Int {
+            var retriever: MediaMetadataRetriever? = null
+            return try {
+                retriever = MediaMetadataRetriever()
+                if (path.startsWith("content://") || path.startsWith("file://") || path.startsWith("http://") || path.startsWith("https://")) {
+                    retriever.setDataSource(context, Uri.parse(path))
+                } else {
+                    retriever.setDataSource(path)
+                }
+                val rotationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                rotationStr?.toInt() ?: 0
+            } catch (_: Exception) {
+                0
+            } finally {
+                try { retriever?.release() } catch (_: Exception) {}
+            }
+        }
     }
 
     private fun getRotationDegrees(): Int {
         val path = videoPath ?: return 0
         rotationCache[path]?.let { return it }
 
-        var retriever: MediaMetadataRetriever? = null
-        val rot = try {
-            retriever = MediaMetadataRetriever()
-            if (path.startsWith("content://") || path.startsWith("file://") || path.startsWith("http://") || path.startsWith("https://")) {
-                retriever.setDataSource(context, Uri.parse(path))
-            } else {
-                retriever.setDataSource(path)
+        val appContext = context.applicationContext
+        metadataExecutor.execute {
+            val rot = rotationCache[path] ?: readRotationDegreesSync(appContext, path).also {
+                rotationCache[path] = it
             }
-            val rotationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-            rotationStr?.toInt() ?: 0
-        } catch (e: Exception) {
-            0
-        } finally {
-            try { retriever?.release() } catch (_: Exception) {}
+            if (rot != 0) {
+                post {
+                    if (videoPath == path && isPrepared) {
+                        mediaPlayer?.let { mp ->
+                            try {
+                                updateCenterCropMatrix(mp.videoWidth, mp.videoHeight)
+                            } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
         }
-        rotationCache[path] = rot
-        return rot
+        return 0
     }
 
     private fun updateCenterCropMatrix(rawVideoWidth: Int, rawVideoHeight: Int) {

@@ -399,7 +399,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Яркость" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValBrightness" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderBrightness" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-100" android:valueTo="100" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderBrightness" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-100" android:valueTo="100" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -409,7 +409,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Контраст" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValContrast" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="1.00×" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderContrast" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0.5" android:valueTo="2.0" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderContrast" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0.5" android:valueTo="2.0" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -419,7 +419,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Насыщенность" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValSaturation" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="100%" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderSaturation" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0" android:valueTo="2.0" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderSaturation" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0" android:valueTo="2.0" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -429,7 +429,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Температура" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValTemperature" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderTemperature" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-50" android:valueTo="50" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderTemperature" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-50" android:valueTo="50" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -439,7 +439,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Оттенок" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValTint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderTint" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-50" android:valueTo="50" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderTint" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-50" android:valueTo="50" app:labelBehavior="gone" />
                     </LinearLayout>
 
                     <!-- Группа 2: Геометрия -->
@@ -458,7 +458,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Масштаб" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValScale" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="1.00×" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderScale" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0.15" android:valueTo="5.0" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderScale" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0.15" android:valueTo="5.0" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -468,7 +468,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Поворот" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValRotate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0°" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderRotate" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="0" android:valueTo="360" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderRotate" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="0" android:valueTo="360" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -478,7 +478,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Наклон" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValPerspective" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0.00" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderPerspective" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-0.5" android:valueTo="0.5" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderPerspective" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-0.5" android:valueTo="0.5" app:labelBehavior="gone" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -553,7 +553,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Размер кисти" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValBrushSize" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="20 px" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderBrushSize" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="20" android:valueFrom="5" android:valueTo="100" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderBrushSize" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="20" android:valueFrom="5" android:valueTo="100" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -563,7 +563,7 @@
                             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="Жёсткость" android:textColor="#E2E8F0" android:textSize="12.5sp" />
                             <TextView android:id="@+id/tvValBrushHardness" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="100%" android:textColor="#94A3B8" android:textSize="12sp" />
                         </LinearLayout>
-                        <com.google.android.material.slider.Slider android:id="@+id/sliderBrushHardness" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0.1" android:valueTo="1.0" app:labelBehavior="gone" app:thumbRadius="9dp" app:trackHeight="4dp" />
+                        <com.google.android.material.slider.Slider android:id="@+id/sliderBrushHardness" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="1.0" android:valueFrom="0.1" android:valueTo="1.0" app:labelBehavior="gone" />
 
                         <LinearLayout
                             android:layout_width="match_parent"

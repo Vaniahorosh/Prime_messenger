@@ -6,348 +6,358 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_popup_sheet_blur_surface"
-    android:outlineProvider="background"
-    android:paddingStart="12dp"
+    android:paddingStart="16dp"
     android:paddingTop="8dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="10dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp"
     android:visibility="visible">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Верхний аккуратный фиксатор перетягивания -->
+        <!-- Верхний фиксатор перетягивания -->
         <View
             android:id="@+id/vAttachmentDragHandle"
             android:layout_width="36dp"
             android:layout_height="4dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="12dp"
             android:alpha="0.35"
             android:background="@drawable/bg_date_bubble" />
 
-        <!-- Основная область содержимого раздела (Компактная высота minHeight="290dp") -->
-        <LinearLayout
+        <!-- Контейнер для 4-х основных разделов -->
+        <FrameLayout
+            android:id="@+id/layoutSectionsContainer"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_height="320dp"
+            android:minHeight="280dp">
 
-            <!-- Контейнер для 4-х основных разделов -->
-            <FrameLayout
-                android:id="@+id/layoutSectionsContainer"
+            <!-- Раздел 0: Фото и видео Галерея -->
+            <LinearLayout
+                android:id="@+id/layoutSectionPhoto"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:minHeight="290dp">
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="visible">
 
-                <!-- Раздел 0: Фото и видео Галерея -->
-                <LinearLayout
-                    android:id="@+id/layoutSectionPhoto"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:visibility="visible">
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
 
-                    <FrameLayout
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvGalleryGrid"
                         android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1">
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="8dp" />
 
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvGalleryGrid"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:clipToPadding="false"
-                            android:paddingBottom="8dp" />
-
-                        <TextView
-                            android:id="@+id/tvGalleryEmpty"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:text="Нет фото и видео"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="13sp"
-                            android:visibility="gone" />
-                    </FrameLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenSystemGallery"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    <TextView
+                        android:id="@+id/tvGalleryEmpty"
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="8dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:paddingHorizontal="14dp"
-                        android:paddingVertical="0dp"
-                        android:text="Выбрать в галерее"
-                        android:textColor="@color/prime_brand"
-                        android:textSize="11.5sp"
-                        app:cornerRadius="18dp"
-                        app:icon="@drawable/ic_photo"
-                        app:iconSize="15dp"
-                        app:iconTint="@color/prime_brand"
-                        app:strokeWidth="0dp" />
-                </LinearLayout>
-
-                <!-- Раздел 1: Файлы -->
-                <LinearLayout
-                    android:id="@+id/layoutSectionFiles"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1">
-
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvFilesGrid"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:clipToPadding="false"
-                            android:paddingBottom="8dp" />
-
-                        <TextView
-                            android:id="@+id/tvFilesEmpty"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:text="Нет файлов (до 2 ГБ)"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="13sp"
-                            android:visibility="gone" />
-                    </FrameLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenSystemFileManager"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="8dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:paddingHorizontal="14dp"
-                        android:paddingVertical="0dp"
-                        android:text="Открыть файловый менеджер"
-                        android:textColor="@color/prime_brand"
-                        android:textSize="11.5sp"
-                        app:cornerRadius="18dp"
-                        app:icon="@drawable/ic_file"
-                        app:iconSize="15dp"
-                        app:iconTint="@color/prime_brand"
-                        app:strokeWidth="0dp" />
-                </LinearLayout>
-
-                <!-- Раздел 2: GIF -->
-                <LinearLayout
-                    android:id="@+id/layoutSectionCamera"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <!-- Loading Spinner -->
-                    <com.messenger.prime.PrimeWaterLoadingView
-                        android:id="@+id/pbGifLoading"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_height="wrap_content"
                         android:layout_gravity="center"
-                        android:indeterminate="true"
+                        android:fontFamily="sans-serif"
+                        android:text="Нет фото и видео"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="13sp"
                         android:visibility="gone" />
+                </FrameLayout>
 
-                    <!-- Tenor GIFs Grid -->
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenSystemGallery"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="Выбрать в галерее"
+                    android:textAllCaps="false"
+                    android:textColor="@color/prime_brand"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/prime_search_bg"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_photo"
+                    app:iconPadding="8dp"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/prime_brand"
+                    app:strokeColor="@color/chat_island_stroke"
+                    app:strokeWidth="1dp" />
+            </LinearLayout>
 
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvTenorGifs"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:clipToPadding="false"
-                            android:paddingBottom="8dp"
-                            app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                            app:spanCount="2" />
+            <!-- Раздел 1: Файлы -->
+            <LinearLayout
+                android:id="@+id/layoutSectionFiles"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                        <TextView
-                            android:id="@+id/tvGifEmpty"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:text="GIF не найдены. Выберите из галереи"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="12.5sp"
-                            android:visibility="gone" />
-                    </FrameLayout>
-
-                    <!-- Нижняя строка: выбор из галереи и поиск -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingTop="4dp"
-                        android:paddingBottom="8dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnPickGifFromGallery"
-                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="36dp"
-                            android:fontFamily="sans-serif-medium"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:paddingHorizontal="14dp"
-                            android:paddingVertical="0dp"
-                            android:text="Из галереи"
-                            android:textAllCaps="false"
-                            android:textColor="@color/prime_brand"
-                            android:textSize="11.5sp"
-                            app:backgroundTint="@color/prime_search_bg"
-                            app:cornerRadius="18dp"
-                            app:strokeWidth="0dp" />
-
-                        <EditText
-                            android:id="@+id/etGifSearch"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="8dp"
-                            android:background="@drawable/bg_search_input"
-                            android:hint="Поиск GIF..."
-                            android:imeOptions="actionSearch"
-                            android:inputType="text"
-                            android:maxLines="1"
-                            android:paddingHorizontal="12dp"
-                            android:textColor="@color/prime_text_primary"
-                            android:textColorHint="@color/prime_text_secondary"
-                            android:textSize="12.5sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Раздел 3: Музыка -->
-                <LinearLayout
-                    android:id="@+id/layoutSectionMusic"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:visibility="gone">
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
 
-                    <!-- Переключатели подкатегорий -->
-                    <LinearLayout
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvFilesGrid"
                         android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="8dp" />
+
+                    <TextView
+                        android:id="@+id/tvFilesEmpty"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="6dp"
-                        android:gravity="center"
-                        android:orientation="horizontal">
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif"
+                        android:text="Нет файлов"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </FrameLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnMusicTabDevice"
-                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="30dp"
-                            android:layout_marginEnd="6dp"
-                            android:fontFamily="sans-serif-medium"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="0dp"
-                            android:text="На устройстве"
-                            android:textColor="@color/white"
-                            android:textSize="11sp"
-                            app:backgroundTint="@color/prime_brand"
-                            app:cornerRadius="15dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenSystemFileManager"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="Открыть файлы"
+                    android:textAllCaps="false"
+                    android:textColor="@color/prime_brand"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/prime_search_bg"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_file"
+                    app:iconPadding="8dp"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/prime_brand"
+                    app:strokeColor="@color/chat_island_stroke"
+                    app:strokeWidth="1dp" />
+            </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnMusicTabSaved"
-                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="30dp"
-                            android:fontFamily="sans-serif-medium"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="0dp"
-                            android:text="Сохраненные"
-                            android:textAllCaps="false"
-                            android:textColor="@color/prime_brand"
-                            android:textSize="11sp"
-                            app:backgroundTint="@color/prime_search_bg"
-                            app:cornerRadius="15dp"
-                            app:strokeWidth="0dp" />
-                    </LinearLayout>
+            <!-- Раздел 2: GIF -->
+            <LinearLayout
+                android:id="@+id/layoutSectionCamera"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                    <FrameLayout
+                <com.messenger.prime.PrimeWaterLoadingView
+                    android:id="@+id/pbGifLoading"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:visibility="gone" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvTenorGifs"
                         android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1">
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="8dp"
+                        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+                        app:spanCount="2" />
 
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvMusicGrid"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:clipToPadding="false"
-                            android:paddingBottom="8dp"
-                            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+                    <TextView
+                        android:id="@+id/tvGifEmpty"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif"
+                        android:text="GIF не найдены"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </FrameLayout>
 
-                        <TextView
-                            android:id="@+id/tvMusicEmpty"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:text="Музыка не найдена"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="13sp"
-                            android:visibility="gone" />
-                    </FrameLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenSystemAudioPicker"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:id="@+id/btnPickGifFromGallery"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="Из галереи"
+                        android:textAllCaps="false"
+                        android:textColor="@color/prime_brand"
+                        android:textSize="13sp"
+                        app:backgroundTint="@color/prime_search_bg"
+                        app:cornerRadius="16dp"
+                        app:strokeColor="@color/chat_island_stroke"
+                        app:strokeWidth="1dp" />
+
+                    <EditText
+                        android:id="@+id/etGifSearch"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_search_input"
+                        android:fontFamily="sans-serif"
+                        android:hint="Поиск GIF"
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:paddingHorizontal="12dp"
+                        android:textColor="@color/prime_text_primary"
+                        android:textColorHint="@color/prime_text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Раздел 3: Музыка -->
+            <LinearLayout
+                android:id="@+id/layoutSectionMusic"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Переключатели подкатегорий -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMusicTabDevice"
+                        style="@style/Widget.Material3.Button.UnelevatedButton"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="8dp"
+                        android:layout_marginEnd="8dp"
                         android:fontFamily="sans-serif-medium"
-                        android:paddingHorizontal="14dp"
-                        android:paddingVertical="0dp"
-                        android:text="Выбрать аудиофайл"
-                        android:textColor="@color/prime_brand"
-                        android:textSize="11.5sp"
-                        app:cornerRadius="18dp"
-                        app:icon="@drawable/ic_music"
-                        app:iconSize="15dp"
-                        app:iconTint="@color/prime_brand"
-                        app:strokeWidth="0dp" />
-                </LinearLayout>
-            </FrameLayout>
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="На устройстве"
+                        android:textAllCaps="false"
+                        android:textColor="@color/white"
+                        android:textSize="12sp"
+                        app:backgroundTint="@color/prime_brand"
+                        app:cornerRadius="16dp" />
 
-        </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMusicTabSaved"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="Сохраненные"
+                        android:textAllCaps="false"
+                        android:textColor="@color/prime_brand"
+                        android:textSize="12sp"
+                        app:backgroundTint="@color/prime_search_bg"
+                        app:cornerRadius="16dp"
+                        app:strokeColor="@color/chat_island_stroke"
+                        app:strokeWidth="1dp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvMusicGrid"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="8dp"
+                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+                    <TextView
+                        android:id="@+id/tvMusicEmpty"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif"
+                        android:text="Музыка не найдена"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenSystemAudioPicker"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="Выбрать аудиофайл"
+                    android:textAllCaps="false"
+                    android:textColor="@color/prime_brand"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/prime_search_bg"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_music"
+                    app:iconPadding="8dp"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/prime_brand"
+                    app:strokeColor="@color/chat_island_stroke"
+                    app:strokeWidth="1dp" />
+            </LinearLayout>
+        </FrameLayout>
 
         <!-- Нижний островок с 4 главными разделами и кнопкой подтверждения -->
-        <FrameLayout
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="4dp"
+            android:layout_marginTop="8dp"
+            android:baselineAligned="false"
             android:clipChildren="false"
-            android:clipToPadding="false">
+            android:clipToPadding="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <HorizontalScrollView
                 android:id="@+id/hsvAttachmentTabs"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_gravity="start|center_vertical"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_floating_island"
                 android:fillViewport="false"
                 android:scrollbars="none">
@@ -359,11 +369,11 @@
                     android:orientation="horizontal"
                     android:paddingHorizontal="4dp">
 
-                    <!-- Раздел 1: Фото и видео -->
+                    <!-- Раздел 0: Фото и видео -->
                     <LinearLayout
                         android:id="@+id/layoutModePhoto"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="40dp"
                         android:layout_marginHorizontal="2dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
@@ -374,14 +384,14 @@
 
                         <FrameLayout
                             android:id="@+id/vModePhotoBg"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
                             android:background="@drawable/bg_circular_mode_active">
 
                             <ImageView
                                 android:id="@+id/ivModePhotoIcon"
-                                android:layout_width="15dp"
-                                android:layout_height="15dp"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="Галерея"
                                 android:src="@drawable/ic_photo" />
@@ -391,18 +401,18 @@
                             android:id="@+id/tvModePhotoLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
+                            android:layout_marginStart="8dp"
                             android:fontFamily="sans-serif-medium"
                             android:text="Галерея"
                             android:textColor="@color/prime_brand"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- Раздел 2: Файлы -->
+                    <!-- Раздел 1: Файлы -->
                     <LinearLayout
                         android:id="@+id/layoutModeFiles"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="40dp"
                         android:layout_marginHorizontal="2dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
@@ -413,14 +423,14 @@
 
                         <FrameLayout
                             android:id="@+id/vModeFilesBg"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
                             android:background="@drawable/bg_circular_mode_idle">
 
                             <ImageView
                                 android:id="@+id/ivModeFilesIcon"
-                                android:layout_width="15dp"
-                                android:layout_height="15dp"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="Файлы"
                                 android:src="@drawable/ic_file"
@@ -431,18 +441,18 @@
                             android:id="@+id/tvModeFilesLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
+                            android:layout_marginStart="8dp"
                             android:fontFamily="sans-serif-medium"
                             android:text="Файлы"
                             android:textColor="@color/prime_text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- Раздел 3: GIF -->
+                    <!-- Раздел 2: GIF -->
                     <LinearLayout
                         android:id="@+id/layoutModeCamera"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="40dp"
                         android:layout_marginHorizontal="2dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
@@ -453,14 +463,14 @@
 
                         <FrameLayout
                             android:id="@+id/vModeCameraBg"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
                             android:background="@drawable/bg_circular_mode_idle">
 
                             <ImageView
                                 android:id="@+id/ivModeCameraIcon"
-                                android:layout_width="15dp"
-                                android:layout_height="15dp"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="GIF"
                                 android:src="@drawable/ic_gif"
@@ -471,18 +481,18 @@
                             android:id="@+id/tvModeCameraLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
+                            android:layout_marginStart="8dp"
                             android:fontFamily="sans-serif-medium"
                             android:text="GIF"
                             android:textColor="@color/prime_text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- Раздел 4: Музыка -->
+                    <!-- Раздел 3: Музыка -->
                     <LinearLayout
                         android:id="@+id/layoutModeMusic"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="40dp"
                         android:layout_marginHorizontal="2dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
@@ -493,14 +503,14 @@
 
                         <FrameLayout
                             android:id="@+id/vModeMusicBg"
-                            android:layout_width="26dp"
-                            android:layout_height="26dp"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
                             android:background="@drawable/bg_circular_mode_idle">
 
                             <ImageView
                                 android:id="@+id/ivModeMusicIcon"
-                                android:layout_width="15dp"
-                                android:layout_height="15dp"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="Музыка"
                                 android:src="@drawable/ic_music"
@@ -511,21 +521,21 @@
                             android:id="@+id/tvModeMusicLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
+                            android:layout_marginStart="8dp"
                             android:fontFamily="sans-serif-medium"
                             android:text="Музыка"
                             android:textColor="@color/prime_text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
             </HorizontalScrollView>
 
-            <!-- Фиксированная кнопка подтверждения строго по правому нижнему углу -->
+            <!-- Кнопка подтверждения отправки -->
             <FrameLayout
                 android:id="@+id/layoutConfirmContainer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="end|center_vertical"
+                android:layout_marginStart="8dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:visibility="gone"
@@ -538,30 +548,29 @@
                     android:contentDescription="Отправить"
                     android:src="@drawable/ic_send"
                     app:backgroundTint="@color/prime_brand"
-                    app:elevation="4dp"
-                    app:fabCustomSize="44dp"
+                    app:elevation="2dp"
+                    app:fabCustomSize="48dp"
                     app:maxImageSize="20dp"
                     app:tint="@color/white" />
 
-                <!-- Счётчик выбранных файлов -->
                 <TextView
                     android:id="@+id/tvConfirmBadgeCounter"
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:layout_gravity="top|end"
-                    android:alpha="1.0"
                     android:background="@drawable/bg_date_bubble"
-                    android:backgroundTint="#FFFFFFFF"
-                    android:elevation="8dp"
+                    android:backgroundTint="@color/prime_surface"
+                    android:elevation="6dp"
+                    android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
                     android:gravity="center"
                     android:text="1"
                     android:textColor="@color/prime_brand"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    tools:text="3" />
             </FrameLayout>
 
-        </FrameLayout>
+        </LinearLayout>
 
     </LinearLayout>
 </eightbitlab.com.blurview.BlurView>

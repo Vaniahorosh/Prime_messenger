@@ -184,15 +184,23 @@ class PersonInformationActivity : AppCompatActivity() {
                     val delAddr = intent.getStringExtra("EXTRA_ADDRESS")
                     val delName = intent.getStringExtra("EXTRA_NAME")
                     val delLogin = intent.getStringExtra("EXTRA_LOGIN")
-                    val hasSpecificTarget = !delAddr.isNullOrEmpty() || !delName.isNullOrEmpty() || !delLogin.isNullOrEmpty()
-                    val isThisChat = !hasSpecificTarget ||
-                        (!deviceAddress.isNullOrEmpty() && (deviceAddress.equals(delAddr, ignoreCase = true) || deviceAddress.equals(delName, ignoreCase = true))) ||
+                    val delLocalName = intent.getStringExtra("EXTRA_LOCAL_NAME")
+                    val delResolvedMac = intent.getStringExtra("EXTRA_RESOLVED_MAC")
+                    val hasSpecificTarget = !delAddr.isNullOrEmpty() || !delName.isNullOrEmpty() || !delLogin.isNullOrEmpty() || !delLocalName.isNullOrEmpty() || !delResolvedMac.isNullOrEmpty()
+                    val isThisChat = !isNotes && (!hasSpecificTarget ||
+                        (!deviceAddress.isNullOrEmpty() && (
+                            deviceAddress.equals(delAddr, ignoreCase = true) ||
+                            deviceAddress.equals(delName, ignoreCase = true) ||
+                            deviceAddress.equals(delResolvedMac, ignoreCase = true)
+                        )) ||
                         targetUsername.equals(delName, ignoreCase = true) ||
                         targetUsername.equals(delLogin, ignoreCase = true) ||
-                        targetUsername.equals(delAddr, ignoreCase = true)
+                        targetUsername.equals(delLocalName, ignoreCase = true) ||
+                        targetUsername.equals(delAddr, ignoreCase = true) ||
+                        targetUsername.equals(delResolvedMac, ignoreCase = true))
                     if (isThisChat) {
                         PrimeNotification.show(this@PersonInformationActivity, "Чат удален")
-                        supportFinishAfterTransition()
+                        if (isFloatingModal) dismissModalWindow() else finish()
                     }
                 }
             }
@@ -378,6 +386,13 @@ class PersonInformationActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+        if (!isNotes && (
+                ChatHistoryManager.isChatDeletedTombstone(this, targetUsername) ||
+                (!deviceAddress.isNullOrEmpty() && ChatHistoryManager.isChatDeletedTombstone(this, deviceAddress!!))
+            )) {
+            if (isFloatingModal) dismissModalWindow() else finish()
+            return
+        }
         if (::binding.isInitialized) {
             ColorAccentManager.tintViewTree(binding.root, ColorAccentManager.getCurrentAccentColor(this))
             setBlurAutoUpdateSafe(binding.blurStickyToolbar, isToolbarVisible || isNotes)
@@ -1850,6 +1865,7 @@ class PersonInformationActivity : AppCompatActivity() {
 
     private fun performCompleteChatDeletion() {
         val targetAddr = deviceAddress ?: targetUsername
+        val resolvedMac = DeviceBindingManager.getSecureDeviceMac(applicationContext, targetUsername) ?: ""
         val sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
         val currentUser = sp.getString("current_user", "") ?: ""
         val myName = AvatarManager.getMyDisplayName(this)
@@ -1859,12 +1875,18 @@ class PersonInformationActivity : AppCompatActivity() {
         Thread {
             var delivered = false
             try {
-                delivered = BluetoothSocketHolder.sendPacketAndWait(targetAddr, targetUsername, 8.toByte(), payloadBytes, 800L)
+                delivered = BluetoothSocketHolder.sendPacketAndWait(targetAddr, targetUsername, 8.toByte(), payloadBytes, 1200L)
+                if (!delivered && resolvedMac.isNotEmpty() && !resolvedMac.equals(targetAddr, ignoreCase = true)) {
+                    delivered = BluetoothSocketHolder.sendPacketAndWait(resolvedMac, targetUsername, 8.toByte(), payloadBytes, 1200L)
+                }
                 if (!delivered && targetAddr.isNotEmpty()) {
-                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetAddr, 8.toByte(), payloadBytes, 800L)
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetAddr, 8.toByte(), payloadBytes, 1200L)
+                }
+                if (!delivered && resolvedMac.isNotEmpty() && !resolvedMac.equals(targetAddr, ignoreCase = true)) {
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(resolvedMac, 8.toByte(), payloadBytes, 1200L)
                 }
                 if (!delivered && targetUsername.isNotEmpty()) {
-                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetUsername, 8.toByte(), payloadBytes, 800L)
+                    delivered = BluetoothConnectionManager.getInstance().sendPacketAndWait(targetUsername, 8.toByte(), payloadBytes, 1200L)
                 }
                 val isDesktop = targetAddr.equals("PrimeDesktop", ignoreCase = true) ||
                     AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)
@@ -1873,32 +1895,40 @@ class PersonInformationActivity : AppCompatActivity() {
                     delivered = true
                 }
                 if (delivered) {
-                    try { Thread.sleep(120L) } catch (_: InterruptedException) {}
+                    try { Thread.sleep(300L) } catch (_: InterruptedException) {}
                 } else {
                     if (targetAddr.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetAddr, true)
                     if (targetUsername.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetUsername, true)
+                    if (resolvedMac.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, resolvedMac, true)
                 }
             } catch (_: Exception) {
                 if (targetAddr.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetAddr, true)
                 if (targetUsername.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, targetUsername, true)
+                if (resolvedMac.isNotEmpty()) ChatHistoryManager.setPendingDeleteSync(applicationContext, resolvedMac, true)
             }
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
-                    finalizeChatDeletion()
+                    finalizeChatDeletion(resolvedMac)
                 }
             }
         }.start()
     }
 
     @SuppressLint("MissingPermission")
-    private fun finalizeChatDeletion() {
+    private fun finalizeChatDeletion(resolvedMac: String = "") {
         val targetAddr = deviceAddress ?: targetUsername
+        val effectiveMac = resolvedMac.ifEmpty {
+            DeviceBindingManager.getSecureDeviceMac(applicationContext, targetUsername) ?: ""
+        }
 
         // Ensure MAC is on short cooldown and background reconnects are fully cancelled
         try {
             BluetoothConnectionManager.getInstance().blockMacAddress(targetAddr, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted")
             deviceAddress?.let {
                 if (it.isNotEmpty()) BluetoothConnectionManager.getInstance().blockMacAddress(it, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted")
+            }
+            if (effectiveMac.isNotEmpty()) {
+                BluetoothConnectionManager.getInstance().blockMacAddress(effectiveMac, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted")
             }
         } catch (_: Exception) {}
 
@@ -1911,22 +1941,34 @@ class PersonInformationActivity : AppCompatActivity() {
                     PrimeBluetoothService.cancelReconnect(this, it)
                 }
             }
+            if (effectiveMac.isNotEmpty()) {
+                BluetoothConnectionManager.getInstance().disconnect(effectiveMac)
+                PrimeBluetoothService.cancelReconnect(this, effectiveMac)
+            }
             PrimeBluetoothService.cancelReconnect(this, targetAddr)
             PrimeBluetoothService.cancelReconnect(this, targetUsername)
         } catch (_: Exception) {}
 
         // 2. Unbond / remove bond from Bluetooth adapter
         DeviceBindingManager.unbindDeviceSecurely(this, targetUsername, deviceAddress)
+        if (effectiveMac.isNotEmpty() && !effectiveMac.equals(deviceAddress, ignoreCase = true)) {
+            DeviceBindingManager.unbindDeviceSecurely(this, targetUsername, effectiveMac)
+        }
 
         // 3. Complete cleanup of history, avatars, files, and SharedPreferences keys
         AvatarManager.clearContactAvatar(this, targetUsername, targetUsername, deviceAddress)
         ChatHistoryManager.deleteHistoryCompletely(this, targetUsername, deviceAddress)
+        if (effectiveMac.isNotEmpty() && !effectiveMac.equals(deviceAddress, ignoreCase = true)) {
+            ChatHistoryManager.deleteHistoryCompletely(this, targetUsername, effectiveMac)
+        }
         PrimeNotification.cancelNotificationForUser(this, targetUsername, deviceAddress)
 
         val chatDeletedIntent = Intent("com.messenger.prime.CHAT_DELETED").apply {
             `package` = packageName
             if (!deviceAddress.isNullOrEmpty()) putExtra("EXTRA_ADDRESS", deviceAddress)
             putExtra("EXTRA_NAME", targetUsername)
+            putExtra("EXTRA_LOCAL_NAME", targetUsername)
+            if (effectiveMac.isNotEmpty()) putExtra("EXTRA_RESOLVED_MAC", effectiveMac)
         }
         sendBroadcast(chatDeletedIntent)
 
@@ -2314,7 +2356,13 @@ class PersonInformationActivity : AppCompatActivity() {
                                 isSaved = false,
                                 fileSize = clickedMusicMsg.fileSize
                             )
-                            PrimeMusicManager.playTrack(this, track, allTracks)
+                            val sourceChat = ActiveMediaSource(
+                                chatName = if (isNotes) "Заметки" else targetUsername,
+                                deviceAddress = if (isNotes) "notes_chat_item" else (deviceAddress ?: ""),
+                                isNotes = isNotes,
+                                messageId = clickedMusicMsg.messageId
+                            )
+                            PrimeMusicManager.playTrack(this, track, allTracks, sourceChat)
                         },
                         onSelectionChanged = { isSelMode, count ->
                             if (currentTabIndex == 3) onActiveTabSelectionChanged(isSelMode, count)
@@ -2484,19 +2532,25 @@ class PersonInformationActivity : AppCompatActivity() {
             if (allSelected) accentColor else ContextCompat.getColor(this, R.color.prime_text_primary)
         )
 
+        val selectedItems = getSelectedItemsForCurrentTab()
+        val hasIncomingSelection = !isNotes && selectedItems.any { !it.msg.isOutgoing }
+        binding.btnSelectionDelete.visibility = if (hasIncomingSelection) View.GONE else View.VISIBLE
+
         val hasItems = selectedCount > 0
         val actionAlpha = if (hasItems) 1.0f else 0.35f
         val actionButtons = listOf(
             binding.btnSelectionPlay,
             binding.btnSelectionSave,
             binding.btnSelectionForward,
-            binding.btnSelectionShare,
-            binding.btnSelectionDelete
+            binding.btnSelectionShare
         )
         for (btn in actionButtons) {
             btn.isEnabled = hasItems
             btn.animate().alpha(actionAlpha).setDuration(140).start()
         }
+        val canDelete = hasItems && !hasIncomingSelection
+        binding.btnSelectionDelete.isEnabled = canDelete
+        binding.btnSelectionDelete.animate().alpha(if (canDelete) 1.0f else 0.35f).setDuration(140).start()
 
         val currentCounterText = (binding.tsSelectionCount.currentView as? TextView)?.text?.toString()
         val targetCounterText = selectedCount.toString()
@@ -2549,7 +2603,13 @@ class PersonInformationActivity : AppCompatActivity() {
             PrimeNotification.show(this, "Не найдены аудиофайлы для воспроизведения")
             return
         }
-        PrimeMusicManager.playTrack(this, tracks.first(), tracks)
+        val sourceChat = ActiveMediaSource(
+            chatName = if (isNotes) "Заметки" else targetUsername,
+            deviceAddress = if (isNotes) "notes_chat_item" else (deviceAddress ?: ""),
+            isNotes = isNotes,
+            messageId = tracks.first().id.takeIf { it.isNotBlank() }
+        )
+        PrimeMusicManager.playTrack(this, tracks.first(), tracks, sourceChat)
         PrimeNotification.show(this, "Воспроизведение выбранных треков (${tracks.size})")
         clearCurrentSelection()
     }
@@ -2799,6 +2859,10 @@ class PersonInformationActivity : AppCompatActivity() {
     private fun confirmDeleteSelectedItems() {
         val selected = getSelectedItemsForCurrentTab()
         if (selected.isEmpty()) return
+        if (!isNotes && selected.any { !it.msg.isOutgoing }) {
+            PrimeNotification.show(this, "Можно удалять только свои вложения")
+            return
+        }
 
         val count = selected.size
         PrimeBlurDialog.show(
@@ -2835,6 +2899,10 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun performDeleteSelectedItems(selected: List<SharedAttachmentItem>) {
+        if (!isNotes && selected.any { !it.msg.isOutgoing }) {
+            PrimeNotification.show(this, "Можно удалять только свои вложения")
+            return
+        }
         val historyKeys = resolveCandidateHistoryKeys()
         val primaryHistoryKey = historyKeys.firstOrNull()
             ?: if (!deviceAddress.isNullOrEmpty()) deviceAddress!! else targetUsername

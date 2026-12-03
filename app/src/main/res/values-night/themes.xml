@@ -43,7 +43,7 @@
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Material3.Expressive.Small</item>
 
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
-        <item name="sliderStyle">@style/Widget.Material3.Slider</item>
+        <item name="sliderStyle">@style/Widget.Material3Expressive.Slider.Xsmall</item>
 
         <item name="materialAlertDialogTheme">@style/Theme.Prime.AlertDialog</item>
         <item name="popupMenuStyle">@style/Widget.Prime.PopupMenu</item>

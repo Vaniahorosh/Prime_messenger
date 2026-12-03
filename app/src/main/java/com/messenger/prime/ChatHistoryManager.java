@@ -1263,6 +1263,11 @@ public class ChatHistoryManager {
                         msg.setReplyToMessageId(replyToMessageId);
                         msg.setReplyToSender(replyToSender);
                         msg.setReplyToText(replyToText);
+                        msg.setReplyToAttachmentIndex(obj.optInt("replyToAttachmentIndex", -1));
+                    }
+                    String multiStyle = obj.optString("multiMediaStyle", "");
+                    if (!multiStyle.isEmpty()) {
+                        msg.setMultiMediaStyle(multiStyle);
                     }
 
                     org.json.JSONArray ampsArray = obj.optJSONArray("waveformChunks");
@@ -1434,6 +1439,8 @@ public class ChatHistoryManager {
                 obj.put("replyToMessageId", msg.getReplyToMessageId() != null ? msg.getReplyToMessageId() : "");
                 obj.put("replyToSender", msg.getReplyToSender() != null ? msg.getReplyToSender() : "");
                 obj.put("replyToText", msg.getReplyToText() != null ? msg.getReplyToText() : "");
+                obj.put("replyToAttachmentIndex", msg.getReplyToAttachmentIndex());
+                obj.put("multiMediaStyle", msg.getMultiMediaStyle() != null ? msg.getMultiMediaStyle() : "");
                 
                 if (msg.getWaveformChunks() != null && !msg.getWaveformChunks().isEmpty()) {
                     org.json.JSONArray ampsArray = new org.json.JSONArray();

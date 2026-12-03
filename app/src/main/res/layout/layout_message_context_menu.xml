@@ -158,6 +158,7 @@
                 app:tint="@color/prime_text_primary" />
 
             <TextView
+                android:id="@+id/tvMenuReplyText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"

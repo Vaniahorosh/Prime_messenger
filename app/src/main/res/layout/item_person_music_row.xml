@@ -6,10 +6,11 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginVertical="4dp"
-    app:cardCornerRadius="14dp"
+    app:cardBackgroundColor="@color/prime_base"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
-    app:strokeWidth="0dp"
-    app:cardBackgroundColor="@color/prime_base">
+    app:strokeColor="@color/chat_island_stroke"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -28,19 +29,19 @@
                 android:id="@+id/ivMusicCover"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_music"
                 android:contentDescription="Обложка трека"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_music"
                 app:shapeAppearanceOverlay="@style/Rounded16dpImageView"
                 app:tint="@color/prime_brand" />
 
             <ImageView
                 android:id="@+id/ivMusicPlayBadge"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_circular_mode_active"
-                android:padding="4dp"
+                android:padding="5dp"
                 android:src="@drawable/ic_media_play"
                 android:visibility="gone"
                 app:tint="@color/white" />
@@ -50,9 +51,9 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:layout_marginStart="12dp"
             android:layout_marginEnd="8dp"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
@@ -60,10 +61,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/prime_text_primary"
                 android:textSize="14sp"
-                android:textStyle="bold"
                 tools:text="Название трека" />
 
             <TextView
@@ -72,24 +73,25 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:textColor="@color/prime_text_secondary"
                 android:textSize="12sp"
-                tools:text="Исполнитель • 3:45" />
+                tools:text="Исполнитель • 03:45" />
         </LinearLayout>
 
         <!-- Кнопка воспроизведения/действия или бейдж выбора -->
         <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="32dp">
+            android:layout_width="36dp"
+            android:layout_height="36dp">
 
             <ImageView
                 android:id="@+id/ivMusicPlayAction"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:background="@drawable/bg_circular_mode_idle"
-                android:padding="6dp"
                 android:contentDescription="Воспроизвести"
+                android:padding="8dp"
                 android:src="@drawable/ic_media_play"
                 app:tint="@color/prime_brand" />
 
@@ -105,8 +107,8 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:background="@drawable/bg_circular_mode_idle"
-                    android:padding="4dp"
-                    android:contentDescription="Выбор трека" />
+                    android:contentDescription="Выбор трека"
+                    android:padding="4dp" />
             </FrameLayout>
         </FrameLayout>
     </LinearLayout>

@@ -43,13 +43,36 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
         }
 
     var isScrubbingEnabled: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (!value && isUserScrubbing) {
+                    isUserScrubbing = false
+                    onScrubStateChangeListener?.invoke(false)
+                }
+                invalidate()
+            }
+        }
 
     var onProgressChangeListener: ((Int) -> Unit)? = null
+    var onScrubStateChangeListener: ((Boolean) -> Unit)? = null
+
+    private var isUserScrubbing = false
+    private var scrubDownX = 0f
+    private var scrubDownY = 0f
+    private var canScrubFromTouch = false
+    private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+
+    fun isScrubbing(): Boolean = isUserScrubbing
 
     var staticShapeType: String = "circle"
         set(value) {
-            field = value
-            invalidate()
+            if (field != value) {
+                field = value
+                cachedPathW = 0f
+                cachedPathH = 0f
+                invalidate()
+            }
         }
 
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -65,21 +88,40 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 8f
+        strokeWidth = 3f * resources.displayMetrics.density
         color = Color.parseColor("#40FFFFFF")
     }
 
     private val activeProgressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 8f
+        strokeWidth = 3.5f * resources.displayMetrics.density
         color = Color.parseColor("#00E676")
         strokeCap = Paint.Cap.ROUND
+    }
+
+    private val thumbHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.WHITE
+    }
+
+    private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#00E676")
     }
 
     private val reusableNativePath = AndroidPath()
     private val waterPath = AndroidPath()
     private val pathMeasure = PathMeasure()
     private val segmentPath = AndroidPath()
+
+    private val sampleCount = 240
+    private val sampleX = FloatArray(sampleCount + 1)
+    private val sampleY = FloatArray(sampleCount + 1)
+    private var cachedPathW = 0f
+    private var cachedPathH = 0f
+    private var cachedPathShape = ""
+    private var cachedPathLength = 0f
+    private val tempPos = FloatArray(2)
 
     private var morphProgress = 0f
     private var rotationDegrees = 0f
@@ -108,6 +150,7 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
     fun setIndicatorColor(color: Int) {
         strokePaint.color = color
         activeProgressPaint.color = color
+        thumbPaint.color = color
         invalidate()
     }
 
@@ -216,93 +259,199 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
         setMeasuredDimension(finalWidth, finalHeight)
     }
 
+    private fun ensureBorderPath(w: Float, h: Float) {
+        if (w <= 0f || h <= 0f) return
+        if (w == cachedPathW && h == cachedPathH && staticShapeType == cachedPathShape && cachedPathLength > 0f) {
+            return
+        }
+        val density = resources.displayMetrics.density
+        val strokeInset = 5.5f * density
+        val radius = (min(w, h) / 2f) - strokeInset
+        reusableNativePath.rewind()
+
+        val shapePath = VideoNoteShapeHelper.getShapePath(staticShapeType, w, h, strokeInset)
+        if (shapePath != null) {
+            reusableNativePath.set(shapePath)
+        } else {
+            val cornerRadiusPx = try {
+                val percent = staticShapeType.trim().toInt()
+                (radius * (percent / 50f)).coerceIn(0f, radius)
+            } catch (_: Exception) {
+                when (staticShapeType) {
+                    "square" -> 0f
+                    "star" -> radius * 0.7f
+                    "prime" -> radius * 0.4f
+                    else -> radius
+                }
+            }
+            val cx = w / 2f
+            val cy = h / 2f
+            val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            reusableNativePath.addRoundRect(rect, cornerRadiusPx, cornerRadiusPx, AndroidPath.Direction.CW)
+        }
+
+        pathMeasure.setPath(reusableNativePath, false)
+        val length = pathMeasure.length
+        cachedPathLength = length
+        cachedPathW = w
+        cachedPathH = h
+        cachedPathShape = staticShapeType
+
+        if (length > 0f) {
+            for (i in 0..sampleCount) {
+                pathMeasure.getPosTan(length * (i.toFloat() / sampleCount.toFloat()), tempPos, null)
+                sampleX[i] = tempPos[0]
+                sampleY[i] = tempPos[1]
+            }
+        }
+    }
+
+    /**
+     * Projects touch point (x, y) onto the exact sampled perimeter of the active shape.
+     * Returns (fraction along shape perimeter 0f..1f, squared distance to perimeter in px^2).
+     */
+    private fun projectTouchToShapeFraction(touchX: Float, touchY: Float): Pair<Float, Float> {
+        if (cachedPathLength <= 0f) return 0f to Float.MAX_VALUE
+        var bestDistSq = Float.MAX_VALUE
+        var bestFraction = 0f
+        for (i in 0 until sampleCount) {
+            val ax = sampleX[i]
+            val ay = sampleY[i]
+            val bx = sampleX[i + 1]
+            val by = sampleY[i + 1]
+            val abx = bx - ax
+            val aby = by - ay
+            val lenSq = abx * abx + aby * aby
+            val t = if (lenSq > 1e-4f) {
+                (((touchX - ax) * abx + (touchY - ay) * aby) / lenSq).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val px = ax + abx * t
+            val py = ay + aby * t
+            val dx = touchX - px
+            val dy = touchY - py
+            val dSq = dx * dx + dy * dy
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq
+                bestFraction = ((i + t) / sampleCount.toFloat()).coerceIn(0f, 1f)
+            }
+        }
+        return bestFraction to bestDistSq
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         if (!isScrubbingEnabled || !isBorderProgressMode) return super.onTouchEvent(event)
 
-        val x = event.x - width / 2f
-        val y = event.y - height / 2f
+        val w = width.toFloat()
+        val h = height.toFloat()
+        ensureBorderPath(w, h)
+        val cx = w / 2f
+        val cy = h / 2f
+        val minDim = min(w, h).coerceAtLeast(1f)
+        val density = resources.displayMetrics.density
 
         when (event.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN,
-            android.view.MotionEvent.ACTION_MOVE -> {
-                parent?.requestDisallowInterceptTouchEvent(true)
-
-                // Calculate angle from center (0 degrees is top, clockwise)
-                var angle = Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble())).toFloat()
-                angle += 90f // Shift 0 to top
-                if (angle < 0f) angle += 360f
-
-                val newProgress = ((angle / 360f) * max).toInt().coerceIn(0, max)
-                progress = newProgress
-                onProgressChangeListener?.invoke(newProgress)
-                invalidate()
+            android.view.MotionEvent.ACTION_DOWN -> {
+                scrubDownX = event.x
+                scrubDownY = event.y
+                isUserScrubbing = false
+                val distFromCenter = kotlin.math.hypot((event.x - cx).toDouble(), (event.y - cy).toDouble()).toFloat()
+                val (_, distSq) = projectTouchToShapeFraction(event.x, event.y)
+                val bandPx = 44f * density
+                canScrubFromTouch = distSq <= (bandPx * bandPx) || distFromCenter >= (minDim * 0.22f)
+                if (canScrubFromTouch) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
                 return true
             }
-            android.view.MotionEvent.ACTION_UP,
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (!canScrubFromTouch) return true
+                val dx = event.x - scrubDownX
+                val dy = event.y - scrubDownY
+                if (!isUserScrubbing) {
+                    val moved = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    if (moved >= touchSlop) {
+                        isUserScrubbing = true
+                        onScrubStateChangeListener?.invoke(true)
+                    } else {
+                        return true
+                    }
+                }
+                parent?.requestDisallowInterceptTouchEvent(true)
+
+                val (rawFraction, _) = projectTouchToShapeFraction(event.x, event.y)
+                val curFraction = if (max > 0) progress.toFloat() / max.toFloat() else 0f
+                val clampedFraction = if (curFraction > 0.7f && rawFraction < 0.3f) {
+                    1f
+                } else if (curFraction < 0.3f && rawFraction > 0.7f) {
+                    0f
+                } else {
+                    rawFraction
+                }
+
+                val newProgress = (clampedFraction * max).toInt().coerceIn(0, max)
+                if (newProgress != progress) {
+                    progress = newProgress
+                    onProgressChangeListener?.invoke(newProgress)
+                    invalidate()
+                }
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                if (isUserScrubbing) {
+                    isUserScrubbing = false
+                    onScrubStateChangeListener?.invoke(false)
+                    invalidate()
+                } else {
+                    performClick()
+                }
+                canScrubFromTouch = false
+                return true
+            }
             android.view.MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
+                canScrubFromTouch = false
+                if (isUserScrubbing) {
+                    isUserScrubbing = false
+                    onScrubStateChangeListener?.invoke(false)
+                    invalidate()
+                }
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
+    override fun performClick(): Boolean {
+        return super.performClick()
+    }
+
     private fun drawBorderProgress(canvas: Canvas, w: Float, h: Float) {
-        val strokeHalf = (8f * resources.displayMetrics.density) / 2f
-        val radius = (min(w, h) / 2f) - strokeHalf
-        reusableNativePath.rewind()
-
-        val shapePath = VideoNoteShapeHelper.getShapePath(staticShapeType, w, h, strokeHalf)
-        if (shapePath != null) {
-            reusableNativePath.set(shapePath)
-            // Track frame
-            canvas.drawPath(reusableNativePath, trackPaint)
-
-            // Active perimeter progress
-            pathMeasure.setPath(reusableNativePath, false)
-            val length = pathMeasure.length
-            val fillPercent = if (max > 0) progress.toFloat() / max.toFloat() else 0f
-
-            segmentPath.rewind()
-            pathMeasure.getSegment(0f, length * fillPercent, segmentPath, true)
-            canvas.drawPath(segmentPath, activeProgressPaint)
-            return
-        }
-
-        val density = resources.displayMetrics.density
-        var cornerRadiusPx = radius
-        try {
-            val percent = staticShapeType.trim().toInt()
-            cornerRadiusPx = (radius * (percent / 50f)).coerceIn(0f, radius)
-        } catch (e: Exception) {
-            when (staticShapeType) {
-                "square" -> cornerRadiusPx = 0f
-                "star" -> cornerRadiusPx = radius * 0.7f
-                "prime" -> cornerRadiusPx = radius * 0.4f
-                else -> cornerRadiusPx = radius
-            }
-        }
-
-        val rect = RectF(-radius, -radius, radius, radius)
-        reusableNativePath.addRoundRect(rect, cornerRadiusPx, cornerRadiusPx, AndroidPath.Direction.CW)
-
-        canvas.save()
-        canvas.translate(w / 2f, h / 2f)
+        ensureBorderPath(w, h)
+        if (cachedPathLength <= 0f) return
 
         // Track frame
         canvas.drawPath(reusableNativePath, trackPaint)
 
         // Active perimeter progress
         pathMeasure.setPath(reusableNativePath, false)
-        val length = pathMeasure.length
-        val fillPercent = if (max > 0) progress.toFloat() / max.toFloat() else 0f
+        val fillPercent = if (max > 0) (progress.toFloat() / max.toFloat()).coerceIn(0f, 1f) else 0f
 
         segmentPath.rewind()
-        pathMeasure.getSegment(0f, length * fillPercent, segmentPath, true)
+        pathMeasure.getSegment(0f, cachedPathLength * fillPercent, segmentPath, true)
         canvas.drawPath(segmentPath, activeProgressPaint)
 
-        canvas.restore()
+        // Show draggable perimeter handle on the shape's contour while paused or scrubbing
+        if (isScrubbingEnabled || isUserScrubbing) {
+            val density = resources.displayMetrics.density
+            pathMeasure.getPosTan(cachedPathLength * fillPercent, tempPos, null)
+            val dotRadius = if (isUserScrubbing) 5.5f * density else 4.2f * density
+            canvas.drawCircle(tempPos[0], tempPos[1], dotRadius + 1.2f * density, thumbHaloPaint)
+            canvas.drawCircle(tempPos[0], tempPos[1], dotRadius, thumbPaint)
+        }
     }
 
     @Synchronized

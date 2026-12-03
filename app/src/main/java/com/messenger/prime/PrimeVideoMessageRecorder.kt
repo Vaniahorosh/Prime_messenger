@@ -93,6 +93,8 @@ class PrimeVideoMessageRecorder(
     private var blurView: BlurView? = null
 
     private var currentRecordingSessionId = 0L
+    private var uiResetGeneration = 0L
+    private var isOverlaySessionActive = false
     private var isLocked = false
     private var isRecording = false
     private var isRecordingStarting = false
@@ -556,6 +558,8 @@ class PrimeVideoMessageRecorder(
 
         isAudioRecording = true
         isRecording = true
+        isOverlaySessionActive = true
+        uiResetGeneration++
         listener.onRecordingStateChanged(true)
 
         overlayView.animate().cancel()
@@ -563,6 +567,8 @@ class PrimeVideoMessageRecorder(
         layoutPreviewControls.animate().cancel()
 
         overlayView.bringToFront()
+        overlayView.isClickable = true
+        overlayView.isFocusable = true
         overlayView.alpha = 1f
         overlayView.visibility = View.VISIBLE
         overlayView.scaleX = 1f
@@ -650,6 +656,8 @@ class PrimeVideoMessageRecorder(
 
     private fun startRecordingProcess() {
         currentRecordingSessionId++
+        uiResetGeneration++
+        isOverlaySessionActive = true
         recordedSegments.clear()
         accumulatedDurationMs = 0L
         segmentStartTimestamp = 0L
@@ -671,6 +679,8 @@ class PrimeVideoMessageRecorder(
         layoutPreviewControls.animate().cancel()
 
         overlayView.bringToFront()
+        overlayView.isClickable = true
+        overlayView.isFocusable = true
         overlayView.alpha = 1f
         overlayView.visibility = View.VISIBLE
         overlayView.scaleX = 1f
@@ -879,7 +889,10 @@ class PrimeVideoMessageRecorder(
         previewContainer.animate().cancel()
         layoutPreviewControls.animate().cancel()
 
+        isOverlaySessionActive = true
         overlayView.bringToFront()
+        overlayView.isClickable = true
+        overlayView.isFocusable = true
         overlayView.alpha = 1f
         overlayView.visibility = View.VISIBLE
         layoutPreviewControls.bringToFront()
@@ -963,38 +976,8 @@ class PrimeVideoMessageRecorder(
 
     private fun resetUI() {
         PrimePredictiveBack.isGestureLocked = false
-        handler.removeCallbacks(recordingProgressRunnable)
-        handler.removeCallbacks(checkTrimLoopRunnable)
-        voiceTimerJob?.cancel()
-        voiceTimerJob = null
-
-        overlayView.animate().cancel()
-        previewContainer.animate().cancel()
-        layoutPreviewControls.animate().cancel()
-
-        videoPlaybackView?.apply {
-            stopPlayback()
-            visibility = View.GONE
-        }
-        previewContainer.animate().scaleX(0.7f).scaleY(0.7f).alpha(0f).setDuration(180).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        overlayView.animate().alpha(0f).setDuration(180).withEndAction {
-            blurView?.setBlurAutoUpdate(false)
-            overlayView.visibility = View.GONE
-            layoutPreviewControls.visibility = View.GONE
-            // Reset children properties on the next frame to avoid a flash of the unscaled/unfaded content
-            overlayView.post {
-                previewContainer.scaleX = 1f
-                previewContainer.scaleY = 1f
-                previewContainer.alpha = 1f
-            }
-        }.start()
-        layoutVideoLockIndicator?.visibility = View.GONE
-        layoutVideoCancelContainer?.visibility = View.GONE
-        layoutVideoCenterControls?.visibility = View.GONE
-        layoutVideoZoomControls?.visibility = View.GONE
-        tvZoomBadge?.visibility = View.GONE
-        btnStopLocked?.visibility = View.GONE
-        btnVoiceVideoNote.visibility = View.VISIBLE
+        val resetGen = ++uiResetGeneration
+        isOverlaySessionActive = false
         isLocked = false
         isRecording = false
         isRecordingStarting = false
@@ -1003,6 +986,52 @@ class PrimeVideoMessageRecorder(
         isFlippingCamera = false
         shouldStopPending = false
         isInCancelZone = false
+        autoSendOnFinalize = false
+
+        handler.removeCallbacks(recordingProgressRunnable)
+        handler.removeCallbacks(checkTrimLoopRunnable)
+        voiceTimerJob?.cancel()
+        voiceTimerJob = null
+
+        overlayView.animate().cancel()
+        previewContainer.animate().cancel()
+        layoutPreviewControls.animate().cancel()
+        overlayView.isClickable = false
+        overlayView.isFocusable = false
+
+        videoPlaybackView?.apply {
+            stopPlayback()
+            visibility = View.GONE
+        }
+        if (PrimeTransitions.areAnimationsDisabled(activity)) {
+            blurView?.setBlurAutoUpdate(false)
+            overlayView.visibility = View.GONE
+            overlayView.alpha = 1f
+            layoutPreviewControls.visibility = View.GONE
+            previewContainer.scaleX = 1f
+            previewContainer.scaleY = 1f
+            previewContainer.alpha = 1f
+        } else {
+            previewContainer.animate().scaleX(0.7f).scaleY(0.7f).alpha(0f).setDuration(180).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            overlayView.animate().alpha(0f).setDuration(180).withEndAction {
+                if (!isOverlaySessionActive && uiResetGeneration == resetGen) {
+                    blurView?.setBlurAutoUpdate(false)
+                    overlayView.visibility = View.GONE
+                    overlayView.alpha = 1f
+                    layoutPreviewControls.visibility = View.GONE
+                    previewContainer.scaleX = 1f
+                    previewContainer.scaleY = 1f
+                    previewContainer.alpha = 1f
+                }
+            }.start()
+        }
+        layoutVideoLockIndicator?.visibility = View.GONE
+        layoutVideoCancelContainer?.visibility = View.GONE
+        layoutVideoCenterControls?.visibility = View.GONE
+        layoutVideoZoomControls?.visibility = View.GONE
+        tvZoomBadge?.visibility = View.GONE
+        btnStopLocked?.visibility = View.GONE
+        btnVoiceVideoNote.visibility = View.VISIBLE
 
         for (f in recordedSegments) {
             try { if (f.exists()) f.delete() } catch (ignored: Exception) {}
@@ -1016,11 +1045,11 @@ class PrimeVideoMessageRecorder(
     }
 
     fun isRecordingOrPreviewing(): Boolean {
-        return overlayView.visibility == View.VISIBLE
+        return isOverlaySessionActive || isRecording || isRecordingStarting || isAudioRecording
     }
 
     fun cancelRecording() {
-        val wasActive = isRecording || isRecordingStarting || isAudioRecording || isRecordingOrPreviewing() || isLocked
+        val wasActive = isRecording || isRecordingStarting || isAudioRecording || isRecordingOrPreviewing() || isLocked || overlayView.visibility == View.VISIBLE
         currentRecordingSessionId++
         if (isRecording || isRecordingStarting) {
             try {

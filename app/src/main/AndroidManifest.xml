@@ -297,6 +297,8 @@
                 <action android:name="ACTION_PLAY_PAUSE" />
                 <action android:name="ACTION_NEXT" />
                 <action android:name="ACTION_PREV" />
+                <action android:name="ACTION_VIDEO_NOTE_PLAY_PAUSE" />
+                <action android:name="ACTION_VIDEO_NOTE_STOP" />
             </intent-filter>
         </receiver>
 

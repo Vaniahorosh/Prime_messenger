@@ -1,17 +1,22 @@
 package com.messenger.prime
 
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.messenger.prime.databinding.ItemMusicTrackBinding
 
-class MusicTrackAdapter(
+class MusicTrackAdapter @JvmOverloads constructor(
     private var tracks: List<TrackItem>,
     private val onTrackClick: (TrackItem) -> Unit,
-    private val onSelectionChanged: (Int) -> Unit
+    private val onSelectionChanged: (Int) -> Unit,
+    private val isQueueMode: Boolean = false
 ) : RecyclerView.Adapter<MusicTrackAdapter.TrackViewHolder>() {
 
     private var activeTrackId: String? = null
@@ -47,44 +52,69 @@ class MusicTrackAdapter(
     override fun onBindViewHolder(holder: TrackViewHolder, position: Int) {
         val track = tracks[position]
         val binding = holder.binding
+        val context = holder.itemView.context
+        val density = context.resources.displayMetrics.density
+        val accentColor = ColorAccentManager.getCurrentAccentColor(context)
 
         binding.tvTrackTitle.text = track.title
         binding.tvTrackArtist.text = track.artist
         binding.tvTrackDuration.text = track.durationStr
 
         val isActive = track.id == activeTrackId || track.path == activeTrackId
-        val context = holder.itemView.context
 
         if (isActive) {
             binding.ivTrackPlayBadge.visibility = View.VISIBLE
             binding.ivTrackPlayBadge.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
-            binding.tvTrackTitle.setTextColor(ColorAccentManager.getCurrentAccentColor(context))
+            binding.ivTrackPlayBadge.backgroundTintList = ColorStateList.valueOf(accentColor)
+            binding.tvTrackTitle.setTextColor(accentColor)
         } else {
             binding.ivTrackPlayBadge.visibility = View.GONE
             binding.tvTrackTitle.setTextColor(ContextCompat.getColor(context, R.color.prime_text_primary))
         }
 
         if (!track.coverPath.isNullOrEmpty()) {
+            binding.ivTrackCover.scaleType = ImageView.ScaleType.CENTER_CROP
+            binding.ivTrackCover.imageTintList = null
             Glide.with(context)
                 .load(track.coverPath)
                 .placeholder(R.drawable.ic_music)
                 .error(R.drawable.ic_music)
                 .into(binding.ivTrackCover)
         } else {
+            Glide.with(context).clear(binding.ivTrackCover)
+            binding.ivTrackCover.scaleType = ImageView.ScaleType.CENTER_INSIDE
             binding.ivTrackCover.setImageResource(R.drawable.ic_music)
+            binding.ivTrackCover.imageTintList = ColorStateList.valueOf(accentColor)
         }
 
-        val isSelected = selectedTracks.contains(track.path)
-        
-        binding.ivTrackAction.visibility = View.VISIBLE
-        if (isSelected) {
-            binding.ivTrackAction.setImageResource(R.drawable.ic_done)
-            binding.ivTrackAction.setColorFilter(ContextCompat.getColor(context, R.color.prime_brand))
-            holder.itemView.setBackgroundColor(0x20154B87)
+        val isSelected = !isQueueMode && selectedTracks.contains(track.path)
+
+        if (isQueueMode) {
+            binding.ivTrackAction.visibility = View.GONE
+            if (isActive) {
+                holder.itemView.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 14f * density
+                    setColor(ColorUtils.setAlphaComponent(accentColor, 26))
+                }
+            } else {
+                holder.itemView.setBackgroundResource(R.drawable.bg_chat_item_light)
+            }
         } else {
-            binding.ivTrackAction.setImageResource(R.drawable.ic_add)
-            binding.ivTrackAction.setColorFilter(ContextCompat.getColor(context, R.color.prime_text_secondary))
-            holder.itemView.setBackgroundResource(R.drawable.bg_chat_item_light)
+            binding.ivTrackAction.visibility = View.VISIBLE
+            if (isSelected) {
+                binding.ivTrackAction.setImageResource(R.drawable.ic_done)
+                binding.ivTrackAction.imageTintList = ColorStateList.valueOf(accentColor)
+                holder.itemView.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 14f * density
+                    setColor(ColorUtils.setAlphaComponent(accentColor, 28))
+                }
+            } else {
+                binding.ivTrackAction.setImageResource(R.drawable.ic_add)
+                binding.ivTrackAction.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.prime_text_secondary))
+                holder.itemView.setBackgroundResource(R.drawable.bg_chat_item_light)
+            }
         }
 
         val toggleSelection = {
@@ -93,12 +123,15 @@ class MusicTrackAdapter(
             } else {
                 selectedTracks.add(track.path)
             }
-            notifyItemChanged(position)
+            val adapterPos = holder.bindingAdapterPosition
+            if (adapterPos != RecyclerView.NO_POSITION) {
+                notifyItemChanged(adapterPos)
+            }
             onSelectionChanged(selectedTracks.size)
         }
 
         binding.flCoverContainer.setOnClickListener {
-            if (isActive && isPlaying) {
+            if (isActive) {
                 PrimeMusicManager.togglePlayPause(context)
             } else {
                 onTrackClick(track)
@@ -106,11 +139,21 @@ class MusicTrackAdapter(
         }
 
         binding.ivTrackAction.setOnClickListener {
-            toggleSelection()
+            if (!isQueueMode) {
+                toggleSelection()
+            }
         }
 
         holder.itemView.setOnClickListener {
-            toggleSelection()
+            if (isQueueMode) {
+                if (isActive) {
+                    PrimeMusicManager.togglePlayPause(context)
+                } else {
+                    onTrackClick(track)
+                }
+            } else {
+                toggleSelection()
+            }
         }
     }
 

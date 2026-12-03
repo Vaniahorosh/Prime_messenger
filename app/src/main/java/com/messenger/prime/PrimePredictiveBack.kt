@@ -912,6 +912,9 @@ object PrimePredictiveBack {
             }
 
             // Check if current view is a globally conflicting input type (Slider, SeekBar, Emoji panel, Search bar, etc.)
+            if (v is android.widget.SeekBar || v is android.widget.ProgressBar || v is VoiceMessageItemView) {
+                return true
+            }
             val className = v.javaClass.simpleName
             val idName = try { v.resources.getResourceEntryName(v.id) } catch (_: Exception) { "" }
             

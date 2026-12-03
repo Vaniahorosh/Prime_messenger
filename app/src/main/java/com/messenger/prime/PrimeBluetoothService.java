@@ -722,6 +722,12 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 long ts = System.currentTimeMillis();
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
                 ChatMessage msg = new ChatMessage(parsed.realText, time, displayName, false, null, ts, null, parsed.msgId);
+                if (parsed.replyToId != null) {
+                    msg.setReplyToMessageId(parsed.replyToId);
+                    msg.setReplyToSender(parsed.replyToSender);
+                    msg.setReplyToText(parsed.replyToText);
+                    msg.setReplyToAttachmentIndex(parsed.replyToAttachmentIndex);
+                }
 
                 ChatHistoryManager.saveMessage(this, displayName, msg);
                 if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
@@ -802,10 +808,22 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                     // Do not trust mac= from payload when we already have the real RFCOMM peer MAC (older clients sent recipient's own MAC in mac=)
                     deletedByMac = null;
                 }
+                String resolvedMac = hasValidFromMac ? fromAddress : DeviceBindingManager.getSecureDeviceMac(this, displayName);
+                if ((resolvedMac == null || resolvedMac.isEmpty()) && deletedByName != null && !deletedByName.isEmpty()) {
+                    resolvedMac = DeviceBindingManager.getSecureDeviceMac(this, deletedByName);
+                }
+                if ((resolvedMac == null || resolvedMac.isEmpty()) && deletedByLogin != null && !deletedByLogin.isEmpty()) {
+                    resolvedMac = DeviceBindingManager.getSecureDeviceMac(this, deletedByLogin);
+                }
                 if (fromAddress != null && !fromAddress.isEmpty()) {
                     ChatHistoryManager.setPendingDeleteSync(this, fromAddress, false);
                     BluetoothConnectionManager.getInstance().blockMacAddress(fromAddress, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted by peer");
                     cancelReconnect(this, fromAddress);
+                }
+                if (resolvedMac != null && !resolvedMac.isEmpty() && !resolvedMac.equalsIgnoreCase(fromAddress)) {
+                    ChatHistoryManager.setPendingDeleteSync(this, resolvedMac, false);
+                    BluetoothConnectionManager.getInstance().blockMacAddress(resolvedMac, BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS, "Chat deleted by peer");
+                    cancelReconnect(this, resolvedMac);
                 }
                 if (deletedByMac != null && !deletedByMac.isEmpty() && !deletedByMac.equalsIgnoreCase(fromAddress)) {
                     ChatHistoryManager.setPendingDeleteSync(this, deletedByMac, false);
@@ -833,21 +851,33 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                     DeviceBindingManager.unbindDeviceSecurely(this, deletedByMac, deletedByMac);
                     PrimeNotification.cancelNotificationForUser(this, deletedByMac, deletedByMac);
                 }
+                if (resolvedMac != null && !resolvedMac.isEmpty() && !resolvedMac.equalsIgnoreCase(fromAddress)) {
+                    ChatHistoryManager.deleteHistoryCompletely(this, resolvedMac, resolvedMac);
+                    DeviceBindingManager.unbindDeviceSecurely(this, displayName, resolvedMac);
+                    PrimeNotification.cancelNotificationForUser(this, displayName, resolvedMac);
+                }
                 ChatHistoryManager.deleteHistoryCompletely(this, deletedByName, fromAddress);
                 ChatHistoryManager.deleteHistoryCompletely(this, displayName, fromAddress);
                 DeviceBindingManager.unbindDeviceSecurely(this, deletedByName, fromAddress);
                 DeviceBindingManager.unbindDeviceSecurely(this, displayName, fromAddress);
                 AvatarManager.clearContactAvatar(this, deletedByName, displayName, fromAddress);
                 BluetoothSocketHolder.removeConnection(fromAddress, displayName);
+                if (resolvedMac != null && !resolvedMac.isEmpty() && !resolvedMac.equalsIgnoreCase(fromAddress)) {
+                    BluetoothSocketHolder.removeConnection(resolvedMac, displayName);
+                }
                 try {
                     BluetoothConnectionManager.getInstance().disconnect(fromAddress);
+                    if (resolvedMac != null && !resolvedMac.isEmpty() && !resolvedMac.equalsIgnoreCase(fromAddress)) {
+                        BluetoothConnectionManager.getInstance().disconnect(resolvedMac);
+                    }
                 } catch (Throwable ignored) {}
 
                 try {
                     android.bluetooth.BluetoothManager bManager = (android.bluetooth.BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
                     android.bluetooth.BluetoothAdapter bAdapter = bManager != null ? bManager.getAdapter() : null;
-                    if (bAdapter != null && bAdapter.isEnabled() && fromAddress != null && android.bluetooth.BluetoothAdapter.checkBluetoothAddress(fromAddress)) {
-                        android.bluetooth.BluetoothDevice device = bAdapter.getRemoteDevice(fromAddress);
+                    String macToUnbond = hasValidFromMac ? fromAddress : resolvedMac;
+                    if (bAdapter != null && bAdapter.isEnabled() && macToUnbond != null && android.bluetooth.BluetoothAdapter.checkBluetoothAddress(macToUnbond)) {
+                        android.bluetooth.BluetoothDevice device = bAdapter.getRemoteDevice(macToUnbond);
                         java.lang.reflect.Method removeBondMethod = device.getClass().getMethod("removeBond");
                         removeBondMethod.invoke(device);
                     }
@@ -861,6 +891,8 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 if (fromAddress != null) chatDeletedIntent.putExtra("EXTRA_ADDRESS", fromAddress);
                 if (deletedByName != null) chatDeletedIntent.putExtra("EXTRA_NAME", deletedByName);
                 if (deletedByLogin != null) chatDeletedIntent.putExtra("EXTRA_LOGIN", deletedByLogin);
+                if (!displayName.isEmpty()) chatDeletedIntent.putExtra("EXTRA_LOCAL_NAME", displayName);
+                if (resolvedMac != null && !resolvedMac.isEmpty()) chatDeletedIntent.putExtra("EXTRA_RESOLVED_MAC", resolvedMac);
                 chatDeletedIntent.putExtra("EXTRA_FROM_PEER", true);
                 sendBroadcast(chatDeletedIntent);
 
@@ -993,6 +1025,20 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                     ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
                 }
                 sendBroadcast(new Intent("com.messenger.prime.STATUS_UPDATED").setPackage(getPackageName()));
+            } else if (type == 0x12) { // TYPE_STICKER_PACK
+                com.messenger.prime.emoji.StickerManager.INSTANCE.parseAndSaveStickerPackPayload(getApplicationContext(), payload);
+            } else if (type == 0x13) { // TYPE_STICKER_PACK_REQ
+                String reqPackId = payload != null ? new String(payload, StandardCharsets.UTF_8).trim() : "";
+                if (!reqPackId.isEmpty()) {
+                    byte[] packPayload = com.messenger.prime.emoji.StickerManager.INSTANCE.buildStickerPackPayload(getApplicationContext(), reqPackId);
+                    if (packPayload != null && packPayload.length > 0) {
+                        if ("PrimeDesktop".equalsIgnoreCase(fromAddress)) {
+                            PrimeCompanionServer.INSTANCE.broadcastPacket((byte) 0x12, packPayload);
+                        } else if (fromAddress != null && !fromAddress.isEmpty()) {
+                            BluetoothConnectionManager.getInstance().sendPacket(fromAddress, (byte) 0x12, packPayload);
+                        }
+                    }
+                }
             }
         } catch (Throwable e) {
             Log.e(TAG, "Error handling background packet in PrimeBluetoothService", e);
@@ -1043,9 +1089,13 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             boolean isFromDesktop = "PrimeDesktop".equalsIgnoreCase(fromAddress);
             boolean isDesktop = profile.isDesktop();
 
+            String resolvedMac = (fromAddress != null && BluetoothAdapter.checkBluetoothAddress(fromAddress.toUpperCase(Locale.US)))
+                    ? fromAddress
+                    : (remoteName != null ? DeviceBindingManager.getSecureDeviceMac(this, remoteName) : null);
             boolean hasPendingDelete = ChatHistoryManager.hasPendingDeleteSync(this, fromAddress)
                     || (remoteName != null && ChatHistoryManager.hasPendingDeleteSync(this, remoteName))
-                    || (remoteLogin != null && ChatHistoryManager.hasPendingDeleteSync(this, remoteLogin));
+                    || (remoteLogin != null && ChatHistoryManager.hasPendingDeleteSync(this, remoteLogin))
+                    || (resolvedMac != null && !resolvedMac.isEmpty() && ChatHistoryManager.hasPendingDeleteSync(this, resolvedMac));
 
             if (hasPendingDelete && !profile.isCleanStart()) {
                 Log.d(TAG, "Offline peer reconnected with stale chat; delivering pending TYPE_CHAT_DELETED to " + fromAddress);
@@ -1057,18 +1107,29 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 if (isFromDesktop) {
                     PrimeCompanionServer.INSTANCE.broadcastPacket((byte) 0x08, delBytes);
                 } else {
-                    BluetoothConnectionManager.getInstance().sendPacketAndWait(fromAddress, (byte) 0x08, delBytes, 800L);
-                    try { Thread.sleep(120L); } catch (InterruptedException ignored) {}
+                    BluetoothConnectionManager.getInstance().sendPacketAndWait(fromAddress, (byte) 0x08, delBytes, 1200L);
+                    try { Thread.sleep(300L); } catch (InterruptedException ignored) {}
                 }
                 ChatHistoryManager.setPendingDeleteSync(this, fromAddress, false);
-                if (remoteName != null) ChatHistoryManager.setPendingDeleteSync(this, remoteName, false);
+                if (remoteName != null) {
+                    ChatHistoryManager.setPendingDeleteSync(this, remoteName, false);
+                    cancelReconnect(this, remoteName);
+                }
                 if (remoteLogin != null) ChatHistoryManager.setPendingDeleteSync(this, remoteLogin, false);
+                if (resolvedMac != null && !resolvedMac.isEmpty()) {
+                    ChatHistoryManager.setPendingDeleteSync(this, resolvedMac, false);
+                    cancelReconnect(this, resolvedMac);
+                }
+                if (fromAddress != null) cancelReconnect(this, fromAddress);
                 if (!isFromDesktop && fromAddress != null) {
                     BluetoothConnectionManager.getInstance().blockMacAddress(
                             fromAddress,
                             BluetoothConnectionManager.DEFAULT_DELETE_COOLDOWN_MS,
                             "Synced pending chat deletion"
                     );
+                    try {
+                        BluetoothConnectionManager.getInstance().disconnect(fromAddress);
+                    } catch (Throwable ignored) {}
                 }
                 return;
             }
@@ -1253,73 +1314,9 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
         try {
             String metaCheck = new String(fullPayload, 0, Math.min(fullPayload.length, 300), StandardCharsets.UTF_8);
             if (metaCheck.contains(":::MULTI:")) {
-                int headerEndIdx = -1;
-                String headerEndTag = ":::HEADER_END:::";
-                byte[] tagBytes = headerEndTag.getBytes(StandardCharsets.UTF_8);
-                for (int i = 0; i <= fullPayload.length - tagBytes.length; i++) {
-                    boolean match = true;
-                    for (int j = 0; j < tagBytes.length; j++) {
-                        if (fullPayload[i + j] != tagBytes[j]) { match = false; break; }
-                    }
-                    if (match) { headerEndIdx = i; break; }
-                }
-
-                if (headerEndIdx != -1) {
-                    String headerStr = new String(fullPayload, 0, headerEndIdx, StandardCharsets.UTF_8);
-                    int bodyStart = headerEndIdx + tagBytes.length;
-
-                    String photoMsgId = ChatPersonActivity.extractMsgId(headerStr);
-                    String sizesPart = "";
-                    int sizesIdx = headerStr.indexOf(":::SIZES:");
-                    if (sizesIdx != -1) {
-                        sizesPart = headerStr.substring(sizesIdx + 9);
-                        int endSizes = sizesPart.indexOf(":::");
-                        if (endSizes != -1) sizesPart = sizesPart.substring(0, endSizes);
-                    }
-
-                    String captionText = "";
-                    int multiIdx = headerStr.indexOf(":::MULTI:");
-                    if (multiIdx != -1 && sizesIdx != -1 && sizesIdx > multiIdx) {
-                        String multiSub = headerStr.substring(multiIdx + 9, sizesIdx);
-                        int colonIdx = multiSub.indexOf(":::");
-                        if (colonIdx != -1) {
-                            captionText = multiSub.substring(colonIdx + 3);
-                        }
-                    }
-
-                    String[] itemMetas = sizesPart.split(",");
-                    List<ChatMessage.MediaItem> recMediaItems = new ArrayList<>();
-                    int currentOffset = bodyStart;
-
-                    for (int idx = 0; idx < itemMetas.length; idx++) {
-                        try {
-                            String metaStr = itemMetas[idx].trim();
-                            String[] parts = metaStr.split("\\|");
-                            boolean isVideo = parts.length >= 1 && "1".equals(parts[0]);
-                            int pSize = parts.length >= 2 ? Integer.parseInt(parts[1]) : Integer.parseInt(parts[0]);
-                            String durStr = parts.length >= 3 ? parts[2] : "00:00";
-                            String ext = parts.length >= 4 ? parts[3] : (isVideo ? "mp4" : "jpg");
-
-                            if (currentOffset + pSize <= fullPayload.length) {
-                                byte[] itemBytes = new byte[pSize];
-                                System.arraycopy(fullPayload, currentOffset, itemBytes, 0, pSize);
-                                currentOffset += pSize;
-
-                                File mediaFile = ChatHistoryManager.saveBytesToAtomicFile(context, "rec_media_" + (photoMsgId != null ? photoMsgId : photoTs) + "_" + idx + "." + ext, itemBytes);
-                                if (mediaFile != null) {
-                                    recMediaItems.add(new ChatMessage.MediaItem(mediaFile.getAbsolutePath(), isVideo, durStr));
-                                }
-                            }
-                        } catch (Exception e) {
-                            Log.e("PrimeBluetoothService", "Failed to parse multi-media item " + idx, e);
-                        }
-                    }
-
-                    if (!recMediaItems.isEmpty()) {
-                        ChatMessage multiMsg = new ChatMessage(captionText, photoTime, sender, false, null, photoTs, null, photoMsgId);
-                        multiMsg.setMediaItems(recMediaItems);
-                        return multiMsg;
-                    }
+                ChatMessage multiMsg = ChatPersonActivity.parseMultiMediaPayload(context, fullPayload, sender, photoTs, photoTime);
+                if (multiMsg != null) {
+                    return multiMsg;
                 }
             }
 
@@ -1363,11 +1360,22 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             }
 
             String savedPhotoPath = null;
+            boolean isStickerCaption = captionText != null && captionText.startsWith("STICKER:");
             if (photoBytes.length > 0) {
                 try {
-                    boolean isGif = photoBytes.length > 3 && photoBytes[0] == (byte) 'G' && photoBytes[1] == (byte) 'I' && photoBytes[2] == (byte) 'F';
-                    String ext = isGif ? ".gif" : ".jpg";
-                    File photoFile = ChatHistoryManager.saveBytesToAtomicFile(context, "rec_photo_" + (photoMsgId != null ? photoMsgId : photoTs) + ext, photoBytes);
+                    String ext = ".jpg";
+                    if (photoBytes.length >= 12) {
+                        if (photoBytes[0] == (byte) 'G' && photoBytes[1] == (byte) 'I' && photoBytes[2] == (byte) 'F') {
+                            ext = ".gif";
+                        } else if ((photoBytes[0] & 0xFF) == 0x89 && photoBytes[1] == 0x50 && photoBytes[2] == 0x4E && photoBytes[3] == 0x47) {
+                            ext = ".png";
+                        } else if (photoBytes[0] == 'R' && photoBytes[1] == 'I' && photoBytes[2] == 'F' && photoBytes[3] == 'F'
+                                && photoBytes[8] == 'W' && photoBytes[9] == 'E' && photoBytes[10] == 'B' && photoBytes[11] == 'P') {
+                            ext = ".webp";
+                        }
+                    }
+                    String prefix = isStickerCaption ? "rec_sticker_" : "rec_photo_";
+                    File photoFile = ChatHistoryManager.saveBytesToAtomicFile(context, prefix + (photoMsgId != null ? photoMsgId : photoTs) + ext, photoBytes);
                     if (photoFile != null) {
                         savedPhotoPath = photoFile.getAbsolutePath();
                     }
@@ -1377,7 +1385,14 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             }
 
             ChatMessage photoMsg = new ChatMessage(captionText, photoTime, sender, false, null, photoTs, savedPhotoPath, photoMsgId);
-            photoMsg.setMessageType(ChatMessage.MessageType.IMAGE);
+            if (isStickerCaption) {
+                photoMsg.setMessageType(ChatMessage.MessageType.STICKER);
+                String[] parts = captionText.split(":", 3);
+                if (parts.length > 1 && !parts[1].trim().isEmpty()) photoMsg.setStickerPackId(parts[1].trim());
+                if (parts.length > 2 && !parts[2].trim().isEmpty()) photoMsg.setStickerPackName(parts[2].trim());
+            } else {
+                photoMsg.setMessageType(ChatMessage.MessageType.IMAGE);
+            }
             return photoMsg;
         } catch (Throwable e) {
             Log.e("PrimeBluetoothService", "Failed to parse background photo message", e);
@@ -1486,8 +1501,15 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 else parsedType = ChatMessage.MessageType.FILE;
             }
 
+            if (text != null && text.startsWith("STICKER:")) {
+                parsedType = ChatMessage.MessageType.STICKER;
+                String[] stParts = text.split(":", 3);
+                if (stParts.length > 1 && !stParts[1].trim().isEmpty()) msg.setStickerPackId(stParts[1].trim());
+                if (stParts.length > 2 && !stParts[2].trim().isEmpty()) msg.setStickerPackName(stParts[2].trim());
+            }
+
             msg.setMessageType(parsedType);
-            if (parsedType == ChatMessage.MessageType.VIDEO) {
+            if (parsedType == ChatMessage.MessageType.VIDEO || (parsedType == ChatMessage.MessageType.STICKER && isVideoFlag)) {
                 msg.setVideoDuration(videoDuration != null ? videoDuration : "00:00");
             } else if (parsedType == ChatMessage.MessageType.MUSIC) {
                 msg.setAudioDuration(videoDuration != null ? videoDuration : "00:00");

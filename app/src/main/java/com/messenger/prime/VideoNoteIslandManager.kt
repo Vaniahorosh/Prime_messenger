@@ -2,11 +2,12 @@ package com.messenger.prime
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Outline
 import android.util.Log
-import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -15,13 +16,13 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import eightbitlab.com.blurview.BlurView
 import java.util.Locale
 
 /**
- * Pure View Manager for the Top Video Note Island with custom BlurView Speed Menu Overlay.
- * Features an expanding island animation from the speed circle button and smooth cascading speed items,
- * with outside-touch dismiss overlay and clean dismiss handling on island hide.
+ * Pure View Manager for the Top Video Note / Voice Island with tap-to-step
+ * and long-press BlurView Slider speed control.
  */
 class VideoNoteIslandManager(
     private val islandView: BlurView,
@@ -50,204 +51,49 @@ class VideoNoteIslandManager(
     private val speedMenuDismissView: View? = (islandView.context as? Activity)?.findViewById(R.id.viewVideoSpeedMenuDismiss)
         ?: islandView.rootView?.findViewById(R.id.viewVideoSpeedMenuDismiss)
 
-    private val speeds = arrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f, 5.0f)
+    private val speedPopupController: SpeedSliderPopupController? =
+        if (speedMenuBlur != null && speedItemsContainer != null && speedMenuDismissView != null) {
+            SpeedSliderPopupController(
+                menuBlur = speedMenuBlur,
+                itemsContainer = speedItemsContainer,
+                dismissView = speedMenuDismissView,
+                anchorButton = btnSpeed
+            ) { speed ->
+                onSpeedClickListener?.invoke(speed)
+            }
+        } else {
+            null
+        }
+
     private var currentDurationMs = 0
-    private var isSpeedMenuOpen = false
     private var isBlurInitialized = false
-    private var isSpeedMenuBlurInitialized = false
 
     init {
+        pbProgress.max = 1000
+
         btnPlayPause.setOnClickListener {
             onPlayPauseClickListener?.invoke()
         }
 
         btnSpeed.setOnClickListener {
-            toggleSpeedMenu()
+            speedPopupController?.cycleNextSpeed() ?: run {
+                val ctx = btnSpeed.context
+                val next = SpeedSliderPopupController.nextStepSpeed(SpeedSliderPopupController.getSavedSpeed(ctx))
+                SpeedSliderPopupController.saveSpeed(ctx, next)
+                btnSpeed.text = SpeedSliderPopupController.formatCompactSpeed(next)
+                onSpeedClickListener?.invoke(next)
+            }
+        }
+
+        btnSpeed.setOnLongClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            speedPopupController?.openAnimated()
+            speedPopupController != null
         }
 
         btnClose.setOnClickListener {
             hideIsland()
             onCloseClickListener?.invoke()
-        }
-
-        speedMenuDismissView?.setOnClickListener {
-            closeSpeedMenuAnimated()
-        }
-    }
-
-    private fun getSavedSpeed(context: Context): Float {
-        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        return sp.getFloat("video_note_playback_speed", 1.0f)
-    }
-
-    private fun saveSpeed(context: Context, speed: Float) {
-        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        sp.edit().putFloat("video_note_playback_speed", speed).apply()
-    }
-
-    private fun formatSpeedLabel(speed: Float): String {
-        return if (speed == 1.0f) "1.0x" else String.format(Locale.US, "%.2fx", speed).replace(".00", ".0")
-    }
-
-    private fun toggleSpeedMenu() {
-        if (isSpeedMenuOpen) {
-            closeSpeedMenuAnimated()
-        } else {
-            openSpeedMenuAnimated()
-        }
-    }
-
-    private fun buildSpeedMenuItems(context: Context) {
-        val container = speedItemsContainer ?: return
-        container.removeAllViews()
-
-        val currentSpeed = getSavedSpeed(context)
-        val density = context.resources.displayMetrics.density
-        val accentColor = ColorAccentManager.getCurrentAccentColor(context)
-        val primaryTextColor = androidx.core.content.ContextCompat.getColor(context, R.color.prime_text_primary)
-        val idleBgColor = androidx.core.content.ContextCompat.getColor(context, R.color.glass_white_10)
-
-        speeds.forEach { speed ->
-            val isSelected = Math.abs(speed - currentSpeed) < 0.05f
-            val itemTv = TextView(context).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    (36 * density).toInt()
-                ).apply {
-                    setMargins(0, (2 * density).toInt(), 0, (2 * density).toInt())
-                }
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
-
-                val label = when (speed) {
-                    1.0f -> "1.0x (Обычная)"
-                    else -> String.format(Locale.US, "%.2fx", speed).replace(".00", ".0")
-                }
-                text = label
-                textSize = 12f
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-
-                if (isSelected) {
-                    setTextColor(Color.WHITE)
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                        cornerRadius = 10f * density
-                        setColor(accentColor)
-                    }
-                } else {
-                    setTextColor(primaryTextColor)
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                        cornerRadius = 10f * density
-                        setColor(idleBgColor)
-                    }
-                }
-
-                setOnClickListener {
-                    saveSpeed(context, speed)
-                    btnSpeed.text = formatSpeedLabel(speed)
-                    onSpeedClickListener?.invoke(speed)
-                    closeSpeedMenuAnimated()
-                }
-            }
-            container.addView(itemTv)
-        }
-    }
-
-    private fun openSpeedMenuAnimated() {
-        val menu = speedMenuBlur ?: return
-        val context = menu.context
-
-        buildSpeedMenuItems(context)
-        if (!isSpeedMenuBlurInitialized) {
-            setupSpeedMenuBlur(menu)
-            isSpeedMenuBlurInitialized = true
-        }
-        setBlurAutoUpdateSafe(menu, true)
-
-        isSpeedMenuOpen = true
-        speedMenuDismissView?.visibility = View.VISIBLE
-        speedMenuDismissView?.bringToFront()
-
-        menu.visibility = View.VISIBLE
-        menu.bringToFront()
-
-        menu.pivotX = menu.width.toFloat().coerceAtLeast(100f)
-        menu.pivotY = 0f
-        menu.scaleX = 0.92f
-        menu.scaleY = 0.92f
-        menu.alpha = 0f
-
-        menu.animate().cancel()
-        menu.animate()
-            .scaleX(1.0f)
-            .scaleY(1.0f)
-            .alpha(1.0f)
-            .setDuration(160)
-            .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
-            .start()
-    }
-
-    private fun closeSpeedMenuAnimated(onComplete: (() -> Unit)? = null) {
-        speedMenuDismissView?.visibility = View.GONE
-        val menu = speedMenuBlur
-        if (menu == null || !isSpeedMenuOpen) {
-            onComplete?.invoke()
-            return
-        }
-
-        isSpeedMenuOpen = false
-        menu.animate().cancel()
-        menu.animate()
-            .scaleX(0.92f)
-            .scaleY(0.92f)
-            .alpha(0f)
-            .setDuration(130)
-            .setInterpolator(AccelerateInterpolator())
-            .withEndAction {
-                menu.visibility = View.GONE
-                menu.scaleX = 1.0f
-                menu.scaleY = 1.0f
-                menu.alpha = 1.0f
-                setBlurAutoUpdateSafe(menu, false)
-                onComplete?.invoke()
-            }
-            .start()
-    }
-
-    private fun setupSpeedMenuBlur(menuBlur: BlurView) {
-        try {
-            val context = menuBlur.context
-            val activity = context as? Activity ?: return
-            val decorView = activity.window.decorView
-            val rootView = decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
-
-            val density = context.resources.displayMetrics.density
-            val cornerRadiusPx = 18f * density
-
-            menuBlur.clipToOutline = true
-            menuBlur.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
-                }
-            }
-
-            val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            val overlayColor = if (isDark) {
-                Color.parseColor("#500F172A")
-            } else {
-                Color.parseColor("#50FFFFFF")
-            }
-
-            val windowBackground = decorView.background
-
-            menuBlur.setupWith(rootView, createSafeBlurAlgorithm(context))
-                .setFrameClearDrawable(windowBackground)
-                .setOverlayColor(overlayColor)
-                .setBlurRadius(16f)
-            menuBlur.invalidateOutline()
-        } catch (t: Throwable) {
-            Log.e("VideoIsland", "Speed BlurView setup error", t)
         }
     }
 
@@ -259,7 +105,7 @@ class VideoNoteIslandManager(
             val rootView = decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
 
             val density = context.resources.displayMetrics.density
-            val cornerRadiusPx = 26f * density
+            val cornerRadiusPx = 24f * density
 
             islandView.clipToOutline = true
             islandView.outlineProvider = object : ViewOutlineProvider() {
@@ -292,6 +138,12 @@ class VideoNoteIslandManager(
         btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
     }
 
+    fun applyAccent(accentColor: Int) {
+        val csl = ColorStateList.valueOf(accentColor)
+        pbProgress.progressTintList = csl
+        btnSpeed.setTextColor(accentColor)
+    }
+
     fun updateProgressUI(currentMs: Int, totalDurationMs: Int) {
         if (totalDurationMs > 0) {
             this.currentDurationMs = totalDurationMs
@@ -299,7 +151,8 @@ class VideoNoteIslandManager(
         val dur = this.currentDurationMs
         if (dur > 0) {
             val safeCurMs = currentMs.coerceIn(0, dur)
-            pbProgress.progress = ((safeCurMs.toLong() * 100) / dur).toInt().coerceIn(0, 100)
+            val maxVal = pbProgress.max.coerceAtLeast(1)
+            pbProgress.progress = ((safeCurMs.toLong() * maxVal) / dur).toInt().coerceIn(0, maxVal)
 
             val curSec = safeCurMs / 1000
             val durSec = dur / 1000
@@ -313,7 +166,7 @@ class VideoNoteIslandManager(
         }
     }
 
-    fun getCurrentSpeed(context: Context): Float = getSavedSpeed(context)
+    fun getCurrentSpeed(context: Context): Float = SpeedSliderPopupController.getSavedSpeed(context)
 
     fun showIsland(senderName: String, durationMs: Int = 0) {
         if (isRecordingActive) return
@@ -322,6 +175,7 @@ class VideoNoteIslandManager(
         if (durationMs > 0) {
             this.currentDurationMs = durationMs
         }
+        applyAccent(ColorAccentManager.getCurrentAccentColor(islandView.context))
 
         val isAlreadyVisible = islandView.visibility == View.VISIBLE
 
@@ -343,22 +197,25 @@ class VideoNoteIslandManager(
                 .translationY(0f)
                 .alpha(1f)
                 .setDuration(180)
-                .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                .setInterpolator(FastOutSlowInInterpolator())
                 .start()
         }
 
-        val savedSpeed = getSavedSpeed(islandView.context)
-        btnSpeed.text = formatSpeedLabel(savedSpeed)
+        val savedSpeed = SpeedSliderPopupController.getSavedSpeed(islandView.context)
+        btnSpeed.text = SpeedSliderPopupController.formatCompactSpeed(savedSpeed)
 
-        updateProgressUI(0, durationMs)
+        if (!isAlreadyVisible) {
+            updateProgressUI(0, durationMs)
+        } else if (durationMs > 0) {
+            updateProgressUI(
+                ((pbProgress.progress.toLong() * durationMs) / pbProgress.max.coerceAtLeast(1)).toInt(),
+                durationMs
+            )
+        }
     }
 
     fun hideIsland() {
-        speedMenuDismissView?.visibility = View.GONE
-        speedMenuBlur?.animate()?.cancel()
-        speedMenuBlur?.visibility = View.GONE
-        setBlurAutoUpdateSafe(speedMenuBlur, false)
-        isSpeedMenuOpen = false
+        speedPopupController?.hideImmediate()
 
         if (islandView.visibility != View.VISIBLE) {
             setBlurAutoUpdateSafe(islandView, false)

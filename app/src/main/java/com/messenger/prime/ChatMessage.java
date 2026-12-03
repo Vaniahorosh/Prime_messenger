@@ -57,6 +57,9 @@ public class ChatMessage {
     public static String formatSummaryText(String text) {
         if (text == null) return "";
         String trimmed = text.trim();
+        if (trimmed.startsWith("STICKER:")) {
+            return "Стикер";
+        }
         if (trimmed.startsWith("VIDEO_NOTE:") || trimmed.startsWith("vn_") || trimmed.contains("Видеосообщение")) {
             return "Видеосообщение";
         }
@@ -135,9 +138,15 @@ public class ChatMessage {
 
     public boolean isSticker() {
         if (messageType == MessageType.STICKER) return true;
+        if ((stickerPackId != null && !stickerPackId.isEmpty()) ||
+            (stickerPackName != null && !stickerPackName.isEmpty())) {
+            return true;
+        }
         if (imagePath != null) {
             String lower = imagePath.toLowerCase(Locale.ROOT);
-            if (lower.contains("/stickers/") || lower.contains("sticker_") || lower.startsWith("sticker:")) {
+            if (lower.contains("/stickers/") || lower.contains("/received_stickers/") ||
+                lower.contains("sticker_") || lower.startsWith("sticker:") ||
+                lower.contains("prime_stickers")) {
                 return true;
             }
         }
@@ -314,6 +323,44 @@ public class ChatMessage {
             }
             this.messageType = allVideo ? MessageType.VIDEO : MessageType.IMAGE;
         }
+    }
+
+    public static final String MULTI_STYLE_GRID = "grid";
+    public static final String MULTI_STYLE_COLLAGE = "collage";
+
+    private String multiMediaStyle = null;
+    private int replyToAttachmentIndex = -1;
+
+    public String getMultiMediaStyle() {
+        return multiMediaStyle;
+    }
+
+    public void setMultiMediaStyle(String multiMediaStyle) {
+        this.multiMediaStyle = multiMediaStyle;
+    }
+
+    public boolean isGridMediaLayout() {
+        List<MediaItem> items = getMediaItems();
+        int count = items != null ? items.size() : 0;
+        if (count <= 1) return false;
+        return MULTI_STYLE_GRID.equals(MultiMediaLayoutHelper.resolveMultiLayoutStyle(multiMediaStyle, count));
+    }
+
+    public int getReplyToAttachmentIndex() {
+        return replyToAttachmentIndex;
+    }
+
+    public void setReplyToAttachmentIndex(int replyToAttachmentIndex) {
+        this.replyToAttachmentIndex = replyToAttachmentIndex >= 0 ? replyToAttachmentIndex : -1;
+    }
+
+    public String getMediaItemSummary(int attachmentIndex) {
+        List<MediaItem> items = getMediaItems();
+        if (items != null && !items.isEmpty() && attachmentIndex >= 0 && attachmentIndex < items.size()) {
+            MediaItem mi = items.get(attachmentIndex);
+            return MultiMediaLayoutHelper.formatAttachmentReplyLabel(mi.isVideo, attachmentIndex, items.size(), getText());
+        }
+        return getSummaryDescription(this);
     }
 
     public boolean isMultiMedia() {

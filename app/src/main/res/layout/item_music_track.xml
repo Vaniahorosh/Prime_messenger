@@ -4,10 +4,12 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginVertical="2dp"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
+    android:minHeight="60dp"
     android:orientation="horizontal"
     android:paddingHorizontal="12dp"
     android:paddingVertical="8dp">
@@ -15,9 +17,9 @@
     <!-- Cover / Play Badge -->
     <FrameLayout
         android:id="@+id/flCoverContainer"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_glass_button"
         android:clickable="true"
         android:focusable="true">
 
@@ -25,17 +27,17 @@
             android:id="@+id/ivTrackCover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_person"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_music"
             app:shapeAppearanceOverlay="@style/Rounded16dpImageView" />
 
         <ImageView
             android:id="@+id/ivTrackPlayBadge"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_circular_mode_active"
-            android:padding="4dp"
+            android:padding="5dp"
             android:src="@drawable/ic_media_play"
             android:visibility="gone"
             app:tint="@color/white" />
@@ -45,8 +47,9 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
         android:layout_weight="1"
-        android:layout_marginStart="10dp"
         android:orientation="vertical">
 
         <TextView
@@ -54,20 +57,21 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/prime_text_primary"
-            android:textSize="13sp"
-            android:textStyle="bold"
+            android:textSize="14sp"
             tools:text="Название аудиозаписи" />
 
         <TextView
             android:id="@+id/tvTrackArtist"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/prime_text_secondary"
-            android:textSize="11sp"
+            android:textSize="12sp"
             tools:text="Исполнитель" />
     </LinearLayout>
 
@@ -76,14 +80,18 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
         android:textColor="@color/prime_text_secondary"
-        android:textSize="11sp"
+        android:textSize="12sp"
         tools:text="03:20" />
 
     <ImageView
         android:id="@+id/ivTrackAction"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:padding="8dp"
+        android:scaleType="centerInside"
         android:src="@drawable/ic_download"
         android:visibility="gone"
         app:tint="@color/prime_brand" />

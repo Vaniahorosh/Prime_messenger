@@ -1,6 +1,10 @@
 package com.messenger.prime.emoji
 
 import android.app.Dialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
@@ -8,9 +12,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -39,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,7 +70,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.content.ContextCompat
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.messenger.prime.ColorAccentManager
+import com.messenger.prime.PrimeNotification
 import com.messenger.prime.R
 import java.io.File
 
@@ -73,17 +82,22 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
 
     private var packId: String? = null
     private var packName: String? = null
+    private var fallbackStickerPaths: ArrayList<String>? = null
     private var onStickerSelected: ((path: String, packId: String, packName: String) -> Unit)? = null
 
     companion object {
+        @JvmStatic
+        @JvmOverloads
         fun newInstance(
             packId: String?,
             packName: String?,
+            fallbackPaths: List<String>? = null,
             onStickerSelected: (path: String, packId: String, packName: String) -> Unit
         ): StickerPackBottomSheet {
             return StickerPackBottomSheet().apply {
                 this.packId = packId
                 this.packName = packName
+                this.fallbackStickerPaths = fallbackPaths?.let { ArrayList(it) }
                 this.onStickerSelected = onStickerSelected
             }
         }
@@ -112,12 +126,45 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                 val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                 val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                 val searchBg = if (isDark) Color(0x33000000) else Color(0x14000000)
+                val outlineCol = if (isDark) Color(0x24FFFFFF) else Color(0x1A0F172A)
+                val accentColorInt = remember { ColorAccentManager.getCurrentAccentColor(context) }
+                val onAccentColorInt = remember(accentColorInt) { ColorAccentManager.getOnAccentColor(accentColorInt) }
+                val accentColor = Color(accentColorInt)
+                val onAccentColor = Color(onAccentColorInt)
 
-                val pack = remember(packId, packName) {
-                    val packs = StickerManager.getStickerPacks(context)
-                    packs.find { it.id == packId }
-                        ?: packs.find { it.name == packName }
-                        ?: packs.firstOrNull()
+                var refreshTick by remember { mutableIntStateOf(0) }
+                var installedTick by remember { mutableIntStateOf(0) }
+
+                DisposableEffect(context, packId) {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(ctx: Context?, intent: Intent?) {
+                            val receivedId = intent?.getStringExtra(StickerManager.EXTRA_PACK_ID)
+                            if (receivedId == null || packId.isNullOrEmpty() || receivedId == packId) {
+                                refreshTick++
+                            }
+                        }
+                    }
+                    val filter = IntentFilter(StickerManager.ACTION_STICKER_PACK_RECEIVED)
+                    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                    onDispose {
+                        try {
+                            context.unregisterReceiver(receiver)
+                        } catch (_: Throwable) {}
+                    }
+                }
+
+                val pack = remember(packId, packName, fallbackStickerPaths, refreshTick, installedTick) {
+                    StickerManager.resolvePackForViewer(
+                        context = context,
+                        packId = packId,
+                        packName = packName,
+                        fallbackPaths = fallbackStickerPaths
+                    )
+                }
+
+                val resolvedPackId = pack?.id ?: packId
+                val isInstalled = remember(resolvedPackId, refreshTick, installedTick) {
+                    StickerManager.isPackInstalledByUser(context, resolvedPackId)
                 }
 
                 var previewStickerPath by remember { mutableStateOf<String?>(null) }
@@ -139,7 +186,6 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
-                        // Drag handle
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -157,7 +203,6 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Header with pack cover / info
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -182,7 +227,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
 
                                 Column {
                                     Text(
-                                        text = pack?.name ?: (packName ?: "Стикерпак"),
+                                        text = pack?.name ?: (packName?.ifBlank { null } ?: "Стикерпак"),
                                         style = TextStyle(
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.Medium,
@@ -191,7 +236,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Автор: ${pack?.author ?: "Prime"} • ${pack?.stickerPaths?.size ?: 0} стикеров",
+                                        text = "Автор: ${pack?.author ?: "Собеседник"} • ${pack?.stickerPaths?.size ?: 0} стикеров",
                                         style = TextStyle(fontSize = 12.sp, color = textSecondary)
                                     )
                                 }
@@ -221,9 +266,85 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                             }
                         }
 
+                        if (pack != null && pack.stickerPaths.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            if (!isInstalled) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(accentColor)
+                                        .clickable {
+                                            performFeedback()
+                                            if (StickerManager.getReceivedPackById(context, pack.id) == null) {
+                                                StickerManager.saveReceivedPack(context, pack)
+                                            }
+                                            val installed = StickerManager.installReceivedPackToUserPacks(context, pack.id)
+                                            if (installed != null) {
+                                                installedTick++
+                                                PrimeNotification.show(context, "Стикерпак добавлен")
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_add),
+                                            contentDescription = null,
+                                            tint = onAccentColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Добавить стикерпак",
+                                            style = TextStyle(
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = onAccentColor
+                                            )
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(searchBg)
+                                        .border(1.dp, outlineCol, RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_done),
+                                            contentDescription = null,
+                                            tint = accentColor,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Добавлен в ваши стикеры",
+                                            style = TextStyle(
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = textSecondary
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Sticker Grid with Long-Press & Drag preview
                         if (pack != null && pack.stickerPaths.isNotEmpty()) {
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(4),
@@ -293,7 +414,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "В этом стикерпаке пока нет стикеров",
+                                    text = "Стикерпак загружается или недоступен",
                                     style = TextStyle(fontSize = 13.sp, color = textSecondary)
                                 )
                             }
@@ -302,7 +423,6 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                         Spacer(modifier = Modifier.height(14.dp))
                     }
 
-                    // True Fullscreen Blur Sticker Preview Dialog without text
                     if (previewStickerPath != null) {
                         Dialog(
                             onDismissRequest = { previewStickerPath = null },
@@ -323,8 +443,8 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                     window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
                                     window.addFlags(
                                         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                                     )
                                 }
                                 onDispose {}
@@ -341,8 +461,7 @@ class StickerPackBottomSheet : BottomSheetDialogFragment() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 com.messenger.prime.BlurView(
-                                    modifier = Modifier
-                                        .size(260.dp),
+                                    modifier = Modifier.size(260.dp),
                                     blurRadius = 20.dp,
                                     tint = previewOverlay,
                                     shape = previewShape

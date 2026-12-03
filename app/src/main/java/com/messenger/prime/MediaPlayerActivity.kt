@@ -23,9 +23,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.TextureView
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -60,6 +62,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -77,6 +81,33 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+object VideoScrubTimingHelper {
+    const val SCRUB_BUCKET_MS = 200L
+
+    fun bucketStartMs(timeMs: Long): Long {
+        return (timeMs.coerceAtLeast(0L) / SCRUB_BUCKET_MS) * SCRUB_BUCKET_MS
+    }
+
+    fun cacheKey(videoPath: String, bucketMs: Long): String {
+        return "${videoPath}_$bucketMs"
+    }
+
+    fun candidateFallbackKeys(videoPath: String, targetMs: Long, radiusBuckets: Int = 3): List<String> {
+        val centerBucket = bucketStartMs(targetMs)
+        val result = ArrayList<String>(radiusBuckets * 2)
+        for (offset in 1..radiusBuckets) {
+            val delta = offset * SCRUB_BUCKET_MS
+            result.add(cacheKey(videoPath, centerBucket + delta))
+            if (centerBucket >= delta) {
+                result.add(cacheKey(videoPath, centerBucket - delta))
+            }
+        }
+        return result
+    }
+}
 
 @OptIn(UnstableApi::class)
 class MediaPlayerActivity : AppCompatActivity() {
@@ -109,18 +140,44 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         @JvmStatic
         fun setSharedMediaList(list: List<ChatMessage>, startIndex: Int) {
-            val filteredList = list.filterNot { msg ->
-                msg.isVideoNote || 
-                (msg.text != null && msg.text.startsWith("VIDEO_NOTE:")) || 
-                (msg.imagePath != null && msg.imagePath.contains("video_notes")) ||
-                msg.messageType == ChatMessage.MessageType.VOICE ||
-                msg.messageType == ChatMessage.MessageType.MUSIC ||
-                msg.isMusic ||
-                msg.isVoiceMessage ||
-                (msg.imagePath != null && (msg.imagePath.contains("/voices/") || msg.imagePath.contains("voice_") || msg.imagePath.endsWith(".aac") || msg.imagePath.endsWith(".ogg") || msg.imagePath.endsWith(".mp3") || msg.imagePath.endsWith(".wav")))
+            fun isExcludedFromGallery(msg: ChatMessage): Boolean {
+                val pathLower = msg.imagePath?.lowercase(Locale.US) ?: ""
+                val text = msg.text
+                return msg.isVideoNote ||
+                    (text != null && text.startsWith("VIDEO_NOTE:")) ||
+                    pathLower.contains("video_notes") ||
+                    msg.isSticker ||
+                    msg.messageType == ChatMessage.MessageType.STICKER ||
+                    (text != null && text.startsWith("STICKER:")) ||
+                    !msg.stickerPackId.isNullOrEmpty() ||
+                    !msg.stickerPackName.isNullOrEmpty() ||
+                    pathLower.contains("/stickers/") ||
+                    pathLower.contains("/received_stickers/") ||
+                    pathLower.contains("sticker_") ||
+                    pathLower.startsWith("sticker:") ||
+                    pathLower.contains("prime_stickers") ||
+                    msg.messageType == ChatMessage.MessageType.VOICE ||
+                    msg.messageType == ChatMessage.MessageType.MUSIC ||
+                    msg.isMusic ||
+                    msg.isVoiceMessage ||
+                    pathLower.contains("/voices/") ||
+                    pathLower.contains("voice_") ||
+                    pathLower.endsWith(".aac") ||
+                    pathLower.endsWith(".ogg") ||
+                    pathLower.endsWith(".mp3") ||
+                    pathLower.endsWith(".wav")
+            }
+
+            val targetItem = list.getOrNull(startIndex)
+            val filteredList = list.filterNot { isExcludedFromGallery(it) }
+            val mappedIndex = if (targetItem != null) {
+                val idxByRef = filteredList.indexOfFirst { it === targetItem }
+                if (idxByRef >= 0) idxByRef else startIndex
+            } else {
+                startIndex
             }
             sharedMediaList = filteredList
-            sharedStartIndex = startIndex.coerceIn(0, (filteredList.size - 1).coerceAtLeast(0))
+            sharedStartIndex = mappedIndex.coerceIn(0, (filteredList.size - 1).coerceAtLeast(0))
         }
     }
 
@@ -149,8 +206,31 @@ class MediaPlayerActivity : AppCompatActivity() {
     private lateinit var ivScrubFramePreview: ImageView
     private lateinit var tvScrubTimeBadge: TextView
 
-    private val frameCache = android.util.LruCache<String, Bitmap>(60)
-    private val frameExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private data class ScrubFrameRequest(
+        val videoPath: String,
+        val targetMs: Long,
+        val bucketMs: Long
+    )
+
+    private val frameCache = android.util.LruCache<String, Bitmap>(96)
+    private val scrubFrameExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "PrimeMediaScrubPreview").apply {
+            isDaemon = true
+            priority = Thread.NORM_PRIORITY - 1
+        }
+    }
+    private val ioExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "PrimeMediaIo").apply { isDaemon = true }
+    }
+    private val pendingScrubRequest = AtomicReference<ScrubFrameRequest?>(null)
+    private val isScrubWorkerRunning = AtomicBoolean(false)
+    private val retrieverLock = Any()
+    private var cachedRetriever: MediaMetadataRetriever? = null
+    private var cachedRetrieverPath: String? = null
+    private var activeScrubVideoPath: String? = null
+    private val scrubThumbSizePx: Int by lazy {
+        (128f * resources.displayMetrics.density).toInt().coerceIn(240, 360)
+    }
 
     private var adapter: MediaPagerAdapter? = null
     private var areControlsVisible = false
@@ -162,6 +242,9 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     private var isScrubbing = false
     private var scrubTargetMs: Long = -1L
+    private var wasPlayingBeforeScrub = false
+    private var pendingSeekGuardTargetMs: Long = -1L
+    private var pendingSeekGuardUntilElapsedMs: Long = 0L
     private var isZoomed = false
     private var isSpeedingUp = false
     private var sourceRect: Rect? = null
@@ -266,8 +349,15 @@ class MediaPlayerActivity : AppCompatActivity() {
             if (!isScrubbing && !wavyProgressIndicator.isScrubbing) {
                 currentPlayer?.let { player ->
                     val isPlaying = player.isPlaying
-                    val current = player.currentPosition
                     val total = player.duration.coerceAtLeast(1L)
+                    val guardTarget = pendingSeekGuardTargetMs
+                    val useGuard = guardTarget >= 0L && SystemClock.elapsedRealtime() < pendingSeekGuardUntilElapsedMs
+                    val current = if (useGuard) {
+                        guardTarget.coerceIn(0L, total)
+                    } else {
+                        if (guardTarget >= 0L) pendingSeekGuardTargetMs = -1L
+                        player.currentPosition.coerceIn(0L, total)
+                    }
                     val prog = (current.toFloat() / total).coerceIn(0f, 1f)
 
                     wavyProgressIndicator.setProgress(prog)
@@ -280,7 +370,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 }
             }
             if (isCurrentVideo) {
-                handler.postDelayed(this, 150)
+                handler.postDelayed(this, if (areControlsVisible) 50L else 150L)
             }
         }
     }
@@ -1091,6 +1181,20 @@ class MediaPlayerActivity : AppCompatActivity() {
                 handler.removeCallbacks(updateProgressRunnable)
 
                 if (isCurrentVideo) {
+                    val player = currentPlayer
+                    wasPlayingBeforeScrub = player?.let { it.isPlaying || it.playWhenReady } == true
+                    if (player != null && player.isPlaying) {
+                        player.pause()
+                    }
+                    wavyProgressIndicator.isPlaying = false
+
+                    val initialPosMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                    scrubTargetMs = initialPosMs
+                    val videoPath = getCurrentVideoPath()
+                    if (!videoPath.isNullOrEmpty()) {
+                        seedInitialScrubPreview(videoPath, initialPosMs)
+                    }
+
                     cardScrubPreview.animate().cancel()
                     cardScrubPreview.visibility = View.VISIBLE
                     cardScrubPreview.alpha = 0f
@@ -1100,26 +1204,50 @@ class MediaPlayerActivity : AppCompatActivity() {
                         .alpha(1f)
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(220)
+                        .setDuration(180)
                         .setInterpolator(emphasizedDecelerate)
                         .start()
                 }
             } else {
+                pendingScrubRequest.set(null)
                 if (cardScrubPreview.visibility == View.VISIBLE) {
                     cardScrubPreview.animate().cancel()
                     cardScrubPreview.animate()
                         .alpha(0f)
                         .scaleX(0.7f)
                         .scaleY(0.7f)
-                        .setDuration(200)
+                        .setDuration(160)
                         .setInterpolator(emphasizedAccelerate)
                         .withEndAction { cardScrubPreview.visibility = View.GONE }
                         .start()
                 }
 
-                if (isCurrentVideo && currentPlayer != null && scrubTargetMs != -1L) {
-                    currentPlayer!!.setSeekParameters(SeekParameters.EXACT)
-                    currentPlayer!!.seekTo(scrubTargetMs)
+                val player = currentPlayer
+                if (isCurrentVideo && player != null) {
+                    val target = if (scrubTargetMs >= 0L) scrubTargetMs else player.currentPosition
+                    scrubTargetMs = -1L
+                    val total = player.duration.coerceAtLeast(1L)
+                    val clampedTarget = target.coerceIn(0L, total)
+                    pendingSeekGuardTargetMs = clampedTarget
+                    pendingSeekGuardUntilElapsedMs = SystemClock.elapsedRealtime() + 450L
+
+                    player.setSeekParameters(SeekParameters(50_000L, 50_000L))
+                    player.seekTo(clampedTarget)
+                    if (wasPlayingBeforeScrub) {
+                        player.playWhenReady = true
+                        player.play()
+                        btnPlayPause.setImageResource(R.drawable.ic_media_pause)
+                    } else {
+                        player.playWhenReady = false
+                        btnPlayPause.setImageResource(R.drawable.ic_media_play)
+                    }
+                    val finalProg = (clampedTarget.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    wavyProgressIndicator.forceProgress(finalProg)
+                    wavyProgressIndicator.isPlaying = wasPlayingBeforeScrub
+                    navBarProgressBar.progress = (finalProg * 1000).toInt().coerceIn(0, 1000)
+                    updateDurationText(clampedTarget, total)
+                } else {
+                    scrubTargetMs = -1L
                 }
                 showControls()
                 handler.post(updateProgressRunnable)
@@ -1130,7 +1258,7 @@ class MediaPlayerActivity : AppCompatActivity() {
             val player = currentPlayer
             if (player != null && isCurrentVideo) {
                 val total = player.duration.coerceAtLeast(1L)
-                val targetMs = (prog * total.toFloat()).toLong()
+                val targetMs = (prog * total.toFloat()).toLong().coerceIn(0L, total)
                 scrubTargetMs = targetMs
                 updateDurationText(targetMs, total)
                 tvScrubTimeBadge.text = formatMs(targetMs)
@@ -1141,7 +1269,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 val mediaRoot = findViewById<View>(R.id.mediaRoot) ?: bottomOverlay
                 val rootW = mediaRoot.width.toFloat().takeIf { it > 0f }
                     ?: resources.displayMetrics.widthPixels.toFloat()
-                val cardW = cardScrubPreview.width.toFloat().takeIf { it > 0f } ?: (120f * density)
+                val cardW = cardScrubPreview.width.toFloat().takeIf { it > 0f } ?: (112f * density)
                 val seekBarW = wavyProgressIndicator.width.toFloat().coerceAtLeast(1f)
                 val seekLoc = IntArray(2)
                 val rootLoc = IntArray(2)
@@ -1156,23 +1284,7 @@ class MediaPlayerActivity : AppCompatActivity() {
 
                 val videoPath = getCurrentVideoPath()
                 if (!videoPath.isNullOrEmpty()) {
-                    val secKey = "${videoPath}_${targetMs / 1000L}"
-                    val cached = frameCache.get(secKey)
-                    if (cached != null) {
-                        ivScrubFramePreview.setImageBitmap(cached)
-                    } else {
-                        frameExecutor.execute {
-                            val bmp = extractVideoFrameAtTime(videoPath, targetMs)
-                            if (bmp != null) {
-                                frameCache.put(secKey, bmp)
-                                runOnUiThread {
-                                    if (isScrubbing) {
-                                        ivScrubFramePreview.setImageBitmap(bmp)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    requestScrubPreviewFrame(videoPath, targetMs)
                 }
             }
         }
@@ -1181,11 +1293,19 @@ class MediaPlayerActivity : AppCompatActivity() {
     private fun seekRelative(offsetMs: Long) {
         val player = currentPlayer ?: return
         val duration = player.duration.coerceAtLeast(1L)
-        val newPos = (player.currentPosition + offsetMs).coerceIn(0L, duration)
+        val basePos = if (pendingSeekGuardTargetMs >= 0L && SystemClock.elapsedRealtime() < pendingSeekGuardUntilElapsedMs) {
+            pendingSeekGuardTargetMs
+        } else {
+            player.currentPosition
+        }
+        val newPos = (basePos + offsetMs).coerceIn(0L, duration)
+        pendingSeekGuardTargetMs = newPos
+        pendingSeekGuardUntilElapsedMs = SystemClock.elapsedRealtime() + 450L
+        player.setSeekParameters(SeekParameters(50_000L, 50_000L))
         player.seekTo(newPos)
-        val prog = newPos.toFloat() / duration
-        wavyProgressIndicator.setProgress(prog)
-        navBarProgressBar.progress = (prog * 1000).toInt()
+        val prog = (newPos.toFloat() / duration).coerceIn(0f, 1f)
+        wavyProgressIndicator.forceProgress(prog)
+        navBarProgressBar.progress = (prog * 1000).toInt().coerceIn(0, 1000)
         updateDurationText(newPos, duration)
 
         val text = if (offsetMs > 0) "+10 сек" else "-10 сек"
@@ -1350,7 +1470,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         val uriStr = item.imagePath ?: return
         val (_, file) = parseAvatarModelAndFile(uriStr)
         if (file != null && file.exists()) {
-            frameExecutor.execute {
+            ioExecutor.execute {
                 val isVid = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
                 val success = MediaSaveUtils.saveToGallery(this, Uri.fromFile(file), isVid)
                 runOnUiThread {
@@ -1539,9 +1659,17 @@ class MediaPlayerActivity : AppCompatActivity() {
             bottomOverlay.visibility = View.GONE
         }
 
+        pendingSeekGuardTargetMs = -1L
+        scrubTargetMs = -1L
+        pendingScrubRequest.set(null)
+        if (!isCurrentVideo || path != activeScrubVideoPath) {
+            activeScrubVideoPath = if (isCurrentVideo) path else null
+            ivScrubFramePreview.setImageDrawable(null)
+        }
+
         handler.removeCallbacks(updateProgressRunnable)
-        handler.postDelayed({
-            if (isFinishing || isDestroyed) return@postDelayed
+        handler.post {
+            if (isFinishing || isDestroyed) return@post
             val recyclerView = viewPager.getChildAt(0) as? RecyclerView
             if (recyclerView != null) {
                 for (i in 0 until recyclerView.childCount) {
@@ -1560,7 +1688,7 @@ class MediaPlayerActivity : AppCompatActivity() {
             } else if (!isCurrentVideo) {
                 currentPlayer = null
             }
-        }, 100)
+        }
 
         showControls()
     }
@@ -1574,20 +1702,173 @@ class MediaPlayerActivity : AppCompatActivity() {
         return null
     }
 
-    private fun extractVideoFrameAtTime(path: String, timeMs: Long): Bitmap? {
-        var retriever: MediaMetadataRetriever? = null
+    private fun seedInitialScrubPreview(videoPath: String, initialPosMs: Long) {
+        if (activeScrubVideoPath != videoPath) {
+            activeScrubVideoPath = videoPath
+            ivScrubFramePreview.setImageDrawable(null)
+        }
+        val bucketMs = VideoScrubTimingHelper.bucketStartMs(initialPosMs)
+        val cached = frameCache.get(VideoScrubTimingHelper.cacheKey(videoPath, bucketMs))
+        if (cached != null) {
+            ivScrubFramePreview.setImageBitmap(cached)
+            return
+        }
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        val holder = recyclerView?.findViewHolderForAdapterPosition(viewPager.currentItem) as? MediaViewHolder
+        val textureView = holder?.playerView?.videoSurfaceView as? TextureView
+        val snapshot = try {
+            textureView?.takeIf { it.isAvailable }?.getBitmap(scrubThumbSizePx, scrubThumbSizePx)
+        } catch (_: Throwable) {
+            null
+        }
+        if (snapshot != null) {
+            frameCache.put(VideoScrubTimingHelper.cacheKey(videoPath, bucketMs), snapshot)
+            ivScrubFramePreview.setImageBitmap(snapshot)
+            return
+        }
+        requestScrubPreviewFrame(videoPath, initialPosMs)
+    }
+
+    private fun requestScrubPreviewFrame(videoPath: String, targetMs: Long) {
+        if (activeScrubVideoPath != videoPath) {
+            activeScrubVideoPath = videoPath
+            ivScrubFramePreview.setImageDrawable(null)
+        }
+        val bucketMs = VideoScrubTimingHelper.bucketStartMs(targetMs)
+        val exactKey = VideoScrubTimingHelper.cacheKey(videoPath, bucketMs)
+        val cached = frameCache.get(exactKey)
+        if (cached != null) {
+            ivScrubFramePreview.setImageBitmap(cached)
+            return
+        }
+
+        if (ivScrubFramePreview.drawable == null) {
+            for (fallbackKey in VideoScrubTimingHelper.candidateFallbackKeys(videoPath, targetMs)) {
+                val nearBmp = frameCache.get(fallbackKey)
+                if (nearBmp != null) {
+                    ivScrubFramePreview.setImageBitmap(nearBmp)
+                    break
+                }
+            }
+        }
+
+        pendingScrubRequest.set(ScrubFrameRequest(videoPath, targetMs, bucketMs))
+        scheduleScrubWorker()
+    }
+
+    private fun scheduleScrubWorker() {
+        if (!isScrubWorkerRunning.compareAndSet(false, true)) return
+        try {
+            scrubFrameExecutor.execute {
+                try {
+                    while (isScrubbing && !isFinishing && !isDestroyed) {
+                        val req = pendingScrubRequest.getAndSet(null) ?: break
+                        val key = VideoScrubTimingHelper.cacheKey(req.videoPath, req.bucketMs)
+                        var bmp = frameCache.get(key)
+                        if (bmp == null) {
+                            bmp = extractVideoFrameAtTime(req.videoPath, req.targetMs)
+                            if (bmp != null) {
+                                frameCache.put(key, bmp)
+                            }
+                        }
+                        if (bmp != null && isScrubbing && !isFinishing && !isDestroyed) {
+                            val resultBmp = bmp
+                            runOnUiThread {
+                                if (isScrubbing && !isFinishing && !isDestroyed && getCurrentVideoPath() == req.videoPath) {
+                                    ivScrubFramePreview.setImageBitmap(resultBmp)
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    isScrubWorkerRunning.set(false)
+                    if (pendingScrubRequest.get() != null && isScrubbing && !isFinishing && !isDestroyed) {
+                        scheduleScrubWorker()
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            isScrubWorkerRunning.set(false)
+        }
+    }
+
+    private fun getOrCreateRetrieverLocked(path: String): MediaMetadataRetriever? {
+        if (cachedRetriever != null && cachedRetrieverPath == path) {
+            return cachedRetriever
+        }
+        try { cachedRetriever?.release() } catch (_: Exception) {}
+        cachedRetriever = null
+        cachedRetrieverPath = null
         return try {
-            retriever = MediaMetadataRetriever()
+            val retriever = MediaMetadataRetriever()
             if (path.startsWith("content://") || path.startsWith("file://") || path.startsWith("http")) {
                 retriever.setDataSource(this, Uri.parse(path))
             } else {
                 retriever.setDataSource(path)
             }
-            retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            cachedRetriever = retriever
+            cachedRetrieverPath = path
+            retriever
         } catch (_: Exception) {
+            try { cachedRetriever?.release() } catch (_: Exception) {}
+            cachedRetriever = null
+            cachedRetrieverPath = null
             null
-        } finally {
-            try { retriever?.release() } catch (_: Exception) {}
+        }
+    }
+
+    private fun releaseScrubRetriever() {
+        synchronized(retrieverLock) {
+            try { cachedRetriever?.release() } catch (_: Exception) {}
+            cachedRetriever = null
+            cachedRetrieverPath = null
+        }
+    }
+
+    private fun extractVideoFrameAtTime(path: String, timeMs: Long): Bitmap? {
+        synchronized(retrieverLock) {
+            val retriever = getOrCreateRetrieverLocked(path) ?: return null
+            val timeUs = timeMs.coerceAtLeast(0L) * 1000L
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST,
+                        scrubThumbSizePx,
+                        scrubThumbSizePx
+                    ) ?: retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        scrubThumbSizePx,
+                        scrubThumbSizePx
+                    )
+                } else {
+                    val raw = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                        ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: return null
+                    if (raw.width > scrubThumbSizePx || raw.height > scrubThumbSizePx) {
+                        val scale = minOf(
+                            scrubThumbSizePx.toFloat() / raw.width.coerceAtLeast(1),
+                            scrubThumbSizePx.toFloat() / raw.height.coerceAtLeast(1)
+                        )
+                        val scaled = Bitmap.createScaledBitmap(
+                            raw,
+                            (raw.width * scale).toInt().coerceAtLeast(1),
+                            (raw.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                        if (scaled !== raw && !raw.isRecycled) {
+                            raw.recycle()
+                        }
+                        scaled
+                    } else {
+                        raw
+                    }
+                }
+            } catch (_: Exception) {
+                releaseScrubRetriever()
+                null
+            }
         }
     }
 
@@ -1595,11 +1876,20 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (position == viewPager.currentItem) {
             currentPlayer = player
             if (isCurrentVideo) {
+                val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+                val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? MediaViewHolder
+                if (player.playbackState == Player.STATE_READY) {
+                    holder?.imageView?.visibility = View.GONE
+                } else if (player.playbackState == Player.STATE_IDLE) {
+                    player.prepare()
+                }
                 updateDurationText(player.currentPosition, player.duration.coerceAtLeast(0L))
                 handler.removeCallbacks(updateProgressRunnable)
                 handler.post(updateProgressRunnable)
+                player.setSeekParameters(SeekParameters(50_000L, 50_000L))
                 player.playWhenReady = true
                 player.play()
+                wavyProgressIndicator.isPlaying = player.isPlaying
                 btnPlayPause.setImageResource(R.drawable.ic_media_pause)
             }
         }
@@ -1817,7 +2107,10 @@ class MediaPlayerActivity : AppCompatActivity() {
         } catch (_: Exception) {}
 
         handler.removeCallbacksAndMessages(null)
-        frameExecutor.shutdownNow()
+        pendingScrubRequest.set(null)
+        scrubFrameExecutor.shutdownNow()
+        ioExecutor.shutdownNow()
+        releaseScrubRetriever()
         frameCache.evictAll()
 
         if (!isChangingConfigurations) {
@@ -2219,15 +2512,19 @@ class MediaPlayerActivity : AppCompatActivity() {
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                         .build()
 
-                    val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(500, 30000, 250, 500)
+                    val renderersFactory = DefaultRenderersFactory(itemView.context)
+                        .setEnableDecoderFallback(true)
+
+                    val loadControl = DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(250, 10_000, 50, 80)
+                        .setBackBuffer(2_000, true)
                         .setPrioritizeTimeOverSizeThresholds(true)
                         .build()
 
-                    player = ExoPlayer.Builder(itemView.context)
+                    player = ExoPlayer.Builder(itemView.context, renderersFactory)
                         .setAudioAttributes(audioAttributes, true)
                         .setLoadControl(loadControl)
-                        .setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                        .setSeekParameters(SeekParameters(50_000L, 50_000L))
                         .build()
 
                     playerView.player = player
@@ -2249,11 +2546,36 @@ class MediaPlayerActivity : AppCompatActivity() {
                             }
                         }
 
+                        override fun onRenderedFirstFrame() {
+                            if (bindingAdapterPosition == viewPager.currentItem) {
+                                imageView.visibility = View.GONE
+                            }
+                        }
+
+                        override fun onPositionDiscontinuity(
+                            oldPosition: Player.PositionInfo,
+                            newPosition: Player.PositionInfo,
+                            reason: Int
+                        ) {
+                            if (reason == Player.DISCONTINUITY_REASON_SEEK && bindingAdapterPosition == viewPager.currentItem) {
+                                pendingSeekGuardTargetMs = -1L
+                            }
+                        }
+
+                        override fun onIsPlayingChanged(isPlaying: Boolean) {
+                            if (bindingAdapterPosition == viewPager.currentItem && !isScrubbing) {
+                                wavyProgressIndicator.isPlaying = isPlaying
+                                btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
+                            }
+                        }
+
                         override fun onPlaybackStateChanged(playbackState: Int) {
                             if (bindingAdapterPosition == viewPager.currentItem) {
                                 if (playbackState == Player.STATE_READY) {
                                     imageView.visibility = View.GONE
-                                    onPlayerActiveAndReady(player!!, bindingAdapterPosition)
+                                    if (player != null && !isScrubbing && currentPlayer !== player) {
+                                        onPlayerActiveAndReady(player!!, bindingAdapterPosition)
+                                    }
                                 }
                             }
                         }
