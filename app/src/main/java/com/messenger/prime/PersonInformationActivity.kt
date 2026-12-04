@@ -984,7 +984,7 @@ class PersonInformationActivity : AppCompatActivity() {
         }
         val photoBias = when {
             safeWidthDp < 370f -> 0.64f
-            safeWidthDp < 420f -> 0.58f
+            safeWidthDp < 420f -> 0.60f
             else -> 0.54f
         }
         val photoSizePx = (photoSizeDp * d).toInt()
@@ -1007,9 +1007,9 @@ class PersonInformationActivity : AppCompatActivity() {
         if (binding.layoutLeftColumn.orientation != android.widget.LinearLayout.VERTICAL) return
 
         val colWidthDp = when {
-            safeWidthDp < 370f -> 86
-            safeWidthDp < 420f -> 88
-            else -> 94
+            safeWidthDp < 370f -> 90
+            safeWidthDp < 420f -> 94
+            else -> 98
         }
         val colWidthPx = (colWidthDp * d).toInt()
         binding.layoutLeftColumn.layoutParams?.let { lp ->
@@ -1020,21 +1020,26 @@ class PersonInformationActivity : AppCompatActivity() {
         }
 
         val btnSizeDp = when {
-            safeWidthDp < 370f -> 30
-            safeWidthDp < 420f -> 32
-            else -> 34
+            safeWidthDp < 370f -> 35
+            safeWidthDp < 420f -> 37
+            else -> 39
         }
         val iconSizeDp = when {
-            safeWidthDp < 370f -> 16
-            safeWidthDp < 420f -> 17
-            else -> 18
+            safeWidthDp < 370f -> 18
+            safeWidthDp < 420f -> 19
+            else -> 20
         }
-        val gapDp = if (safeWidthDp < 420f) 2 else 3
+        val gapDp = if (safeWidthDp < 370f) 3 else 4
+        val cornerRadiusDp = when {
+            safeWidthDp < 370f -> 12
+            safeWidthDp < 420f -> 13
+            else -> 14
+        }
 
         val gapPx = (gapDp * d).toInt()
         val btnSizePx = (btnSizeDp * d).toInt()
         val iconSizePx = (iconSizeDp * d).toInt()
-        val cornerRadiusPx = (12 * d).toInt()
+        val cornerRadiusPx = (cornerRadiusDp * d).toInt()
 
         val items = listOf(
             binding.btnBackLayout,

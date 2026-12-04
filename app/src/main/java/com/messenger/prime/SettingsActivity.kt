@@ -607,22 +607,26 @@ class SettingsActivity : AppCompatActivity() {
                 else -> 0.62f
             }
             val colWidthDp = when {
-                leftDp < 340f -> 82
-                leftDp < 385f -> 88
-                else -> 94
+                leftDp < 340f -> 86
+                leftDp < 385f -> 92
+                else -> 98
             }
             val btnSizeDp = when {
-                leftDp < 340f -> 28
-                leftDp < 385f -> 31
-                else -> 34
+                leftDp < 340f -> 34
+                leftDp < 385f -> 37
+                else -> 39
             }
             val iconSizeDp = when {
-                leftDp < 340f -> 16
-                leftDp < 385f -> 17
-                else -> 18
+                leftDp < 340f -> 18
+                leftDp < 385f -> 19
+                else -> 20
             }
-            val gapDp = if (leftDp < 385f) 2 else 3
-            val cornerRadiusDp = if (leftDp < 340f) 10 else 12
+            val gapDp = if (leftDp < 340f) 3 else 4
+            val cornerRadiusDp = when {
+                leftDp < 340f -> 12
+                leftDp < 385f -> 13
+                else -> 14
+            }
 
             val size = (photoSizeDp * d).toInt()
             updateHubPhotoSizes(b, size, photoBias)
@@ -693,25 +697,30 @@ class SettingsActivity : AppCompatActivity() {
             }
             val photoBias = when {
                 profile.safeWidthDp < 370f -> 0.64f
-                profile.safeWidthDp < 420f -> 0.58f
+                profile.safeWidthDp < 420f -> 0.60f
                 else -> 0.54f
             }
             val colWidthDp = when {
-                profile.safeWidthDp < 370f -> 86
-                profile.safeWidthDp < 420f -> 88
-                else -> 94
+                profile.safeWidthDp < 370f -> 90
+                profile.safeWidthDp < 420f -> 94
+                else -> 98
             }
             val btnSizeDp = when {
-                profile.safeWidthDp < 370f -> 30
-                profile.safeWidthDp < 420f -> 32
-                else -> 34
+                profile.safeWidthDp < 370f -> 35
+                profile.safeWidthDp < 420f -> 37
+                else -> 39
             }
             val iconSizeDp = when {
-                profile.safeWidthDp < 370f -> 16
-                profile.safeWidthDp < 420f -> 17
-                else -> 18
+                profile.safeWidthDp < 370f -> 18
+                profile.safeWidthDp < 420f -> 19
+                else -> 20
             }
-            val gapDp = if (profile.safeWidthDp < 420f) 2 else 3
+            val gapDp = if (profile.safeWidthDp < 370f) 3 else 4
+            val cornerRadiusDp = when {
+                profile.safeWidthDp < 370f -> 12
+                profile.safeWidthDp < 420f -> 13
+                else -> 14
+            }
 
             val size = (photoSizeDp * d).toInt()
             updateHubPhotoSizes(b, size, photoBias)
@@ -721,7 +730,7 @@ class SettingsActivity : AppCompatActivity() {
                 iconSizePx = (iconSizeDp * d).toInt(),
                 colWidthPx = (colWidthDp * d).toInt(),
                 gapPx = (gapDp * d).toInt(),
-                cornerRadiusPx = (12 * d).toInt()
+                cornerRadiusPx = (cornerRadiusDp * d).toInt()
             )
         }
         constraintSet.applyTo(mainContainer)

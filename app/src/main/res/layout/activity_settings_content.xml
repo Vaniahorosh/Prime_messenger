@@ -219,7 +219,7 @@
                     <!-- Left Column Action Buttons (Compact single vertical column fitting photoCard height) -->
                     <LinearLayout
                         android:id="@+id/layoutLeftColumn"
-                        android:layout_width="88dp"
+                        android:layout_width="94dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:layout_marginEnd="4dp"
@@ -244,8 +244,8 @@
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnBackWP"
                                 style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="34dp"
-                                android:layout_height="34dp"
+                                android:layout_width="38dp"
+                                android:layout_height="38dp"
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -255,11 +255,11 @@
                                 android:insetTop="0dp"
                                 android:insetRight="0dp"
                                 android:insetBottom="0dp"
-                                app:cornerRadius="12dp"
+                                app:cornerRadius="13dp"
                                 app:icon="@drawable/ic_arrow_back"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp"
-                                app:iconSize="18dp"
+                                app:iconSize="20dp"
                                 app:iconTint="@color/prime_text_primary" />
 
                             <TextView
@@ -277,8 +277,8 @@
                                 android:textSize="11sp"
                                 android:fontFamily="sans-serif-medium"
                                 app:autoSizeTextType="uniform"
-                                app:autoSizeMinTextSize="7sp"
-                                app:autoSizeMaxTextSize="10sp"
+                                app:autoSizeMinTextSize="8sp"
+                                app:autoSizeMaxTextSize="11sp"
                                 app:autoSizeStepGranularity="1sp" />
                         </LinearLayout>
 
@@ -287,15 +287,15 @@
                             android:id="@+id/btnChangePhotoWPLayout"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:gravity="center"
                             android:orientation="vertical">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnChangePhotoWP"
                                 style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="34dp"
-                                android:layout_height="34dp"
+                                android:layout_width="38dp"
+                                android:layout_height="38dp"
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -305,11 +305,11 @@
                                 android:insetTop="0dp"
                                 android:insetRight="0dp"
                                 android:insetBottom="0dp"
-                                app:cornerRadius="12dp"
+                                app:cornerRadius="13dp"
                                 app:icon="@drawable/ic_add"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp"
-                                app:iconSize="18dp"
+                                app:iconSize="20dp"
                                 app:iconTint="@color/prime_text_primary" />
 
                             <TextView
@@ -327,8 +327,8 @@
                                 android:textSize="11sp"
                                 android:fontFamily="sans-serif-medium"
                                 app:autoSizeTextType="uniform"
-                                app:autoSizeMinTextSize="7sp"
-                                app:autoSizeMaxTextSize="10sp"
+                                app:autoSizeMinTextSize="8sp"
+                                app:autoSizeMaxTextSize="11sp"
                                 app:autoSizeStepGranularity="1sp" />
                         </LinearLayout>
 
@@ -337,15 +337,15 @@
                             android:id="@+id/btnLogoutWPLayout"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:gravity="center"
                             android:orientation="vertical">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnLogoutWP"
                                 style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="34dp"
-                                android:layout_height="34dp"
+                                android:layout_width="38dp"
+                                android:layout_height="38dp"
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -355,11 +355,11 @@
                                 android:insetTop="0dp"
                                 android:insetRight="0dp"
                                 android:insetBottom="0dp"
-                                app:cornerRadius="12dp"
+                                app:cornerRadius="13dp"
                                 app:icon="@drawable/ic_exit_to_app"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp"
-                                app:iconSize="18dp"
+                                app:iconSize="20dp"
                                 app:iconTint="@color/prime_danger" />
 
                             <TextView
@@ -376,8 +376,8 @@
                                 android:textSize="11sp"
                                 android:fontFamily="sans-serif-medium"
                                 app:autoSizeTextType="uniform"
-                                app:autoSizeMinTextSize="7sp"
-                                app:autoSizeMaxTextSize="10sp"
+                                app:autoSizeMinTextSize="8sp"
+                                app:autoSizeMaxTextSize="11sp"
                                 app:autoSizeStepGranularity="1sp" />
                         </LinearLayout>
 
@@ -386,15 +386,15 @@
                             android:id="@+id/btnExtraSettingsWPLayout"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:gravity="center"
                             android:orientation="vertical">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnExtraSettingsWP"
                                 style="@style/Widget.MaterialComponents.Button.Icon"
-                                android:layout_width="34dp"
-                                android:layout_height="34dp"
+                                android:layout_width="38dp"
+                                android:layout_height="38dp"
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -404,11 +404,11 @@
                                 android:insetTop="0dp"
                                 android:insetRight="0dp"
                                 android:insetBottom="0dp"
-                                app:cornerRadius="12dp"
+                                app:cornerRadius="13dp"
                                 app:icon="@drawable/ic_settings"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp"
-                                app:iconSize="18dp"
+                                app:iconSize="20dp"
                                 app:iconTint="@color/prime_text_primary" />
 
                             <TextView
@@ -426,8 +426,8 @@
                                 android:textSize="11sp"
                                 android:fontFamily="sans-serif-medium"
                                 app:autoSizeTextType="uniform"
-                                app:autoSizeMinTextSize="7sp"
-                                app:autoSizeMaxTextSize="10sp"
+                                app:autoSizeMinTextSize="8sp"
+                                app:autoSizeMaxTextSize="11sp"
                                 app:autoSizeStepGranularity="1sp" />
                         </LinearLayout>
                     </LinearLayout>
