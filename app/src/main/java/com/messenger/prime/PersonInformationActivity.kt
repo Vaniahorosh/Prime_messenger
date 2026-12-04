@@ -697,15 +697,32 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun applyAdaptiveLayout(insets: WindowInsetsCompat) {
-        val adaptiveRoot = binding.personAdaptiveRoot ?: return
-        val scrollRoot = binding.personScrollRoot ?: return
-        val rightScroll = binding.personRightPaneScroll ?: return
-        val rightContainer = binding.personRightPaneContainer ?: return
-
         val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
         val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
         val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
         val d = resources.displayMetrics.density
+
+        val adaptiveRoot = binding.personAdaptiveRoot
+        val scrollRoot = binding.personScrollRoot
+        val rightScroll = binding.personRightPaneScroll
+        val rightContainer = binding.personRightPaneContainer
+        if (adaptiveRoot == null || scrollRoot == null || rightScroll == null || rightContainer == null) {
+            val profile = SettingsAdaptiveHelper.computeWindowProfile(
+                activity = this,
+                safeTopPx = systemBars.top,
+                safeBottomPx = systemBars.bottom,
+                cutoutLeftPx = cutout.left,
+                cutoutRightPx = cutout.right,
+                imeBottomPx = ime.bottom,
+                imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            )
+            currentSafeWidthPx = profile.safeWidthPx
+            applyPhoneHeaderClusterSizing(profile.safeWidthDp, d)
+            binding.root.post {
+                updateMediaGridSpans()
+            }
+            return
+        }
 
         val modalWindow = binding.personModalWindow
         val safeWidthPx: Int
@@ -959,6 +976,99 @@ class PersonInformationActivity : AppCompatActivity() {
         }
     }
 
+    private fun applyPhoneHeaderClusterSizing(safeWidthDp: Float, d: Float) {
+        val photoSizeDp = when {
+            safeWidthDp < 370f -> 180
+            safeWidthDp < 420f -> 192
+            else -> 208
+        }
+        val photoBias = when {
+            safeWidthDp < 370f -> 0.64f
+            safeWidthDp < 420f -> 0.58f
+            else -> 0.54f
+        }
+        val photoSizePx = (photoSizeDp * d).toInt()
+        (binding.photoCard.layoutParams as? ConstraintLayout.LayoutParams)?.let { lp ->
+            var changed = false
+            if (lp.width != photoSizePx || lp.height != photoSizePx) {
+                lp.width = photoSizePx
+                lp.height = photoSizePx
+                changed = true
+            }
+            if (lp.horizontalBias != photoBias) {
+                lp.horizontalBias = photoBias
+                changed = true
+            }
+            if (changed) {
+                binding.photoCard.layoutParams = lp
+            }
+        }
+
+        if (binding.layoutLeftColumn.orientation != android.widget.LinearLayout.VERTICAL) return
+
+        val colWidthDp = when {
+            safeWidthDp < 370f -> 86
+            safeWidthDp < 420f -> 88
+            else -> 94
+        }
+        val colWidthPx = (colWidthDp * d).toInt()
+        binding.layoutLeftColumn.layoutParams?.let { lp ->
+            if (lp.width != colWidthPx) {
+                lp.width = colWidthPx
+                binding.layoutLeftColumn.layoutParams = lp
+            }
+        }
+
+        val btnSizeDp = when {
+            safeWidthDp < 370f -> 30
+            safeWidthDp < 420f -> 32
+            else -> 34
+        }
+        val iconSizeDp = when {
+            safeWidthDp < 370f -> 16
+            safeWidthDp < 420f -> 17
+            else -> 18
+        }
+        val gapDp = if (safeWidthDp < 420f) 2 else 3
+
+        val gapPx = (gapDp * d).toInt()
+        val btnSizePx = (btnSizeDp * d).toInt()
+        val iconSizePx = (iconSizeDp * d).toInt()
+        val cornerRadiusPx = (12 * d).toInt()
+
+        val items = listOf(
+            binding.btnBackLayout,
+            binding.btnViewPhotoLayout,
+            binding.btnReaderModeLayout,
+            binding.btnDeleteChatLayout
+        )
+        items.forEachIndexed { idx, item ->
+            (item.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                val targetTop = if (idx == 0) 0 else gapPx
+                if (lp.topMargin != targetTop) {
+                    lp.topMargin = targetTop
+                    item.layoutParams = lp
+                }
+            }
+        }
+
+        listOf(binding.btnBack, binding.btnViewPhoto, binding.btnReaderMode, binding.btnDeleteChat).forEach { btn ->
+            btn.layoutParams?.let { lp ->
+                if (lp.width != btnSizePx || lp.height != btnSizePx) {
+                    lp.width = btnSizePx
+                    lp.height = btnSizePx
+                    btn.layoutParams = lp
+                }
+            }
+            if (btn.iconSize != iconSizePx) {
+                btn.iconSize = iconSizePx
+            }
+            if (btn.cornerRadius != cornerRadiusPx) {
+                btn.cornerRadius = cornerRadiusPx
+            }
+        }
+    }
+
     private fun updateScrollContainersPadding() {
         val density = resources.displayMetrics.density
         val selectionExtra = if (isSelectionBarVisible) (88 * density).toInt() else (24 * density).toInt()
@@ -1139,6 +1249,7 @@ class PersonInformationActivity : AppCompatActivity() {
             binding.composeHeaderBackground.visibility = View.GONE
             binding.vProfileSheetBackground?.visibility = View.GONE
         } else {
+            binding.vProfileSheetBackground?.alpha = 1f
             binding.vProfileSheetBackground?.visibility = View.VISIBLE
             binding.composeHeaderBackground.visibility = View.VISIBLE
             binding.composeHeaderBackground.apply {
@@ -1739,10 +1850,16 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener {
             handleHeaderBackClick()
         }
+        binding.btnBackLayout.setOnClickListener {
+            binding.btnBack.performClick()
+        }
 
         // 2. Просмотр фото
         binding.btnViewPhoto.setOnClickListener {
             openAvatarInMediaPlayer()
+        }
+        binding.btnViewPhotoLayout.setOnClickListener {
+            binding.btnViewPhoto.performClick()
         }
 
         val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
@@ -1779,10 +1896,16 @@ class PersonInformationActivity : AppCompatActivity() {
             }
             updateLiveStatus()
         }
+        binding.btnReaderModeLayout.setOnClickListener {
+            binding.btnReaderMode.performClick()
+        }
 
         // 4. Удалить чат
         binding.btnDeleteChat.setOnClickListener {
             showBlurDeleteChatDialog()
+        }
+        binding.btnDeleteChatLayout.setOnClickListener {
+            binding.btnDeleteChat.performClick()
         }
     }
 

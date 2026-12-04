@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -452,18 +451,13 @@ object WinterThemeManager {
         }
     }
 
-    private fun updateProfileSheetTranslucency(activity: Activity, translucent: Boolean) {
+    private fun ensureOpaqueProfileSheet(activity: Activity) {
         if (activity is SettingsActivity || activity is PersonInformationActivity) {
             val nestedScroll = activity.findViewById<NestedScrollView>(R.id.nestedScrollView)
             val sheetBg = activity.findViewById<View>(R.id.vProfileSheetBackground)
             val baseColor = ContextCompat.getColor(activity, R.color.prime_base)
-            if (translucent) {
-                nestedScroll?.setBackgroundColor(Color.TRANSPARENT)
-                sheetBg?.alpha = 0.88f
-            } else {
-                nestedScroll?.setBackgroundColor(baseColor)
-                sheetBg?.alpha = 1f
-            }
+            nestedScroll?.setBackgroundColor(baseColor)
+            sheetBg?.alpha = 1f
         }
     }
 
@@ -482,11 +476,12 @@ object WinterThemeManager {
                 it.setAnimationPaused(true)
                 it.visibility = View.GONE
             }
-            updateProfileSheetTranslucency(activity, false)
+            ensureOpaqueProfileSheet(activity)
             return
         }
 
         val isChat = activity is ChatPersonActivity || activity is AiChatActivity
+        val isProfileSheetScreen = activity is SettingsActivity || activity is PersonInformationActivity
         val targetParent: ViewGroup
         val insertIndex: Int
         val targetLayoutParams: ViewGroup.LayoutParams
@@ -565,6 +560,40 @@ object WinterThemeManager {
                     targetLayoutParams = buildLayoutParamsForParent(targetParent)
                 }
             }
+            is SettingsActivity -> {
+                ensureOpaqueProfileSheet(activity)
+                val realRoot = findRealRootContent(contentView) as? ViewGroup
+                val nestedScroll = activity.findViewById<View>(R.id.nestedScrollView)
+                if (realRoot != null && nestedScroll != null && nestedScroll.parent === realRoot) {
+                    targetParent = realRoot
+                    insertIndex = realRoot.indexOfChild(nestedScroll) + 1
+                    targetLayoutParams = buildLayoutParamsForParent(realRoot)
+                } else {
+                    targetParent = realRoot ?: contentView
+                    insertIndex = 0
+                    targetLayoutParams = buildLayoutParamsForParent(targetParent)
+                }
+            }
+            is PersonInformationActivity -> {
+                ensureOpaqueProfileSheet(activity)
+                val modalHost = activity.findViewById<ViewGroup>(R.id.personModalContentHost)
+                val adaptiveRoot = activity.findViewById<View>(R.id.personAdaptiveRoot)
+                val infoRoot = activity.findViewById<ViewGroup>(R.id.personInfoRoot)
+                val nestedScroll = activity.findViewById<View>(R.id.nestedScrollView)
+                if (modalHost != null && adaptiveRoot != null && adaptiveRoot.parent === modalHost) {
+                    targetParent = modalHost
+                    insertIndex = modalHost.indexOfChild(adaptiveRoot) + 1
+                    targetLayoutParams = buildLayoutParamsForParent(modalHost)
+                } else if (infoRoot != null && nestedScroll != null && nestedScroll.parent === infoRoot) {
+                    targetParent = infoRoot
+                    insertIndex = infoRoot.indexOfChild(nestedScroll) + 1
+                    targetLayoutParams = buildLayoutParamsForParent(infoRoot)
+                } else {
+                    targetParent = infoRoot ?: contentView
+                    insertIndex = 0
+                    targetLayoutParams = buildLayoutParamsForParent(targetParent)
+                }
+            }
             else -> {
                 val realRoot = findRealRootContent(contentView)
                 if (realRoot is ConstraintLayout ||
@@ -575,7 +604,6 @@ object WinterThemeManager {
                     targetParent = realRoot
                     insertIndex = 0
                     targetLayoutParams = buildLayoutParamsForParent(realRoot)
-                    updateProfileSheetTranslucency(activity, true)
                 } else {
                     val rootBackground = realRoot?.background
                     if (rootBackground != null) {
@@ -611,8 +639,9 @@ object WinterThemeManager {
             targetParent.addView(overlay, safeIndex, targetLayoutParams)
         }
 
+        val useSubtleForeground = isChat || isProfileSheetScreen
         overlay.visibility = View.VISIBLE
-        overlay.setPlacementModes(subtleChat = isChat, backgroundBehindUi = !isChat)
+        overlay.setPlacementModes(subtleChat = useSubtleForeground, backgroundBehindUi = !useSubtleForeground)
         overlay.reloadConfig()
         overlay.setAnimationPaused(false)
     }

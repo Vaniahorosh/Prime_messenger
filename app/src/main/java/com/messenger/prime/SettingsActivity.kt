@@ -382,7 +382,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         b.nestedScrollView.setBackgroundColor(ContextCompat.getColor(this, R.color.prime_base))
-        b.headerStaticBlock.clipChildren = true
+        b.headerStaticBlock.clipChildren = false
 
         val sysDensity = resources.displayMetrics.density
         val initialExtraPadding = (12 * sysDensity).toInt()
@@ -597,22 +597,43 @@ class SettingsActivity : AppCompatActivity() {
 
             val leftDp = leftWidthPx / d
             val photoSizeDp = when {
-                leftDp < 340f -> 168
-                leftDp < 385f -> 184
-                else -> 200
+                leftDp < 340f -> 172
+                leftDp < 385f -> 188
+                else -> 204
             }
-            val leftColDp = if (leftDp < 355f) 84 else 96
-            val photoBias = if (leftDp < 370f) 0.72f else 0.66f
+            val photoBias = when {
+                leftDp < 340f -> 0.72f
+                leftDp < 385f -> 0.68f
+                else -> 0.62f
+            }
+            val colWidthDp = when {
+                leftDp < 340f -> 82
+                leftDp < 385f -> 88
+                else -> 94
+            }
+            val btnSizeDp = when {
+                leftDp < 340f -> 28
+                leftDp < 385f -> 31
+                else -> 34
+            }
+            val iconSizeDp = when {
+                leftDp < 340f -> 16
+                leftDp < 385f -> 17
+                else -> 18
+            }
+            val gapDp = if (leftDp < 385f) 2 else 3
+            val cornerRadiusDp = if (leftDp < 340f) 10 else 12
 
             val size = (photoSizeDp * d).toInt()
             updateHubPhotoSizes(b, size, photoBias)
-            b.layoutLeftColumn.layoutParams?.let { lp ->
-                val colW = (leftColDp * d).toInt()
-                if (lp.width != colW) {
-                    lp.width = colW
-                    b.layoutLeftColumn.layoutParams = lp
-                }
-            }
+            updateLeftColumnSizing(
+                b = b,
+                btnSizePx = (btnSizeDp * d).toInt(),
+                iconSizePx = (iconSizeDp * d).toInt(),
+                colWidthPx = (colWidthDp * d).toInt(),
+                gapPx = (gapDp * d).toInt(),
+                cornerRadiusPx = (cornerRadiusDp * d).toInt()
+            )
         } else {
             val maxWideCoverPx = if (profile.safeWidthDp >= 600f) (640 * d).toInt() else 0
             val coverHeight = (240 * d).toInt()
@@ -666,28 +687,92 @@ class SettingsActivity : AppCompatActivity() {
             constraintSet.setMargin(b.headerStaticBlock.id, androidx.constraintlayout.widget.ConstraintSet.TOP, (116 * d).toInt())
 
             val photoSizeDp = when {
-                profile.safeWidthDp < 370f -> 168
-                profile.safeWidthDp < 410f -> 188
+                profile.safeWidthDp < 370f -> 180
+                profile.safeWidthDp < 420f -> 192
                 else -> 208
             }
-            val leftColDp = if (profile.safeWidthDp < 410f) 88 else 104
             val photoBias = when {
-                profile.safeWidthDp < 390f -> 0.64f
-                profile.safeWidthDp < 440f -> 0.58f
-                else -> 0.50f
+                profile.safeWidthDp < 370f -> 0.64f
+                profile.safeWidthDp < 420f -> 0.58f
+                else -> 0.54f
             }
+            val colWidthDp = when {
+                profile.safeWidthDp < 370f -> 86
+                profile.safeWidthDp < 420f -> 88
+                else -> 94
+            }
+            val btnSizeDp = when {
+                profile.safeWidthDp < 370f -> 30
+                profile.safeWidthDp < 420f -> 32
+                else -> 34
+            }
+            val iconSizeDp = when {
+                profile.safeWidthDp < 370f -> 16
+                profile.safeWidthDp < 420f -> 17
+                else -> 18
+            }
+            val gapDp = if (profile.safeWidthDp < 420f) 2 else 3
 
             val size = (photoSizeDp * d).toInt()
             updateHubPhotoSizes(b, size, photoBias)
-            b.layoutLeftColumn.layoutParams?.let { lp ->
-                val colW = (leftColDp * d).toInt()
-                if (lp.width != colW) {
-                    lp.width = colW
-                    b.layoutLeftColumn.layoutParams = lp
+            updateLeftColumnSizing(
+                b = b,
+                btnSizePx = (btnSizeDp * d).toInt(),
+                iconSizePx = (iconSizeDp * d).toInt(),
+                colWidthPx = (colWidthDp * d).toInt(),
+                gapPx = (gapDp * d).toInt(),
+                cornerRadiusPx = (12 * d).toInt()
+            )
+        }
+        constraintSet.applyTo(mainContainer)
+    }
+
+    private fun updateLeftColumnSizing(
+        b: ActivitySettingsContentBinding,
+        btnSizePx: Int,
+        iconSizePx: Int,
+        colWidthPx: Int,
+        gapPx: Int,
+        cornerRadiusPx: Int
+    ) {
+        b.layoutLeftColumn.layoutParams?.let { lp ->
+            if (lp.width != colWidthPx) {
+                lp.width = colWidthPx
+                b.layoutLeftColumn.layoutParams = lp
+            }
+        }
+
+        val items = listOf(
+            b.btnBackWPLayout,
+            b.btnChangePhotoWPLayout,
+            b.btnLogoutWPLayout,
+            b.btnExtraSettingsWPLayout
+        )
+        items.forEachIndexed { idx, item ->
+            (item.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                val targetTop = if (idx == 0) 0 else gapPx
+                if (lp.topMargin != targetTop) {
+                    lp.topMargin = targetTop
+                    item.layoutParams = lp
                 }
             }
         }
-        constraintSet.applyTo(mainContainer)
+
+        listOf(b.btnBackWP, b.btnChangePhotoWP, b.btnLogoutWP, b.btnExtraSettingsWP).forEach { btn ->
+            btn.layoutParams?.let { lp ->
+                if (lp.width != btnSizePx || lp.height != btnSizePx) {
+                    lp.width = btnSizePx
+                    lp.height = btnSizePx
+                    btn.layoutParams = lp
+                }
+            }
+            if (btn.iconSize != iconSizePx) {
+                btn.iconSize = iconSizePx
+            }
+            if (btn.cornerRadius != cornerRadiusPx) {
+                btn.cornerRadius = cornerRadiusPx
+            }
+        }
     }
 
     private fun updateHubPhotoSizes(
@@ -1001,11 +1086,14 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         b.btnBackWP.setOnClickListener { handleBack() }
+        b.btnBackWPLayout.setOnClickListener { b.btnBackWP.performClick() }
         b.btnChangePhotoWP.setOnClickListener { showAvatarChoiceDialog() }
+        b.btnChangePhotoWPLayout.setOnClickListener { b.btnChangePhotoWP.performClick() }
         b.btnLogoutWP.setOnClickListener {
             if (isPhotoMenuMode.value) openFullPhoto()
             else showLogoutDialog()
         }
+        b.btnLogoutWPLayout.setOnClickListener { b.btnLogoutWP.performClick() }
         b.btnExtraSettingsWP.setOnClickListener {
             if (isPhotoMenuMode.value) {
                 handlePhotoDeletionWithUndo(currentAvatarUri)
@@ -1014,6 +1102,7 @@ class SettingsActivity : AppCompatActivity() {
                 b.nestedScrollView.smoothScrollTo(0, b.layoutSettingsBodyContainer.top)
             }
         }
+        b.btnExtraSettingsWPLayout.setOnClickListener { b.btnExtraSettingsWP.performClick() }
 
         b.btnBackNP.setOnClickListener { handleBack() }
         b.btnChangePhotoNP.setOnClickListener { showAvatarChoiceDialog() }

@@ -72,6 +72,7 @@
                     android:id="@+id/composeHeaderBackground"
                     android:layout_width="0dp"
                     android:layout_height="240dp"
+                    android:elevation="0dp"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
@@ -81,6 +82,7 @@
                     android:id="@+id/ivProfileCover"
                     android:layout_width="0dp"
                     android:layout_height="240dp"
+                    android:elevation="0dp"
                     android:contentDescription="@string/settings_cover_dialog_title"
                     android:scaleType="centerCrop"
                     android:visibility="gone"
@@ -103,6 +105,8 @@
                     android:layout_width="0dp"
                     android:layout_height="0dp"
                     android:background="@drawable/bg_editor_sheet_top"
+                    android:elevation="1dp"
+                    android:outlineProvider="none"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="@id/composeHeaderBackground"
                     app:layout_constraintStart_toStartOf="@id/composeHeaderBackground"
@@ -375,15 +379,20 @@
 
                                 <TextView
                                     android:id="@+id/tvReaderModeLabel"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="6dp"
                                     android:ellipsize="end"
                                     android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
                                     android:maxLines="1"
                                     android:text="Читатель"
                                     android:textColor="@color/prime_text_primary"
-                                    android:textSize="11sp" />
+                                    android:textSize="11sp"
+                                    app:autoSizeTextType="uniform"
+                                    app:autoSizeMinTextSize="8sp"
+                                    app:autoSizeMaxTextSize="11sp"
+                                    app:autoSizeStepGranularity="1sp" />
                             </LinearLayout>
 
                             <!-- 4. Удалить чат -->
@@ -436,6 +445,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:elevation="2dp"
                     android:orientation="vertical"
                     android:paddingHorizontal="16dp"
                     android:paddingBottom="16dp"
