@@ -23,7 +23,6 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.view.GestureDetector
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -55,6 +54,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
@@ -1160,7 +1160,7 @@ class PersonInformationActivity : AppCompatActivity() {
         val list = mutableListOf<String>()
         fun addAllUnique(items: List<String>) {
             for (item in items) {
-                if (item.isNotBlank() && !list.contains(item)) {
+                if (item.isNotBlank() && list.none { AvatarHistoryManager.isSameAvatarPath(it, item) }) {
                     list.add(item)
                 }
             }
@@ -1198,7 +1198,6 @@ class PersonInformationActivity : AppCompatActivity() {
         val expressRadiusPx = 24f * density
 
         try {
-            binding.photoCard.addBounceTouchEffect()
             binding.cardPersonUsername.addBounceTouchEffect()
             binding.btnViewPhoto.addBounceTouchEffect()
             binding.btnReaderMode.addBounceTouchEffect()
@@ -1460,24 +1459,33 @@ class PersonInformationActivity : AppCompatActivity() {
         }
     }
 
+    private var avatarCollageAdapter: AvatarCollageAdapter? = null
+    private var isAvatarPagerInitialized = false
+    private var isUpdatingAvatarPager = false
+
     private fun updateHeaderPhoto() {
         val history = getCombinedContactAvatarHistory()
+        val fallbackName = targetUsername.ifEmpty { "Prime" }
+        val avatarSizePx = (240 * resources.displayMetrics.density).toInt()
         val defaultAvatarDrawable = {
             createLetterAvatarDrawable(
                 this,
-                targetUsername.ifEmpty { "Prime" },
+                fallbackName,
                 14f * resources.displayMetrics.density,
-                (240 * resources.displayMetrics.density).toInt()
+                avatarSizePx
             )
         }
 
         if (history.isEmpty()) {
+            binding.vpPhotoCard.visibility = View.GONE
+            binding.ivPhotoCard.visibility = View.VISIBLE
             val letterKey = "LETTER|$targetUsername"
             if (lastHeaderPhotoKey != letterKey || binding.ivPhotoCard.drawable == null) {
                 lastHeaderPhotoKey = letterKey
                 binding.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
             }
             animateAvatarCounterBadge(binding.tvAvatarCounter, 0, 0)
+            currentAvatarIndex = 0
             avatarUriStr = null
             return
         }
@@ -1489,121 +1497,52 @@ class PersonInformationActivity : AppCompatActivity() {
         val uriStr = history[currentAvatarIndex]
         avatarUriStr = uriStr
 
-        animateAvatarCounterBadge(binding.tvAvatarCounter, currentAvatarIndex, history.size)
+        binding.ivPhotoCard.visibility = View.GONE
+        binding.vpPhotoCard.visibility = View.VISIBLE
+        binding.photoCard.clipToOutline = true
 
-        val radiusPx = (14 * resources.displayMetrics.density).toInt()
-        try {
-            val (model, file) = parseAvatarModelAndFile(uriStr)
-            if (model != null && (file == null || file.exists())) {
-                val photoKey = if (file != null && file.exists()) "${file.absolutePath}_${file.lastModified()}" else uriStr
-                if (lastHeaderPhotoKey == photoKey && binding.ivPhotoCard.drawable != null) {
-                    return
-                }
-                lastHeaderPhotoKey = photoKey
-                val signatureKey = ObjectKey(photoKey)
-                val isGif = uriStr.lowercase().contains(".gif")
-                val existingDrawable = binding.ivPhotoCard.drawable
-                val fallbackDrawable = defaultAvatarDrawable()
-
-                if (isGif) {
-                    val req = Glide.with(this)
-                        .asGif()
-                        .load(model)
-                        .centerCrop()
-                        .signature(signatureKey)
-                        .placeholder(existingDrawable ?: fallbackDrawable)
-                        .error(fallbackDrawable)
-                    if (existingDrawable == null) {
-                        req.transition(DrawableTransitionOptions.withCrossFade(200)).into(binding.ivPhotoCard)
-                    } else {
-                        req.dontAnimate().into(binding.ivPhotoCard)
-                    }
-                } else {
-                    val req = Glide.with(this)
-                        .load(model)
-                        .transform(CenterCrop(), RoundedCorners(radiusPx))
-                        .signature(signatureKey)
-                        .placeholder(existingDrawable ?: fallbackDrawable)
-                        .error(fallbackDrawable)
-                    if (existingDrawable == null) {
-                        req.transition(DrawableTransitionOptions.withCrossFade(200)).into(binding.ivPhotoCard)
-                    } else {
-                        req.dontAnimate().into(binding.ivPhotoCard)
-                    }
-                }
-            } else {
-                val letterKey = "LETTER|$targetUsername"
-                if (lastHeaderPhotoKey != letterKey || binding.ivPhotoCard.drawable == null) {
-                    lastHeaderPhotoKey = letterKey
-                    binding.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
-                }
-            }
-        } catch (_: Exception) {
-            lastHeaderPhotoKey = null
-            binding.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
+        if (!isAvatarPagerInitialized) {
+            setupAvatarCardSwipe()
         }
+        val adapter = avatarCollageAdapter ?: return
+        isUpdatingAvatarPager = true
+        try {
+            adapter.updateItems(history, fallbackName, avatarSizePx)
+            if (binding.vpPhotoCard.currentItem != currentAvatarIndex) {
+                binding.vpPhotoCard.setCurrentItem(currentAvatarIndex, false)
+            }
+        } finally {
+            isUpdatingAvatarPager = false
+        }
+
+        animateAvatarCounterBadge(binding.tvAvatarCounter, currentAvatarIndex, history.size)
     }
 
     private fun setupAvatarCardSwipe() {
-        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean {
-                return true
-            }
+        if (isAvatarPagerInitialized && binding.vpPhotoCard.adapter === avatarCollageAdapter) return
+        isAvatarPagerInitialized = true
 
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (e1 == null) return false
-                val diffX = e2.x - e1.x
-                val diffY = e2.y - e1.y
-                if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 60 && Math.abs(velocityX) > 100) {
-                    val history = getCombinedContactAvatarHistory()
-                    if (history.size > 1) {
-                        val isRightToLeft = diffX < 0
-                        if (isRightToLeft) {
-                            currentAvatarIndex = (currentAvatarIndex + 1) % history.size
-                        } else {
-                            currentAvatarIndex = if (currentAvatarIndex - 1 < 0) history.size - 1 else currentAvatarIndex - 1
-                        }
-                        animateAvatarCardSlide(binding.ivPhotoCard, isRightToLeft) {
-                            updateHeaderPhoto()
-                        }
-                        return true
-                    }
-                }
-                return false
-            }
-
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+        val adapter = AvatarCollageAdapter(
+            onItemClick = { _, _ ->
                 openAvatarInMediaPlayer()
-                return true
+            }
+        )
+        avatarCollageAdapter = adapter
+        binding.vpPhotoCard.adapter = adapter
+        binding.vpPhotoCard.offscreenPageLimit = 1
+        AvatarCollageAdapter.attachHorizontalPagingProtection(binding.vpPhotoCard)
+
+        binding.vpPhotoCard.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                super.onPageSelected(position)
+                if (isUpdatingAvatarPager) return
+                val items = adapter.currentItems()
+                if (position !in items.indices) return
+                currentAvatarIndex = position
+                avatarUriStr = items[position]
+                animateAvatarCounterBadge(binding.tvAvatarCounter, position, items.size)
             }
         })
-
-        binding.photoCard.setOnTouchListener { _, event ->
-            gestureDetector.onTouchEvent(event)
-        }
-    }
-
-    private fun animateAvatarCardSlide(view: View, isRightToLeft: Boolean, onHalfWay: () -> Unit) {
-        val width = if (view.width > 0) view.width.toFloat() else (200f * resources.displayMetrics.density)
-        val exitX = if (isRightToLeft) -width else width
-        val enterX = if (isRightToLeft) width else -width
-
-        view.animate()
-            .translationX(exitX)
-            .alpha(0.2f)
-            .setDuration(140)
-            .setInterpolator(android.view.animation.AccelerateInterpolator())
-            .withEndAction {
-                onHalfWay()
-                view.translationX = enterX
-                view.animate()
-                    .translationX(0f)
-                    .alpha(1f)
-                    .setDuration(180)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .start()
-            }
-            .start()
     }
 
     private fun openAvatarInMediaPlayer() {
@@ -1737,7 +1676,6 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun setupLeftColumnButtons() {
-        binding.photoCard.addBounceTouchEffect()
         binding.btnViewPhoto.addBounceTouchEffect()
         binding.btnReaderMode.addBounceTouchEffect()
         binding.btnDeleteChat.addBounceTouchEffect()

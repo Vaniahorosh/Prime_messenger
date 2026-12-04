@@ -935,16 +935,11 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 if (payload != null && payload.length > 0) {
                     try {
                         boolean isGif = payload.length > 3 && payload[0] == (byte)'G' && payload[1] == (byte)'I' && payload[2] == (byte)'F';
-                        String ext = isGif ? ".gif" : ".jpg";
-                        File avatarFile = ChatHistoryManager.saveBytesToAtomicFile(this, "rec_avatar_" + displayName + ext, payload);
-                        if (avatarFile != null) {
-                            String newUri = Uri.fromFile(avatarFile).toString();
-                            AvatarManager.saveContactPreferenceSafely(this, displayName, "contact_avatar", newUri);
-                            if (fromAddress != null && !fromAddress.isEmpty()) {
-                                AvatarManager.saveContactPreferenceSafely(this, fromAddress, "contact_avatar", newUri);
-                                AvatarHistoryManager.INSTANCE.addContactAvatar(this, fromAddress, newUri);
-                            }
-                            AvatarHistoryManager.INSTANCE.addContactAvatar(this, displayName, newUri);
+                        java.util.List<String> keys = new java.util.ArrayList<>();
+                        if (fromAddress != null && !fromAddress.isEmpty()) keys.add(fromAddress);
+                        if (displayName != null && !displayName.isEmpty()) keys.add(displayName);
+                        String newUri = AvatarHistoryManager.saveReceivedContactAvatar(this, keys, payload, isGif);
+                        if (newUri != null) {
                             ChatHistoryManager.updatePersistedChatAvatar(this, displayName, fromAddress, newUri);
                             sendBroadcast(new Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(getPackageName()));
                             ChatListNotifier.INSTANCE.notifyChanged();

@@ -145,6 +145,13 @@
                                 android:focusable="false"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@string/settings_avatar_title" />
+
+                            <androidx.viewpager2.widget.ViewPager2
+                                android:id="@+id/vpPhotoCard"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:overScrollMode="never"
+                                android:visibility="gone" />
                         </com.messenger.prime.AvatarFrameLayout>
 
                         <TextView
@@ -157,6 +164,7 @@
                             android:textColor="@color/white"
                             android:textSize="12sp"
                             android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:paddingHorizontal="12dp"
                             android:paddingVertical="4dp"
                             android:elevation="10dp"

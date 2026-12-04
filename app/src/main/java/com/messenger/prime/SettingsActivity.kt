@@ -14,19 +14,17 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
-import android.view.GestureDetector
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -44,6 +42,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
 import com.google.android.material.card.MaterialCardView
 import com.messenger.prime.browser.BrowserPreferences
@@ -55,7 +54,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -69,6 +67,14 @@ class SettingsActivity : AppCompatActivity() {
     private var currentNameInDB: String = ""
     private var currentLoginInDB: String = ""
     private var currentAvatarIndex = 0
+    private var avatarCollageAdapter: AvatarCollageAdapter? = null
+    private var isUpdatingAvatarPager = false
+    private val btSyncHandler = Handler(Looper.getMainLooper())
+    private val btSyncRunnable = Runnable {
+        Executors.newSingleThreadExecutor().execute {
+            SettingsSupport.sendProfileUpdateOverBluetooth(this@SettingsActivity)
+        }
+    }
 
     private var initialTheme: String = "system"
     private var initialAccentColor: Int = 0
@@ -273,11 +279,24 @@ class SettingsActivity : AppCompatActivity() {
                     startActivity(navIntent)
                     finish()
                 }
-                "com.messenger.prime.NAV_STYLE_CHANGED",
-                "com.messenger.prime.AVATAR_CHANGED" -> {
+                "com.messenger.prime.NAV_STYLE_CHANGED" -> {
                     runOnUiThread {
                         setupBottomNav()
                         binding?.let { refreshHubSummaries(it) }
+                    }
+                }
+                "com.messenger.prime.AVATAR_CHANGED" -> {
+                    runOnUiThread {
+                        setupBottomNav()
+                        binding?.let { b ->
+                            val latestActive = AvatarHistoryManager.getActiveMyAvatarUri(this@SettingsActivity)
+                            val latestHistory = AvatarHistoryManager.getMyAvatarHistory(this@SettingsActivity)
+                            if (latestActive != currentAvatarUri || latestHistory != avatarCollageAdapter?.currentItems()) {
+                                currentAvatarUri = latestActive
+                                applyAvatarState(latestActive)
+                            }
+                            refreshHubSummaries(b)
+                        }
                     }
                 }
                 AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED,
@@ -774,97 +793,70 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupComposePhoto(b: ActivitySettingsContentBinding) {
-        setupAvatarCardSwipe(b)
+        setupAvatarCollagePager(b)
         updatePhotoCardImage(b)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupAvatarCardSwipe(b: ActivitySettingsContentBinding) {
-        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = true
+    private fun setupAvatarCollagePager(b: ActivitySettingsContentBinding) {
+        if (avatarCollageAdapter != null && b.vpPhotoCard.adapter === avatarCollageAdapter) return
 
-            override fun onFling(
-                e1: MotionEvent?,
-                e2: MotionEvent,
-                velocityX: Float,
-                velocityY: Float
-            ): Boolean {
-                if (e1 == null) return false
-                val diffX = e2.x - e1.x
-                val diffY = e2.y - e1.y
-                if (abs(diffX) > abs(diffY) && abs(diffX) > 60 && abs(velocityX) > 100) {
-                    val history = AvatarHistoryManager.getMyAvatarHistory(this@SettingsActivity)
-                    if (history.size > 1) {
-                        val isRightToLeft = diffX < 0
-                        currentAvatarIndex = if (isRightToLeft) {
-                            (currentAvatarIndex + 1) % history.size
-                        } else {
-                            if (currentAvatarIndex - 1 < 0) history.size - 1 else currentAvatarIndex - 1
-                        }
-                        animateAvatarCardSlide(b.ivPhotoCard, isRightToLeft) {
-                            val h = AvatarHistoryManager.getMyAvatarHistory(this@SettingsActivity)
-                            if (currentAvatarIndex in h.indices) {
-                                val selectedUri = h[currentAvatarIndex]
-                                AvatarHistoryManager.setActiveMyAvatar(this@SettingsActivity, selectedUri)
-                                currentAvatarUri = selectedUri
-                                applyAvatarState(selectedUri)
-                                Executors.newSingleThreadExecutor().execute {
-                                    SettingsSupport.sendProfileUpdateOverBluetooth(this@SettingsActivity)
-                                }
-                                sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
-                            }
-                            updatePhotoCardImage(b)
-                        }
-                        return true
-                    }
-                }
-                return false
-            }
-
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+        val adapter = AvatarCollageAdapter(
+            onItemClick = { _, _ ->
                 if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
                 else showAvatarChoiceDialog()
-                return true
-            }
-
-            override fun onLongPress(e: MotionEvent) {
+            },
+            onItemLongClick = { _, _ ->
                 if (currentAvatarUri != null) {
                     togglePhotoMenuMode(!isPhotoMenuMode.value)
+                    true
+                } else {
+                    false
+                }
+            }
+        )
+        avatarCollageAdapter = adapter
+        b.vpPhotoCard.adapter = adapter
+        b.vpPhotoCard.offscreenPageLimit = 1
+        AvatarCollageAdapter.attachHorizontalPagingProtection(b.vpPhotoCard)
+
+        b.vpPhotoCard.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                super.onPageSelected(position)
+                if (isUpdatingAvatarPager) return
+                val history = adapter.currentItems()
+                if (position !in history.indices) return
+                val selectedUri = history[position]
+                val changed = !AvatarHistoryManager.isSameAvatarPath(selectedUri, currentAvatarUri)
+                currentAvatarIndex = position
+                currentAvatarUri = selectedUri
+                animateAvatarCounterBadge(b.tvAvatarCounter, position, history.size)
+                if (changed) {
+                    AvatarHistoryManager.setActiveMyAvatar(this@SettingsActivity, selectedUri)
+                    sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
+                    btSyncHandler.removeCallbacks(btSyncRunnable)
+                    btSyncHandler.postDelayed(btSyncRunnable, 450L)
                 }
             }
         })
 
-        b.photoCard.setOnTouchListener { _, event ->
-            gestureDetector.onTouchEvent(event)
+        b.photoCard.setOnClickListener {
+            if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
+            else showAvatarChoiceDialog()
         }
-    }
-
-    private fun animateAvatarCardSlide(view: View, isRightToLeft: Boolean, onHalfWay: () -> Unit) {
-        val width = if (view.width > 0) view.width.toFloat() else (200f * resources.displayMetrics.density)
-        val exitX = if (isRightToLeft) -width else width
-        val enterX = if (isRightToLeft) width else -width
-
-        view.animate()
-            .translationX(exitX)
-            .alpha(0.2f)
-            .setDuration(140)
-            .setInterpolator(AccelerateInterpolator())
-            .withEndAction {
-                onHalfWay()
-                view.translationX = enterX
-                view.animate()
-                    .translationX(0f)
-                    .alpha(1f)
-                    .setDuration(180)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
+        b.photoCard.setOnLongClickListener {
+            if (currentAvatarUri != null) {
+                togglePhotoMenuMode(!isPhotoMenuMode.value)
+                true
+            } else {
+                false
             }
-            .start()
+        }
     }
 
     private fun bindHubAvatarFrame(b: ActivitySettingsContentBinding) {
         b.avatarFrameHub.rotation = 0f
         b.ivPhotoCard.rotation = 0f
+        b.vpPhotoCard.rotation = 0f
         AvatarFrameHelper.bindFrameLayout(b.avatarFrameHub, this)
         AvatarFrameHelper.syncFrameRotation(b.avatarFrameHub, this)
     }
@@ -876,21 +868,39 @@ class SettingsActivity : AppCompatActivity() {
         val fallbackName = currentNameInDB.ifBlank { "Prime" }
 
         if (history.isEmpty()) {
+            b.vpPhotoCard.visibility = View.GONE
+            b.ivPhotoCard.visibility = View.VISIBLE
             AvatarFrameHelper.loadFullBleedAvatar(this, null, b.ivPhotoCard, fallbackName, avatarSizePx)
             animateAvatarCounterBadge(b.tvAvatarCounter, 0, 0)
+            currentAvatarIndex = 0
             currentAvatarUri = null
             return
         }
 
-        if (currentAvatarIndex !in history.indices) {
-            currentAvatarIndex = 0
-        }
-
-        val avatarUri = history[currentAvatarIndex]
+        val resolvedIndex = AvatarHistoryManager.getActiveMyAvatarIndex(this, history)
+            .coerceIn(0, history.lastIndex)
+        currentAvatarIndex = resolvedIndex
+        val avatarUri = history[resolvedIndex]
         currentAvatarUri = avatarUri
 
-        animateAvatarCounterBadge(b.tvAvatarCounter, currentAvatarIndex, history.size)
-        AvatarFrameHelper.loadFullBleedAvatar(this, avatarUri, b.ivPhotoCard, fallbackName, avatarSizePx)
+        b.ivPhotoCard.visibility = View.GONE
+        b.vpPhotoCard.visibility = View.VISIBLE
+
+        val adapter = avatarCollageAdapter ?: run {
+            setupAvatarCollagePager(b)
+            avatarCollageAdapter!!
+        }
+        isUpdatingAvatarPager = true
+        try {
+            adapter.updateItems(history, fallbackName, avatarSizePx)
+            if (b.vpPhotoCard.currentItem != resolvedIndex) {
+                b.vpPhotoCard.setCurrentItem(resolvedIndex, false)
+            }
+        } finally {
+            isUpdatingAvatarPager = false
+        }
+
+        animateAvatarCounterBadge(b.tvAvatarCounter, resolvedIndex, history.size)
     }
 
     private fun showAvatarChoiceDialog() {
@@ -1587,15 +1597,18 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun handlePhotoDeletionWithUndo(uriToDelete: String?) {
-        if (!uriToDelete.isNullOrEmpty()) {
+        val nextActive = if (!uriToDelete.isNullOrEmpty()) {
             AvatarHistoryManager.removeMyAvatar(this, uriToDelete, deleteFile = false)
+        } else {
+            AvatarHistoryManager.getActiveMyAvatarUri(this)
         }
 
         val history = AvatarHistoryManager.getMyAvatarHistory(this)
         if (history.isNotEmpty()) {
-            currentAvatarIndex = 0
-            currentAvatarUri = history[0]
-            applyAvatarState(history[0])
+            val resolvedNext = nextActive ?: history.first()
+            currentAvatarIndex = AvatarHistoryManager.getActiveMyAvatarIndex(this, history).coerceAtLeast(0)
+            currentAvatarUri = resolvedNext
+            applyAvatarState(resolvedNext)
         } else {
             currentAvatarIndex = 0
             currentAvatarUri = null
@@ -1727,7 +1740,8 @@ class SettingsActivity : AppCompatActivity() {
             ?: sharedPrefs.getString("current_user_name", null)
             ?: sharedPrefs.getString("${currentUser}_name", null)
             ?: getString(R.string.settings_default_me)
-        val savedAvatarUri = sharedPrefs.getString("my_avatar", null)
+        val savedAvatarUri = AvatarHistoryManager.getActiveMyAvatarUri(this)
+            ?: sharedPrefs.getString("my_avatar", null)
             ?: sharedPrefs.getString("my_local_avatar", null)
             ?: sharedPrefs.getString("my_avatar_uri", null)
             ?: sharedPrefs.getString("${currentUser}_avatar", null)
@@ -1739,7 +1753,6 @@ class SettingsActivity : AppCompatActivity() {
             b.tvUserNameStatic.text = savedName
             b.tvUserNameWP.text = savedName
             b.tvUserNameWP.isSelected = true
-            updatePhotoCardImage(b)
             applyAvatarState(savedAvatarUri)
             updateHeaderCover()
             refreshHubSummaries(b)
@@ -1748,6 +1761,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        btSyncHandler.removeCallbacks(btSyncRunnable)
         try {
             unregisterReceiver(chatDeletedReceiver)
         } catch (_: Exception) {}
@@ -1771,6 +1785,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        btSyncHandler.removeCallbacksAndMessages(null)
         stopWobbling()
         binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }
         super.onDestroy()

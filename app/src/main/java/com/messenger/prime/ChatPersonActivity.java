@@ -9817,19 +9817,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                 });
                             } else {
                                 boolean isGif = avatarPayload.length > 3 && avatarPayload[0] == (byte)'G' && avatarPayload[1] == (byte)'I' && avatarPayload[2] == (byte)'F';
-                                String ext = isGif ? ".gif" : ".jpg";
-                                File avatarFile = ChatHistoryManager.saveBytesToAtomicFile(this, "rec_avatar_" + targetUsername + ext, avatarPayload);
-                                if (avatarFile == null) return;
-                                String avatarUri = Uri.fromFile(avatarFile).toString();
-                                if (deviceAddress != null && !deviceAddress.isEmpty()) {
-                                    AvatarManager.saveContactPreferenceSafely(this, deviceAddress, "contact_avatar", avatarUri);
-                                    ChatHistoryManager.saveBytesToAtomicFile(this, "rec_avatar_" + deviceAddress + ext, avatarPayload);
-                                    AvatarHistoryManager.INSTANCE.addContactAvatar(this, deviceAddress, avatarUri);
-                                }
-                                if (targetUsername != null && !targetUsername.isEmpty() && !isLocalUserKey(targetUsername)) {
-                                    AvatarManager.saveContactPreferenceSafely(this, targetUsername, "contact_avatar", avatarUri);
-                                    AvatarHistoryManager.INSTANCE.addContactAvatar(this, targetUsername, avatarUri);
-                                }
+                                java.util.List<String> keys = new java.util.ArrayList<>();
+                                if (deviceAddress != null && !deviceAddress.isEmpty()) keys.add(deviceAddress);
+                                if (targetUsername != null && !targetUsername.isEmpty() && !isLocalUserKey(targetUsername)) keys.add(targetUsername);
+                                String avatarUri = AvatarHistoryManager.saveReceivedContactAvatar(this, keys, avatarPayload, isGif);
+                                if (avatarUri == null) return;
                                 remoteAvatarUri = avatarUri;
                                 updatePersistedChatAvatar(targetUsername, avatarUri);
                                 sendBroadcast(new Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(getPackageName()));
@@ -10828,20 +10820,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                 }
                             } else {
                                 boolean isGif = payload.length > 3 && payload[0] == (byte)'G' && payload[1] == (byte)'I' && payload[2] == (byte)'F';
-                                String ext = isGif ? ".gif" : ".jpg";
-                                File avatarFile = ChatHistoryManager.saveBytesToAtomicFile(getApplicationContext(), "rec_avatar_" + sender + ext, payload);
-                                if (avatarFile == null) return;
-
-                                String newAvatarUri = Uri.fromFile(avatarFile).toString();
-                                if (deviceAddress != null && !deviceAddress.isEmpty()) {
-                                    AvatarManager.saveContactPreferenceSafely(getApplicationContext(), deviceAddress, "contact_avatar", newAvatarUri);
-                                    ChatHistoryManager.saveBytesToAtomicFile(getApplicationContext(), "rec_avatar_" + deviceAddress + ext, payload);
-                                    AvatarHistoryManager.INSTANCE.addContactAvatar(getApplicationContext(), deviceAddress, newAvatarUri);
-                                }
-                                if (sender != null && !sender.isEmpty() && !isLocalUserKey(sender)) {
-                                    AvatarManager.saveContactPreferenceSafely(getApplicationContext(), sender, "contact_avatar", newAvatarUri);
-                                    AvatarHistoryManager.INSTANCE.addContactAvatar(getApplicationContext(), sender, newAvatarUri);
-                                }
+                                java.util.List<String> keys = new java.util.ArrayList<>();
+                                if (deviceAddress != null && !deviceAddress.isEmpty()) keys.add(deviceAddress);
+                                if (sender != null && !sender.isEmpty() && !isLocalUserKey(sender)) keys.add(sender);
+                                String newAvatarUri = AvatarHistoryManager.saveReceivedContactAvatar(getApplicationContext(), keys, payload, isGif);
+                                if (newAvatarUri == null) return;
 
                                 updatePersistedChatAvatar(sender, newAvatarUri);
                                 sendBroadcast(new Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(getPackageName()));

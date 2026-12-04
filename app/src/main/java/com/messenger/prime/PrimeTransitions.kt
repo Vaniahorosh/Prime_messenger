@@ -833,6 +833,55 @@ object PrimeTransitions {
      */
     @JvmStatic
     fun setupProtectionOnView(view: android.view.View, slidrInterface: SlidrInterface? = null) {
+        if (view is androidx.viewpager2.widget.ViewPager2) {
+            val internalRv = view.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView ?: return
+            if (view.getTag(R.id.tag_slider_touch_listener) != null) return
+            val touchSlop = android.view.ViewConfiguration.get(view.context).scaledTouchSlop
+            val downPos = FloatArray(2)
+            val listener = object : androidx.recyclerview.widget.RecyclerView.OnItemTouchListener {
+                override fun onInterceptTouchEvent(
+                    rv: androidx.recyclerview.widget.RecyclerView,
+                    event: android.view.MotionEvent
+                ): Boolean {
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            downPos[0] = event.rawX
+                            downPos[1] = event.rawY
+                            val itemCount = view.adapter?.itemCount ?: 0
+                            if (itemCount > 1) {
+                                view.parent?.requestDisallowInterceptTouchEvent(true)
+                                slidrInterface?.lock()
+                            }
+                        }
+                        android.view.MotionEvent.ACTION_MOVE -> {
+                            val itemCount = view.adapter?.itemCount ?: 0
+                            if (itemCount <= 1) return false
+                            val dx = kotlin.math.abs(event.rawX - downPos[0])
+                            val dy = kotlin.math.abs(event.rawY - downPos[1])
+                            if (dy > touchSlop && dy > dx * 1.25f) {
+                                view.parent?.requestDisallowInterceptTouchEvent(false)
+                                slidrInterface?.unlock()
+                            } else if (dx > touchSlop) {
+                                view.parent?.requestDisallowInterceptTouchEvent(true)
+                                slidrInterface?.lock()
+                            }
+                        }
+                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                            view.parent?.requestDisallowInterceptTouchEvent(false)
+                            slidrInterface?.unlock()
+                        }
+                    }
+                    return false
+                }
+
+                override fun onTouchEvent(rv: androidx.recyclerview.widget.RecyclerView, e: android.view.MotionEvent) {}
+                override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
+            }
+            internalRv.addOnItemTouchListener(listener)
+            view.setTag(R.id.tag_slider_touch_listener, listener)
+            return
+        }
+
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
