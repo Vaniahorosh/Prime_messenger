@@ -5,8 +5,6 @@
     <color name="prime_accent">#4D9FFF</color>
     <color name="prime_brand_alpha_15">#264D9FFF</color>
     <color name="prime_brand_alpha_80">#CC4D9FFF</color>
-    <color name="prime_brand_alpha_85">#D94D9FFF</color>
-    <color name="prime_blur_overlay">#D90F172A</color>
 
     <!-- Semantic Colors (Dark Theme) -->
     <color name="prime_base">#0F172A</color>
@@ -15,7 +13,6 @@
     <color name="prime_text_primary">#E2E8F0</color>
     <color name="prime_text_secondary">#94A3B8</color>
     <color name="prime_divider">#334155</color>
-    <color name="prime_icon_secondary">#94A3B8</color>
     <color name="prime_danger">#EF5350</color>
     <color name="prime_warning">#FFA726</color>
 
@@ -23,8 +20,6 @@
     <color name="chat_bubble_incoming_bg">#1E293B</color>
     <color name="chat_bubble_incoming_text">#E2E8F0</color>
     <color name="chat_bubble_incoming_time">#94A3B8</color>
-    <color name="chat_bubble_outgoing_start">#1E62B0</color>
-    <color name="chat_bubble_outgoing_end">#154B87</color>
     <color name="chat_bubble_outgoing_text">#FFFFFF</color>
     <color name="chat_bubble_outgoing_time">#D1E2FF</color>
     <color name="chat_island_bg">#D91E293B</color>

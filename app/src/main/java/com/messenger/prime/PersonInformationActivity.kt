@@ -2121,7 +2121,7 @@ class PersonInformationActivity : AppCompatActivity() {
                 if (msg.isMultiMedia || (!msg.imagePath.isNullOrEmpty() && msg.imagePath.startsWith("MULTI:"))) {
                     val subItems = msg.getMediaItems()
                     for ((subIdx, it) in subItems.withIndex()) {
-                        val subMsg = ChatMessage(msg.text, msg.time, msg.senderLogin, msg.isOutgoing, null, msg.timestamp, it.path, msg.messageId)
+                        val subMsg = ChatMessage(msg.text, msg.time, msg.senderLogin, msg.isOutgoing, null, msg.timestamp, it.path, "${baseMsgId}_item_$subIdx")
                         subMsg.messageType = if (it.isVideo) ChatMessage.MessageType.VIDEO else ChatMessage.MessageType.IMAGE
                         subMsg.videoDuration = it.durationStr
                         val dateLabel = formatDateSection(subMsg.timestamp)
@@ -2136,11 +2136,11 @@ class PersonInformationActivity : AppCompatActivity() {
                     }
                 } else {
                     val pathOrName = (msg.imagePath ?: msg.fileName ?: "").lowercase(Locale.US)
-                    val isVoice = msg.messageType == ChatMessage.MessageType.VOICE || pathOrName.contains("/voices/") || pathOrName.contains("voice_")
+                    val isVoice = msg.isVoiceMessage || msg.messageType == ChatMessage.MessageType.VOICE || pathOrName.contains("/voices/") || pathOrName.contains("voice_")
                     val isVid = !isVoice && (msg.isVideo || pathOrName.endsWith(".mp4") || pathOrName.endsWith(".mkv") || pathOrName.endsWith(".3gp") || pathOrName.endsWith(".webm") || pathOrName.endsWith(".mov") || pathOrName.endsWith(".avi"))
                     val isImg = !isVoice && (msg.messageType == ChatMessage.MessageType.IMAGE || (!msg.imagePath.isNullOrEmpty() && !msg.isFile) || msg.imageBitmap != null)
                     val isGif = !isVoice && pathOrName.endsWith(".gif")
-                    val isMusic = !isVoice && (msg.messageType == ChatMessage.MessageType.MUSIC || pathOrName.endsWith(".mp3") || pathOrName.endsWith(".m4a") || pathOrName.endsWith(".aac") || pathOrName.endsWith(".wav") || pathOrName.endsWith(".ogg") || pathOrName.endsWith(".flac"))
+                    val isMusic = !isVoice && (msg.isMusic || msg.messageType == ChatMessage.MessageType.MUSIC || pathOrName.endsWith(".mp3") || pathOrName.endsWith(".m4a") || pathOrName.endsWith(".aac") || pathOrName.endsWith(".wav") || pathOrName.endsWith(".ogg") || pathOrName.endsWith(".flac"))
 
                     if (isGif) {
                         msg.messageType = ChatMessage.MessageType.IMAGE
@@ -2253,8 +2253,7 @@ class PersonInformationActivity : AppCompatActivity() {
                     val adapter = PersonMediaAdapter(
                         items = mediaAdapterItems,
                         onItemClick = { clickedItem ->
-                            val initialIdx = mediaClickList.indexOf(clickedItem.msg).coerceAtLeast(0)
-                            ChatAdapter.showFullScreenMedia(this, null, clickedItem.msg, mediaClickList, initialIdx)
+                            ChatAdapter.showFullScreenMedia(this, null, clickedItem.msg, mediaClickList)
                         },
                         onSelectionChanged = { isSelMode, count ->
                             if (currentTabIndex == 0) onActiveTabSelectionChanged(isSelMode, count)
@@ -2303,8 +2302,7 @@ class PersonInformationActivity : AppCompatActivity() {
                     val adapter = PersonMediaAdapter(
                         items = gifAdapterItems,
                         onItemClick = { clickedItem ->
-                            val initialIdx = gifClickList.indexOf(clickedItem.msg).coerceAtLeast(0)
-                            ChatAdapter.showFullScreenMedia(this, null, clickedItem.msg, gifClickList, initialIdx)
+                            ChatAdapter.showFullScreenMedia(this, null, clickedItem.msg, gifClickList)
                         },
                         onSelectionChanged = { isSelMode, count ->
                             if (currentTabIndex == 2) onActiveTabSelectionChanged(isSelMode, count)

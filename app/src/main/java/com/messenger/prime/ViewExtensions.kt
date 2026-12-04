@@ -2,12 +2,9 @@ package com.messenger.prime
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
-import androidx.core.graphics.toColorInt
 
 /**
  * Расширение для анимации "дрожания" вьюхи и тактильной отдачи.
@@ -29,18 +26,4 @@ fun View.shake() {
     )
     shake.duration = 500
     shake.start()
-}
-
-/**
- * Применяет эффект размытия (blur) для глассморфизма.
- * Работает на Android 12 (API 31) и выше.
- * Для старых версий использует полупрозрачный фон.
- */
-fun View.applyGlassBlur(radius: Float = 30f) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
-    } else {
-        // Безопасный фоллбэк для старых версий Android (полупрозрачный фон)
-        setBackgroundColor("#99000000".toColorInt()) // 60% черный
-    }
 }

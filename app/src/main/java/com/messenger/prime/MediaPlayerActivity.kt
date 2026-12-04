@@ -112,6 +112,11 @@ object VideoScrubTimingHelper {
 @OptIn(UnstableApi::class)
 class MediaPlayerActivity : AppCompatActivity() {
 
+    class MediaGallerySelection(
+        @JvmField val mediaMessages: List<ChatMessage>,
+        @JvmField val startIndex: Int
+    )
+
     companion object {
         const val EXTRA_RECT = "EXTRA_RECT"
         const val EXTRA_MEDIA_ID = "EXTRA_MEDIA_ID"
@@ -178,6 +183,124 @@ class MediaPlayerActivity : AppCompatActivity() {
             }
             sharedMediaList = filteredList
             sharedStartIndex = mappedIndex.coerceIn(0, (filteredList.size - 1).coerceAtLeast(0))
+        }
+
+        @JvmStatic
+        fun buildMediaGallerySelection(
+            clickedMessage: ChatMessage?,
+            allMessages: List<ChatMessage?>?,
+            selectedMediaIndex: Int
+        ): MediaGallerySelection? {
+            val mediaMessages = ArrayList<ChatMessage>()
+            var startIndex = 0
+            var exactMatchFound = false
+
+            if (allMessages != null) {
+                for (msg in allMessages) {
+                    if (msg == null) continue
+                    if (msg.isSticker || msg.messageType == ChatMessage.MessageType.STICKER ||
+                        (msg.text != null && msg.text.startsWith("STICKER:"))
+                    ) {
+                        continue
+                    }
+                    if (msg.isVideoNote || (msg.text != null && msg.text.startsWith("VIDEO_NOTE:"))) {
+                        continue
+                    }
+
+                    val isExactRef = clickedMessage != null && msg === clickedMessage
+                    val isSameId = !exactMatchFound && clickedMessage != null &&
+                        !msg.messageId.isNullOrEmpty() &&
+                        msg.messageId == clickedMessage.messageId
+
+                    if (msg.isMultiMedia || (msg.imagePath != null && msg.imagePath.startsWith("MULTI:"))) {
+                        val items = msg.mediaItems
+                        val baseIndex = mediaMessages.size
+                        for (i in items.indices) {
+                            val item = items[i]
+                            val subMsg = ChatMessage(
+                                msg.text,
+                                msg.time,
+                                msg.senderLogin,
+                                msg.isOutgoing,
+                                null,
+                                msg.timestamp,
+                                item.path,
+                                "${msg.messageId}_item_$i"
+                            )
+                            subMsg.messageType = if (item.isVideo) ChatMessage.MessageType.VIDEO else ChatMessage.MessageType.IMAGE
+                            subMsg.videoDuration = item.durationStr
+                            mediaMessages.add(subMsg)
+                        }
+                        if (isExactRef || isSameId) {
+                            val offset = if (selectedMediaIndex >= 0 && selectedMediaIndex < items.size) selectedMediaIndex else 0
+                            startIndex = baseIndex + offset
+                            if (isExactRef) {
+                                exactMatchFound = true
+                            }
+                        }
+                    } else if (!msg.isSticker && !msg.isVoiceMessage && !msg.isMusic &&
+                        msg.messageType != ChatMessage.MessageType.STICKER &&
+                        msg.messageType != ChatMessage.MessageType.VOICE &&
+                        msg.messageType != ChatMessage.MessageType.MUSIC &&
+                        !msg.isVideoNote &&
+                        (msg.messageType == ChatMessage.MessageType.IMAGE ||
+                            msg.messageType == ChatMessage.MessageType.VIDEO ||
+                            msg.isVideo ||
+                            msg.imageBitmap != null ||
+                            !msg.imagePath.isNullOrEmpty())
+                    ) {
+                        if (msg.messageType == ChatMessage.MessageType.TEXT || msg.messageType == ChatMessage.MessageType.FILE) {
+                            msg.messageType = if (msg.isVideo) ChatMessage.MessageType.VIDEO else ChatMessage.MessageType.IMAGE
+                        }
+                        mediaMessages.add(msg)
+                        if (isExactRef || isSameId) {
+                            startIndex = mediaMessages.size - 1
+                            if (isExactRef) {
+                                exactMatchFound = true
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (mediaMessages.isEmpty() && clickedMessage != null) {
+                if (clickedMessage.isSticker || clickedMessage.messageType == ChatMessage.MessageType.STICKER ||
+                    (clickedMessage.text != null && clickedMessage.text.startsWith("STICKER:"))
+                ) {
+                    return null
+                }
+                if (clickedMessage.isVideoNote || (clickedMessage.text != null && clickedMessage.text.startsWith("VIDEO_NOTE:"))) {
+                    return null
+                }
+                if (clickedMessage.isMultiMedia || (clickedMessage.imagePath != null && clickedMessage.imagePath.startsWith("MULTI:"))) {
+                    val items = clickedMessage.mediaItems
+                    for (i in items.indices) {
+                        val item = items[i]
+                        val subMsg = ChatMessage(
+                            clickedMessage.text,
+                            clickedMessage.time,
+                            clickedMessage.senderLogin,
+                            clickedMessage.isOutgoing,
+                            null,
+                            clickedMessage.timestamp,
+                            item.path,
+                            "${clickedMessage.messageId}_item_$i"
+                        )
+                        subMsg.messageType = if (item.isVideo) ChatMessage.MessageType.VIDEO else ChatMessage.MessageType.IMAGE
+                        subMsg.videoDuration = item.durationStr
+                        mediaMessages.add(subMsg)
+                    }
+                    startIndex = if (selectedMediaIndex >= 0 && selectedMediaIndex < items.size) selectedMediaIndex else 0
+                } else {
+                    if (clickedMessage.messageType == ChatMessage.MessageType.TEXT || clickedMessage.messageType == ChatMessage.MessageType.FILE) {
+                        clickedMessage.messageType = if (clickedMessage.isVideo) ChatMessage.MessageType.VIDEO else ChatMessage.MessageType.IMAGE
+                    }
+                    mediaMessages.add(clickedMessage)
+                    startIndex = 0
+                }
+            }
+
+            return MediaGallerySelection(mediaMessages, startIndex)
         }
     }
 
@@ -319,7 +442,8 @@ class MediaPlayerActivity : AppCompatActivity() {
                     val iter = list.iterator()
                     var removedAny = false
                     while (iter.hasNext()) {
-                        if (iter.next().messageId == deletedId) {
+                        val entryId = iter.next().messageId
+                        if (entryId == deletedId || entryId?.startsWith("${deletedId}_item_") == true) {
                             iter.remove()
                             removedAny = true
                         }

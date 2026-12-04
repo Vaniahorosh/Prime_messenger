@@ -1855,7 +1855,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             return "Вчера";
         }
 
-        return new SimpleDateFormat("d MMM", Locale.getDefault()).format(new Date(timestamp));
+        return dateHeaderFormatter.get().format(new Date(timestamp));
     }
 
     private void setAnimation(View viewToAnimate) {
@@ -1879,6 +1879,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
 
+
+    private static final ThreadLocal<SimpleDateFormat> dateHeaderFormatter =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("d MMM", Locale.getDefault()));
 
     private static final ThreadLocal<SimpleDateFormat> timeFormatter = 
             ThreadLocal.withInitial(() -> new SimpleDateFormat("HH:mm", Locale.getDefault()));
@@ -1922,84 +1925,10 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ((ChatPersonActivity) act).setOpeningSubActivity(true);
         }
 
-        List<ChatMessage> mediaMessages = new ArrayList<>();
-        int startIndex = 0;
-        
-        if (allMessages != null) {
-            for (ChatMessage msg : allMessages) {
-                if (msg == null) continue;
-                if (msg.isSticker() || msg.getMessageType() == ChatMessage.MessageType.STICKER ||
-                        (msg.getText() != null && msg.getText().startsWith("STICKER:"))) {
-                    continue; // BARRIER: Stickers are strictly excluded from MediaPlayerActivity!
-                }
-                if (msg.isVideoNote() || (msg.getText() != null && msg.getText().startsWith("VIDEO_NOTE:"))) {
-                    continue; // BARRIER: Video notes are strictly excluded from MediaPlayerActivity!
-                }
-
-                if (msg.isMultiMedia() || (msg.getImagePath() != null && msg.getImagePath().startsWith("MULTI:"))) {
-                    List<ChatMessage.MediaItem> items = msg.getMediaItems();
-                    int baseIndex = mediaMessages.size();
-                    for (int i = 0; i < items.size(); i++) {
-                        ChatMessage.MediaItem item = items.get(i);
-                        ChatMessage subMsg = new ChatMessage(msg.getText(), msg.getTime(), msg.getSenderLogin(), msg.isOutgoing(), null, msg.getTimestamp(), item.path, msg.getMessageId() + "_item_" + i);
-                        subMsg.setMessageType(item.isVideo ? ChatMessage.MessageType.VIDEO : ChatMessage.MessageType.IMAGE);
-                        subMsg.setVideoDuration(item.durationStr);
-                        mediaMessages.add(subMsg);
-                    }
-                    if (clickedMessage != null && msg.getMessageId() != null && msg.getMessageId().equals(clickedMessage.getMessageId())) {
-                        int offset = (selectedMediaIndex >= 0 && selectedMediaIndex < items.size()) ? selectedMediaIndex : 0;
-                        startIndex = baseIndex + offset;
-                    }
-                } else if (!msg.isSticker() && !msg.isVoiceMessage() && !msg.isMusic() &&
-                           msg.getMessageType() != ChatMessage.MessageType.STICKER &&
-                           msg.getMessageType() != ChatMessage.MessageType.VOICE &&
-                           msg.getMessageType() != ChatMessage.MessageType.MUSIC &&
-                           !msg.isVideoNote() &&
-                           (msg.getMessageType() == ChatMessage.MessageType.IMAGE || 
-                            msg.getMessageType() == ChatMessage.MessageType.VIDEO || 
-                            msg.isVideo() || 
-                            msg.getImageBitmap() != null || 
-                            (msg.getImagePath() != null && !msg.getImagePath().isEmpty()))) {
-                    
-                    if (msg.getMessageType() == ChatMessage.MessageType.TEXT || msg.getMessageType() == ChatMessage.MessageType.FILE) {
-                        msg.setMessageType(msg.isVideo() ? ChatMessage.MessageType.VIDEO : ChatMessage.MessageType.IMAGE);
-                    }
-                    mediaMessages.add(msg);
-                    if (clickedMessage != null && msg.getMessageId() != null && msg.getMessageId().equals(clickedMessage.getMessageId())) {
-                        startIndex = mediaMessages.size() - 1;
-                    }
-                }
-            }
-        }
-        
-        // If clickedMessage is not in the list (e.g. standalone call), just add it
-        if (mediaMessages.isEmpty() && clickedMessage != null) {
-            if (clickedMessage.isSticker() || clickedMessage.getMessageType() == ChatMessage.MessageType.STICKER ||
-                    (clickedMessage.getText() != null && clickedMessage.getText().startsWith("STICKER:"))) {
-                return; // BARRIER: Stickers are strictly excluded from MediaPlayerActivity!
-            }
-            if (clickedMessage.isVideoNote() || (clickedMessage.getText() != null && clickedMessage.getText().startsWith("VIDEO_NOTE:"))) {
-                return; // BARRIER: Video notes are strictly excluded from MediaPlayerActivity!
-            }
-            if (clickedMessage.isMultiMedia() || (clickedMessage.getImagePath() != null && clickedMessage.getImagePath().startsWith("MULTI:"))) {
-                List<ChatMessage.MediaItem> items = clickedMessage.getMediaItems();
-                for (int i = 0; i < items.size(); i++) {
-                    ChatMessage.MediaItem item = items.get(i);
-                    ChatMessage subMsg = new ChatMessage(clickedMessage.getText(), clickedMessage.getTime(), clickedMessage.getSenderLogin(), clickedMessage.isOutgoing(), null, clickedMessage.getTimestamp(), item.path, clickedMessage.getMessageId() + "_item_" + i);
-                    subMsg.setMessageType(item.isVideo ? ChatMessage.MessageType.VIDEO : ChatMessage.MessageType.IMAGE);
-                    subMsg.setVideoDuration(item.durationStr);
-                    mediaMessages.add(subMsg);
-                }
-                int offset = (selectedMediaIndex >= 0 && selectedMediaIndex < items.size()) ? selectedMediaIndex : 0;
-                startIndex = offset;
-            } else {
-                if (clickedMessage.getMessageType() == ChatMessage.MessageType.TEXT || clickedMessage.getMessageType() == ChatMessage.MessageType.FILE) {
-                    clickedMessage.setMessageType(clickedMessage.isVideo() ? ChatMessage.MessageType.VIDEO : ChatMessage.MessageType.IMAGE);
-                }
-                mediaMessages.add(clickedMessage);
-                startIndex = 0;
-            }
-        }
+        MediaPlayerActivity.MediaGallerySelection selection = MediaPlayerActivity.buildMediaGallerySelection(clickedMessage, allMessages, selectedMediaIndex);
+        if (selection == null) return;
+        List<ChatMessage> mediaMessages = selection.mediaMessages;
+        int startIndex = selection.startIndex;
 
         MediaPlayerActivity.setSharedMediaList(mediaMessages, startIndex);
 

@@ -44,26 +44,35 @@
 
                 <FrameLayout
                     android:id="@+id/flHeroAvatar"
-                    android:layout_width="72dp"
-                    android:layout_height="72dp">
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/ivHeroAvatar"
+                    <com.messenger.prime.AvatarFrameLayout
+                        android:id="@+id/avatarFrameAccount"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:contentDescription="@string/settings_avatar_title"
-                        android:scaleType="centerCrop"
-                        android:visibility="gone" />
+                        android:tag="do_not_tint">
 
-                    <TextView
-                        android:id="@+id/tvHeroAvatarInitials"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:fontFamily="sans-serif-medium"
-                        android:gravity="center"
-                        android:text="@string/settings_default_me"
-                        android:textColor="@color/white"
-                        android:textSize="24sp" />
+                        <ImageView
+                            android:id="@+id/ivHeroAvatar"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/settings_avatar_title"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvHeroAvatarInitials"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="center"
+                            android:text="@string/settings_default_me"
+                            android:textColor="@color/white"
+                            android:textSize="24sp" />
+                    </com.messenger.prime.AvatarFrameLayout>
                 </FrameLayout>
 
                 <TextView
@@ -509,7 +518,104 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
-                        <!-- 2. Профили на устройстве -->
+                        <!-- 2. Рамка аватара (M3E) -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/cardAccountAvatarFrame"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="12dp"
+                            app:cardBackgroundColor="@color/prime_surface"
+                            app:cardCornerRadius="24dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:padding="20dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <ImageView
+                                        android:id="@+id/ivIconAvatarFrame"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginEnd="16dp"
+                                        android:contentDescription="@null"
+                                        android:src="@drawable/ic_star"
+                                        app:tint="@color/prime_brand" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:id="@+id/tvTitleAvatarFrame"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:fontFamily="sans-serif-medium"
+                                            android:text="@string/settings_account_frame_title"
+                                            android:textColor="@color/prime_brand"
+                                            android:textSize="16sp" />
+
+                                        <TextView
+                                            android:id="@+id/tvAvatarFrameValue"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="2dp"
+                                            android:text="@string/settings_account_frame_default_name"
+                                            android:textColor="@color/prime_text_secondary"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <ImageView
+                                        android:id="@+id/btnResetAvatarFrame"
+                                        android:layout_width="48dp"
+                                        android:layout_height="48dp"
+                                        android:background="?attr/selectableItemBackgroundBorderless"
+                                        android:contentDescription="@string/settings_account_frame_reset_cd"
+                                        android:padding="14dp"
+                                        android:src="@drawable/ic_refresh"
+                                        android:visibility="gone"
+                                        app:tint="@color/prime_text_secondary" />
+                                </LinearLayout>
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:text="@string/settings_account_frame_subtitle"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp" />
+
+                                <HorizontalScrollView
+                                    android:id="@+id/scrollAvatarFrameOptions"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:clipChildren="false"
+                                    android:clipToPadding="false"
+                                    android:overScrollMode="never"
+                                    android:scrollbars="none">
+
+                                    <LinearLayout
+                                        android:id="@+id/containerAvatarFrameOptions"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal" />
+                                </HorizontalScrollView>
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <!-- 3. Профили на устройстве -->
                         <com.google.android.material.card.MaterialCardView
                             android:id="@+id/cardAccountProfiles"
                             android:layout_width="match_parent"

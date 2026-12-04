@@ -1,25 +1,33 @@
 package com.messenger.prime
 
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputLayout
 import com.messenger.prime.databinding.ActivitySettingsAccountBinding
 import com.messenger.prime.shapes.M3EShapes
@@ -35,6 +43,17 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private var currentEmailInDB = ""
     private var currentPassInDB = ""
     private var isProgrammaticUpdate = false
+    private val frameOptionCards = LinkedHashMap<String, Pair<MaterialCardView, TextView>>()
+    private var lastPickerAvatarKey: String? = null
+
+    private val frameStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            runOnUiThread {
+                bindHeroAvatarFrame()
+                updateAvatarFrameSelectionUi()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,13 +73,19 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             imeHeroHeightFraction = 0.17f,
             imeHeroMinDp = 144,
             imeHeroMaxDp = 180,
-            animatedCards = listOf(b.cardAccountForm, b.cardAccountProfiles, b.cardAccountSession)
+            animatedCards = listOf(
+                b.cardAccountForm,
+                b.cardAccountAvatarFrame,
+                b.cardAccountProfiles,
+                b.cardAccountSession
+            )
         )
 
         applyAccentStyling()
         loadAccountStateIntoForm(forceResetFields = true)
         setupHeroBadgeActions()
         setupEditingListeners()
+        setupAvatarFrameSection()
         setupProfilesSection()
         setupSessionActions()
         ColorAccentManager.tintViewTree(b.root, ColorAccentManager.getCurrentAccentColor(this))
@@ -68,9 +93,39 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
 
     override fun onResume() {
         super.onResume()
+        val filter = IntentFilter().apply {
+            addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
+            addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
+        }
+        ContextCompat.registerReceiver(this, frameStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
         val latestAccountId = AccountManager.getCurrentAccountId(this)
         loadAccountStateIntoForm(forceResetFields = latestAccountId != currentAccountId)
+        val pickerKey = "${AvatarManager.getMyAvatarUri(this).orEmpty()}|$currentNameInDB"
+        if (pickerKey != lastPickerAvatarKey) {
+            setupAvatarFrameSection()
+        } else {
+            updateAvatarFrameSelectionUi()
+        }
+        bindHeroAvatarFrame()
         setupProfilesSection()
+    }
+
+    override fun onPause() {
+        try {
+            unregisterReceiver(frameStateReceiver)
+        } catch (_: Exception) {}
+        if (::b.isInitialized) {
+            AvatarFrameHelper.stopFrameRotation(b.avatarFrameAccount)
+        }
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::b.isInitialized) {
+            AvatarFrameHelper.stopFrameRotation(b.avatarFrameAccount)
+        }
+        super.onDestroy()
     }
 
     private fun applyAccentStyling() {
@@ -80,10 +135,12 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         val dangerColor = ContextCompat.getColor(this, R.color.prime_danger)
 
         SettingsSupport.applyM3EBadgeIcon(b.ivIconAccountCard, accentColor, M3EShapes.circle, isDark)
+        SettingsSupport.applyM3EBadgeIcon(b.ivIconAvatarFrame, accentColor, M3EShapes.sunny, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconProfilesCard, accentColor, M3EShapes.cookie6Sided, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconSessionLogout, dangerColor, M3EShapes.square, isDark)
 
         b.tvTitleAccountCard.setTextColor(accentColor)
+        b.tvTitleAvatarFrame.setTextColor(accentColor)
         b.tvTitleProfilesCard.setTextColor(accentColor)
 
         b.btnSaveAccount.backgroundTintList = ColorStateList.valueOf(accentColor)
@@ -202,22 +259,184 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         }
 
         val avatarUri = AvatarManager.getMyAvatarUri(this)
-        val avatarSizePx = (72 * resources.displayMetrics.density).toInt()
-        val radiusPx = getAvatarCornerRadiusPx(this, avatarSizePx)
+        b.avatarFrameAccount.rotation = 0f
+        b.ivHeroAvatar.rotation = 0f
+        b.tvHeroAvatarInitials.rotation = 0f
 
         if (!avatarUri.isNullOrEmpty()) {
             b.ivHeroAvatar.visibility = View.VISIBLE
             b.tvHeroAvatarInitials.visibility = View.GONE
-            loadAvatarIntoView(this, avatarUri, b.ivHeroAvatar, safeName)
+            val heroSizePx = (96 * resources.displayMetrics.density).toInt()
+            AvatarFrameHelper.loadFullBleedAvatar(this, avatarUri, b.ivHeroAvatar, safeName, heroSizePx)
         } else {
             b.ivHeroAvatar.visibility = View.GONE
             b.tvHeroAvatarInitials.visibility = View.VISIBLE
             b.tvHeroAvatarInitials.text = safeName.take(1).uppercase()
             b.tvHeroAvatarInitials.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = radiusPx.toFloat()
+                cornerRadius = 0f
                 setColor(ColorAccentManager.getAvatarColor(safeName))
             }
+        }
+        bindHeroAvatarFrame()
+    }
+
+    private fun bindHeroAvatarFrame() {
+        AvatarFrameHelper.bindFrameLayout(b.avatarFrameAccount, this)
+        AvatarFrameHelper.syncFrameRotation(b.avatarFrameAccount, this)
+    }
+
+    private fun setupAvatarFrameSection() {
+        b.containerAvatarFrameOptions.removeAllViews()
+        frameOptionCards.clear()
+
+        val density = resources.displayMetrics.density
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val cardWidth = (92 * density).toInt()
+        val marginEndPx = (8 * density).toInt()
+        val padH = (8 * density).toInt()
+        val padV = (10 * density).toInt()
+        val previewSize = (56 * density).toInt()
+        val avatarUri = AvatarManager.getMyAvatarUri(this)
+        val previewName = currentNameInDB.ifBlank { getString(R.string.settings_default_me) }
+        lastPickerAvatarKey = "${avatarUri.orEmpty()}|$currentNameInDB"
+
+        AvatarFrameHelper.AVAILABLE_FRAMES.forEach { option ->
+            val card = MaterialCardView(this).apply {
+                tag = "do_not_tint"
+                layoutParams = LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = marginEndPx
+                }
+                minimumHeight = (100 * density).toInt()
+                radius = 18f * density
+                cardElevation = 0f
+                isClickable = true
+                isFocusable = true
+            }
+
+            val content = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(padH, padV, padH, padV)
+            }
+
+            val previewFrame = AvatarFrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(previewSize, previewSize)
+                isClickable = false
+                isFocusable = false
+            }
+            AvatarFrameHelper.bindFrameLayout(
+                frameLayout = previewFrame,
+                context = this,
+                frameKey = option.key,
+                accentColor = accentColor,
+                strokeWidthDp = 1.5f
+            )
+
+            if (!avatarUri.isNullOrEmpty()) {
+                val previewImage = ImageView(this).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    isClickable = false
+                    isFocusable = false
+                }
+                AvatarFrameHelper.loadFullBleedAvatar(
+                    context = this,
+                    avatarSource = avatarUri,
+                    imageView = previewImage,
+                    fallbackName = previewName,
+                    sizePx = previewSize
+                )
+                previewFrame.addView(previewImage)
+            } else {
+                val previewInitials = TextView(this).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                    gravity = Gravity.CENTER
+                    text = previewName.take(1).uppercase()
+                    textSize = 18f
+                    setTextColor(Color.WHITE)
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(ColorAccentManager.getAvatarColor(previewName))
+                    }
+                }
+                previewFrame.addView(previewInitials)
+            }
+
+            val label = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (8 * density).toInt()
+                }
+                text = getString(option.nameRes)
+                textSize = 12f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                fontFeatureSettings = "tnum"
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            }
+
+            content.addView(previewFrame)
+            content.addView(label)
+            card.addView(content)
+            card.addBounceTouchEffect()
+            card.setOnClickListener {
+                AvatarFrameHelper.setSavedFrameKey(this, option.key)
+                bindHeroAvatarFrame()
+                updateAvatarFrameSelectionUi()
+            }
+
+            b.containerAvatarFrameOptions.addView(card)
+            frameOptionCards[option.key] = card to label
+        }
+
+        b.btnResetAvatarFrame.setOnClickListener {
+            AvatarFrameHelper.setSavedFrameKey(this, AvatarFrameHelper.DEFAULT_FRAME_KEY)
+            bindHeroAvatarFrame()
+            updateAvatarFrameSelectionUi()
+        }
+
+        updateAvatarFrameSelectionUi()
+    }
+
+    private fun updateAvatarFrameSelectionUi() {
+        val savedKey = AvatarFrameHelper.getSavedFrameKey(this)
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
+        val baseCardBg = ContextCompat.getColor(this, R.color.prime_base)
+        val selectedCardBg = ColorUtils.blendARGB(baseCardBg, accentColor, if (isDark) 0.16f else 0.08f)
+        val dividerColor = ContextCompat.getColor(this, R.color.prime_divider)
+        val primaryText = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val density = resources.displayMetrics.density
+        val activeStroke = (2f * density).toInt().coerceAtLeast(1)
+        val inactiveStroke = (1f * density).toInt().coerceAtLeast(1)
+
+        b.tvAvatarFrameValue.text = AvatarFrameHelper.getDisplayName(this, savedKey)
+        b.btnResetAvatarFrame.visibility =
+            if (savedKey != AvatarFrameHelper.DEFAULT_FRAME_KEY) View.VISIBLE else View.GONE
+
+        frameOptionCards.forEach { (key, pair) ->
+            val (card, label) = pair
+            val selected = key == savedKey
+            card.setCardBackgroundColor(if (selected) selectedCardBg else baseCardBg)
+            card.strokeWidth = if (selected) activeStroke else inactiveStroke
+            card.strokeColor = if (selected) accentColor else dividerColor
+            label.setTextColor(if (selected) accentColor else primaryText)
         }
     }
 

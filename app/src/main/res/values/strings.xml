@@ -15,17 +15,12 @@
     <string name="action_cancel">Отмена</string>
     <string name="action_save">Сохранить</string>
     <string name="action_delete">Удалить</string>
-    <string name="action_reset">Сбросить</string>
     <string name="action_apply">Применить</string>
-    <string name="action_undo">Отменить</string>
     <string name="action_clear">Очистить</string>
     <string name="common_yes">Да</string>
     <string name="common_no">Нет</string>
     <string name="nav_chats">Чаты</string>
-    <string name="nav_devices">Сеть</string>
     <string name="nav_ai">AI</string>
-    <string name="nav_search">Поиск</string>
-    <string name="nav_downloads">Файлы</string>
     <string name="nav_hub">Хаб</string>
     <string name="nav_profile">Профиль</string>
 
@@ -42,29 +37,16 @@
     <string name="settings_avatar_you_active">Это вы (Активный)</string>
     <string name="settings_avatar_you">Это вы</string>
     <string name="settings_photo_not_set">Фотография не установлена</string>
-    <string name="settings_photo_menu_gallery">Выбрать из галереи</string>
-    <string name="settings_photo_menu_camera">Сделать фото</string>
-    <string name="settings_photo_menu_delete">Удалить фото</string>
-    <string name="settings_avatar_updated">Аватар обновлён</string>
-    <string name="settings_avatar_gif_updated">GIF-аватар обновлён</string>
-    <string name="settings_avatar_removed">Фото профиля удалено</string>
-    <string name="settings_avatar_save_error">Не удалось сохранить изображение</string>
-    <string name="settings_cover_updated">Обложка профиля обновлена</string>
-    <string name="settings_cover_removed">Обложка профиля удалена</string>
     <string name="settings_cover_dialog_title">Обложка профиля</string>
     <string name="settings_cover_choose">Выбрать обложку</string>
     <string name="settings_cover_edit">Изменить обложку</string>
     <string name="settings_cover_remove">Удалить обложку</string>
-    <string name="settings_logout_title">Выход из аккаунта</string>
-    <string name="settings_logout_message">Вы уверены, что хотите выйти из текущего аккаунта?</string>
-    <string name="settings_logout_confirm">Выйти</string>
 
     <string name="settings_group_profile">Профиль и интерфейс</string>
     <string name="settings_group_system">Инструменты и данные</string>
     <string name="settings_group_info">Приложение</string>
 
     <string name="settings_hub_account_title">Аккаунт</string>
-    <string name="settings_hub_account_default_sub">Имя, юзернейм и личные данные</string>
     <string name="settings_hub_account_sub_format">%1$s · Личные данные</string>
     <string name="settings_hub_appearance_title">Оформление</string>
     <string name="settings_hub_appearance_sub_format">%1$s · %2$s</string>
@@ -77,7 +59,6 @@
     <string name="settings_hub_browser_default_sub">Поисковик, cookies и режим ПК</string>
     <string name="settings_hub_storage_title">Данные и память</string>
     <string name="settings_hub_storage_default_sub">Анализ и очистка кэша</string>
-    <string name="settings_hub_storage_calculating">Подсчёт занятого места…</string>
     <string name="settings_hub_storage_sub_format">Занято: %1$s</string>
     <string name="settings_hub_plugins_title">Плагины</string>
     <string name="settings_hub_plugins_empty">Расширения не установлены</string>
@@ -89,7 +70,6 @@
     <string name="settings_hub_about_sub_format">Prime %1$s (build %2$d)</string>
     <string name="settings_status_online_lower">в сети</string>
     <string name="settings_nav_to_settings">Настройки</string>
-    <string name="settings_default_prime">Prime</string>
     <string name="settings_photo_profile_title">Фото профиля</string>
     <string name="settings_avatar_added">Фото добавлено</string>
     <string name="settings_avatar_gif_added">GIF-аватарка добавлена</string>
@@ -102,8 +82,6 @@
     <string name="settings_hub_account_sub_short">Имя, юзернейм и пароль</string>
     <string name="settings_hub_appearance_sub_default">Тема, акценты, навигация</string>
     <string name="settings_avatar_counter_format">%1$d из %2$d</string>
-    <string name="settings_hub_status_username_format">\@%1$s · %2$s</string>
-    <string name="settings_hub_account_username_sub_format">%1$s · @%2$s</string>
 
     <!-- Language Settings -->
     <string name="settings_language_title">Язык приложения</string>
@@ -122,27 +100,11 @@
     <string name="settings_account_card_subtitle">Имя, почта, юзернейм и пароль</string>
     <string name="settings_account_name_label">Отображаемое имя</string>
     <string name="settings_account_name_hint">Введите имя</string>
-    <string name="settings_account_login_label">Юзернейм</string>
-    <string name="settings_account_login_hint">Уникальный юзернейм</string>
     <string name="settings_account_username_label">Юзернейм</string>
     <string name="settings_account_username_input_hint">username</string>
     <string name="settings_account_email_label">Электронная почта</string>
     <string name="settings_account_email_hint">name@example.com</string>
     <string name="settings_account_save_btn">Сохранить изменения</string>
-    <string name="settings_account_login_empty">Юзернейм не может быть пустым</string>
-    <string name="settings_account_login_taken">Этот юзернейм уже занят</string>
-    <string name="settings_account_updated">Данные профиля обновлены</string>
-    <string name="settings_account_login_changed">Юзернейм изменён на @%1$s</string>
-    <string name="settings_account_reverted">Изменения отменены</string>
-    <string name="settings_account_no_changes">Изменений не обнаружено</string>
-    <string name="settings_account_cover_card_title">Обложка профиля</string>
-    <string name="settings_account_cover_card_subtitle">Фоновое изображение за аватаром</string>
-    <string name="settings_account_cover_choose_btn">Изменить обложку</string>
-    <string name="settings_account_cover_remove_btn">Удалить обложку</string>
-    <string name="settings_account_hero_badge">Локальный профиль</string>
-    <string name="settings_account_card_subtitle_secure">Имя и юзернейм видны в профиле, почта и пароль скрыты</string>
-    <string name="settings_account_name_short">Имя</string>
-    <string name="settings_account_login_input_hint">Введите юзернейм</string>
     <string name="settings_account_password_label">Пароль</string>
     <string name="settings_account_password_hint">Введите пароль</string>
     <string name="settings_account_updated_short">Данные обновлены</string>
@@ -150,32 +112,66 @@
     <string name="settings_account_profiles_subtitle">Переключайтесь между профилями или создайте новый</string>
     <string name="settings_account_active_badge">Активен</string>
     <string name="settings_account_add_profile">Добавить или создать профиль</string>
-    <string name="settings_account_create_profile">Создать новый профиль</string>
-    <string name="settings_account_sign_in_other">Войти по почте</string>
     <string name="settings_account_switched_format">Активный профиль: %1$s</string>
-    <string name="settings_account_no_email_hint">Почта не указана</string>
     <string name="settings_account_remove_profile_title">Удалить профиль?</string>
     <string name="settings_account_remove_profile_msg">Профиль «%1$s» будет удалён с этого устройства.</string>
     <string name="settings_account_removed_short">Профиль удалён</string>
     <string name="settings_account_username_copied">Юзернейм @%1$s скопирован</string>
     <string name="settings_account_username_not_set">Юзернейм не задан</string>
-    <string name="settings_account_revert_field_cd">Отменить изменение</string>
     <string name="settings_account_remove_profile_cd">Удалить профиль</string>
-    <string name="settings_account_session_title">Сессия</string>
     <string name="settings_account_session_subtitle">Выйти из текущего профиля без удаления данных</string>
     <string name="settings_account_logout_btn">Выйти из аккаунта</string>
     <string name="settings_account_profiles_empty">Другие профили ещё не добавлены</string>
     <string name="settings_account_status_label">О себе</string>
     <string name="settings_account_status_hint">Расскажите о себе или добавьте статус</string>
-    <string name="settings_account_preview_label">Так видят ваш профиль другие</string>
-    <string name="settings_account_preview_online">в сети</string>
-    <string name="settings_account_status_empty_preview">Статус не указан</string>
+    <string name="settings_account_frame_title">Рамка аватара</string>
+    <string name="settings_account_frame_subtitle">Фигура M3E для фото профиля</string>
+    <string name="settings_account_frame_default_name">По умолчанию</string>
+    <string name="settings_account_frame_reset_cd">Сбросить рамку по умолчанию</string>
+    <string name="settings_appearance_frame_rotation_title">Анимация рамки аватара</string>
+    <string name="settings_appearance_frame_rotation_sub">Плавное вращение фигуры M3E без поворота фото</string>
+    <string name="settings_appearance_frame_rotation_disabled_global">Недоступно при общем отключении анимаций</string>
+    <string name="settings_appearance_frame_rotation_disabled_default">Отключено для рамки по умолчанию. Выберите фигуру M3E в разделе «Аккаунт»</string>
+    <string name="settings_appearance_frame_speed_title">Скорость вращения</string>
+    <string name="settings_appearance_frame_speed_slow">Медленно</string>
+    <string name="settings_appearance_frame_speed_normal">Обычно</string>
+    <string name="settings_appearance_frame_speed_fast">Быстро</string>
+    <string name="settings_appearance_frame_speed_reset_cd">Сбросить скорость вращения</string>
+    <string name="settings_appearance_frame_speed_format">%1$s×</string>
+    <string name="settings_hub_search_hint">Поиск по настройкам</string>
+    <string name="settings_hub_search_clear_cd">Очистить поиск</string>
+    <string name="settings_hub_search_results_format">Найдено: %1$d</string>
+    <string name="settings_hub_search_empty_title">Ничего не найдено</string>
+    <string name="settings_hub_search_empty_sub">Попробуйте запрос: «рамка», «тема», «кружки» или «кэш»</string>
+    <string name="settings_search_theme_title">Тема приложения</string>
+    <string name="settings_search_theme_sub">Системная, светлая, тёмная, Тето и зимняя</string>
+    <string name="settings_search_nav_style_title">Стиль навигации</string>
+    <string name="settings_search_nav_style_sub">Верхний островок или нижняя панель и порядок кнопок</string>
+    <string name="settings_search_categories_notes_title">Категории и Заметки</string>
+    <string name="settings_search_categories_notes_sub">Панель категорий чатов и личный чат Заметки</string>
+    <string name="settings_search_accent_title">Цветовой акцент</string>
+    <string name="settings_search_accent_sub">Пресеты, системный Monet и палитра спектра</string>
+    <string name="settings_search_lava_title">Живой фон</string>
+    <string name="settings_search_lava_sub">Анимированные фигуры на фоне</string>
+    <string name="settings_search_disable_anims_title">Отключение анимаций</string>
+    <string name="settings_search_disable_anims_sub">Упрощение переходов и эффектов для слабых устройств</string>
+    <string name="settings_search_wallpaper_title">Обои в чате</string>
+    <string name="settings_search_wallpaper_sub">Фон переписок, узоры и загрузка фото</string>
+    <string name="settings_search_bubble_radius_title">Скругление сообщений</string>
+    <string name="settings_search_bubble_radius_sub">Углы пузырьков входящих и исходящих сообщений</string>
+    <string name="settings_search_avatar_radius_title">Скругление аватарки</string>
+    <string name="settings_search_avatar_radius_sub">Форма миниатюр аватаров в чатах</string>
+    <string name="settings_search_chat_header_title">Стиль верхней панели чата</string>
+    <string name="settings_search_chat_header_sub">Отображение островка шапки внутри переписки</string>
+    <string name="settings_search_m3e_chat_buttons_title">M3E формы кнопок в чате</string>
+    <string name="settings_search_m3e_chat_buttons_sub">Выразительные фигуры для кнопок Назад, Медиа и Отправки</string>
+    <string name="settings_search_chat_blocks_radius_title">Скругление блоков в чате</string>
+    <string name="settings_search_chat_blocks_radius_sub">Радиус углов строки ввода и верхней панели</string>
+    <string name="settings_search_video_notes_title">Видеокружки и камера</string>
+    <string name="settings_search_video_notes_sub">Форма M3E, размер, качество, FPS и стабилизация</string>
     <string name="validation_status_long">Статус слишком длинный (максимум 140 символов).</string>
     <string name="person_info_bio_title">О себе</string>
     <string name="person_info_username_copied">Юзернейм @%1$s скопирован</string>
-    <string name="nav_profile_switcher_title">Профили</string>
-    <string name="nav_profile_switcher_create">Создать профиль</string>
-    <string name="nav_profile_switcher_add">Добавить профиль</string>
     <string name="login_title_default">Вход в Prime</string>
     <string name="login_title_add_account">Новый профиль</string>
     <string name="login_title_matched_format">Вход: %1$s</string>
@@ -201,29 +197,15 @@
 
     <!-- Browser Settings -->
     <string name="settings_browser_title">Браузер</string>
-    <string name="settings_browser_hero_summary_format">%1$s · %2$s</string>
-    <string name="settings_browser_in_app_mode">Встроенный</string>
     <string name="settings_browser_external_mode">Внешний</string>
-    <string name="settings_browser_desktop_tag">ПК-режим</string>
-    <string name="settings_browser_mobile_tag">Мобильный</string>
-    <string name="settings_browser_card_title">Поведение ссылок</string>
     <string name="settings_browser_in_app_title">Встроенный браузер</string>
-    <string name="settings_browser_in_app_desc">Открывать веб-страницы внутри Prime</string>
     <string name="settings_browser_desktop_title">Версия для ПК</string>
-    <string name="settings_browser_desktop_desc">Запрашивать полную версию сайтов по умолчанию</string>
     <string name="settings_browser_engine_title">Поисковая система</string>
-    <string name="settings_browser_engine_desc">Используется для адресной строки и быстрого поиска</string>
     <string name="settings_browser_yandex">Яндекс</string>
-    <string name="settings_browser_clear_cache_title">Очистка данных</string>
-    <string name="settings_browser_clear_cache_desc">Удалить историю посещений, файлы cookie и сохранённые сайты</string>
-    <string name="settings_browser_clear_cache_btn">Очистить данные браузера</string>
-    <string name="settings_browser_clear_confirm_title">Очистить данные браузера?</string>
-    <string name="settings_browser_clear_confirm_msg">История, cookie и кэш встроенного браузера будут удалены.</string>
     <string name="settings_browser_cleared">Данные браузера очищены</string>
     <string name="settings_browser_hero_in_app">Встроенный браузер</string>
     <string name="settings_browser_hero_external">Внешний браузер</string>
     <string name="settings_browser_hero_external_summary">Ссылки открываются в системном браузере</string>
-    <string name="settings_browser_hero_summary_detail">Поиск: %1$s · %2$s · %3$s · %4$s</string>
     <string name="settings_browser_js_on">JS вкл</string>
     <string name="settings_browser_js_off">JS выкл</string>
     <string name="settings_browser_cookies_on">Куки вкл</string>
@@ -243,20 +225,8 @@
     <string name="settings_browser_clear_error">Ошибка при очистке кэша</string>
 
     <!-- Storage Settings -->
-    <string name="settings_storage_title">Память и кэш</string>
     <string name="settings_storage_calculating">Подсчёт данных…</string>
-    <string name="settings_storage_total_subtitle">Всего занято приложением</string>
-    <string name="settings_storage_card_title">Распределение памяти</string>
     <string name="settings_storage_photos">Фотографии</string>
-    <string name="settings_storage_videos">Видео и кружки</string>
-    <string name="settings_storage_audio">Аудио и голосовые</string>
-    <string name="settings_storage_files">Документы и прочее</string>
-    <string name="settings_storage_cache_title">Временный кэш</string>
-    <string name="settings_storage_cache_desc">Кэш изображений, стикеров и миниатюр</string>
-    <string name="settings_storage_clear_btn">Очистить кэш</string>
-    <string name="settings_storage_clear_confirm_title">Очистить кэш?</string>
-    <string name="settings_storage_clear_confirm_msg">Временные файлы будут удалены. Переписки и сохранённые медиа останутся нетронутыми.</string>
-    <string name="settings_storage_cleared">Кэш очищен</string>
     <string name="settings_storage_hero_brand">Память Prime</string>
     <string name="settings_storage_total_files_format">Всего файлов: %1$d</string>
     <string name="settings_storage_categories_header">Категории кэша</string>
@@ -339,20 +309,9 @@
 
     <!-- About Settings -->
     <string name="settings_about_title">О приложении</string>
-    <string name="settings_about_version_format">Версия %1$s (%2$d)</string>
-    <string name="settings_about_developer_label">Разработчик</string>
-    <string name="settings_about_developer_name">going</string>
     <string name="settings_about_github_title">GitHub</string>
-    <string name="settings_about_github_sub">Исходный код</string>
     <string name="settings_about_update_title">Обновления</string>
-    <string name="settings_about_update_sub">Проверить сейчас</string>
-    <string name="settings_about_update_checking">Проверка обновлений…</string>
-    <string name="settings_about_update_latest">Установлена актуальная версия</string>
-    <string name="settings_about_update_available">Доступно обновление: %1$s</string>
-    <string name="settings_about_update_error">Не удалось проверить обновления</string>
     <string name="settings_about_thanks_title">Благодарности</string>
-    <string name="settings_about_thanks_subtitle">Люди и проекты, которые вдохновляют Prime</string>
-    <string name="settings_about_easter_unlocked">Секрет Prime открыт</string>
     <string name="settings_about_version_build_format">Версия %1$s (build %2$d)</string>
     <string name="settings_about_version_simple_format">Версия %1$s</string>
     <string name="settings_about_github_desc">Исходный код</string>
@@ -365,8 +324,6 @@
     <string name="settings_about_other_credits_title">Прочие благодарности:</string>
 
     <!-- Appearance Settings -->
-    <string name="settings_appearance_title">Внешний вид</string>
-    <string name="settings_theme_title">Тема оформления</string>
     <string name="settings_theme_system">Системная</string>
     <string name="settings_theme_light">Светлая</string>
     <string name="settings_theme_dark">Тёмная</string>
@@ -403,11 +360,7 @@
 
     <string name="new_year_greeting_title">С новым %1$d!</string>
     <string name="new_year_greeting_subtitle">Тёплых сообщений и светлых моментов в новом году</string>
-    <string name="new_year_close">Закрыть</string>
 
-    <string name="settings_accent_title">Цветовой акцент</string>
-    <string name="settings_accent_monet">Системный цвет (Monet)</string>
-    <string name="settings_accent_spectrum">Спектр</string>
     <string name="settings_accent_default">Фирменный</string>
     <string name="settings_accent_emerald">Изумрудный</string>
     <string name="settings_accent_purple">Фиолетовый</string>
@@ -417,34 +370,14 @@
     <string name="settings_accent_pink">Розовый</string>
     <string name="settings_accent_teto">Касане Тето</string>
     <string name="settings_accent_monet_summary">Системный (Monet)</string>
-    <string name="settings_accent_custom_dialog_title">Свой цветовой акцент</string>
 
-    <string name="settings_nav_style_title">Стиль навигации</string>
-    <string name="settings_nav_style_sub">Верхний островок или нижняя панель</string>
     <string name="settings_nav_style_island">Островок</string>
     <string name="settings_nav_style_bottom_bar">Панель</string>
-    <string name="settings_nav_order_title">Настройка кнопок панели</string>
-    <string name="settings_nav_order_sub">Измените порядок или скройте кнопки</string>
-    <string name="settings_nav_show_labels">Отображать подписи к кнопкам</string>
-    <string name="settings_nav_ai_contact_title">AI Prime Chat</string>
-    <string name="settings_nav_ai_contact_sub">Отображать AI-контакт в островке</string>
-    <string name="settings_nav_pull_settings_title">Переход в настройки, потянув вниз</string>
-    <string name="settings_nav_pull_settings_sub">Открывать настройки при свайпе вниз вверху списка</string>
 
-    <string name="settings_categories_title">Категории и Заметки</string>
-    <string name="settings_categories_sub">Панель категорий и личный чат Заметки</string>
-    <string name="settings_categories_chips_title">Панель категорий чатов</string>
-    <string name="settings_categories_chips_sub">Отображать полосу категорий над списком</string>
-    <string name="settings_notes_chat_title">Чат Заметки</string>
-    <string name="settings_notes_chat_sub">Закрепить личный чат Заметки</string>
-    <string name="settings_custom_categories_title">Пользовательские категории</string>
     <string name="settings_custom_categories_empty">Свои категории не созданы</string>
-    <string name="settings_custom_category_add">Добавить категорию</string>
     <string name="settings_custom_category_edit">Редактировать категорию</string>
     <string name="settings_custom_category_name_hint">Название категории</string>
     <string name="settings_custom_category_select_chats">Выберите чаты:</string>
-    <string name="settings_custom_category_no_chats">Нет доступных чатов</string>
-    <string name="settings_custom_category_name_required">Введите название</string>
 
     <string name="settings_blur_title">Интенсивность стекла</string>
     <string name="settings_blur_level_glass">Чистое стекло</string>
@@ -458,17 +391,10 @@
     <string name="settings_blur_preview_sample_msg">Как смотрится стекло?</string>
     <string name="settings_blur_reset">Сбросить размытие</string>
 
-    <string name="settings_lava_title">Живой фон</string>
-    <string name="settings_lava_sub">Анимированные фигуры на фоне</string>
     <string name="settings_lava_preview_off">Живой фон выключен</string>
-    <string name="settings_disable_anims_title">Отключение анимаций</string>
-    <string name="settings_disable_anims_sub">Для слабых устройств (отключает все анимации)</string>
     <string name="settings_nav_order_chats">Чаты</string>
-    <string name="settings_nav_order_devices">Устройства</string>
     <string name="settings_nav_order_ai">AI Чат</string>
-    <string name="settings_nav_order_search">Поиск</string>
     <string name="settings_nav_order_search_hub">Поиск и загрузки</string>
-    <string name="settings_nav_order_downloads">Загрузки</string>
     <string name="settings_nav_order_profile">Профиль</string>
 
     <!-- Search & Files Hub -->
@@ -498,8 +424,6 @@
     <string name="hub_filter_updates">Обновления</string>
     <string name="hub_section_recent">Недавние запросы</string>
     <string name="hub_section_chats">Чаты</string>
-    <string name="hub_section_messages">Сообщения</string>
-    <string name="hub_section_ai">AI Чат</string>
     <string name="hub_section_transfers">Активные передачи</string>
     <string name="hub_section_files">Файлы</string>
     <string name="hub_action_show_all">Все</string>
@@ -510,9 +434,7 @@
     <string name="hub_storage_summary_format">Занято: %1$s • %2$d ф.</string>
     <string name="hub_view_list">Показать списком</string>
     <string name="hub_view_grid">Показать сеткой</string>
-    <string name="hub_menu_sort">Сортировка файлов</string>
     <string name="hub_menu_clear_history">Очистить историю поиска</string>
-    <string name="hub_menu_storage_info">Сведения о хранилище</string>
     <string name="hub_menu_clear_downloads">Очистить список загрузок</string>
     <string name="hub_transfer_sending">Отправка %1$d%%</string>
     <string name="hub_transfer_downloading">Загрузка %1$d%%</string>
@@ -533,14 +455,7 @@
     <string name="hub_sort_name">Сортировка: По имени</string>
     <string name="hub_section_count_format">%1$s • %2$d</string>
     <string name="hub_chat_with_user">Чат с пользователем</string>
-    <string name="settings_teto_banner_title">Касане Тето · 0401 UTAU</string>
-    <string name="settings_teto_banner_sub">Вокалоид-акцент с эффектами синтеза и иконками</string>
-    <string name="settings_teto_synth_btn">Синтез</string>
     <string name="settings_teto_synth_toast">Касане Тето: «0401 UTAU Синтезатор активен»</string>
-    <string name="settings_teto_sound_title">Звуковой отклик (UTAU 0401)</string>
-    <string name="settings_teto_sound_sub">Микро-чим при отправке сообщений</string>
-    <string name="settings_teto_icons_title">Тематические иконки Тето</string>
-    <string name="settings_teto_icons_sub">Специальные иконки в навигации</string>
     <string name="settings_custom_category_no_chats_in">Без чатов</string>
     <string name="settings_custom_category_chats_format">Чаты: %1$s</string>
     <string name="settings_custom_category_deleted_format">Категория «%1$s» удалена</string>
@@ -550,39 +465,11 @@
     <string name="settings_custom_category_select_for">Выберите чаты для этой категории:</string>
 
     <!-- Chat Settings -->
-    <string name="settings_chat_title">Чат и оформление</string>
-    <string name="settings_chat_wallpaper_title">Обои в чате</string>
     <string name="settings_chat_wallpaper_default">Стандартные</string>
-    <string name="settings_chat_wallpaper_m3e">M3E Фигуры</string>
-    <string name="settings_chat_wallpaper_teto">Тето (Арт)</string>
-    <string name="settings_chat_wallpaper_custom">Свои обои</string>
-    <string name="settings_chat_wallpaper_gallery">Выбрать фото</string>
-    <string name="settings_chat_bubble_radius">Скругление сообщений</string>
-    <string name="settings_chat_avatar_radius">Скругление аватарки</string>
-    <string name="settings_chat_avatar_preview_title">Предпросмотр аватарок</string>
-    <string name="settings_chat_avatar_preview_sub">Передвигайте ползунок выше</string>
-    <string name="settings_chat_header_style_title">Стиль верхней панели чата</string>
-    <string name="settings_chat_header_show_block">Показать блок</string>
-    <string name="settings_chat_header_hide_block">Убрать блок</string>
-    <string name="settings_chat_partner_info_mode_title">Как открывать информацию о собеседнике</string>
-    <string name="settings_chat_partner_info_mode_drag">Перетягиванием</string>
-    <string name="settings_chat_partner_info_mode_swipe">Свайпом</string>
-    <string name="settings_chat_partner_info_title">Информация о собеседнике</string>
     <string name="settings_chat_partner_info_desc_drag">Переходить в профиль при перетягивании с верхнего края чата</string>
-    <string name="settings_chat_partner_info_desc_swipe">Да, но при свайпе справа налево вместо ответа открывается профиль собеседника</string>
-    <string name="settings_chat_m3e_buttons_title">M3E-формы кнопок в чате</string>
-    <string name="settings_chat_m3e_buttons_desc">Применять выразительные фигуры к кнопкам «Назад», «Медиа» и «Отправка»</string>
-    <string name="settings_chat_blocks_radius">Скругление блоков в чате</string>
     <string name="settings_chat_preview_partner">Собеседник</string>
-    <string name="settings_chat_preview_msg_in">Ты в прайме?</string>
-    <string name="settings_chat_preview_msg_out">Конечно, всегда на связи</string>
-    <string name="settings_chat_preview_input_hint">Сообщение…</string>
     <string name="settings_chat_wallpaper_preview_brand">Prime\nОбои</string>
     <string name="settings_chat_wallpaper_add">Добавить</string>
-    <string name="settings_chat_wallpaper_summary_default">Стандартные</string>
-    <string name="settings_chat_preview_time_in">12:00</string>
-    <string name="settings_chat_preview_time_out">12:01</string>
-    <string name="settings_chat_preview_brand_name">Prime Чат</string>
     <string name="settings_chat_partner_info_prompt_sub">Выберите жест для перехода в профиль</string>
     <string name="settings_chat_partner_info_unavailable">Недоступно: выбран свайп справа налево</string>
     <string name="settings_chat_partner_info_hint_drag">Потяните вниз для инфо</string>
@@ -593,28 +480,13 @@
     <string name="settings_chat_partner_info_demo_a">Да, но при свайпе справа налево вместо функции ответа срабатывает открытие профиля собеседника</string>
 
     <!-- Video Notes & Camera -->
-    <string name="settings_video_notes_title">Видеокружки</string>
-    <string name="settings_video_notes_sub">Форма, размер и параметры камеры</string>
-    <string name="settings_video_corner_title">Скругление видеокружка</string>
-    <string name="settings_video_shape_title">Форма кружка (M3E)</string>
-    <string name="settings_video_size_title">Размер видеокружка</string>
     <string name="settings_video_corner_circle_format">%1$d%% (Круг)</string>
     <string name="settings_video_corner_square">0% (Квадрат)</string>
     <string name="settings_video_corner_squircle_format">%1$d%% (Сквиркл)</string>
-    <string name="settings_video_size_default">43%</string>
-    <string name="settings_video_time_sample">12:34</string>
-    <string name="settings_camera_section_title">Настройки камеры</string>
-    <string name="settings_camera_quality_title">Качество записи</string>
     <string name="settings_camera_quality_low">Низкое (Быстрое)</string>
     <string name="settings_camera_quality_medium">Среднее (Оптимально)</string>
     <string name="settings_camera_quality_high">Высокое (HD)</string>
-    <string name="settings_camera_fps_title">Частота кадров (FPS)</string>
-    <string name="settings_camera_fps_format">%1$d FPS</string>
-    <string name="settings_camera_stab_title">Стабилизация видео</string>
-    <string name="settings_camera_stab_sub">Снижает тряску (зависит от устройства)</string>
-    <string name="settings_camera_api_title">Camera API</string>
     <string name="settings_camera_api_camerax">CameraX (Стабильно)</string>
-    <string name="settings_camera_api_camera2">Camera2 (Низкая задержка)</string>
 
     <string name="shape_circle">Круг</string>
     <string name="shape_square">Квадрат</string>
@@ -627,6 +499,7 @@
     <string name="shape_puffy_diamond">Ромб</string>
     <string name="shape_gem">Кристалл</string>
     <string name="shape_cookie7">Звезда 7</string>
+    <string name="shape_cookie9">Печенье 9</string>
     <string name="shape_cookie12">Печенье 12</string>
     <string name="shape_cookie4">Печенье 4</string>
     <string name="shape_clover8">Цветок 8</string>
@@ -649,7 +522,6 @@
     <string name="settings_storage_audio_cd">Аудио</string>
     <string name="settings_storage_avatars_cd">Аватары</string>
     <string name="settings_storage_cache_cd">Кэш</string>
-    <string name="settings_plugins_icon_cd">Плагин</string>
     <string name="settings_about_searching_updates">Поиск обновлений…</string>
     <string name="settings_about_other_credits_list">• Григорий Хрюнов\n• Креветки с акулами и круто\n• Бочка регенератор\n• Финский снайпер\n• Тупейший сынище\n• Умнейший сынище\n• Леха Тайлер\n• Сургута не существует\n• Сырники\n• Игра на виолончели\n• Разгон ксеон\n• Мужик Иволга\n• Моя прайм эра\n• Ждун</string>
     <string name="settings_custom_category_create_title">Создать категорию</string>
@@ -663,7 +535,6 @@
     <string name="settings_chat_partner_info_open_title">Открытие профиля собеседника</string>
     <string name="settings_chat_partner_info_btn_drag">Перетягивание</string>
     <string name="settings_chat_partner_info_btn_swipe">Свайп справа налево</string>
-    <string name="settings_video_corner_circle_50">50% (Круг)</string>
     <string name="settings_camera_fps_30">30 FPS</string>
 
     <!-- Validation -->
@@ -697,14 +568,9 @@
     <string name="update_ignore_btn">Больше не показывать</string>
     <string name="update_ignored_toast">Обновление %1$s скрыто</string>
     <string name="update_available_title_format">Доступно обновление %1$s</string>
-    <string name="update_downloaded_progress_format">Загружено %1$d%%</string>
     <string name="update_source_name">Обновление Prime</string>
     <string name="update_unknown_sources_prompt">Разрешите установку из неизвестных источников</string>
     <string name="update_install_error">Не удалось запустить установку APK</string>
-    <string name="update_downloading_title">Загрузка обновления</string>
-    <string name="update_downloading_progress_title">Загрузка обновления</string>
-    <string name="update_downloading_prep">Подключение к источнику…</string>
-    <string name="update_background_btn">В фон</string>
     <string name="update_hub_title_format">Обновление Prime %1$s</string>
     <string name="update_hub_status_available">Вышла новая версия Prime. Обновите приложение прямо здесь.</string>
     <string name="update_hub_status_downloading_format">Загрузка %1$d%% · %2$s</string>
@@ -723,20 +589,15 @@
     <string name="update_hub_mirror_fallback_toast">Переключение на %1$s…</string>
 
     <!-- Plugins Execution -->
-    <string name="plugin_toast_format">[%1$s] %2$s</string>
     <string name="plugin_copied_format">Скопировано: %1$s</string>
-    <string name="plugin_http_error_format">Ошибка HTTP: %1$d</string>
-    <string name="plugin_network_error_format">Ошибка сети: %1$s</string>
     <string name="plugin_chat_deleted">Чат удалён</string>
     <string name="plugin_chat_cleared">История чата очищена</string>
-    <string name="plugin_all_chats_deleted">Все чаты удалены</string>
     <string name="plugin_share_chooser">Поделиться…</string>
     <string name="plugin_cmd_error_format">Ошибка выполнения команды: %1$s</string>
     <string name="plugin_err_empty_format">Содержимое плагина «%1$s» пустое</string>
     <string name="plugin_executed_toast_format">Плагин «%1$s» выполнен</string>
     <string name="plugin_err_exec_format">Ошибка плагина «%1$s»: %2$s</string>
     <string name="plugin_js_default_ok">JS-плагин выполнен</string>
-    <string name="plugin_html_dialog_title">%1$s</string>
     <string name="plugin_html_launched">Открыт интерфейс плагина «%1$s»</string>
     <string name="plugin_not_found_format">Плагин «%1$s» не найден</string>
     <string name="plugin_ai_no_active">Активных плагинов нет.</string>

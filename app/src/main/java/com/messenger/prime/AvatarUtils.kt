@@ -40,12 +40,10 @@ object AvatarManager {
 
     @JvmStatic
     fun checkFileExistsCached(file: File): Boolean {
+        val path = file.absolutePath
+        avatarFileExistenceCache[path]?.let { return it }
         val exists = file.exists() && file.length() > 0
-        if (exists) {
-            avatarFileExistenceCache[file.absolutePath] = true
-        } else {
-            avatarFileExistenceCache.remove(file.absolutePath)
-        }
+        avatarFileExistenceCache[path] = exists
         return exists
     }
 
@@ -123,7 +121,7 @@ object AvatarManager {
         for (candidate in candidates) {
             if (candidate.isNotBlank()) {
                 val (_, file) = parseAvatarModelAndFile(candidate)
-                if (file == null || file.exists()) {
+                if (file == null || checkFileExistsCached(file)) {
                     return candidate
                 }
             }
@@ -139,7 +137,7 @@ object AvatarManager {
             File(context.filesDir, "avatar_$currentUser.jpg")
         )
         for (f in possibleFiles) {
-            if (f.exists() && f.length() > 0) {
+            if (checkFileExistsCached(f)) {
                 return Uri.fromFile(f).toString()
             }
         }
@@ -240,7 +238,7 @@ object AvatarManager {
             val valStr = sharedPrefs.getString(key, null)
             if (!valStr.isNullOrBlank()) {
                 val (_, file) = parseAvatarModelAndFile(valStr)
-                if (file == null || file.exists()) {
+                if (file == null || checkFileExistsCached(file)) {
                     return valStr
                 }
             }
@@ -277,7 +275,7 @@ object AvatarManager {
             }
         }
 
-        val foundFile = fileCandidates.firstOrNull { it.exists() && it.length() > 0 }
+        val foundFile = fileCandidates.firstOrNull { checkFileExistsCached(it) }
         if (foundFile != null) {
             return Uri.fromFile(foundFile).toString()
         }
@@ -345,6 +343,7 @@ object AvatarManager {
             if (jpgFile.exists()) try { jpgFile.delete() } catch (_: Exception) {}
         }
         editor.apply()
+        invalidateAvatarFileCache()
     }
 
     @JvmStatic

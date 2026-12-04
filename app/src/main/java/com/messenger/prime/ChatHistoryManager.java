@@ -73,11 +73,13 @@ public class ChatHistoryManager {
         if (currentUser != null && !currentUser.trim().isEmpty()) {
             String json = sp.getString(userKey, null);
             boolean needsCleanupCheck = sp.getBoolean("cleaned_chats_v3_" + currentUser.trim(), false);
-            if (!needsCleanupCheck && json != null && !json.trim().isEmpty() && !"[]".equals(json.trim())) {
-                json = sanitizeAndCleanupCopiedChats(context, currentUser.trim(), json);
-                sp.edit().putString(userKey, json).putBoolean("cleaned_chats_v3_" + currentUser.trim(), true).apply();
-            } else {
-                sp.edit().putBoolean("cleaned_chats_v3_" + currentUser.trim(), true).apply();
+            if (!needsCleanupCheck) {
+                if (json != null && !json.trim().isEmpty() && !"[]".equals(json.trim())) {
+                    json = sanitizeAndCleanupCopiedChats(context, currentUser.trim(), json);
+                    sp.edit().putString(userKey, json).putBoolean("cleaned_chats_v3_" + currentUser.trim(), true).apply();
+                } else {
+                    sp.edit().putBoolean("cleaned_chats_v3_" + currentUser.trim(), true).apply();
+                }
             }
 
             if (json != null && !json.trim().isEmpty()) {
@@ -194,17 +196,25 @@ public class ChatHistoryManager {
                 fos.write(bytes);
                 fos.flush();
             }
+            File savedFile = null;
             try {
                 Files.move(tempFile.toPath(), targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                return targetFile;
+                savedFile = targetFile;
             } catch (Exception ignored) {}
-            if (targetFile.exists()) {
-                targetFile.delete();
+            if (savedFile == null) {
+                if (targetFile.exists()) {
+                    targetFile.delete();
+                }
+                if (tempFile.renameTo(targetFile)) {
+                    savedFile = targetFile;
+                } else {
+                    savedFile = tempFile;
+                }
             }
-            if (tempFile.renameTo(targetFile)) {
-                return targetFile;
+            if (fileName.startsWith("rec_avatar_") || fileName.startsWith("avatar_")) {
+                AvatarManager.invalidateAvatarFileCache(targetFile);
             }
-            return tempFile;
+            return savedFile;
         } catch (Exception e) {
             Log.e("AtomicFileSave", "Failed to save atomic file " + fileName, e);
             return null;
@@ -453,7 +463,7 @@ public class ChatHistoryManager {
                 }
             }
         }
-        historyEdit.commit();
+        historyEdit.apply();
 
         SharedPreferences localDb = appContext.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
         SharedPreferences.Editor dbEdit = localDb.edit();
@@ -478,7 +488,7 @@ public class ChatHistoryManager {
             dbEdit.remove(tKey + "_name");
             DeviceBindingManager.removeSecureDeviceMac(appContext, tKey);
         }
-        dbEdit.commit();
+        dbEdit.apply();
 
         try {
             String json = getPersistedChatsJson(appContext);
@@ -1371,22 +1381,28 @@ public class ChatHistoryManager {
 
     public static void saveHistoryList(Context context, String targetUsername, List<ChatMessage> history) {
         if (context == null || targetUsername == null || targetUsername.isEmpty()) return;
+        final Context appContext = context.getApplicationContext();
         List<ChatMessage> deduplicatedHistory = deduplicateMessagesList(history);
-        String userKey = getHistoryStorageKey(context, targetUsername);
-        
+        String userKey = getHistoryStorageKey(appContext, targetUsername);
+
         // Быстро обновляем кэш
-        memoryCache.put(userKey, new ArrayList<>(deduplicatedHistory));
-        
-        // Откладываем запись на диск
+        synchronized (memoryCache) {
+            memoryCache.put(userKey, new ArrayList<>(deduplicatedHistory));
+        }
+
+        // Откладываем запись на диск в фоновом потоке
+        final Runnable[] taskHolder = new Runnable[1];
         Runnable saveTask = () -> {
-            flushHistoryToDisk(context, targetUsername, deduplicatedHistory);
+            pendingSaves.remove(userKey, taskHolder[0]);
+            executor.execute(() -> flushHistoryToDisk(appContext, targetUsername, deduplicatedHistory));
         };
-        
+        taskHolder[0] = saveTask;
+
         Runnable existing = pendingSaves.get(userKey);
         if (existing != null) {
             saveHandler.removeCallbacks(existing);
         }
-        
+
         pendingSaves.put(userKey, saveTask);
         saveHandler.postDelayed(saveTask, 1500); // 1.5 seconds debounce
     }

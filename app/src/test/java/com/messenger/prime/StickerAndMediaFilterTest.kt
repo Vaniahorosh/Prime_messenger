@@ -65,4 +65,30 @@ class StickerAndMediaFilterTest {
         assertEquals("4", filtered[1].messageId)
         assertEquals(1, MediaPlayerActivity.sharedStartIndex)
     }
+
+    @Test
+    fun buildMediaGallerySelection_resolvesExactClickedItemForDuplicateOrNullIds() {
+        val firstNullId = ChatMessage("", "12:00", "u1", true, null, 1L, "/files/p0.jpg", null).apply {
+            messageType = ChatMessage.MessageType.IMAGE
+        }
+        val albumItem0 = ChatMessage("", "12:01", "u1", false, null, 2L, "/files/album_0.jpg", "album_1").apply {
+            messageType = ChatMessage.MessageType.IMAGE
+        }
+        val albumItem1 = ChatMessage("", "12:01", "u1", false, null, 2L, "/files/album_1.jpg", "album_1").apply {
+            messageType = ChatMessage.MessageType.IMAGE
+        }
+        val secondNullId = ChatMessage("", "12:02", "u1", false, null, 3L, "/files/p3.mp4", null).apply {
+            messageType = ChatMessage.MessageType.VIDEO
+        }
+
+        val list = listOf(firstNullId, albumItem0, albumItem1, secondNullId)
+
+        val selAlbum0 = MediaPlayerActivity.buildMediaGallerySelection(albumItem0, list, 1)!!
+        assertEquals(1, selAlbum0.startIndex)
+        assertEquals("/files/album_0.jpg", selAlbum0.mediaMessages[selAlbum0.startIndex].imagePath)
+
+        val selSecondNull = MediaPlayerActivity.buildMediaGallerySelection(secondNullId, list, 3)!!
+        assertEquals(3, selSecondNull.startIndex)
+        assertEquals("/files/p3.mp4", selSecondNull.mediaMessages[selSecondNull.startIndex].imagePath)
+    }
 }

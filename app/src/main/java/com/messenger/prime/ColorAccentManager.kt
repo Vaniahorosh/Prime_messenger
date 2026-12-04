@@ -25,6 +25,7 @@ object ColorAccentManager {
 
     @Volatile private var cachedAccentType: String? = null
     @Volatile private var cachedAccentColor: Int? = null
+    @Volatile private var cachedAccentIsDark: Boolean? = null
     @Volatile private var cachedIncomingKey: String? = null
     @Volatile private var cachedIncomingState: android.graphics.drawable.Drawable.ConstantState? = null
     @Volatile private var cachedOutgoingKey: String? = null
@@ -34,6 +35,7 @@ object ColorAccentManager {
     fun clearCache() {
         cachedAccentType = null
         cachedAccentColor = null
+        cachedAccentIsDark = null
         cachedIncomingKey = null
         cachedIncomingState = null
         cachedOutgoingKey = null
@@ -119,11 +121,16 @@ object ColorAccentManager {
 
     @JvmStatic
     fun getCurrentAccentColor(context: Context): Int {
-        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val type = sp.getString("accent_type", ACCENT_TYPE_DEFAULT) ?: ACCENT_TYPE_DEFAULT
         val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val cachedColor = cachedAccentColor
+        if (cachedColor != null && cachedAccentIsDark == isDark) {
+            return cachedColor
+        }
 
-        return when (type) {
+        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        val type = getAccentType(context)
+
+        val resolved = when (type) {
             ACCENT_TYPE_SYSTEM -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     try {
@@ -147,6 +154,9 @@ object ColorAccentManager {
             }
             else -> getDefaultColor(context)
         }
+        cachedAccentColor = resolved
+        cachedAccentIsDark = isDark
+        return resolved
     }
 
     @JvmStatic
@@ -305,12 +315,15 @@ object ColorAccentManager {
     @JvmStatic
     fun tintViewTree(view: View?, accentColor: Int) {
         if (view == null) return
+        tintViewTreeInternal(view, accentColor, ColorStateList.valueOf(accentColor))
+    }
+
+    private fun tintViewTreeInternal(view: View, accentColor: Int, colorStateList: ColorStateList) {
         if ("do_not_tint" == view.tag) return
-        val colorStateList = ColorStateList.valueOf(accentColor)
 
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                tintViewTree(view.getChildAt(i), accentColor)
+                view.getChildAt(i)?.let { tintViewTreeInternal(it, accentColor, colorStateList) }
             }
         }
 

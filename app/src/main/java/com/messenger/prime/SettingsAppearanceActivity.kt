@@ -1,11 +1,14 @@
 package com.messenger.prime
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -56,6 +59,17 @@ import org.json.JSONObject
 class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
     private lateinit var b: ActivitySettingsAppearanceBinding
+    private var isUpdatingFrameRotationUi = false
+
+    private val frameStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            runOnUiThread {
+                if (::b.isInitialized) {
+                    syncAvatarFrameRotationRowState()
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +95,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 b.cardColorAccent,
                 b.cardBlurIntensity,
                 b.cardLavaBg,
+                b.cardAvatarFrameRotation,
                 b.cardDisableAnimations
             )
         )
@@ -107,8 +122,9 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             ignoreSystemInsets = true
         )
 
-        SettingsSupport.applySegmentedGroupShape(b.cardLavaBg, 0, 2)
-        SettingsSupport.applySegmentedGroupShape(b.cardDisableAnimations, 1, 2)
+        SettingsSupport.applySegmentedGroupShape(b.cardLavaBg, 0, 3)
+        SettingsSupport.applySegmentedGroupShape(b.cardAvatarFrameRotation, 1, 3)
+        SettingsSupport.applySegmentedGroupShape(b.cardDisableAnimations, 2, 3)
 
         setupThemeSection(currentTheme)
         setupNavStyleSection()
@@ -116,23 +132,42 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         setupAccentSection()
         setupBlurIntensitySection()
         setupLavaBackgroundSection()
+        setupAvatarFrameRotationSection()
         setupDisableAnimationsSection()
         updateAccentUi()
     }
 
     override fun onResume() {
         super.onResume()
+        val filter = IntentFilter().apply {
+            addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
+            addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
+            addAction("com.messenger.prime.AVATAR_CHANGED")
+        }
+        ContextCompat.registerReceiver(this, frameStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         if (::b.isInitialized) {
             applyBlurIntensity(b.blurPreviewInputBar, baseRadius = 20f)
             setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = true)
+            syncAvatarFrameRotationRowState()
         }
     }
 
     override fun onPause() {
+        try {
+            unregisterReceiver(frameStateReceiver)
+        } catch (_: Exception) {}
         if (::b.isInitialized) {
             setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = false)
+            AvatarFrameHelper.stopFrameRotation(b.avatarFramePreview)
         }
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::b.isInitialized) {
+            AvatarFrameHelper.stopFrameRotation(b.avatarFramePreview)
+        }
+        super.onDestroy()
     }
 
     private fun setupThemeSection(currentTheme: String) {
@@ -1489,6 +1524,142 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
     }
 
+    private fun setupAvatarFrameRotationSection() {
+        b.switchAvatarFrameRotation.setOnCheckedChangeListener(null)
+        b.sliderAvatarFrameSpeed.clearOnChangeListeners()
+        b.sliderAvatarFrameSpeed.clearOnSliderTouchListeners()
+
+        val savedSpeed = AvatarFrameHelper.getFrameRotationSpeedPercent(this)
+        b.sliderAvatarFrameSpeed.value = savedSpeed.toFloat()
+
+        syncAvatarFrameRotationRowState()
+
+        b.switchAvatarFrameRotation.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingFrameRotationUi) return@setOnCheckedChangeListener
+            AvatarFrameHelper.setFrameRotationEnabled(this, isChecked)
+            syncAvatarFrameRotationRowState()
+        }
+
+        b.rowAvatarFrameRotation.setOnClickListener {
+            if (b.switchAvatarFrameRotation.isEnabled) {
+                b.switchAvatarFrameRotation.toggle()
+            }
+        }
+
+        b.sliderAvatarFrameSpeed.addOnChangeListener { _, value, fromUser ->
+            val snapped = AvatarFrameHelper.normalizeRotationSpeedPercent(value.toInt())
+            updateAvatarFrameSpeedUi(snapped)
+            if (fromUser) {
+                AvatarFrameHelper.setFrameRotationSpeedPercent(this, snapped, notify = false)
+                AvatarFrameHelper.syncFrameRotation(b.avatarFramePreview, this)
+                updateAvatarFramePreviewStatus()
+            }
+        }
+
+        b.sliderAvatarFrameSpeed.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+
+            override fun onStopTrackingTouch(slider: Slider) {
+                sendBroadcast(Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(packageName))
+            }
+        })
+
+        b.btnResetAvatarFrameSpeed.setOnClickListener {
+            val defaultSpeed = AvatarFrameHelper.DEFAULT_ROTATION_SPEED_PERCENT
+            b.sliderAvatarFrameSpeed.value = defaultSpeed.toFloat()
+            AvatarFrameHelper.setFrameRotationSpeedPercent(this, defaultSpeed, notify = true)
+            syncAvatarFrameRotationRowState()
+        }
+    }
+
+    private fun updateAvatarFrameSpeedUi(speedPercent: Int) {
+        val label = AvatarFrameHelper.formatRotationSpeedLabel(speedPercent)
+        b.tvAvatarFrameSpeedValue.text = getString(R.string.settings_appearance_frame_speed_format, label)
+        b.btnResetAvatarFrameSpeed.visibility =
+            if (speedPercent != AvatarFrameHelper.DEFAULT_ROTATION_SPEED_PERCENT) View.VISIBLE else View.GONE
+    }
+
+    private fun updateAvatarFramePreviewStatus() {
+        val frameKey = AvatarFrameHelper.getSavedFrameKey(this)
+        b.tvAvatarFramePreviewName.text = AvatarFrameHelper.getDisplayName(this, frameKey)
+        b.tvAvatarFramePreviewStatus.text = when {
+            PrimeTransitions.areAnimationsDisabled(this) ->
+                getString(R.string.settings_appearance_frame_rotation_disabled_global)
+            frameKey == AvatarFrameHelper.DEFAULT_FRAME_KEY ->
+                getString(R.string.settings_account_frame_default_name)
+            !AvatarFrameHelper.isFrameRotationEnabled(this) ->
+                getString(R.string.settings_lava_preview_off)
+            else -> {
+                val speedText = getString(
+                    R.string.settings_appearance_frame_speed_format,
+                    AvatarFrameHelper.formatRotationSpeedLabel(AvatarFrameHelper.getFrameRotationSpeedPercent(this))
+                )
+                "${getString(R.string.settings_appearance_frame_speed_title)} · $speedText"
+            }
+        }
+    }
+
+    private fun syncAvatarFrameRotationRowState() {
+        val globalDisabled = PrimeTransitions.areAnimationsDisabled(this)
+        val isDefaultFrame = AvatarFrameHelper.isDefaultFrame(this)
+        val savedRotationEnabled = AvatarFrameHelper.isFrameRotationEnabled(this)
+        val canToggleRotation = !globalDisabled && !isDefaultFrame
+        val effectiveChecked = canToggleRotation && savedRotationEnabled
+
+        isUpdatingFrameRotationUi = true
+        b.switchAvatarFrameRotation.isEnabled = canToggleRotation
+        b.switchAvatarFrameRotation.isChecked = effectiveChecked
+        isUpdatingFrameRotationUi = false
+
+        b.rowAvatarFrameRotation.isClickable = canToggleRotation
+        b.rowAvatarFrameRotation.alpha = if (canToggleRotation) 1f else 0.55f
+        b.tvSubtitleAvatarFrameRotation.text = getString(
+            when {
+                globalDisabled -> R.string.settings_appearance_frame_rotation_disabled_global
+                isDefaultFrame -> R.string.settings_appearance_frame_rotation_disabled_default
+                else -> R.string.settings_appearance_frame_rotation_sub
+            }
+        )
+
+        val speedPercent = AvatarFrameHelper.getFrameRotationSpeedPercent(this)
+        if (b.sliderAvatarFrameSpeed.value.toInt() != speedPercent) {
+            b.sliderAvatarFrameSpeed.value = speedPercent.toFloat()
+        }
+        updateAvatarFrameSpeedUi(speedPercent)
+
+        val speedEnabled = canToggleRotation && effectiveChecked
+        b.sliderAvatarFrameSpeed.isEnabled = speedEnabled
+        b.btnResetAvatarFrameSpeed.isEnabled = speedEnabled
+        b.layoutAvatarFrameSpeed.alpha = if (speedEnabled) 1f else 0.50f
+
+        AvatarFrameHelper.bindFrameLayout(b.avatarFramePreview, this, strokeWidthDp = 1.5f)
+        val avatarUri = AvatarManager.getMyAvatarUri(this)
+        val previewName = AvatarManager.getMyDisplayName(this).ifBlank { getString(R.string.settings_default_me) }
+        val previewSizePx = (56 * resources.displayMetrics.density).toInt()
+        if (!avatarUri.isNullOrEmpty()) {
+            b.ivAvatarFramePreview.visibility = View.VISIBLE
+            b.tvAvatarFramePreviewInitial.visibility = View.GONE
+            AvatarFrameHelper.loadFullBleedAvatar(
+                context = this,
+                avatarSource = avatarUri,
+                imageView = b.ivAvatarFramePreview,
+                fallbackName = previewName,
+                sizePx = previewSizePx
+            )
+        } else {
+            b.ivAvatarFramePreview.visibility = View.GONE
+            b.tvAvatarFramePreviewInitial.visibility = View.VISIBLE
+            b.tvAvatarFramePreviewInitial.text = previewName.take(1).uppercase()
+            b.tvAvatarFramePreviewInitial.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 0f
+                setColor(ColorAccentManager.getAvatarColor(previewName))
+            }
+        }
+        updateAvatarFramePreviewStatus()
+        AvatarFrameHelper.syncFrameRotation(b.avatarFramePreview, this)
+    }
+
     private fun setupDisableAnimationsSection() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         b.switchDisableAnimations.setOnCheckedChangeListener(null)
@@ -1496,6 +1667,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         b.switchDisableAnimations.setOnCheckedChangeListener { _, isChecked ->
             sharedPrefs.edit().putBoolean("disable_animations", isChecked).apply()
             PrimeTransitions.applyGlobalAnimationScale(this)
+            syncAvatarFrameRotationRowState()
             sendBroadcast(Intent("com.messenger.prime.ANIMATIONS_TOGGLED").setPackage(packageName))
         }
         b.rowDisableAnimations.setOnClickListener { b.switchDisableAnimations.toggle() }
@@ -1513,6 +1685,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         SettingsSupport.applyM3EBadgeIcon(b.ivIconAccent, accentColor, M3EShapes.verySunny, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconBlurIntensity, accentColor, M3EShapes.gem, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconLava, accentColor, M3EShapes.clover4Leaf, isDark)
+        SettingsSupport.applyM3EBadgeIcon(b.ivIconAvatarFrameRotation, accentColor, M3EShapes.sunny, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconDisableAnimations, accentColor, M3EShapes.circle, isDark)
 
         b.tvTitleTheme.setTextColor(accentColor)
@@ -1522,12 +1695,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         b.tvTitleAccent.setTextColor(accentColor)
         b.tvTitleBlurIntensity.setTextColor(accentColor)
         b.tvTitleLava.setTextColor(accentColor)
+        b.tvTitleAvatarFrameRotation.setTextColor(accentColor)
         b.tvTitleDisableAnimations.setTextColor(accentColor)
 
         val inactiveTrackTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 60))
         val haloTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 32))
         listOf(
             b.sliderBlurIntensity,
+            b.sliderAvatarFrameSpeed,
             b.sliderWinterIntensity,
             b.sliderWinterDriftHeight,
             b.sliderWinterSpeed,
@@ -1542,6 +1717,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
         listOf(
             b.tvBlurIntensityValue,
+            b.tvAvatarFrameSpeedValue,
             b.tvWinterIntensityValue,
             b.tvWinterDriftHeightValue,
             b.tvWinterSpeedValue,

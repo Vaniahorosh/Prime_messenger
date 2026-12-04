@@ -408,26 +408,36 @@ fun EightBitBlurView.setupBlur(
         }
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
+            private val cachedPath = Path()
+            private var lastWidth = 0
+            private var lastHeight = 0
+
             override fun getOutline(view: View, outline: Outline) {
                 if (view.width <= 0 || view.height <= 0) return
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val path = if (m3eShape != null) {
-                        val androidPath = m3eShape.toPath()
-                        val bounds = RectF()
-                        androidPath.computeBounds(bounds, true)
-                        if (bounds.width() <= 0f || bounds.height() <= 0f) return
-                        val scaleX = view.width.toFloat() / bounds.width()
-                        val scaleY = view.height.toFloat() / bounds.height()
-                        val matrix = android.graphics.Matrix()
-                        matrix.postTranslate(-bounds.left, -bounds.top)
-                        matrix.postScale(scaleX, scaleY)
-                        androidPath.transform(matrix)
-                        androidPath
-                    } else {
-                        m3ePathProvider!!.invoke(view.width.toFloat(), view.height.toFloat())
+                    if (view.width != lastWidth || view.height != lastHeight) {
+                        lastWidth = view.width
+                        lastHeight = view.height
+                        val path = if (m3eShape != null) {
+                            val androidPath = m3eShape.toPath()
+                            val bounds = RectF()
+                            androidPath.computeBounds(bounds, true)
+                            if (bounds.width() <= 0f || bounds.height() <= 0f) return
+                            val scaleX = view.width.toFloat() / bounds.width()
+                            val scaleY = view.height.toFloat() / bounds.height()
+                            val matrix = android.graphics.Matrix()
+                            matrix.postTranslate(-bounds.left, -bounds.top)
+                            matrix.postScale(scaleX, scaleY)
+                            androidPath.transform(matrix)
+                            androidPath
+                        } else {
+                            m3ePathProvider!!.invoke(view.width.toFloat(), view.height.toFloat())
+                        }
+                        cachedPath.rewind()
+                        cachedPath.addPath(path)
                     }
-                    if (!path.isEmpty) {
-                        outline.setPath(path)
+                    if (!cachedPath.isEmpty) {
+                        outline.setPath(cachedPath)
                     }
                 } else {
                     // Fallback for older APIs: set bounds outline and we'll clip on draw if necessary

@@ -23,4 +23,6 @@
     <item name="tag_highlight_animator" type="id" />
     <item name="tag_slider_touch_listener" type="id" />
     <item name="tag_slider_indicator_view" type="id" />
+    <item name="tag_avatar_frame_animator" type="id" />
+    <item name="tag_settings_highlight_animator" type="id" />
 </resources>

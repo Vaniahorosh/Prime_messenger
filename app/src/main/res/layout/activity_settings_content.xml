@@ -118,54 +118,56 @@
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent">
 
-                    <!-- Avatar card in center (Extra Large 208dp) -->
-                    <com.google.android.material.card.MaterialCardView
+                    <!-- Avatar photo masked inside rotating M3E shape -->
+                    <FrameLayout
                         android:id="@+id/photoCard"
                         android:layout_width="208dp"
                         android:layout_height="208dp"
-                        app:cardBackgroundColor="@color/glass_white_10"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Expressive.ExtraLarge"
-                        app:cardElevation="0dp"
-                        app:strokeWidth="0dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintEnd_toEndOf="parent">
 
-                        <androidx.constraintlayout.widget.ConstraintLayout
+                        <com.messenger.prime.AvatarFrameLayout
+                            android:id="@+id/avatarFrameHub"
                             android:layout_width="match_parent"
-                            android:layout_height="match_parent">
+                            android:layout_height="match_parent"
+                            android:clickable="false"
+                            android:focusable="false"
+                            android:tag="do_not_tint">
 
                             <ImageView
                                 android:id="@+id/ivPhotoCard"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
+                                android:clickable="false"
+                                android:focusable="false"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@string/settings_avatar_title" />
+                        </com.messenger.prime.AvatarFrameLayout>
 
-                            <TextView
-                                android:id="@+id/tvAvatarCounter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:background="@drawable/bg_date_bubble"
-                                android:textColor="@color/white"
-                                android:textSize="12sp"
-                                android:fontFamily="sans-serif-medium"
-                                android:paddingHorizontal="12dp"
-                                android:paddingVertical="4dp"
-                                android:elevation="10dp"
-                                android:alpha="0"
-                                android:translationY="-30dp"
-                                android:visibility="gone"
-                                app:layout_constraintTop_toTopOf="parent"
-                                app:layout_constraintStart_toStartOf="parent"
-                                app:layout_constraintEnd_toEndOf="parent"
-                                tools:text="1 из 3"
-                                tools:visibility="visible"
-                                tools:alpha="1"
-                                tools:translationY="0dp" />
-                        </androidx.constraintlayout.widget.ConstraintLayout>
-                    </com.google.android.material.card.MaterialCardView>
+                        <TextView
+                            android:id="@+id/tvAvatarCounter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top|center_horizontal"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_date_bubble"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="4dp"
+                            android:elevation="10dp"
+                            android:alpha="0"
+                            android:translationY="-30dp"
+                            android:visibility="gone"
+                            tools:text="1 из 3"
+                            tools:visibility="visible"
+                            tools:alpha="1"
+                            tools:translationY="0dp" />
+                    </FrameLayout>
 
                     <!-- Имя пользователя по центру под аватаркой -->
                     <TextView
@@ -567,6 +569,75 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/headerStaticBlock"
                 app:layout_constraintBottom_toBottomOf="parent">
+
+                <!-- Поиск по настройкам -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardHubSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    app:cardBackgroundColor="@color/prime_surface"
+                    app:cardCornerRadius="24dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/prime_divider"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="52dp"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="8dp">
+
+                        <ImageView
+                            android:id="@+id/ivHubSearchIcon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginEnd="12dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_search"
+                            app:tint="@color/prime_text_secondary" />
+
+                        <EditText
+                            android:id="@+id/etHubSearch"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:fontFamily="sans-serif"
+                            android:hint="@string/settings_hub_search_hint"
+                            android:imeOptions="actionSearch"
+                            android:importantForAutofill="no"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:minHeight="48dp"
+                            android:singleLine="true"
+                            android:textColor="@color/prime_text_primary"
+                            android:textColorHint="@color/prime_text_secondary"
+                            android:textSize="15sp" />
+
+                        <ImageView
+                            android:id="@+id/btnClearHubSearch"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/settings_hub_search_clear_cd"
+                            android:padding="14dp"
+                            android:src="@drawable/ic_cancel"
+                            android:visibility="gone"
+                            app:tint="@color/prime_text_secondary" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <LinearLayout
+                    android:id="@+id/layoutHubSectionsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical">
 
                 <!-- Группа 1: Профиль и интерфейс -->
                 <TextView
@@ -1163,6 +1234,83 @@
                             app:tint="@color/prime_text_secondary" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                </LinearLayout>
+
+                <!-- Результаты поиска по настройкам -->
+                <LinearLayout
+                    android:id="@+id/layoutHubSearchResults"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvHubSearchResultsCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/prime_brand"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/containerHubSearchResults"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:orientation="vertical" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/layoutHubSearchEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="24dp">
+
+                            <ImageView
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_search"
+                                app:tint="@color/prime_text_secondary" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:text="@string/settings_hub_search_empty_title"
+                                android:textColor="@color/prime_text_primary"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:gravity="center"
+                                android:text="@string/settings_hub_search_empty_sub"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
 
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>

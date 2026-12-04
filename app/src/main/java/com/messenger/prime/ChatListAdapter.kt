@@ -124,8 +124,16 @@ class ChatListAdapter(
     var activeChatId: String? = null
         set(value) {
             if (field != value) {
+                val oldValue = field
                 field = value
-                notifyDataSetChanged()
+                if (oldValue != null) {
+                    val oldIdx = chatList.indexOfFirst { it.id.equals(oldValue, ignoreCase = true) || it.name.equals(oldValue, ignoreCase = true) }
+                    if (oldIdx != -1) notifyItemChanged(oldIdx)
+                }
+                if (value != null) {
+                    val newIdx = chatList.indexOfFirst { it.id.equals(value, ignoreCase = true) || it.name.equals(value, ignoreCase = true) }
+                    if (newIdx != -1) notifyItemChanged(newIdx)
+                }
             }
         }
 
@@ -154,11 +162,17 @@ class ChatListAdapter(
         } else {
             selectedItems.add(id)
         }
-        if (selectedItems.isEmpty()) {
+        val exitedSelectionMode = selectedItems.isEmpty()
+        if (exitedSelectionMode) {
             isSelectionMode = false
         }
         onSelectionChanged?.invoke(selectedItems)
-        notifyDataSetChanged()
+        if (exitedSelectionMode) {
+            notifyItemRangeChanged(0, itemCount)
+        } else {
+            val pos = chatList.indexOfFirst { it.id == id }
+            if (pos != -1) notifyItemChanged(pos)
+        }
     }
 
     fun enterSelectionMode(id: String) {
@@ -167,14 +181,14 @@ class ChatListAdapter(
         selectedItems.clear()
         selectedItems.add(id)
         onSelectionChanged?.invoke(selectedItems)
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount)
     }
 
     fun clearSelection() {
         isSelectionMode = false
         selectedItems.clear()
         onSelectionChanged?.invoke(selectedItems)
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount)
     }
 
     private fun getSelectedItemBackground(context: Context): Drawable {
@@ -311,6 +325,12 @@ class ChatListAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return if (viewType == TYPE_FOOTER) {
             val binding = ItemChatFooterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            if (!PrimeTransitions.areAnimationsDisabled(parent.context)) {
+                binding.cardFindPeer.addM3EBounceEffect(scaleDown = 0.97f)
+            }
+            binding.cardFindPeer.setOnClickListener {
+                onFindPeerClick?.invoke()
+            }
             FooterViewHolder(binding)
         } else {
             val binding = ItemChatBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -552,20 +572,13 @@ class ChatListAdapter(
                     )
                     holder.itemView.visibility = View.VISIBLE
 
-                    val iconBg = GradientDrawable().apply {
+                    val iconBg = (holder.binding.flFindPeerIcon.background as? GradientDrawable) ?: GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 14 * density
-                        setColor(ColorUtils.setAlphaComponent(accentColor, if (isDark) 42 else 26))
                     }
+                    iconBg.cornerRadius = 14 * density
+                    iconBg.setColor(ColorUtils.setAlphaComponent(accentColor, if (isDark) 42 else 26))
                     holder.binding.flFindPeerIcon.background = iconBg
                     holder.binding.ivFindPeerIcon.setColorFilter(accentColor)
-
-                    if (!PrimeTransitions.areAnimationsDisabled(context)) {
-                        holder.binding.cardFindPeer.addM3EBounceEffect(scaleDown = 0.97f)
-                    }
-                    holder.binding.cardFindPeer.setOnClickListener {
-                        onFindPeerClick?.invoke()
-                    }
                 }
             }
             is ChatViewHolder -> {
@@ -800,12 +813,10 @@ class ChatListAdapter(
                 binding.ivMuteStatus.visibility = if (chat.isMuted) View.VISIBLE else View.GONE
                 binding.ivPinStatus.visibility = if (chat.isPinned) View.VISIBLE else View.GONE
 
-                bindMediaPreview(holder, chat)
-
                 if (chat.unreadCount > 0) {
                     binding.tvUnreadCounter.visibility = View.VISIBLE
                     binding.tvUnreadCounter.text = if (chat.unreadCount > 99) "99+" else chat.unreadCount.toString()
-                    val counterBg = GradientDrawable().apply { cornerRadius = 100f }
+                    val counterBg = (binding.tvUnreadCounter.background as? GradientDrawable) ?: GradientDrawable().apply { cornerRadius = 100f }
                     counterBg.setColor(if (chat.isMuted) ContextCompat.getColor(context, R.color.prime_text_secondary) else ContextCompat.getColor(context, R.color.prime_brand))
                     binding.tvUnreadCounter.background = counterBg
                 } else {
@@ -847,7 +858,7 @@ class ChatListAdapter(
     fun setSearchActive(active: Boolean) {
         if (isSearchActive == active) return
         isSearchActive = active
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount)
     }
 
     private fun animateShowDelete(holder: ChatViewHolder) {

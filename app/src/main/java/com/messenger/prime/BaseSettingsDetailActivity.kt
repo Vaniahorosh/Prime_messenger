@@ -1,8 +1,12 @@
 package com.messenger.prime
 
+import android.animation.Animator
+import android.animation.ValueAnimator
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -22,10 +26,17 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import eightbitlab.com.blurview.BlurView
 
 abstract class BaseSettingsDetailActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_TARGET_VIEW_ID_NAME = "extra_settings_target_view_id_name"
+        const val EXTRA_FALLBACK_VIEW_ID_NAME = "extra_settings_fallback_view_id_name"
+    }
 
     private var cachedToolbarBlurViews: List<BlurView> = emptyList()
     private var cachedRootView: ViewGroup? = null
@@ -374,11 +385,117 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         rootView.post {
             syncHeroOverlayAndStage()
             PrimeTransitions.protectHorizontalScrollViews(rootView, null)
+            schedulePendingSearchNavigation(scrollView)
         }
 
         if (animatedCards.isNotEmpty()) {
             SettingsSupport.animateStaggeredEntrance(this, animatedCards)
         }
+    }
+
+    private fun schedulePendingSearchNavigation(scrollView: NestedScrollView) {
+        val targetName = intent?.getStringExtra(EXTRA_TARGET_VIEW_ID_NAME)?.takeIf { it.isNotBlank() }
+        val fallbackName = intent?.getStringExtra(EXTRA_FALLBACK_VIEW_ID_NAME)?.takeIf { it.isNotBlank() }
+        if (targetName == null && fallbackName == null) return
+
+        intent?.removeExtra(EXTRA_TARGET_VIEW_ID_NAME)
+        intent?.removeExtra(EXTRA_FALLBACK_VIEW_ID_NAME)
+
+        scrollView.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            val targetView = resolveVisibleTargetView(scrollView, targetName)
+                ?: resolveVisibleTargetView(scrollView, fallbackName)
+                ?: return@postDelayed
+
+            val scrollContent = scrollView.getChildAt(0) as? ViewGroup
+            if (scrollContent != null) {
+                val rect = Rect()
+                targetView.getDrawingRect(rect)
+                scrollContent.offsetDescendantRectToMyCoords(targetView, rect)
+                val topOffset = (20 * resources.displayMetrics.density).toInt()
+                val maxScroll = (scrollContent.height - scrollView.height).coerceAtLeast(0)
+                val targetY = (rect.top - topOffset).coerceIn(0, maxScroll)
+                if (PrimeTransitions.areAnimationsDisabled(this)) {
+                    scrollView.scrollTo(0, targetY)
+                } else {
+                    scrollView.smoothScrollTo(0, targetY)
+                }
+            }
+
+            highlightSearchTargetView(targetView)
+        }, 240L)
+    }
+
+    private fun resolveVisibleTargetView(root: View, idName: String?): View? {
+        if (idName.isNullOrBlank()) return null
+        val resId = resources.getIdentifier(idName, "id", packageName)
+        if (resId == 0) return null
+        val candidate = root.findViewById<View>(resId) ?: findViewById(resId) ?: return null
+        return if (candidate.isShown) candidate else null
+    }
+
+    private fun highlightSearchTargetView(target: View) {
+        if (target.width <= 0 || target.height <= 0) {
+            target.post { if (!isFinishing && !isDestroyed) highlightSearchTargetView(target) }
+            return
+        }
+
+        (target.getTag(R.id.tag_settings_highlight_animator) as? Animator)?.cancel()
+
+        val density = resources.displayMetrics.density
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val cornerRadiusPx = if (target is MaterialCardView) {
+            24f * density
+        } else {
+            16f * density
+        }
+        val strokeWidthPx = (2f * density).toInt().coerceAtLeast(1)
+
+        val highlightDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = cornerRadiusPx
+            setColor(ColorUtils.setAlphaComponent(accentColor, 34))
+            setStroke(strokeWidthPx, ColorUtils.setAlphaComponent(accentColor, 180))
+            setBounds(0, 0, target.width, target.height)
+        }
+
+        val overlay = target.overlay
+        overlay.clear()
+        overlay.add(highlightDrawable)
+
+        if (PrimeTransitions.areAnimationsDisabled(this)) {
+            target.postDelayed({
+                overlay.remove(highlightDrawable)
+            }, 700L)
+            return
+        }
+
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1100L
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener { anim ->
+                val p = anim.animatedValue as Float
+                val alphaFactor = when {
+                    p < 0.22f -> p / 0.22f
+                    p < 0.45f -> 1f
+                    else -> (1f - (p - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                }
+                highlightDrawable.alpha = (255f * alphaFactor).toInt()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    overlay.remove(highlightDrawable)
+                    target.setTag(R.id.tag_settings_highlight_animator, null)
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    overlay.remove(highlightDrawable)
+                    target.setTag(R.id.tag_settings_highlight_animator, null)
+                }
+            })
+            start()
+        }
+        target.setTag(R.id.tag_settings_highlight_animator, animator)
     }
 
     protected fun applyHeroBackdrop(

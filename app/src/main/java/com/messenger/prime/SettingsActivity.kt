@@ -10,16 +10,29 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,9 +45,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.resource.bitmap.CenterCrop
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import com.bumptech.glide.signature.ObjectKey
+import com.google.android.material.card.MaterialCardView
 import com.messenger.prime.browser.BrowserPreferences
 import com.messenger.prime.databinding.ActivitySettingsContentBinding
 import com.messenger.prime.shapes.M3EDrawable
@@ -65,6 +76,8 @@ class SettingsActivity : AppCompatActivity() {
     private var latestBottomInset: Int = 0
     private var activePhotoPickerSheet: PhotoPickerBottomSheet? = null
     private var isPickerForCover: Boolean = false
+    private var cachedSearchEntries: List<SettingsSearchRegistry.ResolvedSearchEntry>? = null
+    private var activeSearchQuery: String = ""
 
     private val photoEditorLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -235,13 +248,16 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun updateBackCallbackState() {
-        backCallback.isEnabled = isPhotoMenuMode.value
+        backCallback.isEnabled = isPhotoMenuMode.value || activeSearchQuery.isNotBlank()
     }
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             if (isPhotoMenuMode.value) {
                 togglePhotoMenuMode(false)
+            } else if (activeSearchQuery.isNotBlank()) {
+                binding?.etHubSearch?.setText("")
+                binding?.etHubSearch?.clearFocus()
             }
             updateBackCallbackState()
         }
@@ -262,6 +278,12 @@ class SettingsActivity : AppCompatActivity() {
                     runOnUiThread {
                         setupBottomNav()
                         binding?.let { refreshHubSummaries(it) }
+                    }
+                }
+                AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED,
+                "com.messenger.prime.ANIMATIONS_TOGGLED" -> {
+                    runOnUiThread {
+                        binding?.let { bindHubAvatarFrame(it) }
                     }
                 }
                 "com.messenger.prime.COVER_CHANGED" -> {
@@ -404,6 +426,7 @@ class SettingsActivity : AppCompatActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
 
         setupM3ECardsAndSections(b)
+        setupHubSearch(b)
         refreshHubSummaries(b)
         setupBottomNav(b)
 
@@ -562,20 +585,8 @@ class SettingsActivity : AppCompatActivity() {
             val leftColDp = if (leftDp < 355f) 84 else 96
             val photoBias = if (leftDp < 370f) 0.72f else 0.66f
 
-            b.photoCard.layoutParams?.let { lp ->
-                val size = (photoSizeDp * d).toInt()
-                if (lp.width != size || lp.height != size) {
-                    lp.width = size
-                    lp.height = size
-                    b.photoCard.layoutParams = lp
-                }
-            }
-            (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
-                if (lp.horizontalBias != photoBias) {
-                    lp.horizontalBias = photoBias
-                    b.photoCard.layoutParams = lp
-                }
-            }
+            val size = (photoSizeDp * d).toInt()
+            updateHubPhotoSizes(b, size, photoBias)
             b.layoutLeftColumn.layoutParams?.let { lp ->
                 val colW = (leftColDp * d).toInt()
                 if (lp.width != colW) {
@@ -647,20 +658,8 @@ class SettingsActivity : AppCompatActivity() {
                 else -> 0.50f
             }
 
-            b.photoCard.layoutParams?.let { lp ->
-                val size = (photoSizeDp * d).toInt()
-                if (lp.width != size || lp.height != size) {
-                    lp.width = size
-                    lp.height = size
-                    b.photoCard.layoutParams = lp
-                }
-            }
-            (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
-                if (lp.horizontalBias != photoBias) {
-                    lp.horizontalBias = photoBias
-                    b.photoCard.layoutParams = lp
-                }
-            }
+            val size = (photoSizeDp * d).toInt()
+            updateHubPhotoSizes(b, size, photoBias)
             b.layoutLeftColumn.layoutParams?.let { lp ->
                 val colW = (leftColDp * d).toInt()
                 if (lp.width != colW) {
@@ -670,6 +669,26 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         constraintSet.applyTo(mainContainer)
+    }
+
+    private fun updateHubPhotoSizes(
+        b: ActivitySettingsContentBinding,
+        outerSizePx: Int,
+        photoBias: Float
+    ) {
+        b.photoCard.layoutParams?.let { lp ->
+            if (lp.width != outerSizePx || lp.height != outerSizePx) {
+                lp.width = outerSizePx
+                lp.height = outerSizePx
+                b.photoCard.layoutParams = lp
+            }
+        }
+        (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
+            if (lp.horizontalBias != photoBias) {
+                lp.horizontalBias = photoBias
+                b.photoCard.layoutParams = lp
+            }
+        }
     }
 
     private fun updateHeaderCover() {
@@ -755,10 +774,6 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupComposePhoto(b: ActivitySettingsContentBinding) {
-        b.ivPhotoCard.setOnClickListener {
-            if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
-            else showAvatarChoiceDialog()
-        }
         setupAvatarCardSwipe(b)
         updatePhotoCardImage(b)
     }
@@ -811,6 +826,12 @@ class SettingsActivity : AppCompatActivity() {
                 else showAvatarChoiceDialog()
                 return true
             }
+
+            override fun onLongPress(e: MotionEvent) {
+                if (currentAvatarUri != null) {
+                    togglePhotoMenuMode(!isPhotoMenuMode.value)
+                }
+            }
         })
 
         b.photoCard.setOnTouchListener { _, event ->
@@ -841,19 +862,21 @@ class SettingsActivity : AppCompatActivity() {
             .start()
     }
 
+    private fun bindHubAvatarFrame(b: ActivitySettingsContentBinding) {
+        b.avatarFrameHub.rotation = 0f
+        b.ivPhotoCard.rotation = 0f
+        AvatarFrameHelper.bindFrameLayout(b.avatarFrameHub, this)
+        AvatarFrameHelper.syncFrameRotation(b.avatarFrameHub, this)
+    }
+
     private fun updatePhotoCardImage(b: ActivitySettingsContentBinding) {
+        bindHubAvatarFrame(b)
         val history = AvatarHistoryManager.getMyAvatarHistory(this)
-        val defaultAvatarDrawable = {
-            createLetterAvatarDrawable(
-                this,
-                "Prime",
-                14f * resources.displayMetrics.density,
-                (240 * resources.displayMetrics.density).toInt()
-            )
-        }
+        val avatarSizePx = (240 * resources.displayMetrics.density).toInt()
+        val fallbackName = currentNameInDB.ifBlank { "Prime" }
 
         if (history.isEmpty()) {
-            b.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
+            AvatarFrameHelper.loadFullBleedAvatar(this, null, b.ivPhotoCard, fallbackName, avatarSizePx)
             animateAvatarCounterBadge(b.tvAvatarCounter, 0, 0)
             currentAvatarUri = null
             return
@@ -867,38 +890,7 @@ class SettingsActivity : AppCompatActivity() {
         currentAvatarUri = avatarUri
 
         animateAvatarCounterBadge(b.tvAvatarCounter, currentAvatarIndex, history.size)
-
-        val radiusPx = (14 * resources.displayMetrics.density).toInt()
-        try {
-            val (model, file) = parseAvatarModelAndFile(avatarUri)
-            if (model != null) {
-                val isGif = avatarUri.lowercase().contains(".gif")
-                val signatureKey = ObjectKey(
-                    if (file != null && file.exists()) "${file.absolutePath}_${file.lastModified()}" else avatarUri
-                )
-
-                if (isGif) {
-                    Glide.with(this)
-                        .asGif()
-                        .load(model)
-                        .transform(CenterCrop(), RoundedCorners(radiusPx))
-                        .signature(signatureKey)
-                        .placeholder(defaultAvatarDrawable())
-                        .into(b.ivPhotoCard)
-                } else {
-                    Glide.with(this)
-                        .load(model)
-                        .transform(CenterCrop(), RoundedCorners(radiusPx))
-                        .signature(signatureKey)
-                        .placeholder(defaultAvatarDrawable())
-                        .into(b.ivPhotoCard)
-                }
-            } else {
-                b.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
-            }
-        } catch (_: Exception) {
-            b.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
-        }
+        AvatarFrameHelper.loadFullBleedAvatar(this, avatarUri, b.ivPhotoCard, fallbackName, avatarSizePx)
     }
 
     private fun showAvatarChoiceDialog() {
@@ -1010,18 +1002,6 @@ class SettingsActivity : AppCompatActivity() {
                 togglePhotoMenuMode(false)
             } else {
                 b.nestedScrollView.smoothScrollTo(0, b.layoutSettingsBodyContainer.top)
-            }
-        }
-        b.photoCard.setOnClickListener {
-            if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
-            else showAvatarChoiceDialog()
-        }
-        b.photoCard.setOnLongClickListener {
-            if (currentAvatarUri != null) {
-                togglePhotoMenuMode(!isPhotoMenuMode.value)
-                true
-            } else {
-                false
             }
         }
 
@@ -1162,6 +1142,255 @@ class SettingsActivity : AppCompatActivity() {
         )
 
         ColorAccentManager.tintViewTree(b.layoutSettingsBodyContainer, accentColor)
+    }
+
+    private fun setupHubSearch(b: ActivitySettingsContentBinding) {
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val dividerColor = ContextCompat.getColor(this, R.color.prime_divider)
+        val secondaryColor = ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val density = resources.displayMetrics.density
+
+        b.ivHubSearchIcon.tag = "do_not_tint"
+        b.btnClearHubSearch.tag = "do_not_tint"
+
+        val syncSearchCardAppearance = {
+            val focused = b.etHubSearch.hasFocus()
+            val hasText = !b.etHubSearch.text.isNullOrBlank()
+            b.cardHubSearch.strokeColor = if (focused || hasText) accentColor else dividerColor
+            b.cardHubSearch.strokeWidth = ((if (focused) 1.5f else 1f) * density).toInt().coerceAtLeast(1)
+            b.ivHubSearchIcon.imageTintList = ColorStateList.valueOf(
+                if (focused || hasText) accentColor else secondaryColor
+            )
+        }
+
+        syncSearchCardAppearance()
+
+        b.etHubSearch.setOnFocusChangeListener { _, _ ->
+            syncSearchCardAppearance()
+        }
+
+        b.etHubSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderHubSearchResults(b, s?.toString().orEmpty())
+                syncSearchCardAppearance()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        b.etHubSearch.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.hideSoftInputFromWindow(b.etHubSearch.windowToken, 0)
+                b.etHubSearch.clearFocus()
+                true
+            } else {
+                false
+            }
+        }
+
+        b.btnClearHubSearch.setOnClickListener {
+            b.etHubSearch.setText("")
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(b.etHubSearch.windowToken, 0)
+            b.etHubSearch.clearFocus()
+        }
+    }
+
+    private fun renderHubSearchResults(b: ActivitySettingsContentBinding, rawQuery: String) {
+        val trimmed = rawQuery.trim()
+        activeSearchQuery = trimmed
+        updateBackCallbackState()
+
+        if (trimmed.isEmpty()) {
+            b.btnClearHubSearch.visibility = View.GONE
+            b.layoutHubSearchResults.visibility = View.GONE
+            b.layoutHubSectionsContainer.visibility = View.VISIBLE
+            return
+        }
+
+        b.btnClearHubSearch.visibility = View.VISIBLE
+        b.layoutHubSectionsContainer.visibility = View.GONE
+        b.layoutHubSearchResults.visibility = View.VISIBLE
+
+        val resolved = cachedSearchEntries ?: SettingsSearchRegistry.resolveEntries(this).also {
+            cachedSearchEntries = it
+        }
+        val matches = SettingsSearchRegistry.filterEntries(resolved, trimmed)
+        b.containerHubSearchResults.removeAllViews()
+
+        if (matches.isEmpty()) {
+            b.tvHubSearchResultsCount.visibility = View.GONE
+            b.containerHubSearchResults.visibility = View.GONE
+            b.layoutHubSearchEmpty.visibility = View.VISIBLE
+            return
+        }
+
+        b.layoutHubSearchEmpty.visibility = View.GONE
+        b.containerHubSearchResults.visibility = View.VISIBLE
+        b.tvHubSearchResultsCount.visibility = View.VISIBLE
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
+        b.tvHubSearchResultsCount.setTextColor(accentColor)
+        b.tvHubSearchResultsCount.text = getString(R.string.settings_hub_search_results_format, matches.size)
+
+        val density = resources.displayMetrics.density
+        val surfaceColor = ContextCompat.getColor(this, R.color.prime_surface)
+        val primaryTextColor = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val secondaryTextColor = ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val badgeShapes = listOf(
+            M3EShapes.circle,
+            M3EShapes.flower,
+            M3EShapes.clover4Leaf,
+            M3EShapes.verySunny,
+            M3EShapes.cookie4Sided,
+            M3EShapes.gem,
+            M3EShapes.cookie9Sided,
+            M3EShapes.cookie7Sided
+        )
+
+        val selectableBgRes = android.util.TypedValue().let { tv ->
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            tv.resourceId
+        }
+
+        val normalizedQuery = SettingsSearchRegistry.normalizeQuery(trimmed)
+        val firstToken = normalizedQuery.split(' ').firstOrNull { it.isNotEmpty() }.orEmpty()
+
+        matches.forEachIndexed { index, item ->
+            val card = MaterialCardView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = if (index < matches.lastIndex) (4 * density).toInt() else 0
+                }
+                setCardBackgroundColor(surfaceColor)
+                cardElevation = 0f
+                strokeWidth = 0
+                isClickable = true
+                isFocusable = true
+            }
+            SettingsSupport.applySegmentedGroupShape(card, index, matches.size)
+
+            val row = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                if (selectableBgRes != 0) setBackgroundResource(selectableBgRes)
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (68 * density).toInt()
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(
+                    (16 * density).toInt(),
+                    (14 * density).toInt(),
+                    (16 * density).toInt(),
+                    (14 * density).toInt()
+                )
+            }
+
+            val iconSize = (40 * density).toInt()
+            val ivIcon = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                    marginEnd = (16 * density).toInt()
+                }
+                setImageResource(item.entry.iconRes)
+                contentDescription = item.title
+            }
+            SettingsSupport.applyM3EBadgeIcon(
+                ivIcon,
+                accentColor,
+                badgeShapes[index % badgeShapes.size],
+                isDark
+            )
+
+            val textContainer = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+                orientation = LinearLayout.VERTICAL
+            }
+
+            val titleSpannable = SpannableString(item.title)
+            if (firstToken.isNotEmpty()) {
+                val matchIdx = item.normalizedTitle.indexOf(firstToken)
+                if (matchIdx >= 0 && matchIdx + firstToken.length <= titleSpannable.length) {
+                    titleSpannable.setSpan(
+                        ForegroundColorSpan(accentColor),
+                        matchIdx,
+                        matchIdx + firstToken.length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            }
+
+            val tvTitle = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                text = titleSpannable
+                setTextColor(primaryTextColor)
+                textSize = 15.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+
+            val tvSub = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (2 * density).toInt()
+                }
+                text = "${item.sectionTitle} · ${item.subtitle}"
+                setTextColor(secondaryTextColor)
+                textSize = 12.5f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+
+            textContainer.addView(tvTitle)
+            textContainer.addView(tvSub)
+
+            val chevronSize = (20 * density).toInt()
+            val ivChevron = ImageView(this).apply {
+                tag = "do_not_tint"
+                layoutParams = LinearLayout.LayoutParams(chevronSize, chevronSize).apply {
+                    marginStart = (12 * density).toInt()
+                }
+                rotation = -90f
+                setImageResource(R.drawable.ic_expand_more)
+                imageTintList = ColorStateList.valueOf(secondaryTextColor)
+            }
+
+            row.addView(ivIcon)
+            row.addView(textContainer)
+            row.addView(ivChevron)
+            card.addView(row)
+            card.addBounceTouchEffect()
+            card.setOnClickListener {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.hideSoftInputFromWindow(b.etHubSearch.windowToken, 0)
+                val targetIntent = Intent(this, item.entry.activityClass).apply {
+                    putExtra(
+                        BaseSettingsDetailActivity.EXTRA_TARGET_VIEW_ID_NAME,
+                        item.entry.targetViewIdName
+                    )
+                    item.entry.fallbackViewIdName?.let { fb ->
+                        putExtra(BaseSettingsDetailActivity.EXTRA_FALLBACK_VIEW_ID_NAME, fb)
+                    }
+                }
+                startActivity(targetIntent)
+                PrimeTransitions.applyOpenTransition(this)
+            }
+
+            b.containerHubSearchResults.addView(card)
+        }
     }
 
     private fun refreshHubSummaries(b: ActivitySettingsContentBinding) {
@@ -1472,6 +1701,8 @@ class SettingsActivity : AppCompatActivity() {
             addAction("com.messenger.prime.CHAT_DELETED")
             addAction("com.messenger.prime.NAV_STYLE_CHANGED")
             addAction("com.messenger.prime.AVATAR_CHANGED")
+            addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
+            addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
             addAction("com.messenger.prime.COVER_CHANGED")
             addAction("com.messenger.prime.WALLPAPER_CHANGED")
             addAction("com.messenger.prime.THEME_CHANGED")
@@ -1521,6 +1752,7 @@ class SettingsActivity : AppCompatActivity() {
             unregisterReceiver(chatDeletedReceiver)
         } catch (_: Exception) {}
         stopWobbling()
+        binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -1540,6 +1772,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopWobbling()
+        binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }
         super.onDestroy()
     }
 

@@ -188,6 +188,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
     private static final String TAG = "ChatPersonActivity";
     private static final UUID UUID_CHAT = UUID.fromString("fa87c0d0-afac-11de-8a39-0800200c9a66");
+    private static final ThreadLocal<SimpleDateFormat> TIME_FORMATTER =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("HH:mm", Locale.getDefault()));
+    private static final ThreadLocal<SimpleDateFormat> DATE_TIME_FORMATTER =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("d MMM в HH:mm", Locale.getDefault()));
 
     private static final int MESSAGE_READ = 1;
     private static final int MESSAGE_WRITE = 2;
@@ -3068,7 +3072,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         ParsedMessagePayload parsed = ParsedMessagePayload.parse(data);
 
                         long timestamp = System.currentTimeMillis();
-                        String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+                        String time = TIME_FORMATTER.get().format(new Date(timestamp));
                         ChatMessage incomingMessage = new ChatMessage(parsed.realText, time, targetUsername, false, null, timestamp, null, parsed.msgId);
                         if (parsed.replyToId != null) {
                             incomingMessage.setReplyToMessageId(parsed.replyToId);
@@ -3089,7 +3093,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                     String metaCheck = new String(fullPayload, 0, Math.min(fullPayload.length, 300), StandardCharsets.UTF_8);
                                     if (metaCheck.contains(":::MULTI:")) {
                                         long photoTs = System.currentTimeMillis();
-                                        String photoTime = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(photoTs));
+                                        String photoTime = TIME_FORMATTER.get().format(new Date(photoTs));
                                         ChatMessage multiMsg = parseMultiMediaPayload(ChatPersonActivity.this, fullPayload, targetUsername, photoTs, photoTime);
                                         if (multiMsg != null) {
                                             runOnUiThread(() -> {
@@ -3157,7 +3161,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                                     Bitmap photoBitmap = isReceivedGif ? null : decodeSampledBitmapFromByteArray(photoBytes, 512, 512);
                                     long photoTs = System.currentTimeMillis();
-                                    String photoTime = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(photoTs));
+                                    String photoTime = TIME_FORMATTER.get().format(new Date(photoTs));
                                     ChatMessage photoMsg = new ChatMessage(captionText, photoTime, targetUsername, false, photoBitmap, photoTs, savedPhotoPath, photoMsgId);
                                     if (captionText != null && captionText.startsWith("STICKER:")) {
                                         photoMsg.setMessageType(ChatMessage.MessageType.STICKER);
@@ -4810,8 +4814,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         } else if (diffHours < 24) {
             return "Был(а) в сети " + diffHours + " ч. назад";
         } else {
-            SimpleDateFormat sdf = new SimpleDateFormat("d MMM в HH:mm", Locale.getDefault());
-            return "Был(а) в сети " + sdf.format(new Date(timestamp));
+            return "Был(а) в сети " + DATE_TIME_FORMATTER.get().format(new Date(timestamp));
         }
     }
 
@@ -5817,7 +5820,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (messageToForward == null || targetName == null || targetName.isEmpty()) return;
 
         long timestamp = System.currentTimeMillis();
-        String timeStr = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+        String timeStr = TIME_FORMATTER.get().format(new Date(timestamp));
         SharedPreferences sharedPrefs = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE);
         String myLogin = sharedPrefs.getString("current_user", "");
 
@@ -8010,7 +8013,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     JSONArray array = new JSONArray(json);
                     JSONObject updatedObj = null;
                     JSONArray newArray = new JSONArray();
-                    String timeStr = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+                    String timeStr = TIME_FORMATTER.get().format(new Date());
 
                     for (int i = 0; i < array.length(); i++) {
                         JSONObject obj = array.getJSONObject(i);
@@ -8186,7 +8189,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         newChat.put("name", newName);
                         if (login != null) newChat.put("login", login);
                         newChat.put("lastMessage", "");
-                        newChat.put("time", new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+                        newChat.put("time", TIME_FORMATTER.get().format(new Date()));
                         newChat.put("unreadCount", 0);
                         newChat.put("onlineStatus", "ONLINE");
                         newChat.put("messageStatus", "NONE");
@@ -8522,7 +8525,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         senderTypingHandler.removeCallbacks(stopSenderTypingRunnable);
         sendActivityState("IDLE");
         long timestamp = System.currentTimeMillis();
-        String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+        String time = TIME_FORMATTER.get().format(new Date(timestamp));
         String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString().substring(0, 8);
         ChatMessage message = new ChatMessage(text, time, localUsername, true, null, timestamp, null, messageId);
         
@@ -8573,7 +8576,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         runOnIoThread(() -> {
             try {
                 long timestamp = System.currentTimeMillis();
-                String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+                String time = TIME_FORMATTER.get().format(new Date(timestamp));
                 String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
 
                 currentSendingMessageId = messageId;
@@ -8807,7 +8810,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 if (photoBytes != null && photoBytes.length > 0) {
                     long timestamp = System.currentTimeMillis();
-                    String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+                    String time = TIME_FORMATTER.get().format(new Date(timestamp));
                     String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
 
                     String ext = detectImageExtension(photoBytes);
@@ -11034,7 +11037,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             String sender = getRemoteUsername();
 
             long timestamp = System.currentTimeMillis();
-            String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+            String time = TIME_FORMATTER.get().format(new Date(timestamp));
             ChatMessage incomingMessage = new ChatMessage(parsed.realText, time, sender, false, null, timestamp, null, parsed.msgId);
             if (parsed.replyToId != null) {
                 incomingMessage.setReplyToMessageId(parsed.replyToId);
@@ -11069,7 +11072,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 String metaCheck = new String(fullPayload, 0, Math.min(fullPayload.length, 300), StandardCharsets.UTF_8);
                 if (metaCheck.contains(":::MULTI:")) {
                     long photoTs = System.currentTimeMillis();
-                    String photoTime = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(photoTs));
+                    String photoTime = TIME_FORMATTER.get().format(new Date(photoTs));
                     ChatMessage multiMsg = parseMultiMediaPayload(ChatPersonActivity.this, fullPayload, sender, photoTs, photoTime);
                     if (multiMsg != null) {
                         boolean isCurrentChatActive = activeUiHandler != null && sender.equalsIgnoreCase(ChatPersonActivity.this.targetUsername);
@@ -11137,7 +11140,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 Bitmap photoBitmap = ".gif".equals(ext) ? null : BitmapFactory.decodeByteArray(photoBytes, 0, photoBytes.length);
                 long photoTs = System.currentTimeMillis();
-                String photoTime = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(photoTs));
+                String photoTime = TIME_FORMATTER.get().format(new Date(photoTs));
                 ChatMessage photoMsg = new ChatMessage(captionText, photoTime, sender, false, photoBitmap, photoTs, savedPhotoPath, photoMsgId);
                 if (isStickerCaption) {
                     photoMsg.setMessageType(ChatMessage.MessageType.STICKER);
@@ -11362,24 +11365,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
 
             // 2. For videos, files, or fallback: read raw bytes from InputStream (content:// or File)
-            InputStream is = null;
-            if (pending.uri != null) {
-                try { is = getContentResolver().openInputStream(pending.uri); } catch (Exception ignored) {}
-            }
-            if (is == null && pending.path != null && !pending.path.isEmpty()) {
-                if (pending.path.startsWith("content://")) {
-                    try { is = getContentResolver().openInputStream(Uri.parse(pending.path)); } catch (Exception ignored) {}
-                } else {
-                    String cleanP = pending.path.startsWith("file://") ? pending.path.substring(7) : pending.path;
-                    File f = new File(cleanP);
-                    if (f.exists() && f.isFile()) {
-                        try { is = new FileInputStream(f); } catch (Exception ignored) {}
-                    }
-                }
-            }
-
-            if (is != null) {
-                try (InputStream stream = is) {
+            try (InputStream stream = openPendingInputStream(pending)) {
+                if (stream != null) {
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
                     byte[] buf = new byte[16384];
                     int len;
@@ -11395,6 +11382,32 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             Log.e(TAG, "Failed to read pending file bytes", e);
         }
         return new byte[0];
+    }
+
+    private InputStream openPendingInputStream(PendingAttachmentItem pending) {
+        if (pending == null) return null;
+        if (pending.uri != null) {
+            try {
+                InputStream is = getContentResolver().openInputStream(pending.uri);
+                if (is != null) return is;
+            } catch (Exception ignored) {}
+        }
+        if (pending.path != null && !pending.path.isEmpty()) {
+            if (pending.path.startsWith("content://")) {
+                try {
+                    return getContentResolver().openInputStream(Uri.parse(pending.path));
+                } catch (Exception ignored) {}
+            } else {
+                String cleanP = pending.path.startsWith("file://") ? pending.path.substring(7) : pending.path;
+                File f = new File(cleanP);
+                if (f.exists() && f.isFile()) {
+                    try {
+                        return new FileInputStream(f);
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+        return null;
     }
 
     private String extractHeaderTag(String header, String tag) {
@@ -11556,7 +11569,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (parts.length >= 4) text = parts[3];
 
         long timestamp = System.currentTimeMillis();
-        String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+        String time = TIME_FORMATTER.get().format(new Date(timestamp));
 
         String localSavedPath = null;
         if (fileDataBytes.length > 0) {
@@ -11658,7 +11671,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         runOnIoThread(() -> {
             try {
                 long timestamp = System.currentTimeMillis();
-                String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+                String time = TIME_FORMATTER.get().format(new Date(timestamp));
                 String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
 
                 String mimeType = null;

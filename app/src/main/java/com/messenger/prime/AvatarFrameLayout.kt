@@ -1,0 +1,159 @@
+package com.messenger.prime
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.util.AttributeSet
+import android.util.Property
+import android.widget.FrameLayout
+import androidx.core.graphics.withClip
+
+/**
+ * Container that clips its child views (e.g. avatar photo or initials) directly inside a
+ * rotatable Material 3 Expressive shape path while keeping the child content completely stationary.
+ */
+class AvatarFrameLayout @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : FrameLayout(context, attrs, defStyleAttr) {
+
+    companion object {
+        @JvmField
+        val FRAME_ROTATION: Property<AvatarFrameLayout, Float> =
+            object : Property<AvatarFrameLayout, Float>(Float::class.java, "frameRotation") {
+                override fun get(view: AvatarFrameLayout): Float = view.frameRotation
+
+                override fun set(view: AvatarFrameLayout, value: Float) {
+                    view.frameRotation = value
+                }
+            }
+    }
+
+    private var frameKey: String = AvatarFrameHelper.DEFAULT_FRAME_KEY
+
+    var frameRotation: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            if (width > 0 && height > 0 && !basePath.isEmpty) {
+                updateRotatedPath(width / 2f, height / 2f)
+                invalidate()
+            }
+        }
+
+    private val bgFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.TRANSPARENT
+    }
+
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.TRANSPARENT
+        strokeWidth = 0f
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private val basePath = Path()
+    private val drawPath = Path()
+    private val rotMatrix = Matrix()
+
+    private var cachedWidth = -1
+    private var cachedHeight = -1
+    private var cachedKey: String? = null
+    private var cachedStrokeWidth = -1f
+
+    init {
+        setWillNotDraw(false)
+    }
+
+    fun setFrameStyle(
+        frameKey: String,
+        strokeColor: Int,
+        strokeWidthPx: Float,
+        fillColor: Int = Color.TRANSPARENT
+    ) {
+        val resolved = AvatarFrameHelper.resolveOption(frameKey).key
+        var changed = false
+        if (this.frameKey != resolved) {
+            this.frameKey = resolved
+            cachedKey = null
+            changed = true
+        }
+        if (strokePaint.color != strokeColor) {
+            strokePaint.color = strokeColor
+            changed = true
+        }
+        if (strokePaint.strokeWidth != strokeWidthPx) {
+            strokePaint.strokeWidth = strokeWidthPx
+            cachedStrokeWidth = -1f
+            changed = true
+        }
+        if (bgFillPaint.color != fillColor) {
+            bgFillPaint.color = fillColor
+            changed = true
+        }
+        if (changed) {
+            invalidate()
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        ensurePaths(w, h)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        ensurePaths(width, height)
+        if (drawPath.isEmpty) {
+            super.dispatchDraw(canvas)
+            return
+        }
+
+        canvas.withClip(drawPath) {
+            if (Color.alpha(bgFillPaint.color) > 0) {
+                drawPath(drawPath, bgFillPaint)
+            }
+            super.dispatchDraw(this)
+        }
+
+        if (strokePaint.strokeWidth > 0f && Color.alpha(strokePaint.color) > 0) {
+            canvas.drawPath(drawPath, strokePaint)
+        }
+    }
+
+    private fun ensurePaths(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val strokeW = strokePaint.strokeWidth
+        if (cachedWidth != w || cachedHeight != h || cachedKey != frameKey || cachedStrokeWidth != strokeW) {
+            cachedWidth = w
+            cachedHeight = h
+            cachedKey = frameKey
+            cachedStrokeWidth = strokeW
+            AvatarFrameHelper.buildNormalizedPath(
+                outPath = basePath,
+                frameKey = frameKey,
+                cx = w / 2f,
+                cy = h / 2f,
+                minSide = minOf(w, h).toFloat(),
+                strokeW = strokeW
+            )
+            updateRotatedPath(w / 2f, h / 2f)
+        }
+    }
+
+    private fun updateRotatedPath(cx: Float, cy: Float) {
+        drawPath.rewind()
+        if (basePath.isEmpty) return
+        if (frameRotation == 0f) {
+            drawPath.addPath(basePath)
+        } else {
+            rotMatrix.setRotate(frameRotation, cx, cy)
+            basePath.transform(rotMatrix, drawPath)
+        }
+    }
+}

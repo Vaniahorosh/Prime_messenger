@@ -444,6 +444,19 @@ object PluginManager {
     private const val METADATA_FILE = "plugins_metadata.json"
     const val ACTION_PLUGINS_CHANGED = "com.messenger.prime.PLUGINS_CHANGED"
 
+    @Volatile
+    private var cachedPlugins: List<PluginItem>? = null
+
+    private fun snapshotPlugins(list: List<PluginItem>): MutableList<PluginItem> {
+        return list.mapTo(ArrayList(list.size)) { item ->
+            item.copy(
+                commands = item.commands.toMutableList(),
+                hooks = item.hooks.toMutableList(),
+                permissions = item.permissions.toMutableSet()
+            )
+        }
+    }
+
     private val SUPPORTED_EXTENSIONS = setOf(
         "js", "mjs", "lua", "py", "java", "bsh", "kt", "dex", "jar", "apk", "html", "htm", "sh", "json", "zip", "primeplugin"
     )
@@ -523,6 +536,8 @@ object PluginManager {
 
     @Synchronized
     fun getAllPlugins(context: Context): MutableList<PluginItem> {
+        cachedPlugins?.let { return snapshotPlugins(it) }
+
         val dir = File(context.filesDir, PLUGINS_DIR)
         if (!dir.exists()) dir.mkdirs()
 
@@ -655,6 +670,7 @@ object PluginManager {
         }
 
         list.sortByDescending { it.createdAt }
+        cachedPlugins = snapshotPlugins(list)
         return list
     }
 
@@ -1034,6 +1050,7 @@ object PluginManager {
 
         val metaFile = File(dir, METADATA_FILE)
         metaFile.writeText(jsonArr.toString(), Charsets.UTF_8)
+        cachedPlugins = snapshotPlugins(list)
 
         if (broadcast) {
             context.sendBroadcast(Intent(ACTION_PLUGINS_CHANGED).setPackage(context.packageName))
