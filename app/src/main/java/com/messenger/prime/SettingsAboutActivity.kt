@@ -3,7 +3,6 @@ package com.messenger.prime
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -38,14 +37,8 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
 
         val versionName = try {
             val pInfo = packageManager.getPackageInfo(packageName, 0)
-            val vName = pInfo.versionName ?: "1.0"
-            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode.toLong()
-            }
-            getString(R.string.settings_about_version_build_format, vName, vCode)
+            val vName = pInfo.versionName ?: BuildConfig.VERSION_NAME
+            getString(R.string.settings_about_version_simple_format, vName)
         } catch (_: Exception) {
             getString(R.string.settings_about_version_simple_format, BuildConfig.VERSION_NAME)
         }

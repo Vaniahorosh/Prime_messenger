@@ -67,7 +67,7 @@
     <string name="settings_hub_language_title">Язык приложения</string>
     <string name="settings_hub_about_title">Информация</string>
     <string name="settings_hub_about_default_sub">Версия, обновления и GitHub</string>
-    <string name="settings_hub_about_sub_format">Prime %1$s (build %2$d)</string>
+    <string name="settings_hub_about_sub_format">Prime %1$s</string>
     <string name="settings_status_online_lower">в сети</string>
     <string name="settings_nav_to_settings">Настройки</string>
     <string name="settings_photo_profile_title">Фото профиля</string>
@@ -312,7 +312,7 @@
     <string name="settings_about_github_title">GitHub</string>
     <string name="settings_about_update_title">Обновления</string>
     <string name="settings_about_thanks_title">Благодарности</string>
-    <string name="settings_about_version_build_format">Версия %1$s (build %2$d)</string>
+    <string name="settings_about_version_build_format">Версия %1$s</string>
     <string name="settings_about_version_simple_format">Версия %1$s</string>
     <string name="settings_about_github_desc">Исходный код</string>
     <string name="settings_about_update_action_sub">Проверить</string>

@@ -1645,14 +1645,8 @@ class SettingsActivity : AppCompatActivity() {
 
         val versionName = try {
             val pInfo = packageManager.getPackageInfo(packageName, 0)
-            val vName = pInfo.versionName ?: "1.0"
-            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode.toLong()
-            }
-            getString(R.string.settings_hub_about_sub_format, vName, vCode)
+            val vName = pInfo.versionName ?: BuildConfig.VERSION_NAME
+            getString(R.string.settings_hub_about_sub_simple_format, vName)
         } catch (_: Exception) {
             getString(R.string.settings_hub_about_sub_simple_format, BuildConfig.VERSION_NAME)
         }
