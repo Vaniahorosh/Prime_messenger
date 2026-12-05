@@ -49,16 +49,14 @@
     });
   }
 
-  // 2. Синхронизация активного пункта навигации и видимости тулбаров
+  // 2. Синхронизация активного пункта навигации и видимости верхнего тулбара
   const siteHeader = document.querySelector('.site-header');
-  const mobileBottomNav = document.querySelector('.mobile-bottom-nav');
   const featuresSection = document.getElementById('features');
 
   const updateToolbarVisibility = () => {
     if (!featuresSection) return;
     const isPastFeatures = featuresSection.getBoundingClientRect().top <= 96;
     if (siteHeader) siteHeader.classList.toggle('is-visible', isPastFeatures);
-    if (mobileBottomNav) mobileBottomNav.classList.toggle('is-visible', isPastFeatures);
     if (!isPastFeatures && menuBtn && menuDropdown && !menuDropdown.hidden) {
       menuDropdown.hidden = true;
       menuBtn.setAttribute('aria-expanded', 'false');

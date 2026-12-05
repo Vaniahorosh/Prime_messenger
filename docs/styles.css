@@ -1541,16 +1541,6 @@ section[id] {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
-    opacity: 0;
-    transform: translateY(calc(100% + 24px));
-    pointer-events: none;
-    transition: transform 220ms var(--ease), opacity 220ms var(--ease);
-  }
-
-  .mobile-bottom-nav.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-    pointer-events: auto;
   }
 
   [data-theme="light"] .mobile-bottom-nav {
@@ -1607,8 +1597,7 @@ section[id] {
     animation: none;
   }
 
-  .site-header,
-  .mobile-bottom-nav {
+  .site-header {
     transition: none;
   }
 }
