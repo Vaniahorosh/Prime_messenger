@@ -540,6 +540,7 @@ section[id] {
 }
 
 .btn-primary {
+  position: relative;
   min-height: 52px;
   padding: 0 28px;
   border-radius: 12px;
@@ -570,6 +571,7 @@ section[id] {
 }
 
 .btn-secondary {
+  position: relative;
   min-height: 36px;
   padding: 0 12px;
   border-radius: 8px;
@@ -592,6 +594,7 @@ section[id] {
 }
 
 .hero-warning {
+  position: relative;
   margin-top: 16px;
   padding: 12px 16px;
   border-radius: 10px;
@@ -721,6 +724,7 @@ section[id] {
 }
 
 .card {
+  position: relative;
   border-radius: 16px;
   padding: 20px;
   background-color: var(--surface);
@@ -1455,6 +1459,17 @@ section[id] {
   z-index: 2;
 }
 
+.btn-primary .snow-drift-layer,
+.btn-secondary .snow-drift-layer,
+.hero-warning .snow-drift-layer {
+  left: 6px;
+  right: 6px;
+  width: calc(100% - 12px);
+  bottom: calc(100% - 2px);
+}
+
+.card .snow-drift-layer,
+.screen-viewport .snow-drift-layer,
 .mobile-bottom-nav .snow-drift-layer {
   left: 10px;
   right: 10px;

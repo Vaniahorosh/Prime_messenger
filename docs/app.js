@@ -336,7 +336,7 @@
     const maxButtonDrift = 16;
     const driftTargets = [];
     const targetElements = [
-      ...document.querySelectorAll('.footer-links a'),
+      ...document.querySelectorAll('.btn-primary, .btn-secondary, .hero-warning, .screen-viewport, .card, .footer-links a'),
       document.querySelector('.mobile-bottom-nav'),
     ].filter(Boolean);
 
@@ -345,7 +345,7 @@
       layer.className = 'snow-drift-layer';
       layer.setAttribute('aria-hidden', 'true');
       el.appendChild(layer);
-      const cols = el.classList.contains('mobile-bottom-nav') ? 56 : 28;
+      const cols = Math.max(20, Math.min(64, Math.round((el.offsetWidth || 160) / 8)));
       driftTargets.push({
         el,
         canvas: layer,
@@ -551,6 +551,7 @@
         const target = driftTargets[t];
         const rect = activeRects[t];
         if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+        if (rect.bottom < -30 || rect.top > height + 30) continue;
 
         const w = target.canvas.clientWidth;
         const h = target.canvas.clientHeight;
