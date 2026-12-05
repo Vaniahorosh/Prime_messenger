@@ -113,6 +113,11 @@ class UpdateCheckerTest {
         assertTrue(UpdateChecker.isNewerVersion("0.65", "0.66"))
         assertTrue(UpdateChecker.isNewerVersion("0.65", "1.0"))
         assertTrue(UpdateChecker.isNewerVersion("0.65", "0.65.1"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65", "0.65.1-patch"))
+        assertFalse(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.65.1"))
+        assertFalse(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.65.1-patch"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.65.2"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.66"))
         assertFalse(UpdateChecker.isNewerVersion("0.66", "0.66"))
         assertFalse(UpdateChecker.isNewerVersion("0.67", "0.66"))
     }

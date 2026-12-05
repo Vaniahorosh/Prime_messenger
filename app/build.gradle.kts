@@ -11,8 +11,8 @@ android {
         applicationId = "com.messenger.prime"
         minSdk = 26
         targetSdk = 37
-        versionCode = 65
-        versionName = "0.65"
+        versionCode = 66
+        versionName = "0.65.1 (Patch)"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
