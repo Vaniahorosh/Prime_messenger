@@ -134,8 +134,12 @@ object SettingsSupport {
                 prefix = "HANDSHAKE:",
                 includeAvatarUri = true
             )
+            val handshakeBytes = handshake.toByteArray(Charsets.UTF_8)
             BluetoothConnectionManager.getInstance()
-                .broadcastPacket(0x0F.toByte(), handshake.toByteArray(Charsets.UTF_8))
+                .broadcastPacket(0x0F.toByte(), handshakeBytes)
+            if (PrimeCompanionServer.hasConnectedClients()) {
+                PrimeCompanionServer.broadcastPacket(0x0F.toByte(), handshakeBytes)
+            }
 
             if (!localAvatarUri.isNullOrEmpty()) {
                 try {

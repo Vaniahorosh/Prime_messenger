@@ -34,12 +34,13 @@ class AvatarFrameLayout @JvmOverloads constructor(
     }
 
     private var frameKey: String = AvatarFrameHelper.DEFAULT_FRAME_KEY
+    private var passthrough: Boolean = false
 
     var frameRotation: Float = 0f
         set(value) {
             if (field == value) return
             field = value
-            if (width > 0 && height > 0 && !basePath.isEmpty) {
+            if (!passthrough && width > 0 && height > 0 && !basePath.isEmpty) {
                 updateRotatedPath(width / 2f, height / 2f)
                 invalidate()
             }
@@ -69,6 +70,15 @@ class AvatarFrameLayout @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
+    }
+
+    fun setPassthrough(enabled: Boolean) {
+        if (passthrough == enabled) return
+        passthrough = enabled
+        if (enabled) {
+            frameRotation = 0f
+        }
+        invalidate()
     }
 
     fun setFrameStyle(
@@ -108,6 +118,10 @@ class AvatarFrameLayout @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
+        if (passthrough) {
+            super.dispatchDraw(canvas)
+            return
+        }
         ensurePaths(width, height)
         if (drawPath.isEmpty) {
             super.dispatchDraw(canvas)

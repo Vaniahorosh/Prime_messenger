@@ -23,7 +23,9 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
@@ -84,6 +86,10 @@ class SettingsActivity : AppCompatActivity() {
     private var isPickerForCover: Boolean = false
     private var cachedSearchEntries: List<SettingsSearchRegistry.ResolvedSearchEntry>? = null
     private var activeSearchQuery: String = ""
+    private var isSearchImeVisible: Boolean = false
+    private var touchDownOutsideSearch: Boolean = false
+    private var touchDownRawX: Float = 0f
+    private var touchDownRawY: Float = 0f
 
     private val photoEditorLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -254,16 +260,84 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun updateBackCallbackState() {
-        backCallback.isEnabled = isPhotoMenuMode.value || activeSearchQuery.isNotBlank()
+        val searchFocused = binding?.etHubSearch?.hasFocus() == true
+        backCallback.isEnabled = isPhotoMenuMode.value ||
+            isSearchImeVisible ||
+            searchFocused ||
+            activeSearchQuery.isNotBlank()
+    }
+
+    private fun dismissSearchKeyboardAndFocus() {
+        val b = binding ?: return
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(b.etHubSearch.windowToken, 0)
+        if (b.etHubSearch.hasFocus()) {
+            b.etHubSearch.clearFocus()
+        }
+        updateBackCallbackState()
+    }
+
+    private fun isPointInsideView(view: View, rawX: Float, rawY: Float): Boolean {
+        if (!view.isShown) return false
+        val loc = IntArray(2)
+        view.getLocationOnScreen(loc)
+        val x = rawX.toInt()
+        val y = rawY.toInt()
+        return x >= loc[0] && x <= loc[0] + view.width && y >= loc[1] && y <= loc[1] + view.height
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val b = binding
+        if (b != null && (isSearchImeVisible || b.etHubSearch.hasFocus())) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchDownRawX = ev.rawX
+                    touchDownRawY = ev.rawY
+                    touchDownOutsideSearch = !isPointInsideView(b.cardHubSearch, ev.rawX, ev.rawY)
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (touchDownOutsideSearch) {
+                        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+                        val dx = ev.rawX - touchDownRawX
+                        val dy = ev.rawY - touchDownRawY
+                        if (dx * dx + dy * dy <= touchSlop * touchSlop &&
+                            !isPointInsideView(b.cardHubSearch, ev.rawX, ev.rawY)
+                        ) {
+                            dismissSearchKeyboardAndFocus()
+                        }
+                    }
+                    touchDownOutsideSearch = false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    touchDownOutsideSearch = false
+                }
+            }
+        } else if (ev.actionMasked == MotionEvent.ACTION_DOWN ||
+            ev.actionMasked == MotionEvent.ACTION_UP ||
+            ev.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            touchDownOutsideSearch = false
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (isPhotoMenuMode.value) {
-                togglePhotoMenuMode(false)
-            } else if (activeSearchQuery.isNotBlank()) {
-                binding?.etHubSearch?.setText("")
-                binding?.etHubSearch?.clearFocus()
+            when (
+                resolveSettingsBackAction(
+                    isPhotoMenuOpen = isPhotoMenuMode.value,
+                    isImeVisible = isSearchImeVisible,
+                    isSearchFocused = binding?.etHubSearch?.hasFocus() == true,
+                    activeSearchQuery = activeSearchQuery
+                )
+            ) {
+                SettingsBackAction.CLOSE_PHOTO_MENU -> togglePhotoMenuMode(false)
+                SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY -> dismissSearchKeyboardAndFocus()
+                SettingsBackAction.CLEAR_SEARCH_QUERY -> {
+                    binding?.etHubSearch?.setText("")
+                    binding?.etHubSearch?.clearFocus()
+                }
+                SettingsBackAction.NONE -> Unit
             }
             updateBackCallbackState()
         }
@@ -435,6 +509,14 @@ class SettingsActivity : AppCompatActivity() {
                     btn.layoutParams = lp
                 }
             }
+
+            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            val wasImeVisible = isSearchImeVisible
+            isSearchImeVisible = imeVisible
+            if (wasImeVisible && !imeVisible && b.etHubSearch.hasFocus()) {
+                b.etHubSearch.clearFocus()
+            }
+            updateBackCallbackState()
 
             applyAdaptiveLayout(b, insets)
             applyBottomBarInsets(b)
@@ -1275,6 +1357,7 @@ class SettingsActivity : AppCompatActivity() {
 
         b.etHubSearch.setOnFocusChangeListener { _, _ ->
             syncSearchCardAppearance()
+            updateBackCallbackState()
         }
 
         b.etHubSearch.addTextChangedListener(object : TextWatcher {

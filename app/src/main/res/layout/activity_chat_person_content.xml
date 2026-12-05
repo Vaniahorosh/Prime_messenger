@@ -211,16 +211,23 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="6dp">
 
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/ivChatAvatar"
+                    <com.messenger.prime.AvatarFrameLayout
+                        android:id="@+id/avatarFrameChatHeader"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/ic_person"
+                        android:tag="do_not_tint"
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:id="@+id/ivChatAvatar"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/ic_person"
+                            app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
+                    </com.messenger.prime.AvatarFrameLayout>
 
                     <TextView
                         android:id="@+id/tvChatName"
@@ -237,7 +244,7 @@
                         android:textSize="16sp"
                         android:fontFamily="sans-serif-medium"
                         app:layout_constraintBottom_toTopOf="@id/layoutStatusContainer"
-                        app:layout_constraintEnd_toStartOf="@id/ivChatAvatar"
+                        app:layout_constraintEnd_toStartOf="@id/avatarFrameChatHeader"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintVertical_chainStyle="packed" />
@@ -251,7 +258,7 @@
                         android:gravity="center"
                         android:orientation="horizontal"
                         app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toStartOf="@id/ivChatAvatar"
+                        app:layout_constraintEnd_toStartOf="@id/avatarFrameChatHeader"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@id/tvChatName">
 

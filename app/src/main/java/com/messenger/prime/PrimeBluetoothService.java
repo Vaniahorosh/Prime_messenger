@@ -1025,6 +1025,12 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                     BluetoothSocketHolder.registerConnection(fromAddress, remoteName, null, null);
                     ChatListNotifier.INSTANCE.notifyChanged();
                     ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
+                } else if (profile.getHasAvatarFrameField() || profile.getHasStatusField()) {
+                    ChatListNotifier.INSTANCE.notifyChanged();
+                    ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
+                }
+                if (profile.getHasAvatarFrameField()) {
+                    sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
                 }
                 sendBroadcast(new Intent("com.messenger.prime.STATUS_UPDATED").setPackage(getPackageName()));
             } else if (type == 0x12) { // TYPE_STICKER_PACK
@@ -1193,6 +1199,9 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
 
                 sendBackgroundAvatar(fromAddress);
 
+                if (profile.getHasAvatarFrameField()) {
+                    sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
+                }
                 saveBackgroundPresenceToChatList(remoteName, fromAddress, true);
                 ChatListNotifier.INSTANCE.notifyChanged();
             }

@@ -177,6 +177,10 @@ class PersonInformationActivity : AppCompatActivity() {
                 "com.messenger.prime.AVATAR_UPDATED", "com.messenger.prime.AVATAR_CHANGED", "com.messenger.prime.NAME_CHANGED" -> {
                     setupHeaderUi()
                 }
+                AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED,
+                "com.messenger.prime.ANIMATIONS_TOGGLED" -> {
+                    bindPersonAvatarFrame()
+                }
                 "com.messenger.prime.COVER_CHANGED" -> {
                     updateHeaderCover()
                 }
@@ -343,6 +347,8 @@ class PersonInformationActivity : AppCompatActivity() {
             addAction("com.messenger.prime.AVATAR_UPDATED")
             addAction("com.messenger.prime.CHAT_DELETED")
             addAction("com.messenger.prime.AVATAR_CHANGED")
+            addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
+            addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
             addAction("com.messenger.prime.COVER_CHANGED")
             addAction("com.messenger.prime.NAME_CHANGED")
         }
@@ -408,12 +414,16 @@ class PersonInformationActivity : AppCompatActivity() {
         if (::binding.isInitialized) {
             setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
             setBlurAutoUpdateSafe(binding.layoutPersonSelectionBar, false)
+            AvatarFrameHelper.stopFrameRotation(binding.avatarFramePerson)
         }
         super.onPause()
         liveStatusHandler.removeCallbacks(liveStatusRunnable)
     }
 
     override fun onDestroy() {
+        if (::binding.isInitialized) {
+            AvatarFrameHelper.stopFrameRotation(binding.avatarFramePerson)
+        }
         super.onDestroy()
         liveStatusHandler.removeCallbacksAndMessages(null)
         try {
@@ -1579,18 +1589,26 @@ class PersonInformationActivity : AppCompatActivity() {
     private var isAvatarPagerInitialized = false
     private var isUpdatingAvatarPager = false
 
+    private fun bindPersonAvatarFrame() {
+        if (!::binding.isInitialized) return
+        val frameKey = if (isNotes) {
+            AvatarFrameHelper.getSavedFrameKey(this)
+        } else {
+            AccountManager.getPeerAvatarFrame(this, targetUsername, deviceAddress)
+        }
+        binding.avatarFramePerson.rotation = 0f
+        binding.ivPhotoCard.rotation = 0f
+        binding.vpPhotoCard.rotation = 0f
+        binding.avatarFramePerson.setPassthrough(false)
+        AvatarFrameHelper.bindFrameLayout(binding.avatarFramePerson, this, frameKey = frameKey)
+        AvatarFrameHelper.syncFrameRotation(binding.avatarFramePerson, this, frameKey = frameKey)
+    }
+
     private fun updateHeaderPhoto() {
+        bindPersonAvatarFrame()
         val history = getCombinedContactAvatarHistory()
         val fallbackName = targetUsername.ifEmpty { "Prime" }
         val avatarSizePx = (240 * resources.displayMetrics.density).toInt()
-        val defaultAvatarDrawable = {
-            createLetterAvatarDrawable(
-                this,
-                fallbackName,
-                14f * resources.displayMetrics.density,
-                avatarSizePx
-            )
-        }
 
         if (history.isEmpty()) {
             binding.vpPhotoCard.visibility = View.GONE
@@ -1598,7 +1616,7 @@ class PersonInformationActivity : AppCompatActivity() {
             val letterKey = "LETTER|$targetUsername"
             if (lastHeaderPhotoKey != letterKey || binding.ivPhotoCard.drawable == null) {
                 lastHeaderPhotoKey = letterKey
-                binding.ivPhotoCard.setImageDrawable(defaultAvatarDrawable())
+                AvatarFrameHelper.loadFullBleedAvatar(this, null, binding.ivPhotoCard, fallbackName, avatarSizePx)
             }
             animateAvatarCounterBadge(binding.tvAvatarCounter, 0, 0)
             currentAvatarIndex = 0
@@ -1615,7 +1633,6 @@ class PersonInformationActivity : AppCompatActivity() {
 
         binding.ivPhotoCard.visibility = View.GONE
         binding.vpPhotoCard.visibility = View.VISIBLE
-        binding.photoCard.clipToOutline = true
 
         if (!isAvatarPagerInitialized) {
             setupAvatarCardSwipe()

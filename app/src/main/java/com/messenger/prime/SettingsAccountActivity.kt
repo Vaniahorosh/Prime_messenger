@@ -399,6 +399,9 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 AvatarFrameHelper.setSavedFrameKey(this, option.key)
                 bindHeroAvatarFrame()
                 updateAvatarFrameSelectionUi()
+                Executors.newSingleThreadExecutor().execute {
+                    BluetoothSocketHolder.notifyProfileMetadataChanged(applicationContext)
+                }
             }
 
             b.containerAvatarFrameOptions.addView(card)
@@ -409,6 +412,9 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             AvatarFrameHelper.setSavedFrameKey(this, AvatarFrameHelper.DEFAULT_FRAME_KEY)
             bindHeroAvatarFrame()
             updateAvatarFrameSelectionUi()
+            Executors.newSingleThreadExecutor().execute {
+                BluetoothSocketHolder.notifyProfileMetadataChanged(applicationContext)
+            }
         }
 
         updateAvatarFrameSelectionUi()

@@ -23,13 +23,20 @@
             android:layout_width="44dp"
             android:layout_height="44dp">
 
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/ivResultAvatar"
+            <com.messenger.prime.AvatarFrameLayout
+                android:id="@+id/avatarFrameResult"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_person"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
+                android:tag="do_not_tint">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivResultAvatar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_person"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
+            </com.messenger.prime.AvatarFrameLayout>
 
             <FrameLayout
                 android:id="@+id/layoutResultIconHolder"

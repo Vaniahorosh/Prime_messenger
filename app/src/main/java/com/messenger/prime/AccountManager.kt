@@ -26,6 +26,8 @@ data class RemoteProfileData(
     val username: String = "",
     val status: String = "",
     val hasStatusField: Boolean = false,
+    val avatarFrame: String = AvatarFrameHelper.DEFAULT_FRAME_KEY,
+    val hasAvatarFrameField: Boolean = false,
     val versionCode: Int = -1,
     val isDesktop: Boolean = false,
     val hasVideoNotes: Boolean = false,
@@ -59,7 +61,7 @@ object AccountManager {
     )
 
     private val IGNORED_SUFFIXES = listOf(
-        "_name", "_email", "_username", "_status", "_avatar", "_avatarUri", "_cover",
+        "_name", "_email", "_username", "_status", "_avatar", "_avatarUri", "_avatar_frame", "_cover",
         "_history", "_draft", "_muted", "_pinned", "_wallpaper"
     )
 
@@ -421,6 +423,15 @@ object AccountManager {
                 remove("my_profile_cover")
             }
 
+            if (sp.contains("${accountId}_avatar_frame")) {
+                val savedFrame = AvatarFrameHelper.resolveOption(
+                    sp.getString("${accountId}_avatar_frame", AvatarFrameHelper.DEFAULT_FRAME_KEY)
+                ).key
+                putString(AvatarFrameHelper.PREF_AVATAR_FRAME_SHAPE, savedFrame)
+            } else if (sp.getString("current_user", "").orEmpty() != accountId) {
+                putString(AvatarFrameHelper.PREF_AVATAR_FRAME_SHAPE, AvatarFrameHelper.DEFAULT_FRAME_KEY)
+            }
+
             apply()
         }
 
@@ -438,6 +449,7 @@ object AccountManager {
             try {
                 context.sendBroadcast(Intent("com.messenger.prime.NAME_CHANGED").setPackage(context.packageName))
                 context.sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(context.packageName))
+                context.sendBroadcast(Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(context.packageName))
                 context.sendBroadcast(Intent("com.messenger.prime.COVER_CHANGED").setPackage(context.packageName))
                 context.sendBroadcast(Intent("com.messenger.prime.CHAT_METADATA_UPDATED").setPackage(context.packageName))
                 context.sendBroadcast(Intent(ACTION_ACCOUNT_SWITCHED).setPackage(context.packageName))
@@ -533,6 +545,7 @@ object AccountManager {
             remove("${accountId}_status")
             remove("${accountId}_avatar")
             remove("${accountId}_avatarUri")
+            remove("${accountId}_avatar_frame")
             remove("${accountId}_cover")
             remove("my_avatar_history_$accountId")
             apply()
@@ -642,6 +655,7 @@ object AccountManager {
         val cleanName = myName.replace(";", ",")
         val myUsername = getMyUsername(context)
         val myStatusB64 = encodeStatusForHandshake(getMyStatus(context))
+        val myAvatarFrame = AvatarFrameHelper.getSavedFrameKey(context)
         val versionCode = try {
             ChatPersonActivity.getAppVersionCode(context.applicationContext)
         } catch (_: Exception) {
@@ -656,6 +670,7 @@ object AccountManager {
             sb.append(";username=").append(myUsername)
         }
         sb.append(";status_b64=").append(myStatusB64)
+        sb.append(";avatar_frame=").append(myAvatarFrame)
         sb.append(";version=").append(versionCode)
         sb.append(";platform=android;features=").append(ChatProtocolCompat.HANDSHAKE_FEATURES)
         if (includeAvatarUri) {
@@ -686,6 +701,7 @@ object AccountManager {
             data.contains("name=") ||
             data.contains("username=") ||
             data.contains("status_b64=") ||
+            data.contains("avatar_frame=") ||
             data.contains("presence=") ||
             data.contains("platform=") ||
             data.contains("device=") ||
@@ -701,6 +717,8 @@ object AccountManager {
         var remoteUsername = ""
         var remoteStatus = ""
         var hasStatusField = false
+        var remoteAvatarFrame = AvatarFrameHelper.DEFAULT_FRAME_KEY
+        var hasAvatarFrameField = false
         var remoteVersion = -1
         var isDesktop = false
         var hasVideoNotes = false
@@ -718,6 +736,10 @@ object AccountManager {
                 p.startsWith("status_b64=") -> {
                     hasStatusField = true
                     remoteStatus = decodeStatusFromHandshake(p.substring(11))
+                }
+                p.startsWith("avatar_frame=") -> {
+                    hasAvatarFrameField = true
+                    remoteAvatarFrame = AvatarFrameHelper.resolveOption(p.substring(13)).key
                 }
                 p.startsWith("version=") -> {
                     val verVal = p.substring(8).trim()
@@ -753,6 +775,8 @@ object AccountManager {
             username = remoteUsername,
             status = remoteStatus,
             hasStatusField = hasStatusField,
+            avatarFrame = remoteAvatarFrame,
+            hasAvatarFrameField = hasAvatarFrameField,
             versionCode = remoteVersion,
             isDesktop = isDesktop,
             hasVideoNotes = hasVideoNotes,
@@ -809,11 +833,43 @@ object AccountManager {
             if (profile.hasStatusField) {
                 AvatarManager.saveContactPreferenceSafely(context, k, "contact_status", profile.status)
             }
+            if (profile.hasAvatarFrameField) {
+                AvatarManager.saveContactPreferenceSafely(context, k, "contact_avatar_frame", profile.avatarFrame)
+            }
             if (profile.isDesktop) {
                 AvatarManager.saveContactPreferenceSafely(context, k, "is_desktop", "true")
             }
         }
         ed.apply()
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun getPeerAvatarFrame(
+        context: Context,
+        targetUsername: String?,
+        deviceAddress: String?,
+        persistedLogin: String? = null
+    ): String {
+        val resolvedMac = if (deviceAddress.isNullOrBlank() && !targetUsername.isNullOrBlank()) {
+            try {
+                DeviceBindingManager.getSecureDeviceMac(context, targetUsername)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+        val candidates = listOfNotNull(deviceAddress, resolvedMac, targetUsername, persistedLogin)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        for (key in candidates) {
+            val saved = AvatarManager.getContactPreferenceSafely(context, key, "contact_avatar_frame")
+            if (!saved.isNullOrBlank()) {
+                return AvatarFrameHelper.resolveOption(saved).key
+            }
+        }
+        return AvatarFrameHelper.DEFAULT_FRAME_KEY
     }
 
     @JvmStatic

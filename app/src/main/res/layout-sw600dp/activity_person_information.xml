@@ -138,22 +138,24 @@
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintWidth_max="640dp">
 
-                        <!-- Centered Avatar Card (Zero overlap with action buttons) -->
-                        <com.google.android.material.card.MaterialCardView
+                        <!-- Centered Avatar (Zero overlap with action buttons) -->
+                        <FrameLayout
                             android:id="@+id/photoCard"
                             android:layout_width="184dp"
                             android:layout_height="184dp"
-                            app:cardBackgroundColor="@color/glass_white_10"
-                            app:cardElevation="0dp"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
                             app:layout_constraintEnd_toEndOf="parent"
                             app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toTopOf="parent"
-                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Expressive.ExtraLarge"
-                            app:strokeWidth="0dp">
+                            app:layout_constraintTop_toTopOf="parent">
 
-                            <androidx.constraintlayout.widget.ConstraintLayout
+                            <com.messenger.prime.AvatarFrameLayout
+                                android:id="@+id/avatarFramePerson"
                                 android:layout_width="match_parent"
-                                android:layout_height="match_parent">
+                                android:layout_height="match_parent"
+                                android:clickable="false"
+                                android:focusable="false"
+                                android:tag="do_not_tint">
 
                                 <ImageView
                                     android:id="@+id/ivPhotoCard"
@@ -165,40 +167,34 @@
 
                                 <androidx.viewpager2.widget.ViewPager2
                                     android:id="@+id/vpPhotoCard"
-                                    android:layout_width="0dp"
-                                    android:layout_height="0dp"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
                                     android:overScrollMode="never"
-                                    android:visibility="gone"
-                                    app:layout_constraintBottom_toBottomOf="parent"
-                                    app:layout_constraintEnd_toEndOf="parent"
-                                    app:layout_constraintStart_toStartOf="parent"
-                                    app:layout_constraintTop_toTopOf="parent" />
+                                    android:visibility="gone" />
+                            </com.messenger.prime.AvatarFrameLayout>
 
-                                <TextView
-                                    android:id="@+id/tvAvatarCounter"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="12dp"
-                                    android:alpha="0"
-                                    android:background="@drawable/bg_date_bubble"
-                                    android:elevation="10dp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:fontFeatureSettings="tnum"
-                                    android:paddingHorizontal="12dp"
-                                    android:paddingVertical="4dp"
-                                    android:textColor="@color/white"
-                                    android:textSize="12sp"
-                                    android:translationY="-30dp"
-                                    android:visibility="gone"
-                                    app:layout_constraintEnd_toEndOf="parent"
-                                    app:layout_constraintStart_toStartOf="parent"
-                                    app:layout_constraintTop_toTopOf="parent"
-                                    tools:alpha="1"
-                                    tools:text="1 из 3"
-                                    tools:translationY="0dp"
-                                    tools:visibility="visible" />
-                            </androidx.constraintlayout.widget.ConstraintLayout>
-                        </com.google.android.material.card.MaterialCardView>
+                            <TextView
+                                android:id="@+id/tvAvatarCounter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="top|center_horizontal"
+                                android:layout_marginTop="12dp"
+                                android:alpha="0"
+                                android:background="@drawable/bg_date_bubble"
+                                android:elevation="10dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4dp"
+                                android:textColor="@color/white"
+                                android:textSize="12sp"
+                                android:translationY="-30dp"
+                                android:visibility="gone"
+                                tools:alpha="1"
+                                tools:text="1 из 3"
+                                tools:translationY="0dp"
+                                tools:visibility="visible" />
+                        </FrameLayout>
 
                         <TextView
                             android:id="@+id/tvUserNameWP"

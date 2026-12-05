@@ -1,6 +1,7 @@
 package com.messenger.prime
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -135,5 +136,76 @@ class AvatarFrameAndSettingsSearchTest {
 
         assertTrue(SettingsSearchRegistry.filterEntries(resolved, "   ").isEmpty())
         assertTrue(SettingsSearchRegistry.filterEntries(resolved, "несуществующий_запрос_xyz").isEmpty())
+    }
+
+    @Test
+    fun parseProfilePayload_extractsAvatarFrameFromHandshakeAndProfileUpdate() {
+        val withCookie = AccountManager.parseProfilePayload(
+            "HANDSHAKE:name=Alice;login=alice_1;avatar_frame=cookie6Sided;presence=ONLINE"
+        )
+        assertTrue(withCookie.hasAvatarFrameField)
+        assertEquals("cookie6Sided", withCookie.avatarFrame)
+        assertEquals("Alice", withCookie.name)
+        assertEquals("alice_1", withCookie.login)
+
+        val ackDefault = AccountManager.parseProfilePayload(
+            "HANDSHAKE_ACK:name=Bob;avatar_frame=default;presence=ONLINE"
+        )
+        assertTrue(ackDefault.hasAvatarFrameField)
+        assertEquals(AvatarFrameHelper.DEFAULT_FRAME_KEY, ackDefault.avatarFrame)
+
+        val unknownFrame = AccountManager.parseProfilePayload(
+            "HANDSHAKE:name=Bob;avatar_frame=unknown_shape_xyz"
+        )
+        assertTrue(unknownFrame.hasAvatarFrameField)
+        assertEquals(AvatarFrameHelper.DEFAULT_FRAME_KEY, unknownFrame.avatarFrame)
+
+        val frameOnlyUpdate = AccountManager.parseProfilePayload("avatar_frame=sunny")
+        assertTrue(frameOnlyUpdate.hasAvatarFrameField)
+        assertEquals("sunny", frameOnlyUpdate.avatarFrame)
+
+        val legacyPayload = AccountManager.parseProfilePayload("HANDSHAKE:name=Legacy;presence=ONLINE")
+        assertFalse(legacyPayload.hasAvatarFrameField)
+        assertEquals(AvatarFrameHelper.DEFAULT_FRAME_KEY, legacyPayload.avatarFrame)
+    }
+
+    @Test
+    fun resolveSettingsBackAction_hidesKeyboardWithoutClearingQueryWhenImeOrFocusActive() {
+        assertEquals(
+            SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY,
+            resolveSettingsBackAction(
+                isPhotoMenuOpen = false,
+                isImeVisible = true,
+                isSearchFocused = true,
+                activeSearchQuery = "тема"
+            )
+        )
+        assertEquals(
+            SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY,
+            resolveSettingsBackAction(
+                isPhotoMenuOpen = false,
+                isImeVisible = false,
+                isSearchFocused = true,
+                activeSearchQuery = "тема"
+            )
+        )
+        assertEquals(
+            SettingsBackAction.CLEAR_SEARCH_QUERY,
+            resolveSettingsBackAction(
+                isPhotoMenuOpen = false,
+                isImeVisible = false,
+                isSearchFocused = false,
+                activeSearchQuery = "тема"
+            )
+        )
+        assertEquals(
+            SettingsBackAction.CLOSE_PHOTO_MENU,
+            resolveSettingsBackAction(
+                isPhotoMenuOpen = true,
+                isImeVisible = true,
+                isSearchFocused = true,
+                activeSearchQuery = "тема"
+            )
+        )
     }
 }

@@ -2,6 +2,8 @@ package com.messenger.prime.emoji
 
 import android.graphics.drawable.ColorDrawable
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
@@ -24,7 +26,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import com.messenger.prime.PrimeTransitions
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -88,6 +90,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -112,6 +115,7 @@ private enum class PanelTab {
     EMOJIS, STICKERS
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PrimeEmojiStickerPanel(
     modifier: Modifier = Modifier,
@@ -119,8 +123,9 @@ fun PrimeEmojiStickerPanel(
     onStickerSelected: (path: String, packId: String, packName: String) -> Unit,
     onAddStickerRequested: (packId: String) -> Unit,
     onCloseRequested: () -> Unit,
-    onResizeRequested: ((Float) -> Unit)? = null,
-    onResizeFinished: (() -> Unit)? = null,
+    onResizeDragStart: ((Float) -> Unit)? = null,
+    onResizeDragMove: ((Float) -> Unit)? = null,
+    onResizeDragEnd: (() -> Unit)? = null,
     onDeleteBackwardRequested: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -194,18 +199,41 @@ fun PrimeEmojiStickerPanel(
                 .fillMaxSize()
                 .padding(top = 4.dp, start = 12.dp, end = 12.dp, bottom = 8.dp)
         ) {
-            // 0. Drag Handle Bar: fluid resizing both upwards and downwards
+            // 0. Drag Handle Bar: fluid resizing with expansion bounds and drag-to-bottom close
+            val touchSlopPx = remember(context) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
+            var downRawY by remember { mutableStateOf(0f) }
+            var isDraggingHandle by remember { mutableStateOf(false) }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 6.dp)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = { onResizeFinished?.invoke() },
-                            onDragCancel = { onResizeFinished?.invoke() }
-                        ) { change, dragAmount ->
-                            change.consume()
-                            onResizeRequested?.invoke(-dragAmount)
+                    .padding(top = 4.dp, bottom = 8.dp)
+                    .pointerInteropFilter { event ->
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                downRawY = event.rawY
+                                isDraggingHandle = false
+                                true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                val rawY = event.rawY
+                                if (!isDraggingHandle && kotlin.math.abs(rawY - downRawY) >= touchSlopPx * 0.5f) {
+                                    isDraggingHandle = true
+                                    onResizeDragStart?.invoke(rawY)
+                                }
+                                if (isDraggingHandle) {
+                                    onResizeDragMove?.invoke(rawY)
+                                }
+                                true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                if (isDraggingHandle) {
+                                    isDraggingHandle = false
+                                    onResizeDragEnd?.invoke()
+                                }
+                                true
+                            }
+                            else -> false
                         }
                     },
                 contentAlignment = Alignment.Center

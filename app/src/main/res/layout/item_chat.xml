@@ -73,26 +73,33 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/ivUserAvatar"
+            <com.messenger.prime.AvatarFrameLayout
+                android:id="@+id/avatarFrameChatItem"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@color/prime_surface"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_person"
-                app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
+                android:tag="do_not_tint">
 
-            <TextView
-                android:id="@+id/tvUserInitials"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:textColor="@color/white"
-                android:textSize="22sp"
-                android:visibility="gone"
-                tools:text="Д"
-                tools:visibility="visible" />
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivUserAvatar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@color/prime_surface"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_person"
+                    app:shapeAppearanceOverlay="@style/Rounded15PercentImageView" />
+
+                <TextView
+                    android:id="@+id/tvUserInitials"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:textColor="@color/white"
+                    android:textSize="22sp"
+                    android:visibility="gone"
+                    tools:text="Д"
+                    tools:visibility="visible" />
+            </com.messenger.prime.AvatarFrameLayout>
         </FrameLayout>
 
         <!-- Точка статуса -->

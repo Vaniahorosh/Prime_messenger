@@ -3936,7 +3936,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             } else if ("com.messenger.prime.DISCONNECT_REQUESTED".equals(action)) {
                 isManuallyDisconnected = true;
                 disconnectCurrentChat();
-            } else if ("com.messenger.prime.AVATAR_CHANGED".equals(action) || "com.messenger.prime.NAME_CHANGED".equals(action) || "com.messenger.prime.ACCENT_CHANGED".equals(action) || "com.messenger.prime.THEME_CHANGED".equals(action) || "com.messenger.prime.BUBBLE_RADIUS_CHANGED".equals(action) || "com.messenger.prime.AVATAR_RADIUS_CHANGED".equals(action) || "com.messenger.prime.WALLPAPER_CHANGED".equals(action) || "com.messenger.prime.CHAT_UI_RADIUS_CHANGED".equals(action) || "com.messenger.prime.NAV_STYLE_CHANGED".equals(action)) {
+            } else if ("com.messenger.prime.AVATAR_CHANGED".equals(action) || AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED.equals(action) || "com.messenger.prime.ANIMATIONS_TOGGLED".equals(action) || "com.messenger.prime.NAME_CHANGED".equals(action) || "com.messenger.prime.ACCENT_CHANGED".equals(action) || "com.messenger.prime.THEME_CHANGED".equals(action) || "com.messenger.prime.BUBBLE_RADIUS_CHANGED".equals(action) || "com.messenger.prime.AVATAR_RADIUS_CHANGED".equals(action) || "com.messenger.prime.WALLPAPER_CHANGED".equals(action) || "com.messenger.prime.CHAT_UI_RADIUS_CHANGED".equals(action) || "com.messenger.prime.NAV_STYLE_CHANGED".equals(action)) {
                 applyChatUiCornerRadius();
                 reloadLocalProfileFromSettings();
                 String updatedName = AvatarManager.getContactDisplayName(ChatPersonActivity.this, targetUsername, deviceAddress, targetUsername);
@@ -4483,6 +4483,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             filter.addAction(Intent.ACTION_USER_PRESENT);
             filter.addAction("com.messenger.prime.DISCONNECT_REQUESTED");
             filter.addAction("com.messenger.prime.AVATAR_CHANGED");
+            filter.addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED);
+            filter.addAction("com.messenger.prime.ANIMATIONS_TOGGLED");
             filter.addAction("com.messenger.prime.NAME_CHANGED");
             filter.addAction("com.messenger.prime.ACCENT_CHANGED");
             filter.addAction("com.messenger.prime.THEME_CHANGED");
@@ -4542,6 +4544,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         PrimeNotification.cancelNotificationForUser(this, targetUsername, deviceAddress);
         PrimeNotification.INSTANCE.cancelSendingProgressNotification(this);
         setOnlineStatusIndicator(connectedNow);
+        AvatarFrameLayout headerFrame = findViewById(R.id.avatarFrameChatHeader);
+        if (headerFrame != null && !isNotesChat()) {
+            String peerFrame = AccountManager.getPeerAvatarFrame(this, targetUsername, deviceAddress);
+            AvatarFrameHelper.applyPeerAvatarFrame(headerFrame, this, peerFrame, 1.5f);
+        }
         ChatListNotifier.INSTANCE.notifyChanged();
         maybeClaimBackgroundVideoNote();
     }
@@ -4571,6 +4578,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     protected void onPause() {
         setChatBlurAutoUpdate(false);
         super.onPause();
+        AvatarFrameLayout headerFrame = findViewById(R.id.avatarFrameChatHeader);
+        if (headerFrame != null) {
+            AvatarFrameHelper.stopFrameRotation(headerFrame, false);
+        }
         if (videoMessageRecorder != null) {
             videoMessageRecorder.cancelRecording();
         }
@@ -6271,6 +6282,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (bottomContainer != null) {
             bottomContainer.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                 if ((bottom - top) != (oldBottom - oldTop) && !isImeAnimating && !isEmojiPanelAnimating) {
+                    if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                        emojiPanelHelper.clampOpenPanelToBounds();
+                    }
                     boolean nearBottom = isMessageListNearBottom();
                     int oldPad = rvMessages != null ? rvMessages.getPaddingBottom() : 0;
                     updateMessageListPadding();
@@ -6286,6 +6300,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (topBannersStack != null) {
             topBannersStack.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                 if ((bottom - top) != (oldBottom - oldTop)) {
+                    if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                        emojiPanelHelper.clampOpenPanelToBounds();
+                    }
                     updateMessageListPadding();
                 }
             });
@@ -6682,18 +6699,34 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private void updateAvatarUi(String avatarUri, String name) {
         ImageView ivChatAvatar = findViewById(R.id.ivChatAvatar);
         if (ivChatAvatar == null) return;
+        AvatarFrameLayout avatarFrameChatHeader = findViewById(R.id.avatarFrameChatHeader);
+
+        if (isNotesChat()) {
+            if (avatarFrameChatHeader != null) {
+                AvatarFrameHelper.applyPeerAvatarFrame(avatarFrameChatHeader, this, AvatarFrameHelper.DEFAULT_FRAME_KEY, 1.5f);
+            }
+            return;
+        }
 
         String avatarToLoad = AvatarManager.getContactAvatarUriOrFile(this, targetUsername, name, deviceAddress);
         if (avatarToLoad == null) avatarToLoad = avatarUri;
 
-        String currentTag = (avatarToLoad != null ? avatarToLoad : "") + "::" + (name != null ? name : "");
+        String frameKey = AccountManager.getPeerAvatarFrame(this, targetUsername, deviceAddress);
+        if (avatarFrameChatHeader != null) {
+            AvatarFrameHelper.applyPeerAvatarFrame(avatarFrameChatHeader, this, frameKey, 1.5f);
+        }
+
+        String currentTag = (avatarToLoad != null ? avatarToLoad : "") + "::" + (name != null ? name : "") + "::" + frameKey;
         if (Objects.equals(lastLoadedAvatarTag, currentTag) && ivChatAvatar.getDrawable() != null) {
             return;
         }
         lastLoadedAvatarTag = currentTag;
 
         AvatarManager.invalidateAvatarFileCache();
-        if (avatarToLoad != null && !avatarToLoad.isEmpty()) {
+        if (!AvatarFrameHelper.DEFAULT_FRAME_KEY.equals(frameKey)) {
+            int sizePx = (int) (40 * getResources().getDisplayMetrics().density);
+            AvatarFrameHelper.loadFullBleedAvatar(this, avatarToLoad, ivChatAvatar, name != null ? name : "", sizePx);
+        } else if (avatarToLoad != null && !avatarToLoad.isEmpty()) {
             AvatarUtilsKt.loadAvatarIntoView(this, avatarToLoad, ivChatAvatar, name != null ? name : "");
         } else {
             Bitmap letterBmp = createLetterAvatar(name != null ? name : "P", 120);
@@ -9631,19 +9664,32 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             ChatListNotifier.INSTANCE.notifyChanged();
                             sendBroadcast(new Intent("com.messenger.prime.NAME_CHANGED").setPackage(getPackageName()));
                         }
+                        AccountManager.saveRemoteProfileMetadata(
+                                this,
+                                deviceAddress,
+                                parsedProfile.getLogin(),
+                                remoteName,
+                                parsedProfile
+                        );
+                        if (parsedProfile.getHasAvatarFrameField()) {
+                            updateAvatarUi(remoteAvatarUri, targetUsername);
+                            ChatListNotifier.INSTANCE.notifyChanged();
+                            sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
+                        }
                         handler.sendEmptyMessage(HANDSHAKE_SUCCESS);
 
                         // Двусторонний ответ на Handshake
-                        SharedPreferences sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
-                        String currentUser = sharedPrefs.getString("current_user", "");
-                        String myName = sharedPrefs.getString("my_name", null);
-                        if (myName == null || myName.isEmpty()) myName = sharedPrefs.getString("my_local_name", null);
-                        if (myName == null || myName.isEmpty()) myName = sharedPrefs.getString("current_user_name", null);
-                        if (myName == null || myName.isEmpty()) myName = sharedPrefs.getString(currentUser + "_name", currentUser);
-                        if (myName == null || myName.isEmpty()) myName = localUsername;
                         long now = System.currentTimeMillis();
                         String myPresence = isActivityForeground ? "ONLINE" : ("OFFLINE:" + now);
-                        sendPacket(TYPE_TEXT, ("HANDSHAKE_ACK:name=" + myName + ";presence=" + myPresence).getBytes(StandardCharsets.UTF_8));
+                        String ackPayload = AccountManager.buildHandshakePayload(
+                                getApplicationContext(),
+                                "HANDSHAKE_ACK:",
+                                myPresence,
+                                localUsername,
+                                false,
+                                isCleanChatStart()
+                        );
+                        sendPacket(TYPE_TEXT, ackPayload.getBytes(StandardCharsets.UTF_8));
 
                         sendLocalAvatar(true);
                         sendLocalCover(true);
@@ -9656,6 +9702,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable);
                         updateInputVisibility(true);
 
+                        RemoteProfileData ackProfile = AccountManager.parseProfilePayload(textData, targetUsername);
                         String data = textData.substring(14).trim();
                         String remoteName = targetUsername;
                         String remotePresence = null;
@@ -9667,6 +9714,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             }
                         } else if (!data.isEmpty()) {
                             remoteName = data;
+                        }
+                        if (!ackProfile.getName().isEmpty()) {
+                            remoteName = ackProfile.getName();
                         }
 
                         if ("ONLINE".equalsIgnoreCase(remotePresence)) {
@@ -9721,9 +9771,21 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                 migrateHistoryIfNeeded(deviceAddress, remoteName);
                             }
 
-                            updatePersistedChatUser(deviceAddress, oldName, remoteName, null);
+                            updatePersistedChatUser(deviceAddress, oldName, remoteName, ackProfile.getLogin());
                             ChatListNotifier.INSTANCE.notifyChanged();
                             sendBroadcast(new Intent("com.messenger.prime.NAME_CHANGED").setPackage(getPackageName()));
+                        }
+                        AccountManager.saveRemoteProfileMetadata(
+                                this,
+                                deviceAddress,
+                                ackProfile.getLogin(),
+                                remoteName,
+                                ackProfile
+                        );
+                        if (ackProfile.getHasAvatarFrameField()) {
+                            updateAvatarUi(remoteAvatarUri, targetUsername);
+                            ChatListNotifier.INSTANCE.notifyChanged();
+                            sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
                         }
                         handler.sendEmptyMessage(HANDSHAKE_SUCCESS);
                         sendLocalAvatar(false);
@@ -9992,17 +10054,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 case TYPE_PROFILE_UPDATE:
                     String profileData = new String(payload, StandardCharsets.UTF_8);
                     if (!profileData.isEmpty()) {
-                        String data = profileData.startsWith("HANDSHAKE:") ? profileData.substring(10).trim() : profileData.trim();
-                        String remoteName = targetUsername;
-                        String remoteLogin = "";
-                        if (data.contains("login=") || data.contains("name=")) {
-                            for (String p : data.split(";")) {
-                                if (p.startsWith("name=")) remoteName = p.substring(5);
-                                else if (p.startsWith("login=")) remoteLogin = p.substring(6);
-                            }
-                        } else {
-                            remoteName = data;
-                        }
+                        RemoteProfileData parsedProfile = AccountManager.parseProfilePayload(profileData, targetUsername);
+                        String remoteName = parsedProfile.getName().isEmpty() ? targetUsername : parsedProfile.getName();
+                        String remoteLogin = parsedProfile.getLogin();
+                        AccountManager.saveRemoteProfileMetadata(this, deviceAddress, remoteLogin, remoteName, parsedProfile);
+
                         if (remoteName != null && !remoteName.trim().isEmpty() && !remoteName.equals("1")) {
                             String oldName = targetUsername;
                             targetUsername = remoteName;
@@ -10034,6 +10090,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             ChatListNotifier.INSTANCE.notifyChanged();
                             sendBroadcast(new Intent("com.messenger.prime.NAME_CHANGED").setPackage(getPackageName()));
                         }
+                        if (parsedProfile.getHasAvatarFrameField()) {
+                            updateAvatarUi(remoteAvatarUri, targetUsername);
+                            ChatListNotifier.INSTANCE.notifyChanged();
+                            sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
+                        }
+                        sendBroadcast(new Intent("com.messenger.prime.STATUS_UPDATED").setPackage(getPackageName()));
                     }
                     break;
 
@@ -10304,6 +10366,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     @SuppressLint("MissingPermission")
     @Override
     protected void onDestroy() {
+        AvatarFrameLayout headerFrame = findViewById(R.id.avatarFrameChatHeader);
+        if (headerFrame != null) {
+            AvatarFrameHelper.stopFrameRotation(headerFrame, false);
+        }
         if (currentSendingMessageId == null && activeSendingMessageId == null) {
             PrimeNotification.INSTANCE.cancelSendingProgressNotification(this);
         }
@@ -10586,10 +10652,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         sendPacket(TYPE_ACK, new byte[0]);
                         String receivedData = new String(payload, StandardCharsets.UTF_8);
                         
-                        if (receivedData.startsWith("HANDSHAKE:")) {
+                        if (receivedData.startsWith("HANDSHAKE:") || receivedData.startsWith("HANDSHAKE_ACK:")) {
                             isHandshakeDone = true;
                             isRemoteUserOnline = true;
-                            String data = receivedData.substring(10).trim();
+                            RemoteProfileData parsedProfile = AccountManager.parseProfilePayload(receivedData, targetUsername);
+                            String subPrefix = receivedData.startsWith("HANDSHAKE_ACK:") ? receivedData.substring(14).trim() : receivedData.substring(10).trim();
+                            String data = subPrefix;
                             String remoteLogin = targetUsername;
                             String remoteName = targetUsername;
                             remoteFeatures.clear();
@@ -10621,7 +10689,19 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             } else {
                                 remoteName = data;
                             }
-                            
+
+                            AccountManager.saveRemoteProfileMetadata(
+                                    getApplicationContext(),
+                                    this.threadRemoteAddress,
+                                    parsedProfile.getLogin(),
+                                    remoteName,
+                                    parsedProfile
+                            );
+                            if (parsedProfile.getHasAvatarFrameField()) {
+                                sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
+                                ChatListNotifier.INSTANCE.notifyChanged();
+                            }
+
                             if (!remoteName.isEmpty()) {
                                 String oldName = getRemoteUsername();
                                 this.threadRemoteUsername = remoteName;
@@ -10741,19 +10821,17 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     } else if (type == TYPE_PROFILE_UPDATE && payload != null) {
                         String receivedData = new String(payload, StandardCharsets.UTF_8);
                         if (!receivedData.isEmpty()) {
-                            String data = receivedData.startsWith("HANDSHAKE:") ? receivedData.substring(10).trim() : receivedData.trim();
-                            String remoteName = targetUsername;
-                            String remoteLogin = "";
-                            if (data.contains("login=") || data.contains("name=")) {
-                                String[] parts = data.split(";");
-                                for (String p : parts) {
-                                    if (p.startsWith("name=")) remoteName = p.substring(5);
-                                    else if (p.startsWith("login=")) remoteLogin = p.substring(6);
-                                }
-                            } else {
-                                remoteName = data;
-                            }
-                            
+                            RemoteProfileData parsedProfile = AccountManager.parseProfilePayload(receivedData, targetUsername);
+                            String remoteName = parsedProfile.getName().isEmpty() ? targetUsername : parsedProfile.getName();
+                            String remoteLogin = parsedProfile.getLogin();
+                            AccountManager.saveRemoteProfileMetadata(
+                                    getApplicationContext(),
+                                    this.threadRemoteAddress,
+                                    remoteLogin,
+                                    remoteName,
+                                    parsedProfile
+                            );
+
                             if (remoteName != null && !remoteName.trim().isEmpty() && !remoteName.equals("1") && !Objects.equals(remoteName, targetUsername)) {
                                 String oldTarget = targetUsername;
                                 targetUsername = remoteName;
@@ -10803,6 +10881,15 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                         }
                                     });
                                 }
+                            } else if (parsedProfile.getHasAvatarFrameField() || parsedProfile.getHasStatusField()) {
+                                ChatListNotifier.INSTANCE.notifyChanged();
+                                if (parsedProfile.getHasAvatarFrameField()) {
+                                    sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
+                                    if (activeUiHandler != null) {
+                                        activeUiHandler.post(() -> updateAvatarUi(remoteAvatarUri, targetUsername));
+                                    }
+                                }
+                                sendBroadcast(new Intent("com.messenger.prime.STATUS_UPDATED").setPackage(getPackageName()));
                             }
                         }
                     } else if (type == TYPE_AVATAR) {

@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -23,6 +24,85 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.messenger.prime.PrimeNotification
 import com.messenger.prime.R
 import com.messenger.prime.setBlurAutoUpdateSafe
+
+internal data class EmojiPanelBounds(
+    val minHeightPx: Int,
+    val maxHeightPx: Int
+)
+
+internal data class EmojiPanelDragResult(
+    val targetPanelHeightPx: Int,
+    val isCollapsing: Boolean,
+    val collapseProgress: Float,
+    val isAtBottomCloseZone: Boolean
+)
+
+internal object EmojiPanelResizeMath {
+    const val DEFAULT_MAX_HEIGHT_RATIO = 0.65f
+    const val DEFAULT_MIN_DP = 180f
+    const val HARD_FLOOR_DP = 120f
+    const val HEADER_CLEARANCE_DP = 12f
+    const val BOTTOM_CLOSE_TOLERANCE_DP = 16f
+    const val MIN_COLLAPSE_TRAVEL_DP = 24f
+
+    fun computePanelHeightBounds(
+        rootHeightPx: Int,
+        topBoundaryPx: Int,
+        bottomMarginPx: Int,
+        otherBottomHeightPx: Int,
+        density: Float,
+        maxHeightRatio: Float = DEFAULT_MAX_HEIGHT_RATIO,
+        defaultMinDp: Float = DEFAULT_MIN_DP,
+        hardFloorDp: Float = HARD_FLOOR_DP
+    ): EmojiPanelBounds {
+        val safeDensity = density.coerceAtLeast(0.5f)
+        val hardFloorPx = (hardFloorDp * safeDensity).toInt().coerceAtLeast(1)
+        val geometryMaxPx = rootHeightPx - bottomMarginPx - otherBottomHeightPx - topBoundaryPx
+        val ratioMaxPx = (rootHeightPx * maxHeightRatio).toInt()
+        val maxHeightPx = minOf(geometryMaxPx, ratioMaxPx).coerceAtLeast(hardFloorPx)
+        val desiredMinPx = (defaultMinDp * safeDensity).toInt().coerceAtLeast(1)
+        val minHeightPx = minOf(desiredMinPx, maxHeightPx)
+        return EmojiPanelBounds(minHeightPx = minHeightPx, maxHeightPx = maxHeightPx)
+    }
+
+    fun evaluateDragMove(
+        rawY: Float,
+        dragStartRawY: Float,
+        dragStartHeightPx: Int,
+        bounds: EmojiPanelBounds,
+        bottomCloseThresholdRawY: Float,
+        density: Float
+    ): EmojiPanelDragResult {
+        val safeDensity = density.coerceAtLeast(0.5f)
+        val minH = bounds.minHeightPx
+        val maxH = bounds.maxHeightPx.coerceAtLeast(minH)
+        val requestedHeight = dragStartHeightPx - (rawY - dragStartRawY)
+
+        if (requestedHeight >= minH.toFloat()) {
+            val clampedH = requestedHeight.coerceIn(minH.toFloat(), maxH.toFloat()).toInt()
+            return EmojiPanelDragResult(
+                targetPanelHeightPx = clampedH,
+                isCollapsing = false,
+                collapseProgress = 0f,
+                isAtBottomCloseZone = false
+            )
+        }
+
+        val minHHandleRawY = dragStartRawY + (dragStartHeightPx - minH)
+        val minTravelPx = MIN_COLLAPSE_TRAVEL_DP * safeDensity
+        val effectiveCloseThreshold = maxOf(bottomCloseThresholdRawY, minHHandleRawY + minTravelPx)
+        val travelToBottom = (effectiveCloseThreshold - minHHandleRawY).coerceAtLeast(minTravelPx)
+        val collapseProgress = ((rawY - minHHandleRawY) / travelToBottom).coerceIn(0f, 1f)
+        val isAtBottom = rawY >= effectiveCloseThreshold
+
+        return EmojiPanelDragResult(
+            targetPanelHeightPx = minH,
+            isCollapsing = true,
+            collapseProgress = collapseProgress,
+            isAtBottomCloseZone = isAtBottom
+        )
+    }
+}
 
 class PrimeEmojiPanelHelper(
     private val activity: ComponentActivity,
@@ -92,6 +172,18 @@ class PrimeEmojiPanelHelper(
     private var isPredictiveBackStarted: Boolean = false
     private var predictiveBackProgress: Float = 0f
 
+    private var isResizeDragging: Boolean = false
+    private var preDragPanelHeightPx: Int = 0
+    private var dragStartRawY: Float = 0f
+    private var dragStartHeightPx: Int = 0
+    private var dragBounds: EmojiPanelBounds? = null
+    private var dragBottomCloseThresholdRawY: Float = 0f
+    private var isInteractiveCollapsing: Boolean = false
+    private var interactiveCollapsePanelSpacePx: Int = 0
+    private var interactiveCollapseProgress: Float = 0f
+    private var isFingerAtBottomCloseZone: Boolean = false
+    private var hasTriggeredBottomHaptic: Boolean = false
+
     fun isBackInterceptable(): Boolean {
         return isPanelOpen || isHandoffToKeyboardPending
     }
@@ -136,10 +228,11 @@ class PrimeEmojiPanelHelper(
 
     /**
      * Height currently occupied by the emoji panel (including its top margin) inside bottomContainer.
-     * Returns 0 while closing without keyboard or during predictive back so message list padding transitions cleanly.
+     * Returns 0 while closing without keyboard, during interactive bottom collapse, or during predictive back
+     * so message list padding transitions cleanly.
      */
     fun getOccupyingHeightWithMargin(): Int {
-        if ((isPanelOpen || isHandoffToKeyboardPending) && !isClosingWithoutKeyboard && !isPredictiveBackStarted && panelContainer.visibility == View.VISIBLE) {
+        if ((isPanelOpen || isHandoffToKeyboardPending) && !isClosingWithoutKeyboard && !isPredictiveBackStarted && !isInteractiveCollapsing && panelContainer.visibility == View.VISIBLE) {
             val lpH = panelContainer.layoutParams?.height ?: 0
             val h = when {
                 panelContainer.height > 0 -> panelContainer.height
@@ -152,6 +245,77 @@ class PrimeEmojiPanelHelper(
         return 0
     }
 
+    internal fun getPanelHeightBounds(): EmojiPanelBounds {
+        val density = activity.resources.displayMetrics.density
+        val bottomContainer = panelContainer.parent as? View
+        val rootView = bottomContainer?.parent as? View
+        val rootHeight = rootView?.height?.takeIf { it > 0 }
+            ?: activity.resources.displayMetrics.heightPixels
+
+        val rootInsets = ViewCompat.getRootWindowInsets(panelContainer)
+        val statusTop = rootInsets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+        val headerView = rootView?.findViewById<View>(R.id.layoutHeader)
+        val bannersView = rootView?.findViewById<View>(R.id.layoutTopBannersStack)
+
+        var topObstacleBottom = if (headerView != null && headerView.bottom > 0) {
+            headerView.bottom
+        } else {
+            statusTop + (60f * density).toInt()
+        }
+        if (bannersView != null && bannersView.visibility == View.VISIBLE && bannersView.bottom > 0) {
+            topObstacleBottom = maxOf(topObstacleBottom, bannersView.bottom)
+        }
+        val topBoundary = topObstacleBottom + (EmojiPanelResizeMath.HEADER_CLEARANCE_DP * density).toInt()
+
+        val bottomMargin = (bottomContainer?.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin
+            ?: (animationHost?.getSystemBarsBottomInset() ?: 0)
+        val otherBottomHeight = computeOtherBottomContainerHeightPx(bottomContainer, density)
+
+        return EmojiPanelResizeMath.computePanelHeightBounds(
+            rootHeightPx = rootHeight,
+            topBoundaryPx = topBoundary,
+            bottomMarginPx = bottomMargin,
+            otherBottomHeightPx = otherBottomHeight,
+            density = density
+        )
+    }
+
+    private fun computeOtherBottomContainerHeightPx(bottomContainer: View?, density: Float): Int {
+        val topMargin = getPanelTopMarginPx()
+        if (bottomContainer !is ViewGroup) {
+            return (56f * density).toInt() + topMargin
+        }
+        if (panelContainer.visibility == View.VISIBLE && panelContainer.height > 0 && bottomContainer.height > 0) {
+            return (bottomContainer.height - panelContainer.height).coerceAtLeast(topMargin)
+        }
+        var sum = 0
+        for (i in 0 until bottomContainer.childCount) {
+            val child = bottomContainer.getChildAt(i)
+            if (child === panelContainer || child.visibility != View.VISIBLE) continue
+            val h = child.height.takeIf { it > 0 } ?: child.measuredHeight
+            val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
+            val vMargins = (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+            if (h > 0) {
+                sum += h + vMargins
+            }
+        }
+        if (sum <= 0) {
+            sum = (56f * density).toInt()
+        }
+        return sum + topMargin
+    }
+
+    fun clampOpenPanelToBounds() {
+        if (!isPanelOpen || isClosingWithoutKeyboard || isInteractiveCollapsing || isResizeDragging) return
+        val bounds = getPanelHeightBounds()
+        val currentH = currentPanelHeightPx.takeIf { it > 0 } ?: panelContainer.height
+        if (currentH <= 0) return
+        val clampedH = currentH.coerceIn(bounds.minHeightPx, bounds.maxHeightPx)
+        if (clampedH != currentH) {
+            applyResizedPanelHeight(clampedH, isFinished = true)
+        }
+    }
+
     fun onImeInsetsChanged(imeHeight: Int) {
         isImeVisible = imeHeight > 0
         if (imeHeight > 0) {
@@ -159,9 +323,11 @@ class PrimeEmojiPanelHelper(
             val sbBottom = animationHost?.getSystemBarsBottomInset() ?: 0
             val targetH = imeHeight - sbBottom
             if (targetH > 100) {
-                currentPanelHeightPx = targetH
-                exactPanelHeightPx = targetH.toFloat()
-                EmojiStickerSettings.setPanelHeightPx(activity, targetH)
+                val bounds = getPanelHeightBounds()
+                val clampedH = targetH.coerceIn(bounds.minHeightPx, bounds.maxHeightPx)
+                currentPanelHeightPx = clampedH
+                exactPanelHeightPx = clampedH.toFloat()
+                EmojiStickerSettings.setPanelHeightPx(activity, clampedH)
             }
         }
     }
@@ -176,6 +342,7 @@ class PrimeEmojiPanelHelper(
         isHandoffToKeyboardPending = false
         isPanelOpen = false
         isClosingWithoutKeyboard = false
+        resetInteractiveDragState()
         onPanelStateChanged?.invoke(false)
         cancelActiveAnimator()
         btnEmojiToggle.setImageResource(R.drawable.ic_emoji)
@@ -241,11 +408,14 @@ class PrimeEmojiPanelHelper(
                 onCloseRequested = {
                     closePanel()
                 },
-                onResizeRequested = { deltaPx ->
-                    onPanelResize(deltaPx)
+                onResizeDragStart = { rawY ->
+                    onResizeDragStart(rawY)
                 },
-                onResizeFinished = {
-                    onPanelResizeFinished()
+                onResizeDragMove = { rawY ->
+                    onResizeDragMove(rawY)
+                },
+                onResizeDragEnd = {
+                    onResizeDragEnd()
                 },
                 onDeleteBackwardRequested = {
                     deleteLastChar()
@@ -264,42 +434,236 @@ class PrimeEmojiPanelHelper(
         }
     }
 
-    fun onPanelResize(deltaPx: Float) {
-        val density = activity.resources.displayMetrics.density
-        val minH = (180 * density)
-        val maxH = (activity.resources.displayMetrics.heightPixels * 0.80f)
-        if (exactPanelHeightPx <= 0f) {
-            exactPanelHeightPx = currentPanelHeightPx.toFloat()
-        }
-        val requestedH = exactPanelHeightPx + deltaPx
+    fun onResizeDragStart(rawY: Float) {
+        if (!isPanelOpen || isClosingWithoutKeyboard || isHandoffToKeyboardPending) return
+        cancelActiveAnimator()
+        isPredictiveBackStarted = false
+        predictiveBackProgress = 0f
 
-        // If user pulls down significantly below minimum height (by > 70dp), smoothly close
-        if (requestedH < minH - (70f * density)) {
-            exactPanelHeightPx = currentPanelHeightPx.toFloat()
-            closePanel()
+        val density = activity.resources.displayMetrics.density
+        val bounds = getPanelHeightBounds()
+        val liveH = (panelContainer.height.takeIf { it > 0 }
+            ?: currentPanelHeightPx.takeIf { it > 0 }
+            ?: defaultHeightPx).coerceIn(bounds.minHeightPx, bounds.maxHeightPx)
+
+        isResizeDragging = true
+        preDragPanelHeightPx = liveH
+        dragStartRawY = rawY
+        dragStartHeightPx = liveH
+        dragBounds = bounds
+
+        val panelLoc = IntArray(2)
+        panelContainer.getLocationOnScreen(panelLoc)
+        val visualPanelH = panelContainer.height.takeIf { it > 0 } ?: liveH
+        val panelBottomScreenY = (panelLoc[1] + visualPanelH).toFloat()
+        dragBottomCloseThresholdRawY = panelBottomScreenY - (EmojiPanelResizeMath.BOTTOM_CLOSE_TOLERANCE_DP * density)
+
+        isInteractiveCollapsing = false
+        interactiveCollapsePanelSpacePx = 0
+        interactiveCollapseProgress = 0f
+        isFingerAtBottomCloseZone = false
+        hasTriggeredBottomHaptic = false
+    }
+
+    fun onResizeDragMove(rawY: Float) {
+        if (!isResizeDragging || !isPanelOpen || isClosingWithoutKeyboard) return
+        val bounds = dragBounds ?: getPanelHeightBounds().also { dragBounds = it }
+        val density = activity.resources.displayMetrics.density
+        val result = EmojiPanelResizeMath.evaluateDragMove(
+            rawY = rawY,
+            dragStartRawY = dragStartRawY,
+            dragStartHeightPx = dragStartHeightPx,
+            bounds = bounds,
+            bottomCloseThresholdRawY = dragBottomCloseThresholdRawY,
+            density = density
+        )
+
+        if (!result.isCollapsing) {
+            if (isInteractiveCollapsing) {
+                exitInteractiveCollapseToResize()
+            }
+            isFingerAtBottomCloseZone = false
+            applyResizedPanelHeight(result.targetPanelHeightPx, isFinished = false)
             return
         }
 
-        val clampedH = requestedH.coerceIn(minH, maxH)
-        exactPanelHeightPx = clampedH
-        val newH = clampedH.toInt()
-        if (newH != currentPanelHeightPx) {
-            currentPanelHeightPx = newH
-            val lp = panelContainer.layoutParams
-            if (lp != null) {
-                lp.height = newH
-                panelContainer.layoutParams = lp
+        if (currentPanelHeightPx != result.targetPanelHeightPx || panelContainer.layoutParams?.height != result.targetPanelHeightPx) {
+            applyResizedPanelHeight(result.targetPanelHeightPx, isFinished = false)
+            if (panelContainer.height > result.targetPanelHeightPx && !result.isAtBottomCloseZone) {
+                return
             }
-            animationHost?.onPanelResized(newH, false)
+        }
+
+        val host = animationHost
+        if (!isInteractiveCollapsing) {
+            isInteractiveCollapsing = true
+            val actualPanelH = panelContainer.height.takeIf { it > 0 } ?: result.targetPanelHeightPx
+            interactiveCollapsePanelSpacePx = actualPanelH + getPanelTopMarginPx()
+            interactiveCollapseProgress = 0f
+            host?.onPanelCloseAnimationStart(interactiveCollapsePanelSpacePx)
+        }
+
+        interactiveCollapseProgress = result.collapseProgress
+        host?.onPanelCloseAnimationProgress(interactiveCollapsePanelSpacePx, result.collapseProgress)
+
+        if (result.isAtBottomCloseZone && !isFingerAtBottomCloseZone) {
+            isFingerAtBottomCloseZone = true
+            if (!hasTriggeredBottomHaptic && EmojiStickerSettings.isHapticEnabled(activity)) {
+                hasTriggeredBottomHaptic = true
+                panelContainer.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        } else if (!result.isAtBottomCloseZone && isFingerAtBottomCloseZone) {
+            isFingerAtBottomCloseZone = false
         }
     }
 
-    private fun onPanelResizeFinished() {
-        val finalH = currentPanelHeightPx
-        if (finalH > 0) {
-            EmojiStickerSettings.setPanelHeightPx(activity, finalH)
-            animationHost?.onPanelResized(finalH, true)
+    fun onResizeDragEnd() {
+        if (!isResizeDragging) return
+        isResizeDragging = false
+
+        if (!isInteractiveCollapsing) {
+            val finalH = currentPanelHeightPx
+            if (finalH > 0) {
+                EmojiStickerSettings.setPanelHeightPx(activity, finalH)
+                animationHost?.onPanelResized(finalH, true)
+            }
+            return
         }
+
+        if (isFingerAtBottomCloseZone) {
+            val restoredPrefH = preDragPanelHeightPx.takeIf { it > 0 } ?: currentPanelHeightPx
+            currentPanelHeightPx = restoredPrefH
+            exactPanelHeightPx = restoredPrefH.toFloat()
+            completeInteractiveBottomClose()
+        } else {
+            val minH = (dragBounds?.minHeightPx ?: currentPanelHeightPx).coerceAtLeast(1)
+            currentPanelHeightPx = minH
+            exactPanelHeightPx = minH.toFloat()
+            EmojiStickerSettings.setPanelHeightPx(activity, minH)
+            animateCancelInteractiveCollapse()
+        }
+    }
+
+    private fun applyResizedPanelHeight(newHeightPx: Int, isFinished: Boolean) {
+        exactPanelHeightPx = newHeightPx.toFloat()
+        val lp = panelContainer.layoutParams
+        val changed = newHeightPx != currentPanelHeightPx || (lp != null && lp.height != newHeightPx)
+        if (changed) {
+            currentPanelHeightPx = newHeightPx
+            if (lp != null) {
+                lp.height = newHeightPx
+                panelContainer.layoutParams = lp
+            }
+            animationHost?.onPanelResized(newHeightPx, isFinished)
+        } else if (isFinished) {
+            animationHost?.onPanelResized(newHeightPx, true)
+        }
+    }
+
+    private fun exitInteractiveCollapseToResize() {
+        cancelActiveAnimator()
+        isInteractiveCollapsing = false
+        interactiveCollapseProgress = 0f
+        interactiveCollapsePanelSpacePx = 0
+        isFingerAtBottomCloseZone = false
+        animationHost?.onPanelCloseAnimationCancelled()
+    }
+
+    private fun resetInteractiveDragState() {
+        isResizeDragging = false
+        isInteractiveCollapsing = false
+        interactiveCollapseProgress = 0f
+        interactiveCollapsePanelSpacePx = 0
+        isFingerAtBottomCloseZone = false
+        hasTriggeredBottomHaptic = false
+        dragBounds = null
+    }
+
+    private fun completeInteractiveBottomClose() {
+        panelContainer.removeCallbacks(handoffTimeoutRunnable)
+        cancelActiveAnimator()
+
+        isPanelOpen = false
+        isHandoffToKeyboardPending = false
+        isPredictiveBackStarted = false
+        predictiveBackProgress = 0f
+        onPanelStateChanged?.invoke(false)
+        btnEmojiToggle.setImageResource(R.drawable.ic_emoji)
+
+        val host = animationHost
+        val startProgress = interactiveCollapseProgress.coerceIn(0f, 1f)
+        val panelSpace = interactiveCollapsePanelSpacePx
+
+        if (host == null || host.isAnimationsDisabled() || startProgress >= 0.99f || panelSpace <= 0) {
+            finishCloseWithoutKeyboard()
+            return
+        }
+
+        isClosingWithoutKeyboard = true
+        isInteractiveCollapsing = false
+        val anim = ValueAnimator.ofFloat(startProgress, 1f).apply {
+            duration = (140L * (1f - startProgress)).toLong().coerceAtLeast(70L)
+            interpolator = FastOutSlowInInterpolator()
+            var cancelled = false
+            addUpdateListener { va ->
+                val p = (va.animatedValue as Float).coerceIn(0f, 1f)
+                interactiveCollapseProgress = p
+                host.onPanelCloseAnimationProgress(panelSpace, p)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) {
+                        currentAnimator = null
+                        finishCloseWithoutKeyboard()
+                    }
+                }
+            })
+        }
+        currentAnimator = anim
+        anim.start()
+    }
+
+    private fun animateCancelInteractiveCollapse() {
+        val host = animationHost
+        val startProgress = interactiveCollapseProgress.coerceIn(0f, 1f)
+        val panelSpace = interactiveCollapsePanelSpacePx
+
+        cancelActiveAnimator()
+        if (host == null || host.isAnimationsDisabled() || startProgress <= 0.001f || panelSpace <= 0) {
+            resetInteractiveDragState()
+            host?.onPanelCloseAnimationCancelled()
+            return
+        }
+
+        val anim = ValueAnimator.ofFloat(startProgress, 0f).apply {
+            duration = (190L * startProgress).toLong().coerceAtLeast(90L)
+            interpolator = FastOutSlowInInterpolator()
+            var cancelled = false
+            addUpdateListener { va ->
+                val p = (va.animatedValue as Float).coerceIn(0f, 1f)
+                interactiveCollapseProgress = p
+                host.onPanelCloseAnimationProgress(panelSpace, p)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) {
+                        currentAnimator = null
+                        resetInteractiveDragState()
+                        host.onPanelCloseAnimationCancelled()
+                    }
+                }
+            })
+        }
+        currentAnimator = anim
+        anim.start()
     }
 
     private fun setupToggleButton() {
@@ -396,15 +760,15 @@ class PrimeEmojiPanelHelper(
         isClosingWithoutKeyboard = false
         isPredictiveBackStarted = false
         predictiveBackProgress = 0f
+        resetInteractiveDragState()
 
-        val density = activity.resources.displayMetrics.density
-        val minH = (180 * density).toInt()
+        val bounds = getPanelHeightBounds()
         val liveImeBottom = getLiveImeBottomPx()
         val wasKeyboardOpen = liveImeBottom > 0 || isImeVisible
         val effectiveIme = if (liveImeBottom > 0) liveImeBottom else lastImeHeightPx
 
         val targetHeight = (if (currentPanelHeightPx > 0) currentPanelHeightPx else (if (effectiveIme > 0) effectiveIme else defaultHeightPx))
-            .coerceAtLeast(minH)
+            .coerceIn(bounds.minHeightPx, bounds.maxHeightPx)
         currentPanelHeightPx = targetHeight
         exactPanelHeightPx = targetHeight.toFloat()
 
@@ -545,6 +909,12 @@ class PrimeEmojiPanelHelper(
         btnEmojiToggle.setImageResource(R.drawable.ic_emoji)
 
         if (showKeyboard) {
+            if (isInteractiveCollapsing) {
+                resetInteractiveDragState()
+                animationHost?.onPanelCloseAnimationCancelled()
+            } else {
+                resetInteractiveDragState()
+            }
             isClosingWithoutKeyboard = false
             isPredictiveBackStarted = false
             predictiveBackProgress = 0f
@@ -564,7 +934,11 @@ class PrimeEmojiPanelHelper(
             ?: panelContainer.layoutParams?.height?.takeIf { it > 0 }
             ?: currentPanelHeightPx.takeIf { it > 0 }
             ?: defaultHeightPx
-        val panelSpace = currentH + getPanelTopMarginPx()
+        val panelSpace = if (isInteractiveCollapsing && interactiveCollapsePanelSpacePx > 0) {
+            interactiveCollapsePanelSpacePx
+        } else {
+            currentH + getPanelTopMarginPx()
+        }
 
         if (host == null || host.isAnimationsDisabled() || panelSpace <= 0 || panelContainer.visibility != View.VISIBLE) {
             finishCloseWithoutKeyboard()
@@ -572,16 +946,19 @@ class PrimeEmojiPanelHelper(
         }
 
         isClosingWithoutKeyboard = true
-        val wasPredictive = isPredictiveBackStarted
-        val startProgress = if (wasPredictive) {
-            predictiveBackProgress.coerceIn(0f, 0.98f)
-        } else {
-            0f
+        val wasStartedAlready = isPredictiveBackStarted || isInteractiveCollapsing
+        val startProgress = when {
+            isInteractiveCollapsing -> interactiveCollapseProgress.coerceIn(0f, 0.98f)
+            isPredictiveBackStarted -> predictiveBackProgress.coerceIn(0f, 0.98f)
+            else -> 0f
         }
-        if (!wasPredictive) {
+        if (!wasStartedAlready) {
             host.onPanelCloseAnimationStart(panelSpace)
         }
         isPredictiveBackStarted = false
+        isInteractiveCollapsing = false
+        isResizeDragging = false
+        isFingerAtBottomCloseZone = false
         predictiveBackProgress = startProgress
 
         fun startCloseAnimator() {
@@ -615,7 +992,7 @@ class PrimeEmojiPanelHelper(
             anim.start()
         }
 
-        if (wasPredictive || panelContainer.isLaidOut) {
+        if (wasStartedAlready || panelContainer.isLaidOut) {
             startCloseAnimator()
         } else {
             val observer = panelContainer.doOnPreDraw {
@@ -630,6 +1007,7 @@ class PrimeEmojiPanelHelper(
         isClosingWithoutKeyboard = false
         isPredictiveBackStarted = false
         predictiveBackProgress = 0f
+        resetInteractiveDragState()
         panelContainer.visibility = View.GONE
         panelContainer.alpha = 1f
         panelContainer.translationY = 0f
@@ -643,7 +1021,7 @@ class PrimeEmojiPanelHelper(
     }
 
     fun handleOnBackStarted() {
-        if (!isPanelOpen || isClosingWithoutKeyboard) return
+        if (!isPanelOpen || isClosingWithoutKeyboard || isInteractiveCollapsing) return
         val height = (panelContainer.height.takeIf { it > 0 } ?: currentPanelHeightPx) + getPanelTopMarginPx()
         val host = animationHost
         if (host != null && height > 0) {
@@ -657,7 +1035,7 @@ class PrimeEmojiPanelHelper(
     }
 
     fun handleOnBackProgressed(progress: Float) {
-        if (!isPanelOpen || isClosingWithoutKeyboard) return
+        if (!isPanelOpen || isClosingWithoutKeyboard || isInteractiveCollapsing) return
         val height = (panelContainer.height.takeIf { it > 0 } ?: currentPanelHeightPx) + getPanelTopMarginPx()
         val host = animationHost ?: return
         if (height <= 0) return

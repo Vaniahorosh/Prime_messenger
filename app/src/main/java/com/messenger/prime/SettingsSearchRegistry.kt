@@ -5,6 +5,27 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import java.util.Locale
 
+internal enum class SettingsBackAction {
+    CLOSE_PHOTO_MENU,
+    DISMISS_SEARCH_KEYBOARD_ONLY,
+    CLEAR_SEARCH_QUERY,
+    NONE
+}
+
+internal fun resolveSettingsBackAction(
+    isPhotoMenuOpen: Boolean,
+    isImeVisible: Boolean,
+    isSearchFocused: Boolean,
+    activeSearchQuery: String
+): SettingsBackAction {
+    return when {
+        isPhotoMenuOpen -> SettingsBackAction.CLOSE_PHOTO_MENU
+        isImeVisible || isSearchFocused -> SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY
+        activeSearchQuery.isNotBlank() -> SettingsBackAction.CLEAR_SEARCH_QUERY
+        else -> SettingsBackAction.NONE
+    }
+}
+
 object SettingsSearchRegistry {
 
     data class SettingsSearchEntry(

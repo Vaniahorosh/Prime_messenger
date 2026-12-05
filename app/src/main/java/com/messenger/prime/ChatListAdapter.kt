@@ -691,6 +691,12 @@ class ChatListAdapter(
                 binding.tvMessageTime.text = chat.time
 
                 if (chat.id == "block_test_contact") {
+                    AvatarFrameHelper.applyPeerAvatarFrame(
+                        binding.avatarFrameChatItem,
+                        context,
+                        AvatarFrameHelper.DEFAULT_FRAME_KEY,
+                        1.5f
+                    )
                     val radiusPx = (14 * context.resources.displayMetrics.density).toInt()
                     Glide.with(context)
                         .load(R.drawable.prime_logo)
@@ -700,8 +706,24 @@ class ChatListAdapter(
                     binding.ivUserAvatar.visibility = View.VISIBLE
                     binding.tvUserInitials.visibility = View.GONE
                 } else {
+                    val peerFrameKey = if (isSystemChat(chat)) {
+                        AvatarFrameHelper.DEFAULT_FRAME_KEY
+                    } else {
+                        AccountManager.getPeerAvatarFrame(context, chat.name, chat.id)
+                    }
+                    AvatarFrameHelper.applyPeerAvatarFrame(
+                        binding.avatarFrameChatItem,
+                        context,
+                        peerFrameKey,
+                        1.5f
+                    )
                     val avatarToLoad = chat.avatarUri ?: AvatarManager.getContactAvatarUriOrFile(context, chat.id, chat.name)
-                    if (!avatarToLoad.isNullOrEmpty()) {
+                    if (peerFrameKey != AvatarFrameHelper.DEFAULT_FRAME_KEY) {
+                        val sizePx = (56 * context.resources.displayMetrics.density).toInt()
+                        AvatarFrameHelper.loadFullBleedAvatar(context, avatarToLoad, binding.ivUserAvatar, cleanName, sizePx)
+                        binding.ivUserAvatar.visibility = View.VISIBLE
+                        binding.tvUserInitials.visibility = View.GONE
+                    } else if (!avatarToLoad.isNullOrEmpty()) {
                         loadAvatarIntoView(context, avatarToLoad, binding.ivUserAvatar, chat.name)
                         binding.ivUserAvatar.visibility = View.VISIBLE
                         binding.tvUserInitials.visibility = View.GONE
@@ -830,6 +852,7 @@ class ChatListAdapter(
         super.onViewDetachedFromWindow(holder)
         if (holder is ChatViewHolder) {
             holder.stopTypingAnimation()
+            AvatarFrameHelper.stopFrameRotation(holder.binding.avatarFrameChatItem)
         }
     }
 
@@ -837,6 +860,7 @@ class ChatListAdapter(
         super.onViewRecycled(holder)
         if (holder is ChatViewHolder) {
             holder.stopTypingAnimation()
+            AvatarFrameHelper.stopFrameRotation(holder.binding.avatarFrameChatItem)
         }
     }
 

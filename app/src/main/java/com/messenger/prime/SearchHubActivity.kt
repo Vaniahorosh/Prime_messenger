@@ -219,6 +219,14 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 "com.messenger.prime.CHAT_DELETED" -> {
                     scheduleRefresh(immediate = true)
                 }
+                AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED,
+                "com.messenger.prime.ANIMATIONS_TOGGLED",
+                "com.messenger.prime.AVATAR_CHANGED",
+                "com.messenger.prime.CHAT_METADATA_UPDATED" -> {
+                    if (::adapter.isInitialized) {
+                        adapter.notifyDataSetChanged()
+                    }
+                }
             }
         }
     }
@@ -484,6 +492,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 addAction("com.messenger.prime.ACCENT_CHANGED")
                 addAction("com.messenger.prime.THEME_CHANGED")
                 addAction("com.messenger.prime.CHAT_DELETED")
+                addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
+                addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
+                addAction("com.messenger.prime.AVATAR_CHANGED")
+                addAction("com.messenger.prime.CHAT_METADATA_UPDATED")
             }
             ContextCompat.registerReceiver(this, hubEventReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Exception) {}
@@ -560,6 +572,11 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
     override fun onPause() {
         isActivityResumed = false
         setBlurAutoUpdateSafe(blurHubHeader, false)
+        for (i in 0 until rvHubContent.childCount) {
+            rvHubContent.getChildAt(i)
+                ?.findViewById<AvatarFrameLayout>(R.id.avatarFrameResult)
+                ?.let { AvatarFrameHelper.stopFrameRotation(it) }
+        }
         super.onPause()
     }
 
@@ -1761,7 +1778,22 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
 
         override fun getItemCount(): Int = items.size
 
+        override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
+            super.onViewDetachedFromWindow(holder)
+            holder.itemView.findViewById<AvatarFrameLayout>(R.id.avatarFrameResult)?.let {
+                AvatarFrameHelper.stopFrameRotation(it)
+            }
+        }
+
+        override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+            super.onViewRecycled(holder)
+            holder.itemView.findViewById<AvatarFrameLayout>(R.id.avatarFrameResult)?.let {
+                AvatarFrameHelper.stopFrameRotation(it)
+            }
+        }
+
         class PluginViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val avatarFrame: AvatarFrameLayout? = itemView.findViewById(R.id.avatarFrameResult)
             private val ivAvatar: ImageView = itemView.findViewById(R.id.ivResultAvatar)
             private val tvTitle: TextView = itemView.findViewById(R.id.tvResultTitle)
             private val tvBadge: TextView = itemView.findViewById(R.id.tvResultBadge)
@@ -1771,6 +1803,9 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             fun bind(item: HubItem.PluginResult, onClick: (HubItem.PluginResult) -> Unit) {
                 val context = itemView.context
                 val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                avatarFrame?.let {
+                    AvatarFrameHelper.applyPeerAvatarFrame(it, context, AvatarFrameHelper.DEFAULT_FRAME_KEY, 1.5f)
+                }
                 tvTitle.text = item.matchedCommand ?: item.plugin.effectiveTitle()
                 tvBadge.visibility = View.VISIBLE
                 tvBadge.text = item.plugin.shortBadgeLabel()
@@ -1786,6 +1821,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         }
 
         class ChatViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+            private val avatarFrame: AvatarFrameLayout? = itemView.findViewById(R.id.avatarFrameResult)
             private val ivAvatar: ImageView = itemView.findViewById(R.id.ivResultAvatar)
             private val tvTitle: TextView = itemView.findViewById(R.id.tvResultTitle)
             private val tvBadge: TextView = itemView.findViewById(R.id.tvResultBadge)
@@ -1797,6 +1833,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 val isDesktop = AvatarManager.isDesktopContact(context, item.targetUsername, item.deviceAddress)
                 val cleanTitle = item.title.replace("💻", "").trim()
                 val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+                ivAvatar.imageTintList = null
 
                 tvTitle.text = AvatarManager.formatNameWithDesktopIcon(context, cleanTitle, isDesktop, accentColor)
                 tvTime.text = item.time
@@ -1831,10 +1868,33 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     tvSnippet.text = item.snippet
                 }
 
+                val isSystem = item.targetUsername.equals("ai_prime_chat", ignoreCase = true) ||
+                    item.deviceAddress.equals("ai_prime_chat", ignoreCase = true) ||
+                    item.targetUsername.equals("notes_chat_item", ignoreCase = true) ||
+                    item.deviceAddress.equals("notes_chat_item", ignoreCase = true) ||
+                    item.targetUsername.equals("Заметки", ignoreCase = true)
+                val peerFrameKey = if (isSystem) {
+                    AvatarFrameHelper.DEFAULT_FRAME_KEY
+                } else {
+                    AccountManager.getPeerAvatarFrame(context, item.targetUsername, item.deviceAddress)
+                }
+                avatarFrame?.let {
+                    AvatarFrameHelper.applyPeerAvatarFrame(it, context, peerFrameKey, 1.5f)
+                }
+
                 val avatarToLoad = item.avatarUri ?: AvatarManager.getContactAvatarUriOrFile(context, item.targetUsername, item.title, item.deviceAddress)
-                if (!avatarToLoad.isNullOrEmpty()) {
+                if (peerFrameKey != AvatarFrameHelper.DEFAULT_FRAME_KEY) {
+                    val sizePx = (44 * context.resources.displayMetrics.density).toInt()
+                    AvatarFrameHelper.loadFullBleedAvatar(context, avatarToLoad, ivAvatar, cleanTitle, sizePx)
+                } else if (!avatarToLoad.isNullOrEmpty()) {
                     loadAvatarIntoView(context, avatarToLoad, ivAvatar, item.title)
                 } else {
+                    if (ivAvatar is com.google.android.material.imageview.ShapeableImageView) {
+                        val radiusPx = getAvatarCornerRadiusPx(context, (44 * context.resources.displayMetrics.density).toInt()).toFloat()
+                        ivAvatar.shapeAppearanceModel = ivAvatar.shapeAppearanceModel.toBuilder()
+                            .setAllCornerSizes(radiusPx)
+                            .build()
+                    }
                     ivAvatar.setImageResource(R.drawable.ic_person)
                 }
 

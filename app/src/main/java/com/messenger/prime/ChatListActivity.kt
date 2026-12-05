@@ -1041,7 +1041,7 @@ class ChatListActivity : AppCompatActivity() {
                         }
                     }
                     is ChatEvent.ChatMetadataUpdated -> {
-                        // Metadata (typing/presence/avatar) must not reload & jump message list
+                        updateHeaderInfo()
                     }
                     is ChatEvent.ChatHistoryUpdated -> {
                         val isNotesTarget = (activeTargetUsername.equals("Заметки", ignoreCase = true) ||
@@ -1294,6 +1294,16 @@ class ChatListActivity : AppCompatActivity() {
             if (isNotes) {
                 b.tvChatName.text = "Заметки"
                 b.tvChatStatus.text = "Личное пространство"
+                AvatarFrameHelper.applyPeerAvatarFrame(
+                    b.avatarFrameChatHeader,
+                    activity,
+                    AvatarFrameHelper.DEFAULT_FRAME_KEY,
+                    1.5f
+                )
+                val notesRadiusPx = getAvatarCornerRadiusPx(activity, (40 * activity.resources.displayMetrics.density).toInt()).toFloat()
+                b.ivChatAvatar.shapeAppearanceModel = b.ivChatAvatar.shapeAppearanceModel.toBuilder()
+                    .setAllCornerSizes(notesRadiusPx)
+                    .build()
                 b.ivChatAvatar.setImageResource(R.drawable.ic_book)
                 updateInputState(true)
                 b.layoutHeader.setOnClickListener { v ->
@@ -1325,17 +1335,7 @@ class ChatListActivity : AppCompatActivity() {
                 updateInputState(isConnected)
 
                 val avatarUri = AvatarManager.getContactAvatarUriOrFile(activity, targetUsername, savedName, deviceAddress)
-
-                if (!avatarUri.isNullOrEmpty()) {
-                    val (_, file) = parseAvatarModelAndFile(avatarUri)
-                    if (file != null && file.exists()) {
-                        Glide.with(activity).load(file).into(b.ivChatAvatar)
-                    } else {
-                        Glide.with(activity).load(avatarUri).into(b.ivChatAvatar)
-                    }
-                } else {
-                    b.ivChatAvatar.setImageResource(R.drawable.ic_person)
-                }
+                bindHeaderAvatar(b, targetUsername, deviceAddress, displayContactName, avatarUri, useSignature = false)
 
                 b.layoutHeader.setOnClickListener {
                     val intent = Intent(activity, PersonInformationActivity::class.java).apply {
@@ -1646,35 +1646,69 @@ class ChatListActivity : AppCompatActivity() {
             }
         }
 
+        private fun bindHeaderAvatar(
+            b: ActivityChatPersonContentBinding,
+            user: String,
+            devAddr: String?,
+            displayContactName: String,
+            avatarUri: String?,
+            useSignature: Boolean
+        ) {
+            val peerFrameKey = AccountManager.getPeerAvatarFrame(activity, user, devAddr)
+            AvatarFrameHelper.applyPeerAvatarFrame(b.avatarFrameChatHeader, activity, peerFrameKey, 1.5f)
+            if (peerFrameKey != AvatarFrameHelper.DEFAULT_FRAME_KEY) {
+                val sizePx = (40 * activity.resources.displayMetrics.density).toInt()
+                AvatarFrameHelper.loadFullBleedAvatar(activity, avatarUri, b.ivChatAvatar, displayContactName, sizePx)
+            } else {
+                val radiusPx = getAvatarCornerRadiusPx(activity, (40 * activity.resources.displayMetrics.density).toInt()).toFloat()
+                b.ivChatAvatar.shapeAppearanceModel = b.ivChatAvatar.shapeAppearanceModel.toBuilder()
+                    .setAllCornerSizes(radiusPx)
+                    .build()
+                if (!avatarUri.isNullOrEmpty()) {
+                    val (_, file) = parseAvatarModelAndFile(avatarUri)
+                    val request = Glide.with(activity).load(if (file != null && file.exists()) file else avatarUri)
+                    if (useSignature) {
+                        val sig = if (file != null && file.exists()) file.lastModified().toString() else avatarUri
+                        request.signature(ObjectKey(sig))
+                    }
+                    request.into(b.ivChatAvatar)
+                } else {
+                    b.ivChatAvatar.setImageResource(R.drawable.ic_person)
+                }
+            }
+        }
+
         fun updateHeaderInfo() {
             val b = binding ?: return
             val user = activeTargetUsername ?: return
             val devAddr = activeDeviceAddress
 
             activity.runOnUiThread {
+                val isNotes = user.equals("Заметки", ignoreCase = true) || user.equals("notes_chat_item", ignoreCase = true)
+                if (isNotes) {
+                    AvatarFrameHelper.applyPeerAvatarFrame(
+                        b.avatarFrameChatHeader,
+                        activity,
+                        AvatarFrameHelper.DEFAULT_FRAME_KEY,
+                        1.5f
+                    )
+                    return@runOnUiThread
+                }
                 val savedName = AvatarManager.getContactDisplayName(activity, devAddr, user, user)
                 val displayContactName = if (BluetoothAdapter.checkBluetoothAddress(savedName)) "Собеседник" else savedName
                 b.tvChatName.text = displayContactName
 
                 val avatarUri = AvatarManager.getContactAvatarUriOrFile(activity, user, savedName, devAddr)
-
-                if (!avatarUri.isNullOrEmpty()) {
-                    val (_, file) = parseAvatarModelAndFile(avatarUri)
-                    if (file != null && file.exists()) {
-                        Glide.with(activity)
-                            .load(file)
-                            .signature(ObjectKey(file.lastModified().toString()))
-                            .into(b.ivChatAvatar)
-                    } else {
-                        Glide.with(activity)
-                            .load(avatarUri)
-                            .signature(ObjectKey(avatarUri))
-                            .into(b.ivChatAvatar)
-                    }
-                } else {
-                    b.ivChatAvatar.setImageResource(R.drawable.ic_person)
-                }
+                bindHeaderAvatar(b, user, devAddr, displayContactName, avatarUri, useSignature = true)
             }
+        }
+
+        fun onResume() {
+            updateHeaderInfo()
+        }
+
+        fun onPause() {
+            binding?.avatarFrameChatHeader?.let { AvatarFrameHelper.stopFrameRotation(it) }
         }
 
         fun reloadMessagesHistory() {
@@ -1976,6 +2010,7 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         fun closeEmbeddedChat() {
+            binding?.avatarFrameChatHeader?.let { AvatarFrameHelper.stopFrameRotation(it, resetAngle = true) }
             val prevUser = activeTargetUsername
             val prevAddr = activeDeviceAddress
             activeTargetUsername = null
@@ -1997,6 +2032,7 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         fun onDestroy() {
+            binding?.avatarFrameChatHeader?.let { AvatarFrameHelper.stopFrameRotation(it) }
             val prevUser = activeTargetUsername
             val prevAddr = activeDeviceAddress
             if (prevAddr != null && prevAddr.equals(PrimeApplication.currentActiveChatAddress, ignoreCase = true)) {
@@ -4398,9 +4434,10 @@ class ChatListActivity : AppCompatActivity() {
                     reloadChatsFromDb()
                     ChatListNotifier.notifyChanged()
                 }
-                "com.messenger.prime.AVATAR_CHANGED", "com.messenger.prime.NAME_CHANGED", "com.messenger.prime.CHAT_METADATA_UPDATED", "com.messenger.prime.ACCENT_CHANGED", "com.messenger.prime.THEME_CHANGED", "com.messenger.prime.BUBBLE_RADIUS_CHANGED", "com.messenger.prime.AVATAR_RADIUS_CHANGED" -> {
+                "com.messenger.prime.AVATAR_CHANGED", "com.messenger.prime.NAME_CHANGED", "com.messenger.prime.CHAT_METADATA_UPDATED", "com.messenger.prime.ACCENT_CHANGED", "com.messenger.prime.THEME_CHANGED", "com.messenger.prime.BUBBLE_RADIUS_CHANGED", "com.messenger.prime.AVATAR_RADIUS_CHANGED", AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED, "com.messenger.prime.ANIMATIONS_TOGGLED" -> {
                     runOnUiThread {
                         refreshUserUi()
+                        embeddedChatController?.updateHeaderInfo()
                         if (::adapter.isInitialized) {
                             adapter.notifyDataSetChanged()
                         }
@@ -4451,11 +4488,15 @@ class ChatListActivity : AppCompatActivity() {
                 addAction("com.messenger.prime.DISCONNECT_REQUESTED")
                 addAction("com.messenger.prime.CHAT_DELETED")
                 addAction("com.messenger.prime.AVATAR_CHANGED")
+                addAction("com.messenger.prime.NAME_CHANGED")
+                addAction("com.messenger.prime.CHAT_METADATA_UPDATED")
                 addAction("com.messenger.prime.NAV_STYLE_CHANGED")
                 addAction("com.messenger.prime.ACCENT_CHANGED")
                 addAction("com.messenger.prime.THEME_CHANGED")
                 addAction("com.messenger.prime.BUBBLE_RADIUS_CHANGED")
                 addAction("com.messenger.prime.AVATAR_RADIUS_CHANGED")
+                addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
+                addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
             }
             ContextCompat.registerReceiver(this, avatarChangedReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Exception) {}
@@ -4465,6 +4506,7 @@ class ChatListActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        embeddedChatController?.onPause()
         mediaIslandController?.onPause()
         if (::binding.isInitialized) {
             setBlurAutoUpdateSafe(binding.layoutIslandHeader.islandHeaderItem, false)
@@ -4557,6 +4599,7 @@ class ChatListActivity : AppCompatActivity() {
         }
         adapter.activeChatId = PrimeApplication.currentActiveChatAddress ?: PrimeApplication.currentActiveChatName
         refreshUserUi()
+        embeddedChatController?.onResume()
         reloadChatsFromDb()
         lastNavSetupSignature = null
         updateNavigationStyleUi()

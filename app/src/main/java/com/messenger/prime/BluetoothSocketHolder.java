@@ -371,6 +371,40 @@ public class BluetoothSocketHolder {
         }
     }
 
+    public static synchronized void notifyProfileMetadataChanged(Context context) {
+        try {
+            String handshake = AccountManager.buildHandshakePayload(context, "HANDSHAKE:", null, "Prime User", false);
+            byte[] handshakeBytes = handshake.getBytes(StandardCharsets.UTF_8);
+
+            Set<Object> uniqueThreads = new HashSet<>(threadMap.values());
+            if (connectedThreadInstance != null) {
+                uniqueThreads.add(connectedThreadInstance);
+            }
+
+            if (uniqueThreads.isEmpty()) {
+                BluetoothConnectionManager mgr = BluetoothConnectionManager.getInstance();
+                if (mgr.getConnectedDeviceCount() > 0) {
+                    mgr.broadcastPacket((byte) 0x0F, handshakeBytes);
+                }
+            } else {
+                for (Object threadObj : uniqueThreads) {
+                    if (threadObj == null) continue;
+                    try {
+                        java.lang.reflect.Method sendPacketMethod = threadObj.getClass().getMethod("sendPacket", byte.class, byte[].class);
+                        sendPacketMethod.setAccessible(true);
+                        sendPacketMethod.invoke(threadObj, (byte) 0x0F, handshakeBytes);
+                    } catch (Exception ignored) {}
+                }
+            }
+
+            if (PrimeCompanionServer.INSTANCE.hasConnectedClients()) {
+                PrimeCompanionServer.INSTANCE.broadcastPacket((byte) 0x0F, handshakeBytes);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     public static synchronized boolean sendPacket(String address, String name, byte type, byte[] payload) {
         Object targetThread = getThreadFor(address, name);
         if (targetThread == null && (address == null || address.isEmpty()) && (name == null || name.isEmpty())) {

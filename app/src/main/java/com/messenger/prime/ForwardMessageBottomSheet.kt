@@ -438,6 +438,11 @@ class ForwardMessageBottomSheet(
         }
 
         d.setOnDismissListener {
+            for (i in 0 until rvTargets.childCount) {
+                rvTargets.getChildAt(i)
+                    ?.findViewById<AvatarFrameLayout>(R.id.avatarFrameForward)
+                    ?.let { AvatarFrameHelper.stopFrameRotation(it) }
+            }
             setBlurAutoUpdateSafe(blurView, false)
             dialog = null
             adapter = null
@@ -558,6 +563,7 @@ class ForwardMessageBottomSheet(
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val card: MaterialCardView = view.findViewById(R.id.cardForwardTarget)
+            val avatarFrame: AvatarFrameLayout? = view.findViewById(R.id.avatarFrameForward)
             val ivAvatar: ShapeableImageView = view.findViewById(R.id.ivForwardAvatar)
             val flNotesAvatar: FrameLayout = view.findViewById(R.id.flForwardNotesAvatar)
             val ivNotesIcon: ImageView = view.findViewById(R.id.ivForwardNotesIcon)
@@ -566,6 +572,16 @@ class ForwardMessageBottomSheet(
             val tvSubtitle: TextView = view.findViewById(R.id.tvForwardTargetSubtitle)
             val flCheck: FrameLayout = view.findViewById(R.id.flForwardCheck)
             val ivCheckIcon: ImageView = view.findViewById(R.id.ivForwardCheckIcon)
+        }
+
+        override fun onViewDetachedFromWindow(holder: ViewHolder) {
+            super.onViewDetachedFromWindow(holder)
+            holder.avatarFrame?.let { AvatarFrameHelper.stopFrameRotation(it) }
+        }
+
+        override fun onViewRecycled(holder: ViewHolder) {
+            super.onViewRecycled(holder)
+            holder.avatarFrame?.let { AvatarFrameHelper.stopFrameRotation(it) }
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -590,6 +606,9 @@ class ForwardMessageBottomSheet(
             }
 
             if (target.isNotes) {
+                holder.avatarFrame?.let {
+                    AvatarFrameHelper.applyPeerAvatarFrame(it, context, AvatarFrameHelper.DEFAULT_FRAME_KEY, 1.5f)
+                }
                 holder.ivAvatar.visibility = View.GONE
                 holder.flNotesAvatar.visibility = View.VISIBLE
                 holder.flNotesAvatar.background = GradientDrawable().apply {
@@ -603,7 +622,16 @@ class ForwardMessageBottomSheet(
             } else {
                 holder.flNotesAvatar.visibility = View.GONE
                 holder.ivAvatar.visibility = View.VISIBLE
-                loadAvatarIntoView(context, target.avatarUri, holder.ivAvatar, target.displayName)
+                val peerFrameKey = AccountManager.getPeerAvatarFrame(context, target.rawName, target.storageKey)
+                holder.avatarFrame?.let {
+                    AvatarFrameHelper.applyPeerAvatarFrame(it, context, peerFrameKey, 1.5f)
+                }
+                if (peerFrameKey != AvatarFrameHelper.DEFAULT_FRAME_KEY) {
+                    val sizePx = (46 * context.resources.displayMetrics.density).toInt()
+                    AvatarFrameHelper.loadFullBleedAvatar(context, target.avatarUri, holder.ivAvatar, target.displayName, sizePx)
+                } else {
+                    loadAvatarIntoView(context, target.avatarUri, holder.ivAvatar, target.displayName)
+                }
                 holder.viewOnlineDot.visibility = if (target.isOnline) View.VISIBLE else View.GONE
                 holder.tvName.text = AvatarManager.formatNameWithDesktopIcon(
                     context,

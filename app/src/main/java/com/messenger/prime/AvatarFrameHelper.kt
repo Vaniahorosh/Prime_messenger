@@ -77,7 +77,13 @@ object AvatarFrameHelper {
     @JvmStatic
     fun getSavedFrameKey(context: Context): String {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = sp.getString(PREF_AVATAR_FRAME_SHAPE, DEFAULT_FRAME_KEY)
+        val currentUser = sp.getString("current_user", "").orEmpty().trim()
+        val raw = if (currentUser.isNotEmpty()) {
+            sp.getString("${currentUser}_avatar_frame", null)
+                ?: sp.getString(PREF_AVATAR_FRAME_SHAPE, DEFAULT_FRAME_KEY)
+        } else {
+            sp.getString(PREF_AVATAR_FRAME_SHAPE, DEFAULT_FRAME_KEY)
+        }
         return resolveOption(raw).key
     }
 
@@ -89,10 +95,15 @@ object AvatarFrameHelper {
     @JvmStatic
     fun setSavedFrameKey(context: Context, key: String) {
         val resolved = resolveOption(key).key
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(PREF_AVATAR_FRAME_SHAPE, resolved)
-            .apply()
+        val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val currentUser = sp.getString("current_user", "").orEmpty().trim()
+        sp.edit().apply {
+            putString(PREF_AVATAR_FRAME_SHAPE, resolved)
+            if (currentUser.isNotEmpty()) {
+                putString("${currentUser}_avatar_frame", resolved)
+            }
+            apply()
+        }
         context.sendBroadcast(Intent(ACTION_AVATAR_FRAME_CHANGED).setPackage(context.packageName))
     }
 
@@ -168,8 +179,12 @@ object AvatarFrameHelper {
     }
 
     @JvmStatic
-    fun shouldAnimateFrame(context: Context): Boolean {
-        return !isDefaultFrame(context) &&
+    @JvmOverloads
+    fun shouldAnimateFrame(
+        context: Context,
+        frameKey: String = getSavedFrameKey(context)
+    ): Boolean {
+        return resolveOption(frameKey).key != DEFAULT_FRAME_KEY &&
             isFrameRotationEnabled(context) &&
             !PrimeTransitions.areAnimationsDisabled(context)
     }
@@ -189,6 +204,7 @@ object AvatarFrameHelper {
         strokeWidthDp: Float = 2f
     ) {
         frameLayout.tag = "do_not_tint"
+        frameLayout.setPassthrough(false)
         val isDark = SettingsSupport.isDarkThemeActive(context)
         val resolvedKey = resolveOption(frameKey).key
         val strokeColor = ColorUtils.setAlphaComponent(accentColor, if (isDark) 210 else 185)
@@ -204,13 +220,42 @@ object AvatarFrameHelper {
 
     @JvmStatic
     @JvmOverloads
+    fun applyPeerAvatarFrame(
+        frameLayout: AvatarFrameLayout,
+        context: Context,
+        frameKey: String,
+        strokeWidthDp: Float = 1.5f
+    ) {
+        val resolvedKey = resolveOption(frameKey).key
+        if (resolvedKey == DEFAULT_FRAME_KEY) {
+            stopFrameRotation(frameLayout, resetAngle = true)
+            frameLayout.setPassthrough(true)
+        } else {
+            frameLayout.setPassthrough(false)
+            bindFrameLayout(
+                frameLayout = frameLayout,
+                context = context,
+                frameKey = resolvedKey,
+                strokeWidthDp = strokeWidthDp
+            )
+            syncFrameRotation(
+                frameView = frameLayout,
+                context = context,
+                frameKey = resolvedKey
+            )
+        }
+    }
+
+    @JvmStatic
+    @JvmOverloads
     fun syncFrameRotation(
         frameView: View,
         context: Context,
-        durationMs: Long = getFrameRotationDurationMs(context)
+        durationMs: Long = getFrameRotationDurationMs(context),
+        frameKey: String = getSavedFrameKey(context)
     ) {
         val existing = frameView.getTag(R.id.tag_avatar_frame_animator) as? ObjectAnimator
-        if (!shouldAnimateFrame(context)) {
+        if (!shouldAnimateFrame(context, frameKey)) {
             existing?.cancel()
             frameView.setTag(R.id.tag_avatar_frame_animator, null)
             if (frameView is AvatarFrameLayout) {
@@ -283,20 +328,36 @@ object AvatarFrameHelper {
         }
         if (activity != null && (activity.isFinishing || activity.isDestroyed)) return
 
+        if (imageView is com.google.android.material.imageview.ShapeableImageView) {
+            imageView.shapeAppearanceModel = imageView.shapeAppearanceModel.toBuilder()
+                .setAllCornerSizes(0f)
+                .build()
+        }
+
         val safeName = fallbackName.ifBlank { "Prime" }
         val safeSize = sizePx.coerceAtLeast(64)
-        val fallbackDrawable = createLetterAvatarDrawable(context, safeName, 0f, safeSize)
+        val letterKey = "FULLBLEED_LETTER_${safeName}_$safeSize"
 
         if (avatarSource.isNullOrBlank()) {
-            imageView.setTag(R.id.tag_avatar_load_key, "FULLBLEED_LETTER_$safeName")
+            val existingKey = imageView.getTag(R.id.tag_avatar_load_key) as? String
+            if (existingKey == letterKey && imageView.drawable != null) {
+                return
+            }
+            val fallbackDrawable = createLetterAvatarDrawable(context, safeName, 0f, safeSize)
+            imageView.setTag(R.id.tag_avatar_load_key, letterKey)
             imageView.setImageDrawable(fallbackDrawable)
             return
         }
 
+        val fallbackDrawable = createLetterAvatarDrawable(context, safeName, 0f, safeSize)
         val (model, file) = parseAvatarModelAndFile(avatarSource)
         val canLoad = model != null && (file == null || AvatarManager.checkFileExistsCached(file))
         if (!canLoad) {
-            imageView.setTag(R.id.tag_avatar_load_key, "FULLBLEED_LETTER_$safeName")
+            val existingKey = imageView.getTag(R.id.tag_avatar_load_key) as? String
+            if (existingKey == letterKey && imageView.drawable != null) {
+                return
+            }
+            imageView.setTag(R.id.tag_avatar_load_key, letterKey)
             imageView.setImageDrawable(fallbackDrawable)
             return
         }
