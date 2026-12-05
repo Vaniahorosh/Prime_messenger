@@ -139,15 +139,27 @@ a {
   }
 }
 
-/* Sticky Top Header */
+/* Fixed Top Header (появляется после секции #features) */
 .site-header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 30;
   background-color: var(--header-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+  transition: transform 220ms var(--ease), opacity 220ms var(--ease);
+}
+
+.site-header.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 .header-inner {
@@ -1529,6 +1541,16 @@ section[id] {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
+    opacity: 0;
+    transform: translateY(calc(100% + 24px));
+    pointer-events: none;
+    transition: transform 220ms var(--ease), opacity 220ms var(--ease);
+  }
+
+  .mobile-bottom-nav.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
   }
 
   [data-theme="light"] .mobile-bottom-nav {
@@ -1583,5 +1605,10 @@ section[id] {
 @media (prefers-reduced-motion: reduce) {
   .anim-enter {
     animation: none;
+  }
+
+  .site-header,
+  .mobile-bottom-nav {
+    transition: none;
   }
 }
