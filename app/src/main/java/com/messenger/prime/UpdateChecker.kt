@@ -501,11 +501,71 @@ object UpdateChecker {
         return null
     }
 
+    data class ParsedVersionInfo(
+        val segments: List<Int>,
+        val patchNumber: Int? = null,
+        val isPatch: Boolean = false
+    )
+
+    private val PATCH_SUFFIX_REGEX = Regex(
+        """(?i)[\s._\-(]*\b(?:patch|hotfix)(?=[\s._\-:\d)]|$)[\s._\-:]*(\d*)\)?"""
+    )
+    private val FIRST_INT_REGEX = Regex("""\d+""")
+
+    @JvmStatic
+    fun parseVersionInfo(rawVersion: String): ParsedVersionInfo {
+        var cleaned = rawVersion.trim().removePrefix("v").removePrefix("V").trim()
+        if (cleaned.isEmpty()) {
+            return ParsedVersionInfo(segments = listOf(0), patchNumber = null, isPatch = false)
+        }
+
+        val patchMatch = PATCH_SUFFIX_REGEX.find(cleaned)
+        val explicitPatchNum: Int? = if (patchMatch != null) {
+            val rawNum = patchMatch.groupValues.getOrNull(1).orEmpty()
+            val num = rawNum.toIntOrNull() ?: 1
+            cleaned = cleaned.removeRange(patchMatch.range).trim()
+            num
+        } else {
+            null
+        }
+
+        val baseSegments = cleaned
+            .split(".")
+            .map { part -> FIRST_INT_REGEX.find(part)?.value?.toIntOrNull() ?: 0 }
+            .ifEmpty { listOf(0) }
+            .toMutableList()
+
+        val finalPatchNumber: Int?
+        val isPatch: Boolean
+        if (explicitPatchNum != null) {
+            val hasExplicitDigits = !patchMatch?.groupValues?.getOrNull(1).isNullOrEmpty()
+            if (hasExplicitDigits || baseSegments.size <= 2) {
+                baseSegments.add(explicitPatchNum)
+                finalPatchNumber = explicitPatchNum
+            } else {
+                finalPatchNumber = baseSegments.lastOrNull()?.takeIf { it > 0 } ?: explicitPatchNum
+            }
+            isPatch = true
+        } else if (baseSegments.size >= 3 && baseSegments[2] > 0) {
+            finalPatchNumber = baseSegments[2]
+            isPatch = true
+        } else {
+            finalPatchNumber = null
+            isPatch = false
+        }
+
+        return ParsedVersionInfo(
+            segments = baseSegments,
+            patchNumber = finalPatchNumber,
+            isPatch = isPatch
+        )
+    }
+
     @JvmStatic
     fun isNewerVersion(local: String, remote: String): Boolean {
-        try {
-            val localParts = local.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-            val remoteParts = remote.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        return try {
+            val localParts = parseVersionInfo(local).segments
+            val remoteParts = parseVersionInfo(remote).segments
 
             val maxLength = maxOf(localParts.size, remoteParts.size)
             for (i in 0 until maxLength) {
@@ -514,10 +574,10 @@ object UpdateChecker {
                 if (r > l) return true
                 if (r < l) return false
             }
+            false
         } catch (_: Exception) {
-            return remote > local
+            remote > local
         }
-        return false
     }
 
     private fun showUpdateDialog(

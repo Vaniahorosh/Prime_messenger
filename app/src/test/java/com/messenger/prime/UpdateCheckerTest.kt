@@ -109,15 +109,42 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun parseVersionInfoDetectsPatchVersionsAndNormalizesSegments() {
+        val base = UpdateChecker.parseVersionInfo("0.65")
+        assertEquals(listOf(0, 65), base.segments)
+        assertFalse(base.isPatch)
+        assertNull(base.patchNumber)
+
+        val patchParen = UpdateChecker.parseVersionInfo("0.65 (Patch 1)")
+        assertEquals(listOf(0, 65, 1), patchParen.segments)
+        assertTrue(patchParen.isPatch)
+        assertEquals(1, patchParen.patchNumber)
+
+        val patchDash = UpdateChecker.parseVersionInfo("v0.65-patch2")
+        assertEquals(listOf(0, 65, 2), patchDash.segments)
+        assertTrue(patchDash.isPatch)
+        assertEquals(2, patchDash.patchNumber)
+
+        val dottedPatch = UpdateChecker.parseVersionInfo("0.65.1-patch")
+        assertEquals(listOf(0, 65, 1), dottedPatch.segments)
+        assertTrue(dottedPatch.isPatch)
+        assertEquals(1, dottedPatch.patchNumber)
+    }
+
+    @Test
     fun isNewerVersionComparesSemanticVersions() {
         assertTrue(UpdateChecker.isNewerVersion("0.65", "0.66"))
         assertTrue(UpdateChecker.isNewerVersion("0.65", "1.0"))
         assertTrue(UpdateChecker.isNewerVersion("0.65", "0.65.1"))
-        assertTrue(UpdateChecker.isNewerVersion("0.65", "0.65.1-patch"))
-        assertFalse(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.65.1"))
-        assertFalse(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.65.1-patch"))
-        assertTrue(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.65.2"))
-        assertTrue(UpdateChecker.isNewerVersion("0.65.1 (Patch)", "0.66"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65", "0.65 (Patch 1)"))
+        assertFalse(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.65"))
+        assertFalse(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.65.1"))
+        assertFalse(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.65 (Patch 1)"))
+        assertFalse(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.65.1-patch"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.65 (Patch 2)"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.65.2"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65 (Patch 2)", "0.65 (Patch 10)"))
+        assertTrue(UpdateChecker.isNewerVersion("0.65 (Patch 1)", "0.66"))
         assertFalse(UpdateChecker.isNewerVersion("0.66", "0.66"))
         assertFalse(UpdateChecker.isNewerVersion("0.67", "0.66"))
     }
