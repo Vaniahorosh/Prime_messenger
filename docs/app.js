@@ -331,9 +331,32 @@
     let height = 0;
     const maxFlakes = 110;
     const flakes = [];
-    const driftCols = 64;
-    const drifts = new Float32Array(driftCols);
-    const maxDriftHeight = 24;
+    const burstFlakes = [];
+
+    const maxButtonDrift = 16;
+    const driftTargets = [];
+    const targetElements = [
+      ...document.querySelectorAll('.footer-links a'),
+      document.querySelector('.mobile-bottom-nav'),
+    ].filter(Boolean);
+
+    targetElements.forEach((el) => {
+      const layer = document.createElement('canvas');
+      layer.className = 'snow-drift-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      el.appendChild(layer);
+      const cols = el.classList.contains('mobile-bottom-nav') ? 56 : 28;
+      driftTargets.push({
+        el,
+        canvas: layer,
+        ctx: layer.getContext('2d'),
+        cols,
+        heights: new Float32Array(cols),
+        canvasW: 0,
+        canvasH: 0,
+        dpr: 1,
+      });
+    });
 
     const pointer = {
       x: -9999,
@@ -343,14 +366,86 @@
       active: false,
     };
 
-    window.addEventListener('pointermove', (e) => {
-      if (pointer.active) {
-        pointer.vx = Math.max(-18, Math.min(18, (e.clientX - pointer.x) * 0.4));
-        pointer.vy = Math.max(-18, Math.min(18, (e.clientY - pointer.y) * 0.4));
+    const spawnBurst = (x, y, vx, vy) => {
+      if (burstFlakes.length > 80) return;
+      burstFlakes.push({
+        x,
+        y,
+        vx: vx * 0.35 + (Math.random() - 0.5) * 2.6,
+        vy: -1.2 - Math.random() * 2.2 + vy * 0.15,
+        r: 1.2 + Math.random() * 1.8,
+        alpha: 0.85,
+      });
+    };
+
+    const sweepDriftsAt = (clientX, clientY, vx, vy) => {
+      const sweepRadius = 28;
+      for (let t = 0; t < driftTargets.length; t++) {
+        const target = driftTargets[t];
+        const rect = target.el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        if (
+          clientX < rect.left - sweepRadius ||
+          clientX > rect.right + sweepRadius ||
+          clientY < rect.top - maxButtonDrift - sweepRadius ||
+          clientY > rect.bottom + 10
+        ) {
+          continue;
+        }
+
+        const stepX = rect.width / (target.cols - 1);
+        for (let c = 0; c < target.cols; c++) {
+          if (target.heights[c] <= 0.05) continue;
+          const colX = rect.left + c * stepX;
+          const dist = Math.abs(colX - clientX);
+          if (dist < sweepRadius) {
+            const falloff = 1 - dist / sweepRadius;
+            const prev = target.heights[c];
+            const removed = Math.min(prev, prev * (0.45 + 0.5 * falloff) + 0.9);
+            target.heights[c] = Math.max(0, prev - removed);
+            if (removed > 0.45 && Math.random() < 0.45) {
+              spawnBurst(colX, rect.top - prev * 0.5, vx, vy);
+            }
+          }
+        }
       }
-      pointer.x = e.clientX;
-      pointer.y = e.clientY;
+    };
+
+    const handlePointerCoords = (clientX, clientY, shouldSweep) => {
+      let vx = 0;
+      let vy = 0;
+      if (pointer.active) {
+        vx = Math.max(-18, Math.min(18, (clientX - pointer.x) * 0.4));
+        vy = Math.max(-18, Math.min(18, (clientY - pointer.y) * 0.4));
+        pointer.vx = vx;
+        pointer.vy = vy;
+      }
+      pointer.x = clientX;
+      pointer.y = clientY;
       pointer.active = true;
+      if (shouldSweep) {
+        sweepDriftsAt(clientX, clientY, vx, vy);
+      }
+    };
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      handlePointerCoords(e.clientX, e.clientY, true);
+    }, { passive: true });
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length > 0) {
+        const touch = e.touches[0];
+        pointer.active = false;
+        handlePointerCoords(touch.clientX, touch.clientY, true);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 0) {
+        const touch = e.touches[0];
+        handlePointerCoords(touch.clientX, touch.clientY, true);
+      }
     }, { passive: true });
 
     window.addEventListener('pointerleave', () => {
@@ -376,7 +471,6 @@
             flakes[i].x = Math.random() * width;
           }
         }
-        drifts.fill(0);
       }
     };
 
@@ -441,33 +535,75 @@
       }
     };
 
-    const drawDriftCurve = (isLight) => {
-      let anyDrift = false;
-      for (let i = 0; i < driftCols; i++) {
-        drifts[i] = Math.max(0, drifts[i] * 0.994 - 0.01);
-        if (drifts[i] > 0.25) anyDrift = true;
+    const addSnowToTarget = (target, col, amount) => {
+      target.heights[col] = Math.min(maxButtonDrift, target.heights[col] + amount);
+      if (col > 0) {
+        target.heights[col - 1] = Math.min(maxButtonDrift, target.heights[col - 1] + amount * 0.45);
       }
-      for (let i = 1; i < driftCols - 1; i++) {
-        drifts[i] = drifts[i] * 0.8 + (drifts[i - 1] + drifts[i + 1]) * 0.1;
+      if (col < target.cols - 1) {
+        target.heights[col + 1] = Math.min(maxButtonDrift, target.heights[col + 1] + amount * 0.45);
       }
-      if (!anyDrift) return;
+    };
 
-      const stepX = width / (driftCols - 1);
-      ctx.beginPath();
-      ctx.moveTo(0, height);
-      ctx.lineTo(0, height - drifts[0]);
-      for (let i = 0; i < driftCols - 1; i++) {
-        const x0 = i * stepX;
-        const y0 = height - drifts[i];
-        const x1 = (i + 1) * stepX;
-        const y1 = height - drifts[i + 1];
-        ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+    const drawTargetDrifts = (isLight, activeRects) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (let t = 0; t < driftTargets.length; t++) {
+        const target = driftTargets[t];
+        const rect = activeRects[t];
+        if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+
+        const w = target.canvas.clientWidth;
+        const h = target.canvas.clientHeight;
+        if (w <= 0 || h <= 0) continue;
+
+        if (target.canvasW !== w || target.canvasH !== h || target.dpr !== dpr) {
+          target.canvasW = w;
+          target.canvasH = h;
+          target.dpr = dpr;
+          target.canvas.width = Math.floor(w * dpr);
+          target.canvas.height = Math.floor(h * dpr);
+          target.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        const tCtx = target.ctx;
+        tCtx.clearRect(0, 0, w, h);
+
+        let anyDrift = false;
+        for (let i = 0; i < target.cols; i++) {
+          if (target.heights[i] > 0.15) {
+            anyDrift = true;
+            break;
+          }
+        }
+        if (!anyDrift) continue;
+
+        // Лёгкое сглаживание контура сугроба без таяния
+        for (let i = 1; i < target.cols - 1; i++) {
+          target.heights[i] =
+            target.heights[i] * 0.94 + (target.heights[i - 1] + target.heights[i + 1]) * 0.03;
+        }
+
+        const stepX = w / (target.cols - 1);
+        tCtx.beginPath();
+        tCtx.moveTo(0, h);
+        tCtx.lineTo(0, h - target.heights[0]);
+        for (let i = 0; i < target.cols - 1; i++) {
+          const x0 = i * stepX;
+          const y0 = h - target.heights[i];
+          const x1 = (i + 1) * stepX;
+          const y1 = h - target.heights[i + 1];
+          tCtx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+        }
+        tCtx.lineTo(w, h - target.heights[target.cols - 1]);
+        tCtx.lineTo(w, h);
+        tCtx.closePath();
+
+        tCtx.fillStyle = isLight ? 'rgba(226, 236, 248, 0.92)' : 'rgba(241, 245, 249, 0.9)';
+        tCtx.fill();
+        tCtx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.45)' : 'rgba(255, 255, 255, 0.5)';
+        tCtx.lineWidth = 1;
+        tCtx.stroke();
       }
-      ctx.lineTo(width, height - drifts[driftCols - 1]);
-      ctx.lineTo(width, height);
-      ctx.closePath();
-      ctx.fillStyle = isLight ? 'rgba(21, 75, 135, 0.08)' : 'rgba(226, 232, 240, 0.10)';
-      ctx.fill();
     };
 
     const tick = () => {
@@ -476,9 +612,24 @@
       const isLight = html.getAttribute('data-theme') === 'light';
       const rgb = isLight ? '21, 75, 135' : '226, 232, 240';
       const cursorSpeed = Math.hypot(pointer.vx, pointer.vy);
+      const activeRects = driftTargets.map((t) => t.el.getBoundingClientRect());
 
       pointer.vx *= 0.85;
       pointer.vy *= 0.85;
+
+      // Если кнопки в футере за пределами экрана, снег всё равно понемногу оседает на них
+      if (intensity > 0) {
+        const offscreenChance = (intensity / 100) * 0.035;
+        for (let t = 0; t < driftTargets.length; t++) {
+          const rect = activeRects[t];
+          if (rect.width > 0 && (rect.top > height || rect.bottom < 0)) {
+            if (Math.random() < offscreenChance) {
+              const col = Math.floor(Math.random() * driftTargets[t].cols);
+              addSnowToTarget(driftTargets[t], col, 0.9);
+            }
+          }
+        }
+      }
 
       for (let i = 0; i < activeCount; i++) {
         const f = flakes[i];
@@ -503,12 +654,35 @@
         f.y += fallSpeed + f.vy;
         f.x += f.vx + Math.sin(f.phase) * 0.22;
 
-        const col = Math.max(0, Math.min(driftCols - 1, Math.floor((f.x / Math.max(1, width)) * driftCols)));
-        const groundY = height - drifts[col];
-        if (f.y >= groundY) {
-          if (intensity > 0 && drifts[col] < maxDriftHeight) {
-            drifts[col] = Math.min(maxDriftHeight, drifts[col] + f.r * 0.35);
+        let landedOnButton = false;
+        if (intensity > 0 && f.vy >= -0.4) {
+          for (let t = 0; t < driftTargets.length; t++) {
+            const rect = activeRects[t];
+            if (
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.bottom > 0 &&
+              rect.top < height &&
+              f.x >= rect.left &&
+              f.x <= rect.right &&
+              f.y >= rect.top - 4 &&
+              f.y <= rect.top + 8
+            ) {
+              const target = driftTargets[t];
+              const col = Math.max(
+                0,
+                Math.min(target.cols - 1, Math.floor(((f.x - rect.left) / rect.width) * target.cols))
+              );
+              if (target.heights[col] < maxButtonDrift) {
+                addSnowToTarget(target, col, f.r * 0.75);
+                landedOnButton = true;
+                break;
+              }
+            }
           }
+        }
+
+        if (landedOnButton || f.y >= height + 12) {
           f.y = -12;
           f.x = Math.random() * width;
           f.vx = (Math.random() - 0.5) * 0.25;
@@ -521,7 +695,23 @@
         drawSingleFlake(f, `rgba(${rgb}, ${f.alpha})`, i);
       }
 
-      drawDriftCurve(isLight);
+      for (let i = burstFlakes.length - 1; i >= 0; i--) {
+        const bf = burstFlakes[i];
+        bf.vy += 0.12;
+        bf.x += bf.vx;
+        bf.y += bf.vy;
+        bf.alpha -= 0.03;
+        if (bf.alpha <= 0) {
+          burstFlakes.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(bf.x, bf.y, bf.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb}, ${bf.alpha})`;
+        ctx.fill();
+      }
+
+      drawTargetDrifts(isLight, activeRects);
       requestAnimationFrame(tick);
     };
 
