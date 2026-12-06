@@ -223,8 +223,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 "com.messenger.prime.ANIMATIONS_TOGGLED",
                 "com.messenger.prime.AVATAR_CHANGED",
                 "com.messenger.prime.CHAT_METADATA_UPDATED" -> {
-                    if (::adapter.isInitialized) {
-                        adapter.notifyDataSetChanged()
+                    if (::adapter.isInitialized && adapter.itemCount > 0) {
+                        adapter.notifyItemRangeChanged(0, adapter.itemCount)
                     }
                 }
             }

@@ -37,13 +37,7 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         if (BuildConfig.DEBUG) {
             android.os.StrictMode.setThreadPolicy(
                 android.os.StrictMode.ThreadPolicy.Builder()
-                    .detectAll()
-                    .penaltyLog()
-                    .build()
-            )
-            android.os.StrictMode.setVmPolicy(
-                android.os.StrictMode.VmPolicy.Builder()
-                    .detectAll()
+                    .detectNetwork()
                     .penaltyLog()
                     .build()
             )
@@ -65,7 +59,24 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         if (ColorAccentManager.getAccentType(this) == ColorAccentManager.ACCENT_TYPE_SYSTEM) {
             DynamicColors.applyToActivitiesIfAvailable(this)
         }
-        createNotificationChannels()
+
+        val appCtx = this.applicationContext
+        val isLargeScreen = resources.configuration.smallestScreenWidthDp >= 600
+        if (isLargeScreen) {
+            refreshSplitEmbeddingRules(this)
+        }
+
+        val startupExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        startupExecutor.execute {
+            try { createNotificationChannels() } catch (_: Exception) {}
+            try { PrimeCompanionServer.start(appCtx) } catch (_: Exception) {}
+            try { PluginRuntime.onAppStart(appCtx) } catch (_: Exception) {}
+            if (!isLargeScreen) {
+                refreshSplitEmbeddingRules(appCtx)
+            }
+        }
+        startupExecutor.shutdown()
+
         try {
             val langFilter = IntentFilter(PrimeLocaleManager.ACTION_LANGUAGE_CHANGED)
             ContextCompat.registerReceiver(
@@ -79,16 +90,11 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
         } catch (_: Exception) {}
-        try {
-            PrimeCompanionServer.start(this)
-            PrimeBluetoothService.startService(this)
-        } catch (_: Exception) {}
-
-        try {
-            PluginRuntime.onAppStart(this)
-        } catch (_: Exception) {}
-        
-        refreshSplitEmbeddingRules(this)
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try {
+                PrimeBluetoothService.startService(appCtx)
+            } catch (_: Exception) {}
+        }
     }
 
     private fun createNotificationChannels() {
@@ -338,9 +344,12 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_MODERATE) {
+        if (level >= TRIM_MEMORY_BACKGROUND) {
             com.messenger.prime.emoji.StickerBitmapCache.clear()
             AvatarManager.invalidateAvatarFileCache()
+            ChatHistoryManager.trimMemoryCache(4)
+        } else if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            ChatHistoryManager.trimMemoryCache(8)
         }
     }
 
@@ -348,5 +357,6 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         super.onLowMemory()
         com.messenger.prime.emoji.StickerBitmapCache.clear()
         AvatarManager.invalidateAvatarFileCache()
+        ChatHistoryManager.clearMemoryCache()
     }
 }

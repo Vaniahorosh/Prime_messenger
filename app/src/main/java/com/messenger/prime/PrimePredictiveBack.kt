@@ -105,16 +105,28 @@ object PrimePredictiveBack {
 
     private fun ensureWindowTranslucent(activity: android.app.Activity): Boolean {
         if (isMultiPaneLayout(activity)) return false
+        val decor = activity.window?.decorView
+        if (decor?.getTag(R.id.tag_predictive_back_controller) != null && isWindowThemeTranslucent(activity)) {
+            return true
+        }
+        if (decor?.getTag(R.id.tag_opaque_enforced) == "translucent_ok") {
+            return true
+        }
         activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         activity.window.setFormat(PixelFormat.TRANSLUCENT)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return try {
+        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
                 activity.setTranslucent(true) || isWindowThemeTranslucent(activity)
             } catch (_: Throwable) {
                 isWindowThemeTranslucent(activity)
             }
+        } else {
+            isWindowThemeTranslucent(activity)
         }
-        return isWindowThemeTranslucent(activity)
+        if (ok) {
+            decor?.setTag(R.id.tag_opaque_enforced, "translucent_ok")
+        }
+        return ok
     }
 
     @JvmStatic
@@ -498,7 +510,6 @@ object PrimePredictiveBack {
                 val density = activity.resources.displayMetrics.density
                 val screenWidth = activity.resources.displayMetrics.widthPixels.toFloat()
 
-                rootContent.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 val originalOutlineProvider = rootContent.outlineProvider
                 val originalClipToOutline = rootContent.clipToOutline
 
@@ -519,8 +530,8 @@ object PrimePredictiveBack {
                         }
                     }
                     rootContent.clipToOutline = true
-                    rootContent.scaleX = 0.92f
-                    rootContent.scaleY = 0.92f
+                    rootContent.scaleX = 0.94f
+                    rootContent.scaleY = 0.94f
                     rootContent.alpha = 1.0f
                     rootContent.translationX = screenWidth
 
@@ -534,7 +545,6 @@ object PrimePredictiveBack {
                         val prevRoot = prevActivity.findViewById<ViewGroup>(android.R.id.content)
                         if (prevRoot != null) {
                             previousRootContent = prevRoot
-                            prevRoot.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             prevRoot.pivotX = prevRoot.width / 2f
                             prevRoot.pivotY = prevRoot.height / 2f
 
@@ -554,8 +564,8 @@ object PrimePredictiveBack {
                 }
 
                 val animator = ValueAnimator.ofFloat(0f, 1f)
-                animator.duration = 320
-                animator.interpolator = PathInterpolator(0.05f, 0.7f, 0.1f, 1.0f)
+                animator.duration = 200
+                animator.interpolator = PathInterpolator(0.05f, 0.8f, 0.15f, 1.0f)
 
                 if (isMultiPane) {
                     val startY = 8f * density
@@ -565,7 +575,7 @@ object PrimePredictiveBack {
                         rootContent.translationY = startY * (1f - frac)
                     }
                 } else {
-                    val startScale = 0.92f
+                    val startScale = 0.94f
                     val startZ = 16f * density
                     val startX = screenWidth
 

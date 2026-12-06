@@ -9,14 +9,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class SplashActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ColorAccentManager.applyAccentToActivity(this)
         super.onCreate(savedInstanceState)
-        
+
         setupEdgeToEdge()
+
+        // Pre-warm SharedPreferences, chat list JSON, notes history, and plugin hook cache while splash runs
+        val appCtx = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                ChatHistoryManager.getPersistedChatsJson(appCtx)
+                ChatHistoryManager.loadMessages(appCtx, NotesHelper.NOTES_CANONICAL_NAME)
+                PluginManager.hasEnabledHook(appCtx, PluginHook.ON_SCREEN_OPEN)
+            } catch (_: Exception) {}
+        }
 
         setContent {
             val darkTheme = isSystemInDarkTheme()

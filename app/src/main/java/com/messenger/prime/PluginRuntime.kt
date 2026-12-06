@@ -181,6 +181,7 @@ object PluginRuntime {
     private fun dispatchHook(context: Context, hookName: String, event: PluginEventContext) {
         val targetCtx = context
         runtimeExecutor.execute {
+            if (!PluginManager.hasEnabledHook(targetCtx, hookName)) return@execute
             val hooks = PluginManager.getAllPlugins(targetCtx).filter {
                 it.isEnabled && it.hooks.contains(hookName)
             }
@@ -216,6 +217,7 @@ object PluginRuntime {
     fun hasMatchingCommand(context: Context, messageText: String): Boolean {
         val trimmed = messageText.trim()
         if (!trimmed.startsWith("/")) return false
+        if (!PluginManager.hasAnyEnabledCommands(context)) return false
         val token = trimmed.substringBefore(' ').lowercase(Locale.US)
         return PluginManager.getAllPlugins(context).any { p ->
             p.isEnabled && p.commands.any { it.equals(token, ignoreCase = true) }
@@ -408,8 +410,13 @@ object PluginRuntime {
         if (activity.isFinishing || activity.isDestroyed) return
         val contentRoot = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
 
-        detachOverlaysFromActivity(activity)
-        if (activeBanners.isEmpty()) return
+        val hasAttachedBefore = contentRoot.getTag(R.id.tag_plugin_banner_attached) == true
+        if (activeBanners.isEmpty()) {
+            if (hasAttachedBefore) detachOverlaysFromActivity(activity)
+            return
+        }
+
+        if (hasAttachedBefore) detachOverlaysFromActivity(activity)
 
         val enabledIds = PluginManager.getAllPlugins(activity)
             .filter { it.isEnabled }
@@ -443,11 +450,13 @@ object PluginRuntime {
             }
             contentRoot.addView(host)
         }
+        contentRoot.setTag(R.id.tag_plugin_banner_attached, true)
     }
 
     @JvmStatic
     fun detachOverlaysFromActivity(activity: Activity) {
         val contentRoot = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (contentRoot.getTag(R.id.tag_plugin_banner_attached) != true) return
         listOf(TAG_BANNER_TOP, TAG_BANNER_BOTTOM).forEach { tag ->
             val existing = contentRoot.findViewWithTag<View>(tag)
             if (existing != null) {
@@ -455,6 +464,7 @@ object PluginRuntime {
                 contentRoot.removeView(existing)
             }
         }
+        contentRoot.setTag(R.id.tag_plugin_banner_attached, false)
     }
 
     private fun destroyWebViewsRecursively(view: View) {

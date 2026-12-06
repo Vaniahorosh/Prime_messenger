@@ -276,8 +276,8 @@ object SettingsSupport {
             view.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setDuration(220L)
-                .setStartDelay((index * 28L).coerceAtMost(210L))
+                .setDuration(160L)
+                .setStartDelay((index * 16L).coerceAtMost(96L))
                 .setInterpolator(interpolator)
                 .start()
         }

@@ -147,9 +147,6 @@ import android.view.ViewGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.imageview.ShapeableImageView;
-import com.r0adkll.slidr.Slidr;
-import com.r0adkll.slidr.model.SlidrConfig;
-import com.r0adkll.slidr.model.SlidrPosition;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -4912,7 +4909,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
             View v = findViewById(id);
             if (v != null) {
-                BlurViewKt.setBlurAutoUpdateSafe(v, enabled);
+                BlurViewKt.setBlurAutoUpdateSafe(v, enabled && v.getVisibility() == View.VISIBLE);
             }
         }
     }

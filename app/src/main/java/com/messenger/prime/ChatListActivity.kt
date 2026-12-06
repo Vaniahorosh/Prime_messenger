@@ -3,7 +3,6 @@ package com.messenger.prime
 import android.Manifest
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
@@ -466,7 +465,10 @@ class ChatListActivity : AppCompatActivity() {
 
     private lateinit var connectivityManager: ConnectivityManager
     private var isNetworkConnected = true
-    private val isContentBindingReady = mutableStateOf(false)
+    private var isInitialLoadCompleted = false
+    private var reloadTriggeredInStart = false
+    private var rootContainerView: FrameLayout? = null
+    private var dialogComposeView: ComposeView? = null
 
     private val isContactDialogVisible = mutableStateOf(false)
     private val chatListState = mutableStateListOf<ChatModel>()
@@ -720,6 +722,7 @@ class ChatListActivity : AppCompatActivity() {
         }
         
         if (allGranted) {
+            ensureDialogOverlayAttached()
             isContactDialogVisible.value = true
             backCallback.isEnabled = true
         } else {
@@ -856,6 +859,7 @@ class ChatListActivity : AppCompatActivity() {
         if (missingPerms.isNotEmpty()) {
             requestBluetoothPermissionLauncher.launch(requiredPerms)
         } else {
+            ensureDialogOverlayAttached()
             isContactDialogVisible.value = true
             backCallback.isEnabled = true
         }
@@ -3603,12 +3607,8 @@ class ChatListActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         PrimeTransitions.setupActivityTransitions(this)
-        try {
-            PrimeBluetoothService.startService(this)
-            PrimeCompanionServer.start(this)
-        } catch (_: Exception) {}
 
         val isDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         setupEdgeToEdge(isDarkIcons = !isDark)
@@ -3619,26 +3619,18 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         checkNotificationPermission()
-        UpdateChecker.checkForUpdates(this)
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         sharedPrefs.registerOnSharedPreferenceChangeListener(prefListener)
-        
+
         val currentUser = sharedPrefs.getString("current_user", "") ?: ""
         val savedName = sharedPrefs.getString("my_name", null)
             ?: sharedPrefs.getString("my_local_name", null)
             ?: sharedPrefs.getString("current_user_name", null)
             ?: sharedPrefs.getString("${currentUser}_name", "Мой профиль") ?: "Мой профиль"
 
-        val initialChats = try {
-            loadContacts()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
-        }
         chatListState.clear()
-        chatListState.addAll(initialChats)
-        allChats = ArrayList(chatListState)
+        allChats = ArrayList()
 
         adapter = ChatListAdapter(
             chatList = allChats,
@@ -3799,120 +3791,143 @@ class ChatListActivity : AppCompatActivity() {
             }
         }
 
-        setContent {
-            val isDialogVisible by isContactDialogVisible
-            val isNameEditVisible by isNameEditDialogVisible
-            val isIncomingDialogVisible by isIncomingConnectionDialogVisible
-            val isFoundDialogVisible by isFoundDeviceDialogVisible
-
-            val context = LocalContext.current
-            val accentColorInt = ColorAccentManager.getCurrentAccentColor(context)
-            val accentColor = remember(accentColorInt) { Color(accentColorInt) }
-            val onAccentColor = remember(accentColorInt) { Color(ColorAccentManager.getOnAccentColor(accentColorInt)) }
-            val textPrimary = Color(ContextCompat.getColor(context, R.color.prime_text_primary))
-            val textSecondary = Color(ContextCompat.getColor(context, R.color.prime_text_secondary))
-            val islandStroke = Color(ContextCompat.getColor(context, R.color.chat_island_stroke))
-            val blurOverlay = Color(getDefaultBlurOverlayColor(context))
-            
-            val systemBarsPadding = WindowInsets.systemBars.asPaddingValues()
-            val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
-            val density = LocalDensity.current
-            val topInsetPx = maxOf(
-                with(density) { systemBarsPadding.calculateTopPadding().roundToPx() },
-                with(density) { cutoutPadding.calculateTopPadding().roundToPx() }
-            ).takeIf { it > 0 } ?: getSystemStatusBarHeight(this@ChatListActivity)
-            val bottomInsetPx = maxOf(
-                with(density) { systemBarsPadding.calculateBottomPadding().roundToPx() },
-                with(density) { cutoutPadding.calculateBottomPadding().roundToPx() }
+        val rootContainer = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
-            
-            Box(modifier = Modifier.fillMaxSize()) {
-                AndroidView(
-                    factory = { context ->
-                        val view = layoutInflater.inflate(R.layout.activity_chat_list_content, null)
-                        val contentBinding = ActivityChatListContentBinding.bind(view)
-                        binding = contentBinding
-                        
-                        binding.recyclerViewChats.layoutManager = LinearLayoutManager(context)
-                        binding.recyclerViewChats.setHasFixedSize(true)
-                        binding.recyclerViewChats.adapter = adapter
-                        (binding.recyclerViewChats.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+        }
+        rootContainerView = rootContainer
+        binding = ActivityChatListContentBinding.inflate(layoutInflater, rootContainer, false)
+        rootContainer.addView(binding.root)
+        setContentView(rootContainer)
 
-                        binding.recyclerViewChats.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
-                            override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
-                                super.onScrolled(recyclerView, dx, dy)
-                                val navView = findViewById<View>(R.id.blurBottomNav) ?: return
-                                val navStyle = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                                    .getString("navigation_style", "bottom_bar") ?: "bottom_bar"
-                                if (navStyle != "bottom_bar") return
-                                if (PrimeBottomNavHelper.isRailMode(navView)) {
-                                    if (navView.translationY != 0f) navView.translationY = 0f
-                                    return
-                                }
+        topInsetPx = getSystemStatusBarHeight(this)
 
-                                if (dy > 12) {
-                                    navView.animate().cancel()
-                                    navView.animate()
-                                        .translationY(navView.height.toFloat() + (32 * resources.displayMetrics.density))
-                                        .setDuration(220)
-                                        .setInterpolator(android.view.animation.AccelerateInterpolator())
-                                        .start()
-                                } else if (dy < -12) {
-                                    navView.animate().cancel()
-                                    navView.animate()
-                                        .translationY(0f)
-                                        .setDuration(220)
-                                        .setInterpolator(android.view.animation.DecelerateInterpolator())
-                                        .start()
-                                }
-                            }
-                        })
-                        
-                        setupIslandHeaderView()
-                        setupSwipeToDelete()
-                        
-                        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-                            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-                            binding.root.setPadding(cutout.left, 0, cutout.right, 0)
-                            insets
-                        }
-                        
-                        isContentBindingReady.value = true
-                        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                            override fun onViewAttachedToWindow(v: View) {
-                                v.removeOnAttachStateChangeListener(this)
-                                v.post {
-                                    if (!isFinishing && !isDestroyed) {
-                                        WinterThemeManager.attachOrUpdateOverlay(this@ChatListActivity)
-                                    }
-                                }
-                            }
+        binding.recyclerViewChats.layoutManager = LinearLayoutManager(this)
+        binding.recyclerViewChats.setHasFixedSize(true)
+        binding.recyclerViewChats.adapter = adapter
+        (binding.recyclerViewChats.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
 
-                            override fun onViewDetachedFromWindow(v: View) = Unit
-                        })
-                        view
-                    },
-                    update = { _ ->
-                        val insetsChanged = lastAppliedComposeInsets != (topInsetPx to bottomInsetPx)
-                        if (insetsChanged) {
-                            lastAppliedComposeInsets = topInsetPx to bottomInsetPx
-                            this@ChatListActivity.topInsetPx = topInsetPx
-                            this@ChatListActivity.bottomInsetPx = bottomInsetPx
+        binding.recyclerViewChats.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                super.onScrolled(recyclerView, dx, dy)
+                val navView = findViewById<View>(R.id.blurBottomNav) ?: return
+                val navStyle = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                    .getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+                if (navStyle != "bottom_bar") return
+                if (PrimeBottomNavHelper.isRailMode(navView)) {
+                    if (navView.translationY != 0f) navView.translationY = 0f
+                    return
+                }
 
-                            val topMargin = topInsetPx + (8 * resources.displayMetrics.density).toInt()
-                            val lp = binding.layoutIslandHeader.root.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-                            if (lp != null && lp.topMargin != topMargin) {
-                                lp.topMargin = topMargin
-                                binding.layoutIslandHeader.root.layoutParams = lp
-                            }
+                if (dy > 12) {
+                    navView.animate().cancel()
+                    navView.animate()
+                        .translationY(navView.height.toFloat() + (32 * resources.displayMetrics.density))
+                        .setDuration(220)
+                        .setInterpolator(android.view.animation.AccelerateInterpolator())
+                        .start()
+                } else if (dy < -12) {
+                    navView.animate().cancel()
+                    navView.animate()
+                        .translationY(0f)
+                        .setDuration(220)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                }
+            }
+        })
 
-                            updateNavigationStyleUi()
-                            updateEmptyState()
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+        setupIslandHeaderView()
+        setupSwipeToDelete()
 
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            binding.root.setPadding(cutout.left, 0, cutout.right, 0)
+
+            val newTopInset = maxOf(sysBars.top, cutout.top).takeIf { it > 0 } ?: getSystemStatusBarHeight(this@ChatListActivity)
+            val newBottomInset = maxOf(sysBars.bottom, cutout.bottom)
+            if (lastAppliedComposeInsets != (newTopInset to newBottomInset)) {
+                lastAppliedComposeInsets = newTopInset to newBottomInset
+                this@ChatListActivity.topInsetPx = newTopInset
+                this@ChatListActivity.bottomInsetPx = newBottomInset
+
+                val topMargin = newTopInset + (8 * resources.displayMetrics.density).toInt()
+                val lp = binding.layoutIslandHeader.root.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+                if (lp != null && lp.topMargin != topMargin) {
+                    lp.topMargin = topMargin
+                    binding.layoutIslandHeader.root.layoutParams = lp
+                }
+
+                updateNavigationStyleUi()
+                updateEmptyState()
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
+        binding.root.post {
+            if (!isFinishing && !isDestroyed) {
+                WinterThemeManager.attachOrUpdateOverlay(this@ChatListActivity)
+                try { PrimeBluetoothService.startService(applicationContext) } catch (_: Exception) {}
+                UpdateChecker.checkForUpdates(this@ChatListActivity)
+            }
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            try { PrimeCompanionServer.start(applicationContext) } catch (_: Exception) {}
+        }
+
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        isNetworkConnected = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+
+        connectivityManager.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), networkCallback)
+        onBackPressedDispatcher.addCallback(this, backCallback)
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed) {
+                SplitDividerManager.attach(this, isPrimaryPane = true)
+            }
+        }
+    }
+
+    private fun ensureDialogOverlayAttached() {
+        val container = rootContainerView ?: return
+        if (dialogComposeView != null) return
+        val cv = ComposeView(this).apply {
+            setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                ChatListDialogsOverlay()
+            }
+        }
+        dialogComposeView = cv
+        container.addView(
+            cv,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    @Composable
+    private fun ChatListDialogsOverlay() {
+        val isDialogVisible by isContactDialogVisible
+        val isNameEditVisible by isNameEditDialogVisible
+        val isIncomingDialogVisible by isIncomingConnectionDialogVisible
+        val isFoundDialogVisible by isFoundDeviceDialogVisible
+
+        val context = LocalContext.current
+        val accentColorInt = ColorAccentManager.getCurrentAccentColor(context)
+        val accentColor = remember(accentColorInt) { Color(accentColorInt) }
+        val onAccentColor = remember(accentColorInt) { Color(ColorAccentManager.getOnAccentColor(accentColorInt)) }
+        val textPrimary = Color(ContextCompat.getColor(context, R.color.prime_text_primary))
+        val textSecondary = Color(ContextCompat.getColor(context, R.color.prime_text_secondary))
+        val islandStroke = Color(ContextCompat.getColor(context, R.color.chat_island_stroke))
+        val blurOverlay = Color(getDefaultBlurOverlayColor(context))
+
+        Box(modifier = Modifier.fillMaxSize()) {
                 LaunchedEffect(isDialogVisible) {
                     if (isDialogVisible) {
                         startUnifiedSearchAndDiscoverable()
@@ -4655,19 +4670,6 @@ class ChatListActivity : AppCompatActivity() {
                 }
             }
             }
-            }
-        }
-
-        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        isNetworkConnected = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-
-        connectivityManager.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), networkCallback)
-        onBackPressedDispatcher.addCallback(this, backCallback)
-        window.decorView.post {
-            if (!isFinishing && !isDestroyed) {
-                SplitDividerManager.attach(this, isPrimaryPane = true)
-            }
         }
     }
 
@@ -4723,8 +4725,8 @@ class ChatListActivity : AppCompatActivity() {
                         isIncomingConnectionDialogVisible.value = false
                         isFoundDeviceDialogVisible.value = false
                         reloadChatsFromDb()
-                        if (::adapter.isInitialized) {
-                            adapter.notifyDataSetChanged()
+                        if (::adapter.isInitialized && adapter.itemCount > 0) {
+                            adapter.notifyItemRangeChanged(0, adapter.itemCount)
                         }
                     }
                 }
@@ -4770,8 +4772,8 @@ class ChatListActivity : AppCompatActivity() {
                     runOnUiThread {
                         refreshUserUi()
                         embeddedChatController?.updateHeaderInfo()
-                        if (::adapter.isInitialized) {
-                            adapter.notifyDataSetChanged()
+                        if (::adapter.isInitialized && adapter.itemCount > 0) {
+                            adapter.notifyItemRangeChanged(0, adapter.itemCount)
                         }
                     }
                 }
@@ -4832,6 +4834,7 @@ class ChatListActivity : AppCompatActivity() {
             }
             ContextCompat.registerReceiver(this, avatarChangedReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Exception) {}
+        reloadTriggeredInStart = true
         reloadChatsFromDb()
         updateNavigationStyleUi()
     }
@@ -4932,8 +4935,11 @@ class ChatListActivity : AppCompatActivity() {
         adapter.activeChatId = PrimeApplication.currentActiveChatAddress ?: PrimeApplication.currentActiveChatName
         refreshUserUi()
         embeddedChatController?.onResume()
-        reloadChatsFromDb()
-        lastNavSetupSignature = null
+        if (reloadTriggeredInStart) {
+            reloadTriggeredInStart = false
+        } else {
+            reloadChatsFromDb()
+        }
         updateNavigationStyleUi()
         mediaIslandController?.onResume()
         handleIncomingChatIntent(intent)
@@ -4979,6 +4985,7 @@ class ChatListActivity : AppCompatActivity() {
         reloadJob = lifecycleScope.launch(Dispatchers.IO) {
             val chats = loadContacts()
             withContext(Dispatchers.Main) {
+                isInitialLoadCompleted = true
                 chatListState.clear()
                 chatListState.addAll(chats)
                 allChats = ArrayList(chatListState)
@@ -6385,7 +6392,7 @@ class ChatListActivity : AppCompatActivity() {
             val targetEmptyVis = if (isSearch) {
                 if (allChats.isEmpty()) View.VISIBLE else View.GONE
             } else {
-                if (chatListState.isEmpty()) View.VISIBLE else View.GONE
+                if (isInitialLoadCompleted && chatListState.isEmpty()) View.VISIBLE else View.GONE
             }
             val targetEmptyText = if (isSearch) {
                 if (currentSearchQuery.isEmpty()) "Начните вводить текст для поиска" else "По запросу «$currentSearchQuery» ничего не найдено"
@@ -6723,6 +6730,7 @@ class ChatListActivity : AppCompatActivity() {
         return resultList
     }
     private fun showNameEditDialog() {
+        ensureDialogOverlayAttached()
         isNameEditDialogVisible.value = true
     }
     @SuppressLint("MissingPermission")

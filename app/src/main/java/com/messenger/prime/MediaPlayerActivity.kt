@@ -75,7 +75,6 @@ import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.signature.ObjectKey
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import eightbitlab.com.blurview.BlurView
-import jp.wasabeef.glide.transformations.BlurTransformation
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1758,12 +1757,12 @@ class MediaPlayerActivity : AppCompatActivity() {
                 Glide.with(this)
                     .asGif()
                     .load(model)
-                    .apply(RequestOptions.bitmapTransform(BlurTransformation(25, 3)))
+                    .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
                     .into(ivBlurredBackground)
             } else {
                 Glide.with(this)
                     .load(model)
-                    .apply(RequestOptions.bitmapTransform(BlurTransformation(25, 3)))
+                    .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
                     .into(ivBlurredBackground)
             }
         }

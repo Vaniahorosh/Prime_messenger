@@ -447,6 +447,39 @@ object PluginManager {
     @Volatile
     private var cachedPlugins: List<PluginItem>? = null
 
+    @Volatile
+    private var enabledHooksCache: Set<String> = emptySet()
+
+    @Volatile
+    private var hasEnabledCommandsCache: Boolean = false
+
+    private fun updateIndexCaches(list: List<PluginItem>) {
+        val hooks = HashSet<String>()
+        var hasCmds = false
+        for (item in list) {
+            if (item.isEnabled) {
+                hooks.addAll(item.hooks)
+                if (item.commands.isNotEmpty()) hasCmds = true
+            }
+        }
+        enabledHooksCache = hooks
+        hasEnabledCommandsCache = hasCmds
+    }
+
+    fun hasEnabledHook(context: Context, hookName: String): Boolean {
+        if (cachedPlugins == null) {
+            getAllPlugins(context)
+        }
+        return hookName in enabledHooksCache
+    }
+
+    fun hasAnyEnabledCommands(context: Context): Boolean {
+        if (cachedPlugins == null) {
+            getAllPlugins(context)
+        }
+        return hasEnabledCommandsCache
+    }
+
     private fun snapshotPlugins(list: List<PluginItem>): MutableList<PluginItem> {
         return list.mapTo(ArrayList(list.size)) { item ->
             item.copy(
@@ -671,6 +704,7 @@ object PluginManager {
 
         list.sortByDescending { it.createdAt }
         cachedPlugins = snapshotPlugins(list)
+        updateIndexCaches(list)
         return list
     }
 
@@ -1051,6 +1085,7 @@ object PluginManager {
         val metaFile = File(dir, METADATA_FILE)
         metaFile.writeText(jsonArr.toString(), Charsets.UTF_8)
         cachedPlugins = snapshotPlugins(list)
+        updateIndexCaches(list)
 
         if (broadcast) {
             context.sendBroadcast(Intent(ACTION_PLUGINS_CHANGED).setPackage(context.packageName))

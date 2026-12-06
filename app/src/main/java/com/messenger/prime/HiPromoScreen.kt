@@ -9,10 +9,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,7 +80,6 @@ data class MessengerFeature(
     val title: String,
     val subtitle: String,
     val description: String,
-    val icon: ImageVector? = null,
     val drawableRes: Int? = null,
     val accentColor: Color
 )
@@ -112,7 +106,7 @@ val primeMessengerFeatures = listOf(
         title = "Быстрая доставка",
         subtitle = "Скорость и плавный отклик",
         description = "Мгновенная отправка сообщений, реакций и медиафайлов с плавным откликом интерфейса",
-        icon = Icons.Default.Lock,
+        drawableRes = R.drawable.ic_lock_closed,
         accentColor = Color(0xFF22C55E)
     ),
     MessengerFeature(
@@ -122,7 +116,7 @@ val primeMessengerFeatures = listOf(
         title = "Всегда на связи",
         subtitle = "Bluetooth P2P и контакты",
         description = "Прямое соединение без интернета по Bluetooth, поиск устройств и локальные контакты",
-        icon = Icons.Default.Search,
+        drawableRes = R.drawable.ic_search,
         accentColor = Color(0xFFEAB308)
     ),
     MessengerFeature(
@@ -132,7 +126,7 @@ val primeMessengerFeatures = listOf(
         title = "Приватность и защита",
         subtitle = "Локальное хранение данных",
         description = "Защищенная локальная база данных, анонимизация устройств и защита приватности",
-        icon = Icons.Default.Lock,
+        drawableRes = R.drawable.ic_lock_closed,
         accentColor = Color(0xFFEC4899)
     ),
     MessengerFeature(
@@ -142,7 +136,7 @@ val primeMessengerFeatures = listOf(
         title = "Персонализация",
         subtitle = "Material 3 Expressive",
         description = "Динамические живые обои, акцентные цвета Material 3, медиаплеер и редактор медиа",
-        icon = Icons.Default.Edit,
+        drawableRes = R.drawable.ic_edit,
         accentColor = Color(0xFFA855F7)
     )
 )
@@ -278,13 +272,6 @@ fun PrimeFeaturePromoCard(
                                 contentDescription = feature.title,
                                 tint = feature.accentColor,
                                 modifier = Modifier.size(28.dp)
-                            )
-                        } else if (feature.icon != null) {
-                            Icon(
-                                imageVector = feature.icon,
-                                contentDescription = feature.title,
-                                tint = feature.accentColor,
-                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }

@@ -44,6 +44,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
 import com.google.android.material.card.MaterialCardView
@@ -52,10 +53,11 @@ import com.messenger.prime.databinding.ActivitySettingsContentBinding
 import com.messenger.prime.shapes.M3EDrawable
 import com.messenger.prime.shapes.M3EShapes
 import eightbitlab.com.blurview.BlurView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.util.concurrent.Executors
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -72,9 +74,11 @@ class SettingsActivity : AppCompatActivity() {
     private var avatarCollageAdapter: AvatarCollageAdapter? = null
     private var isUpdatingAvatarPager = false
     private val btSyncHandler = Handler(Looper.getMainLooper())
+    private var lastAdaptiveLayoutSig: String? = null
     private val btSyncRunnable = Runnable {
-        Executors.newSingleThreadExecutor().execute {
-            SettingsSupport.sendProfileUpdateOverBluetooth(this@SettingsActivity)
+        val appCtx = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
         }
     }
 
@@ -140,8 +144,9 @@ class SettingsActivity : AppCompatActivity() {
 
                     binding?.let { updatePhotoCardImage(it) }
                     applyAvatarState(permAvatarUri)
-                    Executors.newSingleThreadExecutor().execute {
-                        SettingsSupport.sendProfileUpdateOverBluetooth(this)
+                    val appCtx = applicationContext
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
                     }
                     sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
                     PrimeNotification.show(
@@ -178,8 +183,9 @@ class SettingsActivity : AppCompatActivity() {
 
         binding?.let { updatePhotoCardImage(it) }
         applyAvatarState(permAvatarUri)
-        Executors.newSingleThreadExecutor().execute {
-            SettingsSupport.sendProfileUpdateOverBluetooth(this)
+        val appCtx = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
         }
         sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
         PrimeNotification.show(this, getString(R.string.settings_avatar_gif_added))
@@ -206,8 +212,9 @@ class SettingsActivity : AppCompatActivity() {
                 }
 
                 updateHeaderCover()
-                Executors.newSingleThreadExecutor().execute {
-                    SettingsSupport.sendProfileUpdateOverBluetooth(this)
+                val appCtx = applicationContext
+                lifecycleScope.launch(Dispatchers.IO) {
+                    SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
                 }
                 sendBroadcast(Intent("com.messenger.prime.COVER_CHANGED").setPackage(packageName))
                 PrimeNotification.show(this, getString(R.string.settings_cover_updated_short))
@@ -403,7 +410,11 @@ class SettingsActivity : AppCompatActivity() {
         binding = b
         setContentView(b.root)
 
-        UpdateChecker.checkForUpdates(this)
+        b.root.post {
+            if (!isFinishing && !isDestroyed) {
+                UpdateChecker.checkForUpdates(this)
+            }
+        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
@@ -616,11 +627,15 @@ class SettingsActivity : AppCompatActivity() {
         )
 
         val mainContainer = b.headerStaticBlock.parent as? androidx.constraintlayout.widget.ConstraintLayout ?: return
+        val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
+        val adaptiveSig = "${profile.isTwoPaneHub}|${profile.safeWidthPx}|$topInset|$railClearance"
+        if (lastAdaptiveLayoutSig == adaptiveSig) return
+        lastAdaptiveLayoutSig = adaptiveSig
+
         val constraintSet = androidx.constraintlayout.widget.ConstraintSet()
         constraintSet.clone(mainContainer)
 
         val d = profile.density
-        val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
 
         if (profile.isTwoPaneHub) {
             val leftWidthPx = SettingsAdaptiveHelper.computeTwoPaneLeftWidthPx(
@@ -926,8 +941,9 @@ class SettingsActivity : AppCompatActivity() {
                     .remove("my_profile_cover")
                     .apply()
                 updateHeaderCover()
-                Executors.newSingleThreadExecutor().execute {
-                    SettingsSupport.sendProfileUpdateOverBluetooth(this)
+                val appCtx = applicationContext
+                lifecycleScope.launch(Dispatchers.IO) {
+                    SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
                 }
                 sendBroadcast(Intent("com.messenger.prime.COVER_CHANGED").setPackage(packageName))
                 PrimeNotification.show(this, getString(R.string.settings_cover_removed_short))
@@ -1111,8 +1127,9 @@ class SettingsActivity : AppCompatActivity() {
 
                 binding?.let { updatePhotoCardImage(it) }
                 applyAvatarState(uriStr)
-                Executors.newSingleThreadExecutor().execute {
-                    SettingsSupport.sendProfileUpdateOverBluetooth(this@SettingsActivity)
+                val appCtx = applicationContext
+                lifecycleScope.launch(Dispatchers.IO) {
+                    SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
                 }
                 sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
                 PrimeNotification.show(this@SettingsActivity, getString(R.string.settings_avatar_updated_short))
@@ -1792,17 +1809,19 @@ class SettingsActivity : AppCompatActivity() {
 
         try {
             Glide.get(this).clearMemory()
-            Executors.newSingleThreadExecutor().execute {
+            val appCtx = applicationContext
+            lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    Glide.get(applicationContext).clearDiskCache()
+                    Glide.get(appCtx).clearDiskCache()
                 } catch (_: Exception) {}
             }
         } catch (_: Exception) {}
 
         binding?.let { updatePhotoCardImage(it) }
         val backupUri = uriToDelete
-        Executors.newSingleThreadExecutor().execute {
-            SettingsSupport.sendProfileUpdateOverBluetooth(this)
+        val appCtx = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
         }
         sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
         PrimeNotification.show(this, getString(R.string.settings_photo_deleted), onUndo = {
@@ -1811,8 +1830,8 @@ class SettingsActivity : AppCompatActivity() {
                 currentAvatarUri = backupUri
                 applyAvatarState(backupUri)
                 binding?.let { updatePhotoCardImage(it) }
-                Executors.newSingleThreadExecutor().execute {
-                    SettingsSupport.sendProfileUpdateOverBluetooth(this@SettingsActivity)
+                lifecycleScope.launch(Dispatchers.IO) {
+                    SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
                 }
                 sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
             }
@@ -1946,6 +1965,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        lastAdaptiveLayoutSig = null
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         setupBottomNav()
         binding?.let { b ->

@@ -313,9 +313,12 @@ object ColorAccentManager {
     }
 
     @JvmStatic
-    fun tintViewTree(view: View?, accentColor: Int) {
+    @JvmOverloads
+    fun tintViewTree(view: View?, accentColor: Int, force: Boolean = false) {
         if (view == null) return
+        if (!force && view.getTag(R.id.tag_tinted_accent) == accentColor) return
         tintViewTreeInternal(view, accentColor, ColorStateList.valueOf(accentColor))
+        view.setTag(R.id.tag_tinted_accent, accentColor)
     }
 
     private fun tintViewTreeInternal(view: View, accentColor: Int, colorStateList: ColorStateList) {

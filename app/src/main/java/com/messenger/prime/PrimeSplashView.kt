@@ -111,7 +111,7 @@ class PrimeSplashView @JvmOverloads constructor(
             return
         }
 
-        val totalDurationMs = 380L
+        val totalDurationMs = 220L
 
         masterAnimator?.cancel()
         masterAnimator = ValueAnimator.ofFloat(0f, totalDurationMs.toFloat()).apply {
@@ -120,15 +120,15 @@ class PrimeSplashView @JvmOverloads constructor(
             addUpdateListener { anim ->
                 val timeMs = anim.animatedValue as Float
 
-                // 1. Быстрое упругое появление иконки (0 мс .. 140 мс)
-                val iconProgress = (timeMs / 140f).coerceIn(0f, 1f)
+                // 1. Быстрое упругое появление иконки (0 мс .. 95 мс)
+                val iconProgress = (timeMs / 95f).coerceIn(0f, 1f)
                 iconAlpha = iconProgress
                 iconScale = overshootInterpolator.getInterpolation(iconProgress)
 
-                // 2. Стремительная жидкая волна точек (80 мс на точку)
-                dot1Scale = calculateDotWaveScale(timeMs, startMs = 100f, durationMs = 80f)
-                dot2Scale = calculateDotWaveScale(timeMs, startMs = 130f, durationMs = 80f)
-                dot3Scale = calculateDotWaveScale(timeMs, startMs = 160f, durationMs = 80f)
+                // 2. Стремительная волна точек (65 мс на точку)
+                dot1Scale = calculateDotWaveScale(timeMs, startMs = 55f, durationMs = 65f)
+                dot2Scale = calculateDotWaveScale(timeMs, startMs = 80f, durationMs = 65f)
+                dot3Scale = calculateDotWaveScale(timeMs, startMs = 105f, durationMs = 65f)
 
                 invalidate()
             }
@@ -142,9 +142,7 @@ class PrimeSplashView @JvmOverloads constructor(
 
             override fun onAnimationEnd(animation: Animator) {
                 if (!isCancelled) {
-                    postDelayed({
-                        onAnimationFinished?.invoke()
-                    }, 20)
+                    onAnimationFinished?.invoke()
                 }
             }
         })

@@ -228,7 +228,7 @@ class WallpaperEditorActivity : androidx.appcompat.app.AppCompatActivity() {
         )
 
         binding.rootContainer.post {
-            PrimeTransitions.protectHorizontalScrollViews(binding.rootContainer, null)
+            PrimeTransitions.protectHorizontalScrollViews(binding.rootContainer)
             repositionPreviewMessages()
         }
     }

@@ -49,7 +49,24 @@ public class ChatHistoryManager {
     }
 
     public static void clearMemoryCache() {
-        memoryCache.clear();
+        synchronized (memoryCache) {
+            memoryCache.clear();
+        }
+    }
+
+    public static void trimMemoryCache(int maxEntries) {
+        synchronized (memoryCache) {
+            if (maxEntries <= 0) {
+                memoryCache.clear();
+                return;
+            }
+            if (memoryCache.size() <= maxEntries) return;
+            Iterator<String> it = memoryCache.keySet().iterator();
+            while (it.hasNext() && memoryCache.size() > maxEntries) {
+                it.next();
+                it.remove();
+            }
+        }
     }
 
     public static String getCurrentUser(Context context) {

@@ -384,7 +384,7 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
 
         rootView.post {
             syncHeroOverlayAndStage()
-            PrimeTransitions.protectHorizontalScrollViews(rootView, null)
+            PrimeTransitions.protectHorizontalScrollViews(rootView)
             schedulePendingSearchNavigation(scrollView)
         }
 

@@ -25,4 +25,8 @@
     <item name="tag_slider_indicator_view" type="id" />
     <item name="tag_avatar_frame_animator" type="id" />
     <item name="tag_settings_highlight_animator" type="id" />
+    <item name="tag_tinted_accent" type="id" />
+    <item name="tag_plugin_banner_attached" type="id" />
+    <item name="tag_blur_setup_sig" type="id" />
+    <item name="tag_blur_layout_listener" type="id" />
 </resources>

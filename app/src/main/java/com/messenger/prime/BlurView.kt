@@ -402,6 +402,15 @@ fun EightBitBlurView.setupBlur(
     m3eShape: RoundedPolygon? = null,
     m3ePathProvider: ((width: Float, height: Float) -> Path)? = null
 ) {
+    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val isLowRam = activityManager?.isLowRamDevice == true
+    val initialLevel = getBlurIntensity(context)
+    val setupSig = "${System.identityHashCode(rootView)}|$blurRadius|$initialLevel|$tintColor|${m3eShape?.let { System.identityHashCode(it) } ?: 0}|${m3ePathProvider != null}"
+    if (getTag(R.id.tag_blur_setup_sig) == setupSig && width > 0 && height > 0 && isAttachedToWindow) {
+        setBlurAutoUpdateSafe(this, isVisible)
+        return
+    }
+
     // Custom clip path for API < 33 if needed, or ViewOutlineProvider for API 33+
     if (m3eShape != null || m3ePathProvider != null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -455,17 +464,14 @@ fun EightBitBlurView.setupBlur(
         clipToOutline = true
     }
 
-    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-    val isLowRam = activityManager?.isLowRamDevice == true
-
     if (isLowRam) {
         val fallbackColor = tintColor ?: getLowRamBlurFallbackColor(context)
         applyPureGlassBackground(this, fallbackColor)
         this.setBlurEnabled(false)
+        setTag(R.id.tag_blur_setup_sig, setupSig)
         return
     }
 
-    val initialLevel = getBlurIntensity(context)
     val initialTintColor = tintColor ?: getBlurOverlayColorForLevel(context, initialLevel)
     if (initialLevel <= 0) {
         applyPureGlassBackground(this, initialTintColor)
@@ -501,6 +507,7 @@ fun EightBitBlurView.setupBlur(
                     syncGlassBackgroundForBlur(v)
                     setBlurEnabled(true)
                 }
+                v.setTag(R.id.tag_blur_setup_sig, setupSig)
             } catch (e: Throwable) {
                 e.printStackTrace()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -516,20 +523,28 @@ fun EightBitBlurView.setupBlur(
         }
     }
 
+    (getTag(R.id.tag_blur_layout_listener) as? View.OnLayoutChangeListener)?.let { oldListener ->
+        removeOnLayoutChangeListener(oldListener)
+        setTag(R.id.tag_blur_layout_listener, null)
+    }
+
     if (width > 0 && height > 0 && isAttachedToWindow) {
         initBlur(this)
     } else {
-        addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+        val listener = object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
                 v: View?, left: Int, top: Int, right: Int, bottom: Int,
                 oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
             ) {
                 if (v != null && v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
                     v.removeOnLayoutChangeListener(this)
+                    v.setTag(R.id.tag_blur_layout_listener, null)
                     initBlur(v)
                 }
             }
-        })
+        }
+        setTag(R.id.tag_blur_layout_listener, listener)
+        addOnLayoutChangeListener(listener)
     }
 }
 
@@ -695,7 +710,6 @@ private class TextureAwareBlurAlgorithm(
     private val rootRef = WeakReference(rootView)
     private val blurRef = WeakReference(blurView)
 
-    private val collectedTextures = ArrayList<TextureView>(4)
     private val blurAncestors = HashSet<View>(16)
     private val locTmp = IntArray(2)
     private val visRectTmp = Rect()
@@ -720,10 +734,43 @@ private class TextureAwareBlurAlgorithm(
         return delegate.blur(bitmap, blurRadius)
     }
 
+    private object RootTextureScanCache {
+        private const val CACHE_WINDOW_MS = 24L
+        private class Entry(var lastScanMs: Long, val textures: ArrayList<TextureView> = ArrayList(4))
+        private val map = WeakHashMap<ViewGroup, Entry>()
+
+        fun getTextures(root: ViewGroup): List<TextureView> {
+            val now = SystemClock.uptimeMillis()
+            val entry = map.getOrPut(root) { Entry(0L) }
+            if (now - entry.lastScanMs < CACHE_WINDOW_MS) {
+                return entry.textures
+            }
+            entry.lastScanMs = now
+            entry.textures.clear()
+            collectVisibleTextureViews(root, entry.textures)
+            return entry.textures
+        }
+
+        private fun collectVisibleTextureViews(node: View, out: MutableList<TextureView>) {
+            if (node.visibility != View.VISIBLE || node.alpha <= 0.02f) return
+            if (node is TextureView) {
+                if (node.isAvailable && node.isAttachedToWindow && node.width > 0 && node.height > 0) {
+                    out.add(node)
+                }
+                return
+            }
+            if (node is ViewGroup) {
+                val count = node.childCount
+                for (i in 0 until count) {
+                    collectVisibleTextureViews(node.getChildAt(i), out)
+                }
+            }
+        }
+    }
+
     private fun compositeBehindTextureViews(root: ViewGroup, bv: View, bitmap: Bitmap) {
-        collectedTextures.clear()
-        collectVisibleTextureViews(root, bv, collectedTextures)
-        if (collectedTextures.isEmpty()) return
+        val textures = RootTextureScanCache.getTextures(root)
+        if (textures.isEmpty()) return
 
         bv.getLocationOnScreen(locTmp)
         computeCumulativeScale(bv, root, scaleOutTmp)
@@ -750,8 +797,9 @@ private class TextureAwareBlurAlgorithm(
         val bmScaleX = bitmap.width.toFloat() / bvScaledW
         val bmScaleY = bitmap.height.toFloat() / bvScaledH
 
-        for (i in 0 until collectedTextures.size) {
-            val tv = collectedTextures[i]
+        for (i in 0 until textures.size) {
+            val tv = textures[i]
+            if (tv === bv) continue
             if (bvIsInsideRoot && !isTextureBehindBlurView(tv, root, bv, blurAncestors)) continue
             if (!tv.getGlobalVisibleRect(visRectTmp)) continue
 
@@ -797,22 +845,6 @@ private class TextureAwareBlurAlgorithm(
             drawPaint.alpha = (effectiveAlpha * 255f).toInt().coerceIn(0, 255)
             canvas.drawBitmap(snap, null, dstRectF, drawPaint)
             canvas.restoreToCount(saveCount)
-        }
-    }
-
-    private fun collectVisibleTextureViews(node: View, skipView: View, out: MutableList<TextureView>) {
-        if (node === skipView || node.visibility != View.VISIBLE || node.alpha <= 0.02f) return
-        if (node is TextureView) {
-            if (node.isAvailable && node.isAttachedToWindow && node.width > 0 && node.height > 0) {
-                out.add(node)
-            }
-            return
-        }
-        if (node is ViewGroup) {
-            val count = node.childCount
-            for (i in 0 until count) {
-                collectVisibleTextureViews(node.getChildAt(i), skipView, out)
-            }
         }
     }
 

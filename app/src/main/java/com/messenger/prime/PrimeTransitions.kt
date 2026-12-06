@@ -2,18 +2,11 @@ package com.messenger.prime
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.os.Build
-import com.r0adkll.slidr.Slidr
-import com.r0adkll.slidr.model.SlidrConfig
-import com.r0adkll.slidr.model.SlidrInterface
-import com.r0adkll.slidr.model.SlidrListener
-import com.r0adkll.slidr.model.SlidrPosition
 
 /**
  * Centralized utility object providing Prime Activity transition animations
- * with full support for Android 14+ Predictive Back Gestures (API 34+),
- * dynamic Slidr swipe-to-dismiss translucency conversion, and backward compatibility.
+ * with full support for Android 14+ Predictive Back Gestures (API 34+) and backward compatibility.
  */
 object PrimeTransitions {
 
@@ -353,9 +346,6 @@ object PrimeTransitions {
         }
     }
 
-    @Volatile
-    private var isSlidrDismissing: Boolean = false
-
     /**
      * Applies the Prime Activity CLOSE transition when finishing an Activity.
      * On API 34+, registers the CLOSE transition.
@@ -410,10 +400,6 @@ object PrimeTransitions {
         }
         if (activity.isTaskRoot || PrimeApplication.getPreviousActivity() == null) {
             // Root activity exiting to Home: allow system Predictive Back to handle transition
-            return
-        }
-        if (isSlidrDismissing) {
-            // Skip playing close transition animation if activity was already swiped off screen by Slidr
             return
         }
         if (areAnimationsDisabled(activity) || isTabletFloatingModal(activity)) {
@@ -579,260 +565,36 @@ object PrimeTransitions {
     }
 
     /**
-     * Attaches Slidr swipe-to-dismiss gesture to the activity across all API levels.
-     * Dynamically converts the Activity to translucent while dragging so the underlying Activity
-     * is rendered during the swipe gesture, while preserving non-translucent window status for
-     * Android 14+ native Predictive Back gestures.
-     */
-    @JvmStatic
-    @JvmOverloads
-    fun attachSlidr(activity: Activity, customListener: SlidrListener? = null): SlidrInterface? {
-        if (activity.isTaskRoot || PrimeApplication.getPreviousActivity() == null) {
-            return null
-        }
-        val config = activity.resources.configuration
-        // Material Design 3 window size classes: 600dp+ is Medium/Expanded (multi-pane possible)
-        val isMultiPane = config.screenWidthDp >= 600 || config.smallestScreenWidthDp >= 600
-
-        if (isMultiPane) {
-            activity.window.setBackgroundDrawableResource(R.color.prime_base)
-            return null
-        }
-
-        // On Android 14+ with Predictive Back, edge swipes are consumed by the system gesture.
-        // We intercept the predictive back callback to implement a real-time, interactive slide
-        // that strictly follows the finger, mimicking iOS swipe-to-dismiss.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && activity is androidx.activity.ComponentActivity) {
-            val backCallback = object : androidx.activity.OnBackPressedCallback(true) {
-                var isLeftEdge = false
-                var isGestureActive = false
-                var screenWidth = 0f
-                var contentView: android.view.View? = null
-                var prevContentView: android.view.View? = null
-
-                override fun handleOnBackStarted(backEvent: androidx.activity.BackEventCompat) {
-                    isGestureActive = true
-                    isLeftEdge = backEvent.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
-                    screenWidth = activity.resources.displayMetrics.widthPixels.toFloat()
-                    contentView = activity.findViewById(android.R.id.content)
-
-                    val prevAct = PrimeApplication.getPreviousActivity()
-                    prevContentView = prevAct?.findViewById(android.R.id.content)
-
-                    // Make window fully transparent during interactive swipe so previous activity is visible
-                    activity.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-                    customListener?.onSlideOpened()
-                }
-
-                override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
-                    val content = contentView ?: return
-                    if (isLeftEdge) {
-                        // The user is swiping from the left edge to the right (dragging current activity right)
-                        content.translationX = backEvent.touchX
-
-                        val progress = (backEvent.touchX / screenWidth).coerceIn(0f, 1f)
-
-                        val alpha = (0.55f * (1f - progress) * 255).toInt()
-                        activity.window.decorView.setBackgroundColor(Color.argb(alpha, 0, 0, 0))
-
-                        // Seamlessly slide previous activity in from the left (-20% -> 0%) and scale up (0.96 -> 1.0)
-                        prevContentView?.let {
-                            val scale = 0.96f + (0.04f * progress)
-                            it.scaleX = scale
-                            it.scaleY = scale
-                            it.translationX = -0.2f * screenWidth * (1f - progress)
-                        }
-
-                        customListener?.onSlideChange(progress)
-                    } else {
-                        // For right edge back gesture, perform subtle scale feedback
-                        val scale = 1f - (0.05f * backEvent.progress)
-                        content.scaleX = scale
-                        content.scaleY = scale
-                    }
-                }
-
-                override fun handleOnBackCancelled() {
-                    isGestureActive = false
-                    val content = contentView ?: return
-                    // Gesture cancelled, animate back to normal smoothly
-                    content.animate()
-                        .translationX(0f)
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(250)
-                        .setInterpolator(android.view.animation.DecelerateInterpolator(1.5f))
-                        .setUpdateListener {
-                            if (isLeftEdge) {
-                                val progress = (content.translationX / screenWidth).coerceIn(0f, 1f)
-                                val alpha = (0.55f * (1f - progress) * 255).toInt()
-                                activity.window.decorView.setBackgroundColor(Color.argb(alpha, 0, 0, 0))
-
-                                prevContentView?.let { prev ->
-                                    val scale = 0.96f + (0.04f * progress)
-                                    prev.scaleX = scale
-                                    prev.scaleY = scale
-                                    prev.translationX = -0.2f * screenWidth * (1f - progress)
-                                }
-                            }
-                        }
-                        .withEndAction {
-                            activity.window.decorView.setBackgroundColor(Color.TRANSPARENT)
-                            prevContentView?.scaleX = 1f
-                            prevContentView?.scaleY = 1f
-                            prevContentView?.translationX = 0f
-                        }
-                        .start()
-                }
-
-                override fun handleOnBackPressed() {
-                    if (!isGestureActive) {
-                        if (activity.isTaskRoot || PrimeApplication.getPreviousActivity() == null) {
-                            activity.finish()
-                        } else {
-                            activity.finish()
-                            applyCloseTransition(activity)
-                        }
-                        return
-                    }
-                    isGestureActive = false
-                    val content = contentView ?: return
-                    if (isLeftEdge) {
-                        isSlidrDismissing = true
-                        customListener?.onSlideClosed()
-                        // Animate current activity off-screen to the right and previous activity into place
-                        content.animate()
-                            .translationX(screenWidth)
-                            .setDuration(200)
-                            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
-                            .setUpdateListener {
-                                val progress = (content.translationX / screenWidth).coerceIn(0f, 1f)
-                                val alpha = (0.55f * (1f - progress) * 255).toInt()
-                                activity.window.decorView.setBackgroundColor(Color.argb(alpha, 0, 0, 0))
-
-                                prevContentView?.let { prev ->
-                                    val scale = 0.96f + (0.04f * progress)
-                                    prev.scaleX = scale
-                                    prev.scaleY = scale
-                                    prev.translationX = -0.2f * screenWidth * (1f - progress)
-                                }
-                            }
-                            .withEndAction {
-                                prevContentView?.scaleX = 1f
-                                prevContentView?.scaleY = 1f
-                                prevContentView?.translationX = 0f
-                                activity.finish()
-                                activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
-                                activity.window.decorView.post { isSlidrDismissing = false }
-                            }
-                            .start()
-                    } else {
-                        content.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(150)
-                            .withEndAction {
-                                activity.finish()
-                                applyCloseTransition(activity)
-                            }
-                            .start()
-                    }
-                }
-            }
-            activity.onBackPressedDispatcher.addCallback(activity, backCallback)
-        }
-
-        // Apply full-screen Slidr swipe-to-close across the entire screen
-        val slidrConfig = SlidrConfig.Builder()
-            .position(SlidrPosition.LEFT)
-            .edge(false)
-            .edgeSize(0f)
-            .scrimColor(Color.BLACK)
-            .scrimStartAlpha(0.55f)
-            .scrimEndAlpha(0.0f)
-            .velocityThreshold(2400f)
-            .distanceThreshold(0.25f)
-            .listener(object : SlidrListener {
-                var prevContentView: android.view.View? = null
-
-                override fun onSlideStateChanged(state: Int) {
-                    customListener?.onSlideStateChanged(state)
-                }
-
-                override fun onSlideChange(percent: Float) {
-                    val p = percent.coerceIn(0f, 1f)
-                    prevContentView?.let {
-                        val scale = 0.96f + (0.04f * p)
-                        it.scaleX = scale
-                        it.scaleY = scale
-                    }
-                    customListener?.onSlideChange(percent)
-                }
-
-                override fun onSlideOpened() {
-                    val prevAct = PrimeApplication.getPreviousActivity()
-                    prevContentView = prevAct?.findViewById(android.R.id.content)
-                    customListener?.onSlideOpened()
-                }
-
-                override fun onSlideClosed(): Boolean {
-                    prevContentView?.scaleX = 1f
-                    prevContentView?.scaleY = 1f
-
-                    isSlidrDismissing = true
-                    val customHandled = customListener?.onSlideClosed() ?: false
-                    if (!customHandled) {
-                        activity.finish()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            activity.overrideActivityTransition(
-                                Activity.OVERRIDE_TRANSITION_CLOSE,
-                                0,
-                                0
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            activity.overridePendingTransition(0, 0)
-                        }
-                    }
-                    activity.window.decorView.post { isSlidrDismissing = false }
-                    return customHandled
-                }
-            })
-            .build()
-        return Slidr.attach(activity, slidrConfig)
-    }
-
-    /**
      * Protects all HorizontalScrollViews, Sliders, and horizontal scrolling containers
-     * from triggering Activity Slidr swipe-to-close gestures or parent interception.
+     * from triggering Activity swipe-to-close gestures or parent interception.
      */
     @JvmStatic
-    fun protectHorizontalScrollViews(container: android.view.ViewGroup, slidrInterface: SlidrInterface? = null) {
+    fun protectHorizontalScrollViews(container: android.view.ViewGroup) {
         for (i in 0 until container.childCount) {
             val child = container.getChildAt(i)
-            val isHorizontalRecycler = child is androidx.recyclerview.widget.RecyclerView && 
+            val isHorizontalRecycler = child is androidx.recyclerview.widget.RecyclerView &&
                 (child.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.orientation == androidx.recyclerview.widget.RecyclerView.HORIZONTAL
-                
+
             if (child is android.widget.HorizontalScrollView ||
                 child is com.google.android.material.slider.Slider ||
                 child is androidx.viewpager.widget.ViewPager ||
                 child is androidx.viewpager2.widget.ViewPager2 ||
                 isHorizontalRecycler
             ) {
-                setupProtectionOnView(child, slidrInterface)
+                setupProtectionOnView(child)
             }
             if (child is android.view.ViewGroup) {
-                protectHorizontalScrollViews(child, slidrInterface)
+                protectHorizontalScrollViews(child)
             }
         }
     }
 
     /**
-     * Attaches touch listener to a horizontal scrolling view to lock Slidr and request
+     * Attaches touch listener to a horizontal scrolling view to request
      * disallowInterceptTouchEvent while horizontal scrolling is active.
      */
     @JvmStatic
-    fun setupProtectionOnView(view: android.view.View, slidrInterface: SlidrInterface? = null) {
+    fun setupProtectionOnView(view: android.view.View) {
         if (view is androidx.viewpager2.widget.ViewPager2) {
             val internalRv = view.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView ?: return
             if (view.getTag(R.id.tag_slider_touch_listener) != null) return
@@ -850,7 +612,6 @@ object PrimeTransitions {
                             val itemCount = view.adapter?.itemCount ?: 0
                             if (itemCount > 1) {
                                 view.parent?.requestDisallowInterceptTouchEvent(true)
-                                slidrInterface?.lock()
                             }
                         }
                         android.view.MotionEvent.ACTION_MOVE -> {
@@ -860,15 +621,12 @@ object PrimeTransitions {
                             val dy = kotlin.math.abs(event.rawY - downPos[1])
                             if (dy > touchSlop && dy > dx * 1.25f) {
                                 view.parent?.requestDisallowInterceptTouchEvent(false)
-                                slidrInterface?.unlock()
                             } else if (dx > touchSlop) {
                                 view.parent?.requestDisallowInterceptTouchEvent(true)
-                                slidrInterface?.lock()
                             }
                         }
                         android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                             view.parent?.requestDisallowInterceptTouchEvent(false)
-                            slidrInterface?.unlock()
                         }
                     }
                     return false
@@ -886,18 +644,15 @@ object PrimeTransitions {
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     v.parent?.requestDisallowInterceptTouchEvent(true)
-                    slidrInterface?.lock()
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     v.parent?.requestDisallowInterceptTouchEvent(true)
-                    slidrInterface?.lock()
                     v.onTouchEvent(event)
                     return@setOnTouchListener true
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     v.parent?.requestDisallowInterceptTouchEvent(false)
                     v.onTouchEvent(event)
-                    slidrInterface?.unlock()
                     return@setOnTouchListener true
                 }
             }

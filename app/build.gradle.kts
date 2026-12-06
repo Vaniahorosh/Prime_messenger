@@ -39,18 +39,32 @@ android {
         compose = true
         buildConfig = true
     }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json"
+            )
+        }
+    }
 }
 
 dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
-    implementation(libs.slidableactivity)
     implementation(libs.glide)
-    implementation(libs.glide.transformations)
     implementation(libs.jsoup)
+
     // High-Performance Kotlin Coroutines & Lifecycle Architecture
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
@@ -59,12 +73,12 @@ dependencies {
 
     // High-Speed Networking & Image Loading
     implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
+
     // Startup & Compilation Optimization
     implementation(libs.androidx.profileinstaller)
+
     // Compose & BlurView
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.viewbinding)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
