@@ -746,33 +746,47 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 long ts = System.currentTimeMillis();
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
                 ChatMessage msg = parseBackgroundPhotoMessage(this, payload, displayName, ts, time);
-                ChatHistoryManager.saveMessage(this, displayName, msg);
-                if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
-                    ChatHistoryManager.saveMessage(this, fromAddress, msg);
-                }
+                if (msg != null && msg.isEdited()) {
+                    ChatHistoryManager.updateEditedMessage(this, displayName, msg);
+                    if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
+                        ChatHistoryManager.updateEditedMessage(this, fromAddress, msg);
+                    }
+                } else {
+                    ChatHistoryManager.saveMessage(this, displayName, msg);
+                    if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
+                        ChatHistoryManager.saveMessage(this, fromAddress, msg);
+                    }
 
-                String summaryStr = ChatMessage.getSummaryDescription(msg);
-                String mediaPath = msg != null ? msg.getImagePath() : null;
-                if ((mediaPath == null || mediaPath.isEmpty()) && msg != null && msg.getMediaItems() != null && !msg.getMediaItems().isEmpty()) {
-                    mediaPath = msg.getMediaItems().get(0).path;
+                    String summaryStr = ChatMessage.getSummaryDescription(msg);
+                    String mediaPath = msg != null ? msg.getImagePath() : null;
+                    if ((mediaPath == null || mediaPath.isEmpty()) && msg != null && msg.getMediaItems() != null && !msg.getMediaItems().isEmpty()) {
+                        mediaPath = msg.getMediaItems().get(0).path;
+                    }
+                    String msgId = msg != null ? msg.getMessageId() : null;
+                    saveBackgroundLastMessageToChatList(displayName, fromAddress, summaryStr);
+                    showMessageNotification(this, displayName, summaryStr, fromAddress, mediaPath, msgId);
                 }
-                String msgId = msg != null ? msg.getMessageId() : null;
-                saveBackgroundLastMessageToChatList(displayName, fromAddress, summaryStr);
-                showMessageNotification(this, displayName, summaryStr, fromAddress, mediaPath, msgId);
             } else if (type == 0x0E) { // TYPE_FILE
                 long ts = System.currentTimeMillis();
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
                 ChatMessage msg = parseBackgroundFileMessage(this, payload, displayName, ts, time);
-                ChatHistoryManager.saveMessage(this, displayName, msg);
-                if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
-                    ChatHistoryManager.saveMessage(this, fromAddress, msg);
-                }
+                if (msg != null && msg.isEdited()) {
+                    ChatHistoryManager.updateEditedMessage(this, displayName, msg);
+                    if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
+                        ChatHistoryManager.updateEditedMessage(this, fromAddress, msg);
+                    }
+                } else {
+                    ChatHistoryManager.saveMessage(this, displayName, msg);
+                    if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
+                        ChatHistoryManager.saveMessage(this, fromAddress, msg);
+                    }
 
-                String summaryStr = ChatMessage.getSummaryDescription(msg);
-                String mediaPath = msg != null ? msg.getImagePath() : null;
-                String msgId = msg != null ? msg.getMessageId() : null;
-                saveBackgroundLastMessageToChatList(displayName, fromAddress, summaryStr);
-                showMessageNotification(this, displayName, summaryStr, fromAddress, mediaPath, msgId);
+                    String summaryStr = ChatMessage.getSummaryDescription(msg);
+                    String mediaPath = msg != null ? msg.getImagePath() : null;
+                    String msgId = msg != null ? msg.getMessageId() : null;
+                    saveBackgroundLastMessageToChatList(displayName, fromAddress, summaryStr);
+                    showMessageNotification(this, displayName, summaryStr, fromAddress, mediaPath, msgId);
+                }
             } else if (type == 0x04) { // TYPE_TYPING
                 String textData = new String(payload, StandardCharsets.UTF_8);
                 saveBackgroundTypingStateToChatList(displayName, fromAddress, textData);
@@ -780,18 +794,48 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 String editData = new String(payload, StandardCharsets.UTF_8);
                 int editSep = editData.indexOf(":::");
                 if (editSep != -1) {
-                    String editMsgId = editData.substring(0, editSep);
+                    String editMsgId = editData.substring(0, editSep).trim();
                     String updatedText = editData.substring(editSep + 3);
-                    List<ChatMessage> history = ChatHistoryManager.loadMessages(this, displayName);
-                    for (ChatMessage m : history) {
-                        if (Objects.equals(editMsgId, m.getMessageId())) {
-                            m.setEdited(true);
-                            m.setText(updatedText);
-                            ChatHistoryManager.saveMessage(this, displayName, m);
-                            break;
-                        }
+                    final String clearAttTag = ":::EDIT_CLEAR_ATT:::";
+                    boolean clearAttachments = updatedText.endsWith(clearAttTag);
+                    if (clearAttachments) {
+                        updatedText = updatedText.substring(0, updatedText.length() - clearAttTag.length());
                     }
-                    saveBackgroundLastMessageToChatList(displayName, fromAddress, updatedText);
+                    if (clearAttachments) {
+                        long ts = System.currentTimeMillis();
+                        String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
+                        ChatMessage cleared = new ChatMessage(updatedText, time, displayName, false, null, ts, null, editMsgId);
+                        cleared.setEdited(true);
+                        cleared.setMessageType(ChatMessage.MessageType.TEXT);
+                        cleared.setMediaItems(new ArrayList<>());
+                        cleared.setMultiMediaStyle(null);
+                        cleared.setFileName(null);
+                        cleared.setFileSize(0L);
+                        cleared.setVideoDuration(null);
+                        cleared.setAudioDuration(null);
+                        cleared.setTrackTitle(null);
+                        cleared.setArtistName(null);
+                        cleared.setStickerPackId(null);
+                        cleared.setStickerPackName(null);
+                        cleared.setWaveformChunks(null);
+                        ChatHistoryManager.updateEditedMessage(this, displayName, cleared);
+                        if (fromAddress != null && !fromAddress.isEmpty() && !fromAddress.equalsIgnoreCase(displayName)) {
+                            ChatHistoryManager.updateEditedMessage(this, fromAddress, cleared);
+                        }
+                    } else {
+                        List<ChatMessage> history = ChatHistoryManager.loadMessages(this, displayName);
+                        String preview = updatedText;
+                        for (ChatMessage m : history) {
+                            if (Objects.equals(editMsgId, m.getMessageId())) {
+                                m.setEdited(true);
+                                m.setText(updatedText);
+                                ChatHistoryManager.saveMessage(this, displayName, m);
+                                preview = ChatMessage.getSummaryDescription(m);
+                                break;
+                            }
+                        }
+                        saveBackgroundLastMessageToChatList(displayName, fromAddress, preview);
+                    }
                 }
             } else if (type == 0x08) { // TYPE_CHAT_DELETED
                 String data = new String(payload, StandardCharsets.UTF_8);
@@ -1347,6 +1391,24 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
                 System.arraycopy(fullPayload, sepIdx + 3, photoBytes, 0, photoBytes.length);
             }
 
+            boolean isEditedPhotoPacket = false;
+            byte[] editTagBytes = "EDIT_MSG:::".getBytes(StandardCharsets.UTF_8);
+            if (photoBytes.length >= editTagBytes.length) {
+                boolean isEditPrefix = true;
+                for (int i = 0; i < editTagBytes.length; i++) {
+                    if (photoBytes[i] != editTagBytes[i]) {
+                        isEditPrefix = false;
+                        break;
+                    }
+                }
+                if (isEditPrefix) {
+                    isEditedPhotoPacket = true;
+                    byte[] trimmedPhoto = new byte[photoBytes.length - editTagBytes.length];
+                    System.arraycopy(photoBytes, editTagBytes.length, trimmedPhoto, 0, trimmedPhoto.length);
+                    photoBytes = trimmedPhoto;
+                }
+            }
+
             if (photoBytes.length > 9) {
                 byte[] magic = "|PRM|".getBytes(StandardCharsets.UTF_8);
                 boolean hasMagic = true;
@@ -1396,6 +1458,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             }
 
             ChatMessage photoMsg = new ChatMessage(captionText, photoTime, sender, false, null, photoTs, savedPhotoPath, photoMsgId);
+            photoMsg.setEdited(isEditedPhotoPacket);
             if (isStickerCaption) {
                 photoMsg.setMessageType(ChatMessage.MessageType.STICKER);
                 String[] parts = captionText.split(":", 3);
@@ -1404,6 +1467,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             } else {
                 photoMsg.setMessageType(ChatMessage.MessageType.IMAGE);
             }
+            photoMsg.refreshSmartMessageType();
             return photoMsg;
         } catch (Throwable e) {
             Log.e("PrimeBluetoothService", "Failed to parse background photo message", e);
@@ -1467,6 +1531,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             videoDuration = extractTag.apply(headerStr, ":::DURATION:::");
             String isVideoStr = extractTag.apply(headerStr, ":::IS_VIDEO:::");
             boolean isVideoFlag = "1".equals(isVideoStr);
+            boolean isEditedFile = "1".equals(extractTag.apply(headerStr, ":::EDIT_MSG:::"));
 
             String[] parts = headerStr.split(":::");
             if (parts.length >= 1) msgId = parts[0];
@@ -1489,6 +1554,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             }
 
             ChatMessage msg = new ChatMessage(text, time, sender, false, null, timestamp, localSavedPath, msgId);
+            msg.setEdited(isEditedFile);
 
             String msgTypeStr = extractTag.apply(headerStr, ":::MSG_TYPE:::");
             ChatMessage.MessageType parsedType = null;
@@ -1499,17 +1565,14 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
             }
 
             if (parsedType == null) {
-                String lowerName = fileName.toLowerCase(Locale.US);
-                boolean isVoice = lowerName.contains("voice_") || lowerName.contains("/voices/") || "Голосовое сообщение".equals(text);
-                boolean isAudio = !isVoice && (lowerName.endsWith(".mp3") || lowerName.endsWith(".m4a") || lowerName.endsWith(".aac") || lowerName.endsWith(".wav") || lowerName.endsWith(".ogg") || lowerName.endsWith(".flac") || lowerName.endsWith(".opus") || lowerName.endsWith(".wma"));
-                boolean isVid = !isAudio && !isVoice && (isVideoFlag || lowerName.endsWith(".mp4") || lowerName.endsWith(".mkv") || lowerName.endsWith(".3gp") || lowerName.endsWith(".webm") || lowerName.endsWith(".mov") || lowerName.endsWith(".avi"));
-                boolean isImg = !isAudio && !isVid && !isVoice && (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png") || lowerName.endsWith(".webp") || lowerName.endsWith(".gif"));
-
-                if (isVoice) parsedType = ChatMessage.MessageType.VOICE;
-                else if (isAudio) parsedType = ChatMessage.MessageType.MUSIC;
-                else if (isVid) parsedType = ChatMessage.MessageType.VIDEO;
-                else if (isImg) parsedType = ChatMessage.MessageType.IMAGE;
-                else parsedType = ChatMessage.MessageType.FILE;
+                parsedType = ChatMessage.detectSmartMessageType(
+                        localSavedPath,
+                        fileName,
+                        isVideoFlag ? "video/*" : null,
+                        text,
+                        null,
+                        isVideoFlag ? ChatMessage.MessageType.VIDEO : ChatMessage.MessageType.FILE
+                );
             }
 
             if (text != null && text.startsWith("STICKER:")) {
@@ -1535,6 +1598,7 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
 
             msg.setFileName(fileName);
             msg.setFileSize(fileSize > 0 ? fileSize : fileDataBytes.length);
+            msg.refreshSmartMessageType();
 
             return msg;
         } catch (Throwable e) {

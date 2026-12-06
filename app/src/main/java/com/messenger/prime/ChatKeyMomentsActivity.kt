@@ -744,11 +744,19 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
             val path = item.mediaPreviewPath
             if (!path.isNullOrBlank() && File(path).exists()) {
                 holder.ivThumb.visibility = View.VISIBLE
-                Glide.with(holder.ivThumb)
-                    .load(File(path))
-                    .centerCrop()
-                    .into(holder.ivThumb)
+                val prevPath = holder.ivThumb.getTag(R.id.tag_media_path_key) as? String
+                if (prevPath != path || holder.ivThumb.drawable == null) {
+                    val samePath = prevPath == path
+                    holder.ivThumb.setTag(R.id.tag_media_path_key, path)
+                    Glide.with(holder.ivThumb)
+                        .load(File(path))
+                        .centerCrop()
+                        .dontAnimate()
+                        .placeholder(if (samePath) holder.ivThumb.drawable else null)
+                        .into(holder.ivThumb)
+                }
             } else {
+                holder.ivThumb.setTag(R.id.tag_media_path_key, null)
                 holder.ivThumb.visibility = View.GONE
             }
 

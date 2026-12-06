@@ -5054,6 +5054,7 @@ class PhotoEditorActivity : AppCompatActivity() {
         )
         galleryStripAdapter = adapter
         b.rvEditorGalleryStrip.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        (b.rvEditorGalleryStrip.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
         b.rvEditorGalleryStrip.adapter = adapter
         adapter.submitEntries(mediaEntries, currentMediaIndex)
         updateGalleryStripVisibility(b)
@@ -5605,6 +5606,15 @@ class PhotoEditorActivity : AppCompatActivity() {
         private val items = ArrayList<EditorMediaEntry>()
         private var activeIdx = 0
 
+        init {
+            setHasStableIds(true)
+        }
+
+        override fun getItemId(position: Int): Long {
+            val entry = items.getOrNull(position) ?: return RecyclerView.NO_ID
+            return entry.uri.toString().hashCode().toLong()
+        }
+
         fun submitEntries(newItems: List<EditorMediaEntry>, activeIndex: Int) {
             items.clear()
             items.addAll(newItems)
@@ -5645,11 +5655,20 @@ class PhotoEditorActivity : AppCompatActivity() {
                 holder.flThumbCheckBadge.visibility = View.GONE
             }
 
-            Glide.with(holder.ivThumb)
-                .load(entry.uri)
-                .override(160, 160)
-                .centerCrop()
-                .into(holder.ivThumb)
+            val uriKey = entry.uri.toString()
+            val prevKey = holder.ivThumb.getTag(R.id.tag_media_path_key) as? String
+            if (prevKey != uriKey || holder.ivThumb.drawable == null) {
+                val samePath = prevKey == uriKey
+                holder.ivThumb.setTag(R.id.tag_media_path_key, uriKey)
+                Glide.with(holder.ivThumb)
+                    .load(entry.uri)
+                    .override(160, 160)
+                    .centerCrop()
+                    .dontAnimate()
+                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.AUTOMATIC)
+                    .placeholder(if (samePath) holder.ivThumb.drawable else null)
+                    .into(holder.ivThumb)
+            }
 
             holder.itemView.setOnClickListener {
                 val pos = holder.bindingAdapterPosition

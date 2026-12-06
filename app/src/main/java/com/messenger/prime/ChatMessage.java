@@ -19,7 +19,7 @@ public class ChatMessage {
         if (msg.isSticker() || msg.getMessageType() == MessageType.STICKER) {
             return "Стикер";
         }
-        if (msg.isVideoNote() || (msg.getText() != null && (msg.getText().startsWith("VIDEO_NOTE:") || msg.getText().startsWith("vn_") || msg.getText().contains("Видеосообщение")))) {
+        if (msg.isVideoNote()) {
             return "Видеосообщение";
         }
         if (msg.isMultiMedia()) {
@@ -140,6 +140,42 @@ public class ChatMessage {
         this.stickerPackName = stickerPackName;
     }
 
+    public boolean hasAttachment() {
+        if (imagePath != null && !imagePath.trim().isEmpty()) return true;
+        if (imageBitmap != null) return true;
+        if (fileName != null && !fileName.trim().isEmpty()) return true;
+        if (mediaItems != null && !mediaItems.isEmpty()) return true;
+        return false;
+    }
+
+    public static boolean hasDisplayableText(ChatMessage message) {
+        if (message == null) return false;
+        if (message.isSticker() || message.isVideoNote() || message.isVoiceMessage()
+                || message.getMessageType() == MessageType.VOICE) {
+            return false;
+        }
+        String text = message.getText();
+        if (text == null) return false;
+        String trimmed = text.trim();
+        if (trimmed.isEmpty() || trimmed.startsWith("STICKER:")) {
+            return false;
+        }
+        if (message.hasAttachment()) {
+            if ("Фото".equals(trimmed)
+                    || "Фото отправлено".equals(trimmed)
+                    || "Фотография".equals(trimmed)
+                    || "Видео".equals(trimmed)
+                    || "Видеозапись".equals(trimmed)
+                    || "Видео отправлено".equals(trimmed)
+                    || "Файл".equals(trimmed)
+                    || "Голосовое сообщение".equals(trimmed)
+                    || "Аудиозапись".equals(trimmed)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public boolean isSticker() {
         if (messageType == MessageType.STICKER) return true;
         if ((stickerPackId != null && !stickerPackId.isEmpty()) ||
@@ -154,7 +190,7 @@ public class ChatMessage {
                 return true;
             }
         }
-        if (text != null && text.startsWith("STICKER:")) {
+        if (hasAttachment() && text != null && text.startsWith("STICKER:")) {
             return true;
         }
         return false;
@@ -183,45 +219,157 @@ public class ChatMessage {
         this.isEdited = false;
         this.messageId = messageId != null && !messageId.isEmpty() ? messageId : (senderLogin + "_" + timestamp + "_" + UUID.randomUUID().toString().substring(0, 4));
         
-        if (imagePath != null && !imagePath.isEmpty()) {
-            this.messageType = inferTypeFromPath(imagePath, this.messageType);
-        } else if (imageBitmap != null) {
-            this.messageType = MessageType.IMAGE;
+        if ((imagePath != null && !imagePath.isEmpty()) || imageBitmap != null || (fileName != null && !fileName.isEmpty())) {
+            this.messageType = detectSmartMessageType(imagePath, fileName, null, text, imageBitmap, this.messageType);
         }
     }
 
-    private static MessageType inferTypeFromPath(String path, MessageType fallback) {
-        if (path == null || path.isEmpty()) return fallback;
-        if (path.startsWith("MULTI:")) {
+    private static String stripUriQueryAndFragment(String value) {
+        if (value == null) return "";
+        String clean = value.trim().toLowerCase(Locale.ROOT);
+        int qIdx = clean.indexOf('?');
+        if (qIdx >= 0) clean = clean.substring(0, qIdx);
+        int hIdx = clean.indexOf('#');
+        if (hIdx >= 0) clean = clean.substring(0, hIdx);
+        return clean;
+    }
+
+    private static boolean hasImageExtension(String cleanLower) {
+        return cleanLower.endsWith(".jpg") || cleanLower.endsWith(".jpeg") || cleanLower.endsWith(".png")
+                || cleanLower.endsWith(".webp") || cleanLower.endsWith(".gif") || cleanLower.endsWith(".heic")
+                || cleanLower.endsWith(".heif") || cleanLower.endsWith(".bmp") || cleanLower.endsWith(".avif");
+    }
+
+    private static boolean hasVideoExtension(String cleanLower) {
+        return cleanLower.endsWith(".mp4") || cleanLower.endsWith(".mkv") || cleanLower.endsWith(".3gp")
+                || cleanLower.endsWith(".webm") || cleanLower.endsWith(".mov") || cleanLower.endsWith(".avi")
+                || cleanLower.endsWith(".m4v") || cleanLower.endsWith(".ts") || cleanLower.endsWith(".flv");
+    }
+
+    private static boolean hasAudioExtension(String cleanLower) {
+        return cleanLower.endsWith(".mp3") || cleanLower.endsWith(".m4a") || cleanLower.endsWith(".aac")
+                || cleanLower.endsWith(".wav") || cleanLower.endsWith(".ogg") || cleanLower.endsWith(".flac")
+                || cleanLower.endsWith(".opus") || cleanLower.endsWith(".wma") || cleanLower.endsWith(".amr");
+    }
+
+    private static boolean hasDocumentOrArchiveExtension(String cleanLower) {
+        return cleanLower.endsWith(".pdf") || cleanLower.endsWith(".doc") || cleanLower.endsWith(".docx")
+                || cleanLower.endsWith(".xls") || cleanLower.endsWith(".xlsx") || cleanLower.endsWith(".ppt")
+                || cleanLower.endsWith(".pptx") || cleanLower.endsWith(".txt") || cleanLower.endsWith(".csv")
+                || cleanLower.endsWith(".json") || cleanLower.endsWith(".xml") || cleanLower.endsWith(".html")
+                || cleanLower.endsWith(".htm") || cleanLower.endsWith(".zip") || cleanLower.endsWith(".rar")
+                || cleanLower.endsWith(".7z") || cleanLower.endsWith(".tar") || cleanLower.endsWith(".gz")
+                || cleanLower.endsWith(".apk") || cleanLower.endsWith(".exe") || cleanLower.endsWith(".bin")
+                || cleanLower.endsWith(".log") || cleanLower.endsWith(".md") || cleanLower.endsWith(".rtf")
+                || cleanLower.endsWith(".odt") || cleanLower.endsWith(".ods") || cleanLower.endsWith(".odp")
+                || cleanLower.endsWith(".iso") || cleanLower.endsWith(".dmg") || cleanLower.endsWith(".epub")
+                || cleanLower.endsWith(".fb2") || cleanLower.endsWith(".svg");
+    }
+
+    public static MessageType detectSmartMessageType(
+            String path,
+            String fileName,
+            String mimeType,
+            String text,
+            Bitmap bitmap,
+            MessageType explicitHint
+    ) {
+        boolean hasPath = path != null && !path.trim().isEmpty();
+        boolean hasFileName = fileName != null && !fileName.trim().isEmpty();
+        boolean hasMedia = hasPath || hasFileName || bitmap != null;
+
+        if (!hasMedia) {
+            return (explicitHint != null && explicitHint != MessageType.TEXT) ? explicitHint : MessageType.TEXT;
+        }
+
+        if (hasPath && path.startsWith("MULTI:")) {
             List<MediaItem> parsed = parseMultiMediaString(path);
             if (!parsed.isEmpty()) {
                 boolean allVideo = true;
                 for (MediaItem mi : parsed) {
-                    if (!mi.isVideo) { allVideo = false; break; }
+                    if (!mi.isVideo) {
+                        allVideo = false;
+                        break;
+                    }
                 }
                 return allVideo ? MessageType.VIDEO : MessageType.IMAGE;
             }
             return MessageType.IMAGE;
         }
-        String lower = path.toLowerCase(Locale.ROOT);
-        int qIdx = lower.indexOf('?');
-        if (qIdx > 0) lower = lower.substring(0, qIdx);
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif") || lower.endsWith(".heic") || lower.endsWith(".heif") || lower.endsWith(".bmp")) {
-            return MessageType.IMAGE;
+
+        String lowerPath = stripUriQueryAndFragment(path);
+        String lowerName = stripUriQueryAndFragment(fileName);
+        String lowerMime = mimeType != null ? mimeType.trim().toLowerCase(Locale.ROOT) : "";
+
+        boolean isStickerMarker = explicitHint == MessageType.STICKER
+                || (text != null && text.startsWith("STICKER:"))
+                || lowerPath.contains("/stickers/") || lowerPath.contains("/received_stickers/")
+                || lowerPath.contains("sticker_") || lowerPath.startsWith("sticker:")
+                || lowerPath.contains("prime_stickers")
+                || lowerName.contains("sticker_");
+        if (isStickerMarker) {
+            return MessageType.STICKER;
         }
-        if (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi") || lower.endsWith(".m4v")) {
+
+        boolean isVoiceMarker = explicitHint == MessageType.VOICE
+                || lowerPath.contains("/voices/") || lowerPath.contains("voice_") || lowerPath.contains("vn_voice_")
+                || lowerName.contains("voice_") || lowerName.contains("vn_voice_")
+                || (text != null && (text.startsWith("VOICE:") || text.startsWith("voice_") || text.startsWith("vn_voice_")));
+        if (isVoiceMarker) {
+            return MessageType.VOICE;
+        }
+
+        if (lowerMime.startsWith("image/")) return MessageType.IMAGE;
+        if (lowerMime.startsWith("video/")) return MessageType.VIDEO;
+        if (lowerMime.startsWith("audio/")) return MessageType.MUSIC;
+
+        if (hasVideoExtension(lowerName) || hasVideoExtension(lowerPath)) {
             return MessageType.VIDEO;
         }
-        if (lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".wav") || lower.endsWith(".ogg") || lower.endsWith(".flac") || lower.endsWith(".opus") || lower.endsWith(".wma")) {
+        if (hasImageExtension(lowerName) || hasImageExtension(lowerPath)) {
+            return MessageType.IMAGE;
+        }
+        if (hasAudioExtension(lowerName) || hasAudioExtension(lowerPath)) {
             return MessageType.MUSIC;
         }
-        if (lower.contains("video") && !lower.contains("/images/") && !lower.contains("photo")) {
+        if (hasDocumentOrArchiveExtension(lowerName) || hasDocumentOrArchiveExtension(lowerPath)) {
+            return MessageType.FILE;
+        }
+
+        if (lowerPath.contains("/video/") || (lowerPath.contains("video") && !lowerPath.contains("/images/") && !lowerPath.contains("photo") && !lowerPath.contains("file"))) {
             return MessageType.VIDEO;
         }
-        if (fallback == MessageType.TEXT || fallback == MessageType.FILE || fallback == null) {
+        if (lowerPath.contains("/audio/") || lowerPath.contains("sent_music_") || lowerPath.contains("rec_music_")) {
+            return MessageType.MUSIC;
+        }
+        if (lowerPath.contains("/images/") || lowerPath.contains("sent_photo_") || lowerPath.contains("rec_photo_") || lowerPath.contains("avatar") || lowerPath.contains("cover")) {
             return MessageType.IMAGE;
         }
-        return fallback;
+
+        if (bitmap != null) {
+            return MessageType.IMAGE;
+        }
+
+        if (explicitHint != null && explicitHint != MessageType.TEXT) {
+            return explicitHint;
+        }
+
+        if (hasFileName) {
+            return MessageType.FILE;
+        }
+
+        return MessageType.FILE;
+    }
+
+    public void refreshSmartMessageType() {
+        MessageType detected = detectSmartMessageType(imagePath, fileName, null, text, imageBitmap, messageType);
+        if (detected != null) {
+            this.messageType = detected;
+        }
+    }
+
+    private static MessageType inferTypeFromPath(String path, MessageType fallback) {
+        return detectSmartMessageType(path, null, null, null, null, fallback);
     }
 
     private boolean isFirstUnread = false;
@@ -407,24 +555,24 @@ public class ChatMessage {
 
     public boolean isVoiceMessage() {
         if (messageType == MessageType.VOICE) return true;
-        if (text != null && (text.startsWith("VOICE:") || text.startsWith("voice_") || text.startsWith("vn_voice_"))) return true;
         if (imagePath != null) {
             String lower = imagePath.toLowerCase(Locale.US);
             if (lower.contains("/voices/") || lower.contains("voice_") || lower.endsWith(".aac") || lower.endsWith(".ogg") || lower.endsWith(".opus") || lower.endsWith(".amr")) {
                 return true;
             }
         }
+        if (hasAttachment() && text != null && (text.startsWith("VOICE:") || text.startsWith("voice_") || text.startsWith("vn_voice_"))) return true;
         return false;
     }
 
     public boolean isMusic() {
         if (messageType == MessageType.VOICE) return false;
         if (messageType == MessageType.MUSIC) return true;
-        if (messageType == MessageType.VIDEO || messageType == MessageType.IMAGE) return false;
+        if (messageType == MessageType.VIDEO || messageType == MessageType.IMAGE || messageType == MessageType.STICKER) return false;
         if (imagePath != null && !imagePath.startsWith("MULTI:")) {
-            String lower = imagePath.toLowerCase(Locale.US);
+            String lower = stripUriQueryAndFragment(imagePath);
             if (lower.contains("/voices/") || lower.contains("voice_")) return false;
-            return lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".wav") || lower.endsWith(".ogg") || lower.endsWith(".flac") || lower.endsWith(".opus") || lower.endsWith(".wma");
+            return hasAudioExtension(lower);
         }
         return false;
     }
@@ -454,9 +602,6 @@ public class ChatMessage {
     }
 
     public boolean isVideoNote() {
-        if (text != null && (text.startsWith("VIDEO_NOTE:") || text.startsWith("vn_") || text.equals("📹 Видеосообщение"))) {
-            return true;
-        }
         if (fileName != null) {
             String lowerFn = fileName.toLowerCase(Locale.US);
             if (lowerFn.contains("video_note") || lowerFn.contains("video_notes") || lowerFn.contains("vn_")) {
@@ -468,6 +613,9 @@ public class ChatMessage {
             if (lowerPath.contains("video_note") || lowerPath.contains("video_notes") || lowerPath.contains("/vn_") || lowerPath.contains("_vn_")) {
                 return true;
             }
+        }
+        if (hasAttachment() && text != null && (text.startsWith("VIDEO_NOTE:") || text.startsWith("vn_") || text.equals("📹 Видеосообщение"))) {
+            return true;
         }
         return false;
     }
@@ -496,18 +644,17 @@ public class ChatMessage {
     public boolean isVideo() {
         if (isVideoNote()) return false;
         if (messageType == MessageType.VIDEO) return true;
-        if (messageType == MessageType.MUSIC || messageType == MessageType.FILE || messageType == MessageType.VOICE || messageType == MessageType.IMAGE) return false;
+        if (messageType == MessageType.MUSIC || messageType == MessageType.FILE || messageType == MessageType.VOICE || messageType == MessageType.IMAGE || messageType == MessageType.STICKER) return false;
         if (imagePath != null && !imagePath.startsWith("MULTI:")) {
-            String lower = imagePath.toLowerCase(Locale.US);
-            return lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi") || lower.endsWith(".m4v");
+            return hasVideoExtension(stripUriQueryAndFragment(imagePath));
         }
         return false;
     }
 
     public boolean isFile() {
-        if (isVideoNote() || (text != null && text.startsWith("VIDEO_NOTE:"))) return false;
+        if (isVideoNote() || isSticker() || isVoiceMessage()) return false;
         if (messageType == MessageType.FILE) return true;
-        return fileName != null && !fileName.isEmpty() && !isVideo() && !isMusic() && messageType != MessageType.IMAGE && messageType != MessageType.VOICE;
+        return fileName != null && !fileName.isEmpty() && !isVideo() && !isMusic() && messageType != MessageType.IMAGE;
     }
 
     public String getMessageId() {
@@ -565,7 +712,9 @@ public class ChatMessage {
         this.imagePath = imagePath;
         this.mediaItems = null;
         if (imagePath != null && !imagePath.isEmpty()) {
-            this.messageType = inferTypeFromPath(imagePath, this.messageType);
+            this.messageType = detectSmartMessageType(imagePath, fileName, null, text, imageBitmap, this.messageType);
+        } else if (imageBitmap == null && (fileName == null || fileName.isEmpty())) {
+            this.messageType = MessageType.TEXT;
         }
     }
 

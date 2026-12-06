@@ -537,16 +537,26 @@ class ChatListAdapter(
             if (file.exists() && file.length() > 0) {
                 binding.ivMediaPreview.visibility = View.VISIBLE
                 val radiusPx = (8 * context.resources.displayMetrics.density).toInt()
+                val key = "$path|${file.lastModified()}|r=$radiusPx"
+                if (binding.ivMediaPreview.getTag(R.id.tag_media_path_key) == key && binding.ivMediaPreview.drawable != null) {
+                    return
+                }
+                val samePath = binding.ivMediaPreview.getTag(R.id.tag_media_path_key)?.toString()?.startsWith("$path|") == true
+                val existing = if (samePath) binding.ivMediaPreview.drawable else null
+                binding.ivMediaPreview.setTag(R.id.tag_media_path_key, key)
                 try {
                     Glide.with(context)
                         .load(file)
                         .transform(CenterCrop(), RoundedCorners(radiusPx))
+                        .dontAnimate()
+                        .placeholder(existing)
                         .into(binding.ivMediaPreview)
                 } catch (_: Exception) {}
                 return
             }
         }
 
+        binding.ivMediaPreview.setTag(R.id.tag_media_path_key, null)
         binding.ivMediaPreview.visibility = View.GONE
         try {
             Glide.with(context).clear(binding.ivMediaPreview)
@@ -590,9 +600,7 @@ class ChatListAdapter(
                 holder.resetReveal()
                 bindMediaPreview(holder, chat)
 
-                binding.ivUserAvatar.setImageDrawable(null)
                 binding.tvUserInitials.visibility = View.GONE
-                binding.ivUserAvatar.visibility = View.INVISIBLE
 
                 val now = System.currentTimeMillis()
                 val isOnline = chat.onlineStatus == OnlineStatus.ONLINE
@@ -728,6 +736,8 @@ class ChatListAdapter(
                         binding.ivUserAvatar.visibility = View.VISIBLE
                         binding.tvUserInitials.visibility = View.GONE
                     } else {
+                        binding.ivUserAvatar.setTag(R.id.tag_avatar_load_key, null)
+                        binding.ivUserAvatar.setImageDrawable(null)
                         val initial = if (chat.name.isNotEmpty()) chat.name.take(1).uppercase() else "P"
                         binding.tvUserInitials.text = initial
                         binding.tvUserInitials.visibility = View.VISIBLE

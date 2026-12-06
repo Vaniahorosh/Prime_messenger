@@ -3358,6 +3358,18 @@ class PersonInformationActivity : AppCompatActivity() {
             const val PAYLOAD_SELECTION = "SELECTION_CHANGE"
         }
 
+        init {
+            setHasStableIds(true)
+        }
+
+        override fun getItemId(position: Int): Long {
+            return when (val entry = items.getOrNull(position)) {
+                is MediaListItem.Header -> ("H:" + entry.title).hashCode().toLong()
+                is MediaListItem.Item -> ("I:" + entry.item.uniqueId).hashCode().toLong()
+                null -> RecyclerView.NO_ID
+            }
+        }
+
         var isSelectionMode: Boolean = false
             private set
         private val selectedOrder = ArrayList<String>()
@@ -3465,20 +3477,31 @@ class PersonInformationActivity : AppCompatActivity() {
 
                     if (msg.isVideo) {
                         h.binding.layoutVideoBadge.visibility = View.VISIBLE
-                        h.binding.tvVideoDuration.text = msg.videoDuration?.ifEmpty { "00:00" } ?: "00:00"
+                        h.binding.tvVideoDuration.text = ChatAdapter.normalizeSingleDurationLabel(msg.videoDuration)
 
                         if (!path.isNullOrEmpty()) {
-                            val (model, file) = parseAvatarModelAndFile(path)
-                            val sigKey = ObjectKey(if (file != null && file.exists()) file.lastModified() else System.currentTimeMillis())
-                            Glide.with(h.itemView.context)
-                                .asBitmap()
-                                .load(model)
-                                .centerCrop()
-                                .signature(sigKey)
-                                .placeholder(R.drawable.ic_video)
-                                .error(R.drawable.ic_video)
-                                .into(h.binding.ivGalleryThumbnail)
+                            val iv = h.binding.ivGalleryThumbnail
+                            val prevKey = iv.getTag(R.id.tag_media_path_key) as? String
+                            val loadKey = "vid:$path"
+                            if (prevKey != loadKey || iv.drawable == null) {
+                                val samePath = prevKey == loadKey
+                                iv.setTag(R.id.tag_media_path_key, loadKey)
+                                val (model, file) = parseAvatarModelAndFile(path)
+                                val sigKey = ObjectKey(if (file != null && file.exists()) file.lastModified() else path)
+                                Glide.with(h.itemView.context)
+                                    .asBitmap()
+                                    .load(model)
+                                    .override(260, 260)
+                                    .centerCrop()
+                                    .dontAnimate()
+                                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.AUTOMATIC)
+                                    .signature(sigKey)
+                                    .placeholder(if (samePath) iv.drawable else null)
+                                    .error(R.drawable.ic_video)
+                                    .into(iv)
+                            }
                         } else {
+                            h.binding.ivGalleryThumbnail.setTag(R.id.tag_media_path_key, null)
                             h.binding.ivGalleryThumbnail.setImageResource(R.drawable.ic_video)
                         }
                     } else {
@@ -3487,23 +3510,35 @@ class PersonInformationActivity : AppCompatActivity() {
                         if (!path.isNullOrEmpty()) {
                             val isGif = path.lowercase(Locale.US).contains(".gif")
                             val (model, file) = parseAvatarModelAndFile(path)
-                            val sigKey = ObjectKey(if (file != null && file.exists()) file.lastModified() else System.currentTimeMillis())
+                            val sigKey = ObjectKey(if (file != null && file.exists()) file.lastModified() else path)
 
                             if (isGif && model != null) {
-                                Glide.with(h.itemView.context)
-                                    .asGif()
-                                    .load(model)
-                                    .centerCrop()
-                                    .signature(sigKey)
-                                    .placeholder(R.drawable.ic_photo)
-                                    .error(R.drawable.ic_photo)
-                                    .into(h.binding.ivGalleryThumbnail)
+                                val iv = h.binding.ivGalleryThumbnail
+                                val prevKey = iv.getTag(R.id.tag_media_path_key) as? String
+                                val loadKey = "gif:$path"
+                                if (prevKey != loadKey || iv.drawable == null) {
+                                    val samePath = prevKey == loadKey
+                                    iv.setTag(R.id.tag_media_path_key, loadKey)
+                                    Glide.with(h.itemView.context)
+                                        .asGif()
+                                        .load(model)
+                                        .override(260, 260)
+                                        .centerCrop()
+                                        .dontAnimate()
+                                        .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.AUTOMATIC)
+                                        .signature(sigKey)
+                                        .placeholder(if (samePath) iv.drawable else null)
+                                        .error(R.drawable.ic_photo)
+                                        .into(iv)
+                                }
                             } else {
                                 ChatAdapter.loadMediaImageIntoView(h.itemView.context, path, h.binding.ivGalleryThumbnail)
                             }
                         } else if (msg.imageBitmap != null) {
+                            h.binding.ivGalleryThumbnail.setTag(R.id.tag_media_path_key, null)
                             h.binding.ivGalleryThumbnail.setImageBitmap(msg.imageBitmap)
                         } else {
+                            h.binding.ivGalleryThumbnail.setTag(R.id.tag_media_path_key, null)
                             h.binding.ivGalleryThumbnail.setImageResource(R.drawable.ic_photo)
                         }
                     }

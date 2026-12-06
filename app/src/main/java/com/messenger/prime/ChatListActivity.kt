@@ -1315,6 +1315,8 @@ class ChatListActivity : AppCompatActivity() {
             activity.binding.blurRightPaneEmpty.visibility = View.GONE
 
             val b = binding ?: return
+            applyEmbeddedChatBlurAppearance(b)
+            setEmbeddedChatBlurAutoUpdate(true)
             b.btnCloseEmbeddedChat.visibility = View.VISIBLE
             b.btnCloseEmbeddedChat.setOnClickListener {
                 closeEmbeddedChat()
@@ -1325,7 +1327,7 @@ class ChatListActivity : AppCompatActivity() {
             val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
             b.btnSend.imageTintList = ColorStateList.valueOf(accentColor)
             b.btnAttach.imageTintList = ColorStateList.valueOf(accentColor)
-            b.fabScrollToBottom.backgroundTintList = ColorStateList.valueOf(accentColor)
+            b.ivScrollToBottom.imageTintList = ColorStateList.valueOf(accentColor)
             b.pbSendingProgress.setIndicatorColor(accentColor)
             b.pbSendingProgress.setWaterColor(accentColor)
             b.pbSendingProgressTrack.progressTintList = ColorStateList.valueOf(accentColor)
@@ -1442,7 +1444,8 @@ class ChatListActivity : AppCompatActivity() {
                 }
                 setMessages(history)
             }
-            b.rvMessages.setItemViewCacheSize(6)
+            b.rvMessages.setItemViewCacheSize(16)
+            (b.rvMessages.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             b.rvMessages.layoutManager = LinearLayoutManager(activity).apply {
                 stackFromEnd = true
             }
@@ -1465,6 +1468,7 @@ class ChatListActivity : AppCompatActivity() {
                         b.fabScrollToBottom.animate().cancel()
                         if (b.fabScrollToBottom.visibility != View.VISIBLE || b.fabScrollToBottom.alpha < 0.9f) {
                             b.fabScrollToBottom.visibility = View.VISIBLE
+                            setBlurAutoUpdateSafe(b.fabScrollToBottom, true)
                             b.fabScrollToBottom.scaleX = 0.5f
                             b.fabScrollToBottom.scaleY = 0.5f
                             b.fabScrollToBottom.alpha = 0f
@@ -1474,7 +1478,10 @@ class ChatListActivity : AppCompatActivity() {
                         b.fabScrollToBottom.animate().cancel()
                         if (b.fabScrollToBottom.visibility == View.VISIBLE) {
                             b.fabScrollToBottom.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(200)
-                                .withEndAction { b.fabScrollToBottom.visibility = View.GONE }.start()
+                                .withEndAction {
+                                    b.fabScrollToBottom.visibility = View.GONE
+                                    setBlurAutoUpdateSafe(b.fabScrollToBottom, false)
+                                }.start()
                         }
                     }
 
@@ -1482,17 +1489,35 @@ class ChatListActivity : AppCompatActivity() {
                         val msg = history[firstVisible]
                         val smartDate = activity.formatSmartTime(msg.timestamp)
                         b.tvFloatingDate.text = smartDate
-                        if (b.tvFloatingDate.alpha < 0.9f) {
-                            b.tvFloatingDate.animate().alpha(1f).setDuration(150).start()
+                        b.blurFloatingDate.animate().cancel()
+                        if (b.blurFloatingDate.visibility != View.VISIBLE) {
+                            b.blurFloatingDate.alpha = 0f
+                            b.blurFloatingDate.visibility = View.VISIBLE
+                            setBlurAutoUpdateSafe(b.blurFloatingDate, true)
+                        }
+                        if (b.blurFloatingDate.alpha < 0.99f) {
+                            b.blurFloatingDate.animate().alpha(1f).setDuration(150).start()
                         }
                     }
                 }
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     super.onScrollStateChanged(recyclerView, newState)
-                    chatAdapter?.setScrolling(newState != RecyclerView.SCROLL_STATE_IDLE)
-                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                        b.tvFloatingDate.animate().alpha(0f).setDuration(500).setStartDelay(1000).start()
+                    val scrolling = newState != RecyclerView.SCROLL_STATE_IDLE
+                    chatAdapter?.setScrolling(scrolling)
+                    if (!scrolling) {
+                        chatAdapter?.resumeVisibleVideoPreviews(recyclerView)
+                    }
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE && b.blurFloatingDate.visibility == View.VISIBLE) {
+                        b.blurFloatingDate.animate()
+                            .alpha(0f)
+                            .setDuration(300)
+                            .setStartDelay(1000)
+                            .withEndAction {
+                                b.blurFloatingDate.visibility = View.GONE
+                                setBlurAutoUpdateSafe(b.blurFloatingDate, false)
+                            }
+                            .start()
                     }
                 }
             })
@@ -1789,10 +1814,15 @@ class ChatListActivity : AppCompatActivity() {
 
         fun onResume() {
             updateHeaderInfo()
+            if (container.visibility == View.VISIBLE) {
+                binding?.let { applyEmbeddedChatBlurAppearance(it) }
+                setEmbeddedChatBlurAutoUpdate(true)
+            }
         }
 
         fun onPause() {
             binding?.avatarFrameChatHeader?.let { AvatarFrameHelper.stopFrameRotation(it) }
+            setEmbeddedChatBlurAutoUpdate(false)
         }
 
         fun reloadMessagesHistory() {
@@ -2116,6 +2146,7 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         fun closeEmbeddedChat() {
+            setEmbeddedChatBlurAutoUpdate(false)
             binding?.avatarFrameChatHeader?.let { AvatarFrameHelper.stopFrameRotation(it, resetAngle = true) }
             val prevUser = activeTargetUsername
             val prevAddr = activeDeviceAddress
@@ -2623,12 +2654,12 @@ class ChatListActivity : AppCompatActivity() {
                     }
                 }
 
-                val dateLp = b.tvFloatingDate.layoutParams as? ViewGroup.MarginLayoutParams
+                val dateLp = b.blurFloatingDate.layoutParams as? ViewGroup.MarginLayoutParams
                 if (dateLp != null) {
-                    val targetDateTop = statusBarTop + (72 * density).toInt()
+                    val targetDateTop = (8 * density).toInt()
                     if (dateLp.topMargin != targetDateTop) {
                         dateLp.topMargin = targetDateTop
-                        b.tvFloatingDate.layoutParams = dateLp
+                        b.blurFloatingDate.layoutParams = dateLp
                     }
                 }
 
@@ -2674,6 +2705,7 @@ class ChatListActivity : AppCompatActivity() {
             isMusicIslandVisible = true
 
             b.layoutMusicIsland.visibility = View.VISIBLE
+            setBlurAutoUpdateSafe(b.layoutMusicIsland, true)
             b.layoutMusicIsland.translationY = -80f
             b.layoutMusicIsland.alpha = 0f
 
@@ -2696,6 +2728,7 @@ class ChatListActivity : AppCompatActivity() {
                 .setInterpolator(android.view.animation.AccelerateInterpolator())
                 .withEndAction {
                     b.layoutMusicIsland.visibility = View.GONE
+                    setBlurAutoUpdateSafe(b.layoutMusicIsland, false)
                 }
                 .start()
         }
@@ -2705,7 +2738,7 @@ class ChatListActivity : AppCompatActivity() {
                 val b = binding ?: return@runOnUiThread
                 if (track != null) {
                     b.tvMusicIslandTitle.text = "${track.artist} - ${track.title}"
-                    b.tvMusicIslandTime.text = "00:00 / ${track.durationStr}"
+                    b.tvMusicIslandTime.text = "0:00"
 
                     showMusicIsland(b)
                 } else {
@@ -2725,11 +2758,179 @@ class ChatListActivity : AppCompatActivity() {
             activity.runOnUiThread {
                 val b = binding ?: return@runOnUiThread
                 if (isMusicIslandVisible) {
-                    val posStr = PrimeMusicManager.formatDuration(positionMs)
-                    val durStr = PrimeMusicManager.formatDuration(durationMs)
-                    b.tvMusicIslandTime.text = "$posStr / $durStr"
+                    b.tvMusicIslandTime.text = PrimeMusicManager.formatDuration(positionMs)
                 }
             }
+        }
+
+        private fun applyEmbeddedChatBlurAppearance(b: ActivityChatPersonContentBinding) {
+            val sp = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            val headerStyle = sp.getString("settings_chat_header_style", "block") ?: "block"
+            val isNoBlock = headerStyle == "no_block"
+            val topBarRadiusDp = sp.getInt("settings_top_bar_radius_dp", 24)
+            val bottomBarRadiusDp = sp.getInt("settings_bottom_bar_radius_dp", 24)
+            val density = activity.resources.displayMetrics.density
+            val topRadiusPx = topBarRadiusDp * density
+            val bottomRadiusPx = bottomBarRadiusDp * density
+            val m3eChatShapesEnabled = sp.getBoolean("m3e_shapes_chat_enabled", true)
+
+            val headerIslands = listOf(
+                b.layoutHeaderBackIsland,
+                b.layoutHeaderInfoIsland,
+                b.layoutHeaderNotesIsland
+            )
+            for (island in headerIslands) {
+                if (isNoBlock && (island == b.layoutHeaderBackIsland || island == b.layoutHeaderInfoIsland)) {
+                    island.setBlurEnabled(false)
+                    island.setOverlayColor(android.graphics.Color.TRANSPARENT)
+                    island.background = null
+                    island.elevation = 4f * density
+                    island.outlineProvider = null
+                    island.clipToOutline = false
+                } else if (m3eChatShapesEnabled &&
+                    (island == b.layoutHeaderBackIsland || island == b.layoutHeaderNotesIsland) &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    island.setBlurEnabled(true)
+                    island.setOverlayColor(getDefaultBlurOverlayColor(activity))
+                    island.setBackgroundResource(R.drawable.bg_floating_island)
+                    applyBlurIntensity(island, 18f)
+                    island.applyM3EShape(
+                        if (island == b.layoutHeaderBackIsland) com.messenger.prime.shapes.M3EShapes.flower
+                        else com.messenger.prime.shapes.M3EShapes.cookie6Sided
+                    )
+                } else {
+                    island.setBlurEnabled(true)
+                    island.setOverlayColor(getDefaultBlurOverlayColor(activity))
+                    island.setBackgroundResource(R.drawable.bg_floating_island)
+                    applyBlurIntensity(island, 18f)
+                    island.elevation = 4f * density
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        island.outlineAmbientShadowColor = android.graphics.Color.BLACK
+                        island.outlineSpotShadowColor = android.graphics.Color.BLACK
+                    }
+                    island.clipToOutline = true
+                    island.outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: android.graphics.Outline) {
+                            if (view.width > 0 && view.height > 0) {
+                                outline.setRoundRect(0, 0, view.width, view.height, topRadiusPx)
+                            }
+                        }
+                    }
+                    (island.background as? GradientDrawable)?.let { gd ->
+                        (gd.mutate() as? GradientDrawable)?.cornerRadius = topRadiusPx
+                    }
+                    island.invalidateOutline()
+                }
+            }
+
+            applyBlurIntensity(b.blurVideoRecord, 16f)
+
+            val bodyBlurViews = listOf(
+                b.blurInputEt,
+                b.blurInputAttach,
+                b.blurInputSend,
+                b.layoutActionIsland,
+                b.layoutPinnedMessageBar,
+                b.layoutInChatSearchBar,
+                b.layoutReplyBar,
+                b.layoutEditBar,
+                b.layoutMusicIsland,
+                b.layoutVideoNoteIsland,
+                b.layoutVideoSpeedMenuBlur,
+                b.blurFloatingDate,
+                b.blurPullIndicatorCard,
+                b.layoutSwipeRightIndicator,
+                b.layoutVideoCenterControls,
+                b.blurEmojiPanel,
+                b.layoutNotesEmptyState
+            )
+            for (bv in bodyBlurViews) {
+                applyBlurIntensity(bv, if (bv == b.layoutActionIsland) 20f else 18f)
+                if (m3eChatShapesEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (bv == b.blurInputAttach) {
+                        bv.applyM3EShape(com.messenger.prime.shapes.M3EShapes.cookie6Sided)
+                        continue
+                    } else if (bv == b.blurInputSend) {
+                        bv.applyM3EShape(com.messenger.prime.shapes.M3EShapes.verySunny)
+                        continue
+                    }
+                }
+                if (bv != b.blurEmojiPanel) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        bv.outlineAmbientShadowColor = android.graphics.Color.BLACK
+                        bv.outlineSpotShadowColor = android.graphics.Color.BLACK
+                    }
+                    bv.clipToOutline = true
+                    bv.outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: android.graphics.Outline) {
+                            if (view.width > 0 && view.height > 0) {
+                                outline.setRoundRect(0, 0, view.width, view.height, bottomRadiusPx)
+                            }
+                        }
+                    }
+                    (bv.background as? GradientDrawable)?.let { gd ->
+                        (gd.mutate() as? GradientDrawable)?.cornerRadius = bottomRadiusPx
+                    }
+                    bv.invalidateOutline()
+                }
+            }
+
+            applyBlurIntensity(b.fabScrollToBottom, 18f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                b.fabScrollToBottom.outlineAmbientShadowColor = android.graphics.Color.BLACK
+                b.fabScrollToBottom.outlineSpotShadowColor = android.graphics.Color.BLACK
+            }
+            b.fabScrollToBottom.clipToOutline = true
+            b.fabScrollToBottom.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    if (view.width > 0 && view.height > 0) {
+                        val r = minOf(view.width, view.height) / 2f
+                        outline.setRoundRect(0, 0, view.width, view.height, r)
+                    }
+                }
+            }
+            (b.fabScrollToBottom.background as? GradientDrawable)?.let { gd ->
+                (gd.mutate() as? GradientDrawable)?.cornerRadius = 23f * density
+            }
+            b.fabScrollToBottom.invalidateOutline()
+        }
+
+        private fun setEmbeddedChatBlurAutoUpdate(enabled: Boolean) {
+            val b = binding ?: return
+            val sp = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            val isNoBlock = (sp.getString("settings_chat_header_style", "block") ?: "block") == "no_block"
+            val blurViews = listOf(
+                b.layoutHeaderBackIsland,
+                b.layoutHeaderInfoIsland,
+                b.layoutHeaderNotesIsland,
+                b.blurInputEt,
+                b.blurInputAttach,
+                b.blurInputSend,
+                b.layoutActionIsland,
+                b.layoutPinnedMessageBar,
+                b.layoutInChatSearchBar,
+                b.layoutReplyBar,
+                b.layoutEditBar,
+                b.layoutMusicIsland,
+                b.layoutVideoNoteIsland,
+                b.blurEmojiPanel,
+                b.blurFloatingDate,
+                b.fabScrollToBottom,
+                b.layoutSwipeRightIndicator,
+                b.layoutVideoCenterControls,
+                b.layoutNotesEmptyState
+            )
+            for (bv in blurViews) {
+                if (isNoBlock && (bv == b.layoutHeaderBackIsland || bv == b.layoutHeaderInfoIsland)) {
+                    continue
+                }
+                setBlurAutoUpdateSafe(bv, enabled && bv.visibility == View.VISIBLE)
+            }
+            setBlurAutoUpdateSafe(
+                b.blurPullIndicatorCard,
+                enabled && b.layoutPullIndicator.visibility == View.VISIBLE
+            )
         }
 
         private fun setupEmbeddedView(b: ActivityChatPersonContentBinding) {
@@ -2738,15 +2939,67 @@ class ChatListActivity : AppCompatActivity() {
             b.btnCloseEmbeddedChat.setOnClickListener {
                 closeEmbeddedChat()
             }
-            val rootContent = activity.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
-            if (rootContent != null) {
-                b.layoutActionIsland.setupBlur(
-                    rootView = rootContent,
-                    blurRadius = 20f,
-                    tintColor = getDefaultBlurOverlayColor(activity),
-                    frameClearDrawable = activity.window?.decorView?.background
-                )
+
+            val rootTarget: ViewGroup = b.chatRoot
+            val overlayColor = getDefaultBlurOverlayColor(activity)
+            val windowBg = activity.window?.decorView?.background
+                ?: ContextCompat.getDrawable(activity, R.color.prime_base)
+            val sp = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            val isNoBlock = (sp.getString("settings_chat_header_style", "block") ?: "block") == "no_block"
+
+            val allBlurViews = listOf(
+                b.layoutHeaderBackIsland,
+                b.layoutHeaderInfoIsland,
+                b.layoutHeaderNotesIsland,
+                b.blurInputEt,
+                b.blurInputAttach,
+                b.blurInputSend,
+                b.layoutMusicIsland,
+                b.layoutVideoNoteIsland,
+                b.layoutVideoSpeedMenuBlur,
+                b.blurVideoRecord,
+                b.layoutActionIsland,
+                b.layoutPinnedMessageBar,
+                b.layoutInChatSearchBar,
+                b.layoutReplyBar,
+                b.layoutEditBar,
+                b.blurEmojiPanel,
+                b.layoutNotesEmptyState,
+                b.blurFloatingDate,
+                b.fabScrollToBottom,
+                b.blurPullIndicatorCard,
+                b.layoutSwipeRightIndicator,
+                b.layoutVideoCenterControls
+            )
+            for (bv in allBlurViews) {
+                if (isNoBlock && (bv == b.layoutHeaderBackIsland || bv == b.layoutHeaderInfoIsland)) {
+                    bv.setBlurEnabled(false)
+                    bv.setOverlayColor(android.graphics.Color.TRANSPARENT)
+                    bv.background = null
+                } else {
+                    val radius = when (bv) {
+                        b.layoutActionIsland -> 20f
+                        b.blurVideoRecord -> 16f
+                        else -> 18f
+                    }
+                    bv.setupBlur(
+                        rootView = rootTarget,
+                        blurRadius = radius,
+                        tintColor = overlayColor,
+                        frameClearDrawable = windowBg
+                    )
+                }
             }
+            applyEmbeddedChatBlurAppearance(b)
+
+            // Ensure inner action buttons never draw an extra background inside BlurViews
+            listOf(b.btnCloseEmbeddedChat, b.btnAttach, b.btnSend, b.btnVoiceVideoNote).forEach { btn ->
+                btn.outlineProvider = null
+                btn.clipToOutline = false
+                btn.elevation = 0f
+                btn.background = null
+            }
+
             b.btnCancelSendingProgress.setOnClickListener {
                 val target = activeDeviceAddress ?: activeTargetUsername ?: return@setOnClickListener
                 BluetoothConnectionManager.getInstance().cancelCurrentMediaSend(target)
@@ -2772,6 +3025,7 @@ class ChatListActivity : AppCompatActivity() {
             isEditMode = false
             editingMessageId = null
             binding?.layoutEditBar?.visibility = View.GONE
+            setBlurAutoUpdateSafe(binding?.layoutEditBar, false)
         }
 
         private fun cancelReply() {
@@ -2779,6 +3033,7 @@ class ChatListActivity : AppCompatActivity() {
             replyingToAttachmentIndex = -1
             binding?.ivReplyBarThumb?.visibility = View.GONE
             binding?.layoutReplyBar?.visibility = View.GONE
+            setBlurAutoUpdateSafe(binding?.layoutReplyBar, false)
         }
 
         override fun onSelectMessage(message: ChatMessage?, position: Int) {}
@@ -2797,6 +3052,7 @@ class ChatListActivity : AppCompatActivity() {
             isEditMode = true
             editingMessageId = message.messageId
             binding?.layoutEditBar?.visibility = View.VISIBLE
+            setBlurAutoUpdateSafe(binding?.layoutEditBar, true)
             binding?.tvEditBarTitle?.text = initialText
             binding?.etMessage?.setText(initialText)
             binding?.etMessage?.setSelection(binding?.etMessage?.text?.length ?: 0)
@@ -2887,6 +3143,7 @@ class ChatListActivity : AppCompatActivity() {
             replyingToAttachmentIndex = -1
             binding?.ivReplyBarThumb?.visibility = View.GONE
             binding?.layoutReplyBar?.visibility = View.VISIBLE
+            setBlurAutoUpdateSafe(binding?.layoutReplyBar, true)
             binding?.tvReplyBarTitle?.text = message.senderLogin ?: "Собеседник"
             val text = if (message.isVideoNote || (message.text != null && (message.text.startsWith("VIDEO_NOTE:") || message.text.startsWith("vn_")))) {
                 "Видеосообщение"
@@ -2906,6 +3163,7 @@ class ChatListActivity : AppCompatActivity() {
             replyingToMessage = message
             replyingToAttachmentIndex = attachmentIndex
             binding?.layoutReplyBar?.visibility = View.VISIBLE
+            setBlurAutoUpdateSafe(binding?.layoutReplyBar, true)
             binding?.tvReplyBarTitle?.text = message.senderLogin ?: "Собеседник"
             binding?.tvReplyBarText?.text = message.getMediaItemSummary(attachmentIndex)
             val thumbView = binding?.ivReplyBarThumb

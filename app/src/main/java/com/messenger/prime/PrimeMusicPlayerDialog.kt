@@ -272,8 +272,8 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
             currentDurationMs = 1L
             b.sbPlayerProgress.isPlaying = false
             b.sbPlayerProgress.setProgress(0f)
-            b.tvPlayerCurrentTime.text = "00:00"
-            b.tvPlayerTotalTime.text = "00:00"
+            b.tvPlayerCurrentTime.text = "0:00"
+            b.tvPlayerTotalTime.text = "0:00"
             b.tvPlayerQueueCount.text = "0"
             return
         }

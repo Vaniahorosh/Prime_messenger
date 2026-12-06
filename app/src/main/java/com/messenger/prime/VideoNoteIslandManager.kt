@@ -100,26 +100,31 @@ class VideoNoteIslandManager(
             val context = islandView.context
             val activity = context as? Activity ?: return
             val decorView = activity.window.decorView
-            val rootView = decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
+            val rootView = decorView.findViewById<ViewGroup>(android.R.id.content)
+                ?: (decorView as? ViewGroup)
+                ?: return
 
             val density = context.resources.displayMetrics.density
             val cornerRadiusPx = 24f * density
 
+            islandView.setupBlur(
+                rootView = rootView,
+                blurRadius = 18f,
+                tintColor = getDefaultBlurOverlayColor(context),
+                frameClearDrawable = decorView.background
+            )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                islandView.outlineAmbientShadowColor = android.graphics.Color.BLACK
+                islandView.outlineSpotShadowColor = android.graphics.Color.BLACK
+            }
             islandView.clipToOutline = true
             islandView.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+                    if (view.width > 0 && view.height > 0) {
+                        outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+                    }
                 }
             }
-
-            val windowBackground = resolveSafeFrameClearDrawable(context, decorView.background)
-            syncGlassBackgroundForBlur(islandView)
-
-            islandView.setupWith(rootView, createSafeBlurAlgorithm(context, rootView, islandView))
-                .setFrameClearDrawable(windowBackground)
-                .setOverlayColor(getDefaultBlurOverlayColor(context))
-                .setBlurRadius(resolveGlassBlurRadius(context, 18f))
-                .setBlurAutoUpdate(true)
             islandView.invalidateOutline()
         } catch (t: Throwable) {
             Log.e("VideoIsland", "BlurView setup error", t)
@@ -147,13 +152,11 @@ class VideoNoteIslandManager(
             pbProgress.progress = ((safeCurMs.toLong() * maxVal) / dur).toInt().coerceIn(0, maxVal)
 
             val curSec = safeCurMs / 1000
-            val durSec = dur / 1000
 
             tvDuration.text = String.format(
                 Locale.US,
-                "%02d:%02d / %02d:%02d",
-                curSec / 60, curSec % 60,
-                durSec / 60, durSec % 60
+                "%d:%02d",
+                curSec / 60, curSec % 60
             )
         }
     }
@@ -183,6 +186,7 @@ class VideoNoteIslandManager(
                 setupBlur()
                 isBlurInitialized = true
             }
+            applyBlurIntensity(islandView, 18f)
             setBlurAutoUpdateSafe(islandView, true)
 
             islandView.animate()

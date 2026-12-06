@@ -3,7 +3,6 @@ package com.messenger.prime
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
@@ -277,30 +276,31 @@ class SpeedSliderPopupController(
             val context = menu.context
             val activity = context as? Activity ?: return
             val decorView = activity.window.decorView
-            val rootView = decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
+            val rootView = decorView.findViewById<ViewGroup>(android.R.id.content)
+                ?: (decorView as? ViewGroup)
+                ?: return
 
             val density = context.resources.displayMetrics.density
             val cornerRadiusPx = 20f * density
 
+            menu.setupBlur(
+                rootView = rootView,
+                blurRadius = 18f,
+                tintColor = getDefaultBlurOverlayColor(context),
+                frameClearDrawable = decorView.background
+            )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                menu.outlineAmbientShadowColor = Color.BLACK
+                menu.outlineSpotShadowColor = Color.BLACK
+            }
             menu.clipToOutline = true
             menu.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+                    if (view.width > 0 && view.height > 0) {
+                        outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+                    }
                 }
             }
-
-            val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            val overlayColor = if (isDark) {
-                Color.parseColor("#660F172A")
-            } else {
-                Color.parseColor("#78FFFFFF")
-            }
-
-            syncGlassBackgroundForBlur(menu)
-            menu.setupWith(rootView, createSafeBlurAlgorithm(context, rootView, menu))
-                .setFrameClearDrawable(resolveSafeFrameClearDrawable(context, decorView.background))
-                .setOverlayColor(overlayColor)
-                .setBlurRadius(resolveGlassBlurRadius(context, 18f))
             menu.invalidateOutline()
         } catch (t: Throwable) {
             Log.e("SpeedSliderPopup", "Speed BlurView setup error", t)

@@ -297,13 +297,24 @@ object PrimeGifHelper {
     @JvmStatic
     fun loadGifThumbnail(imageView: ImageView, item: GifItem, fallbackIconView: View?) {
         fallbackIconView?.visibility = View.GONE
+        if (imageView.getTag(R.id.tag_media_path_key) == item.previewUrl && imageView.drawable != null) {
+            fallbackIconView?.visibility = View.GONE
+            return
+        }
+        val prevTag = imageView.getTag(R.id.tag_media_path_key)
+        imageView.setTag(R.id.tag_media_path_key, item.previewUrl)
+
         val ctx = imageView.context
         val placeholderColor = try {
             ContextCompat.getColor(ctx, R.color.prime_search_bg)
         } catch (_: Throwable) {
             Color.TRANSPARENT
         }
-        val placeholderDrawable = ColorDrawable(placeholderColor)
+        val placeholderDrawable: Drawable = if (prevTag == item.previewUrl && imageView.drawable != null) {
+            imageView.drawable
+        } else {
+            ColorDrawable(placeholderColor)
+        }
 
         val candidates = ArrayList<String>(4).apply {
             add(item.previewUrl)

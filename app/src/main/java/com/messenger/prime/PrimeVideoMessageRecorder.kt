@@ -243,21 +243,34 @@ class PrimeVideoMessageRecorder(
     }
 
     private fun setupBlurView() {
-        blurView = overlayView.findViewById(R.id.blurVideoRecord)
-        blurView?.let { bv ->
-            try {
-                val decorView = activity.window.decorView
-                val rootView = decorView.findViewById<ViewGroup>(android.R.id.content)
-                    ?: (decorView as ViewGroup)
-                val windowBackground = resolveSafeFrameClearDrawable(activity, decorView.background)
+        try {
+            val decorView = activity.window.decorView
+            val rootView = decorView.findViewById<ViewGroup>(android.R.id.content)
+                ?: (decorView as? ViewGroup)
+                ?: return
+            val windowBackground = decorView.background
+            val overlayColor = getDefaultBlurOverlayColor(activity)
 
-                bv.setupWith(rootView, createSafeBlurAlgorithm(activity, rootView, bv))
-                    .setFrameClearDrawable(windowBackground)
-                    .setBlurRadius(16f)
-                    .setBlurAutoUpdate(false)
-            } catch (t: Throwable) {
-                Log.e("PrimeVideo", "BlurView setup failed", t)
+            blurView = overlayView.findViewById(R.id.blurVideoRecord)
+            blurView?.setupBlur(
+                rootView = rootView,
+                blurRadius = 16f,
+                tintColor = overlayColor,
+                frameClearDrawable = windowBackground
+            )
+            setBlurAutoUpdateSafe(blurView, overlayView.visibility == View.VISIBLE)
+
+            (layoutVideoCenterControls as? BlurView)?.let { controlsBlur ->
+                controlsBlur.setupBlur(
+                    rootView = rootView,
+                    blurRadius = 18f,
+                    tintColor = overlayColor,
+                    frameClearDrawable = windowBackground
+                )
+                setBlurAutoUpdateSafe(controlsBlur, controlsBlur.visibility == View.VISIBLE)
             }
+        } catch (t: Throwable) {
+            Log.e("PrimeVideo", "BlurView setup failed", t)
         }
     }
 
@@ -696,7 +709,10 @@ class PrimeVideoMessageRecorder(
         previewContainer.alpha = 1f
         previewContainer.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
         
-        blurView?.setBlurAutoUpdate(true)
+        blurView?.let {
+            applyBlurIntensity(it, 16f)
+            setBlurAutoUpdateSafe(it, true)
+        }
 
         videoPlaybackView?.visibility = View.GONE
         previewView?.visibility = View.VISIBLE
@@ -704,6 +720,7 @@ class PrimeVideoMessageRecorder(
         layoutPreviewControls.visibility = View.GONE
         btnStopLocked.visibility = View.GONE
         layoutVideoCenterControls?.visibility = View.GONE
+        setBlurAutoUpdateSafe(layoutVideoCenterControls, false)
         layoutVideoZoomControls?.visibility = View.VISIBLE
         sliderVideoZoom?.value = 1.0f
         tvZoomBadge?.text = "1.0x"
@@ -721,6 +738,8 @@ class PrimeVideoMessageRecorder(
         isLocked = true
         layoutVideoCenterControls?.bringToFront()
         layoutVideoCenterControls?.visibility = View.VISIBLE
+        (layoutVideoCenterControls as? BlurView)?.let { applyBlurIntensity(it, 18f) }
+        setBlurAutoUpdateSafe(layoutVideoCenterControls, true)
         btnCancelMid?.isClickable = true
         btnCancelMid?.isFocusable = true
         btnPauseResume?.isClickable = true
@@ -907,6 +926,7 @@ class PrimeVideoMessageRecorder(
         layoutPreviewControls.visibility = View.VISIBLE
         btnStopLocked.visibility = View.GONE
         layoutVideoCenterControls?.visibility = View.GONE
+        setBlurAutoUpdateSafe(layoutVideoCenterControls, false)
         layoutVideoZoomControls?.visibility = View.GONE
         btnVoiceVideoNote.visibility = View.GONE
 
@@ -1013,7 +1033,8 @@ class PrimeVideoMessageRecorder(
             visibility = View.GONE
         }
         if (PrimeTransitions.areAnimationsDisabled(activity)) {
-            blurView?.setBlurAutoUpdate(false)
+            setBlurAutoUpdateSafe(blurView, false)
+            setBlurAutoUpdateSafe(layoutVideoCenterControls, false)
             overlayView.visibility = View.GONE
             overlayView.alpha = 1f
             layoutPreviewControls.visibility = View.GONE
@@ -1024,7 +1045,8 @@ class PrimeVideoMessageRecorder(
             previewContainer.animate().scaleX(0.7f).scaleY(0.7f).alpha(0f).setDuration(180).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             overlayView.animate().alpha(0f).setDuration(180).withEndAction {
                 if (!isOverlaySessionActive && uiResetGeneration == resetGen) {
-                    blurView?.setBlurAutoUpdate(false)
+                    setBlurAutoUpdateSafe(blurView, false)
+                    setBlurAutoUpdateSafe(layoutVideoCenterControls, false)
                     overlayView.visibility = View.GONE
                     overlayView.alpha = 1f
                     layoutPreviewControls.visibility = View.GONE
@@ -1037,6 +1059,7 @@ class PrimeVideoMessageRecorder(
         layoutVideoLockIndicator?.visibility = View.GONE
         layoutVideoCancelContainer?.visibility = View.GONE
         layoutVideoCenterControls?.visibility = View.GONE
+        setBlurAutoUpdateSafe(layoutVideoCenterControls, false)
         layoutVideoZoomControls?.visibility = View.GONE
         tvZoomBadge?.visibility = View.GONE
         btnStopLocked?.visibility = View.GONE

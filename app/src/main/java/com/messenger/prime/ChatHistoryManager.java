@@ -897,6 +897,63 @@ public class ChatHistoryManager {
         });
     }
 
+    public static void updateEditedMessage(Context context, String targetUsername, ChatMessage editedMessage) {
+        if (context == null || targetUsername == null || targetUsername.isEmpty() || editedMessage == null || editedMessage.getMessageId() == null) return;
+        final String cleanId = editedMessage.getMessageId().trim();
+        if (cleanId.isEmpty()) return;
+
+        executor.execute(() -> {
+            Context appContext = context.getApplicationContext();
+            List<ChatMessage> history = loadMessages(appContext, targetUsername);
+            ChatMessage updatedMsg = null;
+            for (int i = 0; i < history.size(); i++) {
+                ChatMessage m = history.get(i);
+                if (m != null && m.getMessageId() != null && cleanId.equals(m.getMessageId().trim())) {
+                    m.setEdited(true);
+                    m.setText(editedMessage.getText());
+                    m.setImagePath(editedMessage.getImagePath());
+                    if (editedMessage.isMultiMedia()) {
+                        m.setMediaItems(new ArrayList<>(editedMessage.getMediaItems()));
+                        m.setMultiMediaStyle(editedMessage.getMultiMediaStyle());
+                    } else {
+                        m.setMediaItems(new ArrayList<>());
+                        m.setMultiMediaStyle(null);
+                        m.setImagePath(editedMessage.getImagePath());
+                    }
+                    m.setImageBitmap(editedMessage.getImageBitmap());
+                    m.setFileName(editedMessage.getFileName());
+                    m.setFileSize(editedMessage.getFileSize());
+                    m.setVideoDuration(editedMessage.getVideoDuration());
+                    m.setTrackTitle(editedMessage.getTrackTitle());
+                    m.setArtistName(editedMessage.getArtistName());
+                    m.setAudioDuration(editedMessage.getAudioDuration());
+                    m.setStickerPackId(editedMessage.getStickerPackId());
+                    m.setStickerPackName(editedMessage.getStickerPackName());
+                    m.setWaveformChunks(editedMessage.getWaveformChunks());
+                    m.setMessageType(editedMessage.getMessageType());
+                    m.refreshSmartMessageType();
+                    updatedMsg = m;
+                    break;
+                }
+            }
+            if (updatedMsg == null) {
+                editedMessage.setEdited(true);
+                upsertMessageInList(history, editedMessage);
+                updatedMsg = editedMessage;
+            }
+            saveHistoryList(appContext, targetUsername, history);
+            String preview = NotesHelper.isNotesTarget(targetUsername)
+                    ? NotesHelper.formatNotePreview(updatedMsg)
+                    : ChatMessage.getSummaryDescription(updatedMsg);
+            updatePinnedMessageText(appContext, targetUsername, null, updatedMsg.getMessageId(), preview);
+            if (!history.isEmpty() && history.get(history.size() - 1) == updatedMsg) {
+                syncPersistedChatPreview(appContext, targetUsername, updatedMsg, false);
+            }
+            ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
+            ChatListNotifier.INSTANCE.notifyChanged();
+        });
+    }
+
     public static void markOutgoingMessagesAsRead(Context context, String targetUsername, String readMsgId) {
         if (context == null || targetUsername == null || targetUsername.isEmpty()) return;
         executor.execute(() -> {
@@ -1245,17 +1302,20 @@ public class ChatHistoryManager {
                     String senderLogin = obj.optString("senderLogin", "");
                     boolean isOutgoing = obj.optBoolean("isOutgoing", false);
                     long timestamp = obj.optLong("timestamp", System.currentTimeMillis());
-                    String imagePath = obj.optString("imagePath", null);
-                    String messageId = obj.optString("messageId", null);
+                    String imagePath = obj.isNull("imagePath") ? null : obj.optString("imagePath", null);
+                    if (imagePath != null && imagePath.trim().isEmpty()) imagePath = null;
+                    String messageId = obj.isNull("messageId") ? null : obj.optString("messageId", null);
                     if (messageId != null && messageId.trim().isEmpty()) {
                         messageId = null;
                     }
                     boolean isEdited = obj.optBoolean("isEdited", false);
                     String msgStatusStr = obj.optString("messageStatus", MessageStatus.SENT.name());
                     String msgTypeStr = obj.optString("messageType", ChatMessage.MessageType.TEXT.name());
-                    String fileName = obj.optString("fileName", null);
+                    String fileName = obj.isNull("fileName") ? null : obj.optString("fileName", null);
+                    if (fileName != null && fileName.trim().isEmpty()) fileName = null;
                     long fileSize = obj.optLong("fileSize", 0L);
-                    String videoDuration = obj.optString("videoDuration", null);
+                    String videoDuration = obj.isNull("videoDuration") ? null : obj.optString("videoDuration", null);
+                    if (videoDuration != null && videoDuration.trim().isEmpty()) videoDuration = null;
 
                     // Avoid decoding full bitmaps into memory synchronously for all history messages to prevent OOM
                     ChatMessage msg = new ChatMessage(text, time, senderLogin, isOutgoing, null, timestamp, imagePath, messageId);
@@ -1263,24 +1323,20 @@ public class ChatHistoryManager {
                     msg.setFileName(fileName);
                     msg.setFileSize(fileSize);
                     msg.setVideoDuration(videoDuration);
-                    msg.setStickerPackId(obj.optString("stickerPackId", null));
-                    msg.setStickerPackName(obj.optString("stickerPackName", null));
+                    String packId = obj.isNull("stickerPackId") ? null : obj.optString("stickerPackId", null);
+                    String packName = obj.isNull("stickerPackName") ? null : obj.optString("stickerPackName", null);
+                    msg.setStickerPackId(packId != null && !packId.trim().isEmpty() ? packId : null);
+                    msg.setStickerPackName(packName != null && !packName.trim().isEmpty() ? packName : null);
+                    String trackTitle = obj.isNull("trackTitle") ? null : obj.optString("trackTitle", null);
+                    String artistName = obj.isNull("artistName") ? null : obj.optString("artistName", null);
+                    String audioDuration = obj.isNull("audioDuration") ? null : obj.optString("audioDuration", null);
+                    if (trackTitle != null && !trackTitle.trim().isEmpty()) msg.setTrackTitle(trackTitle);
+                    if (artistName != null && !artistName.trim().isEmpty()) msg.setArtistName(artistName);
+                    if (audioDuration != null && !audioDuration.trim().isEmpty()) msg.setAudioDuration(audioDuration);
                     try {
                         msg.setMessageType(ChatMessage.MessageType.valueOf(msgTypeStr));
                     } catch (Exception ignored) {}
-
-                    String pathToCheck = msg.getImagePath();
-                    if ((pathToCheck == null || pathToCheck.isEmpty()) && msg.getFileName() != null) {
-                        pathToCheck = msg.getFileName();
-                    }
-                    if (pathToCheck != null) {
-                        String lower = pathToCheck.toLowerCase(Locale.US);
-                        if (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi")) {
-                            if (msg.getMessageType() != ChatMessage.MessageType.VIDEO) {
-                                msg.setMessageType(ChatMessage.MessageType.VIDEO);
-                            }
-                        }
-                    }
+                    msg.refreshSmartMessageType();
 
                     JSONObject reactionsObj = obj.optJSONObject("reactions");
                     if (reactionsObj != null) {
@@ -1486,6 +1542,9 @@ public class ChatHistoryManager {
                 obj.put("fileName", msg.getFileName() != null ? msg.getFileName() : "");
                 obj.put("fileSize", msg.getFileSize());
                 obj.put("videoDuration", msg.getVideoDuration() != null ? msg.getVideoDuration() : "");
+                obj.put("trackTitle", msg.getTrackTitle() != null ? msg.getTrackTitle() : "");
+                obj.put("artistName", msg.getArtistName() != null ? msg.getArtistName() : "");
+                obj.put("audioDuration", msg.getAudioDuration() != null ? msg.getAudioDuration() : "");
                 obj.put("replyToMessageId", msg.getReplyToMessageId() != null ? msg.getReplyToMessageId() : "");
                 obj.put("replyToSender", msg.getReplyToSender() != null ? msg.getReplyToSender() : "");
                 obj.put("replyToText", msg.getReplyToText() != null ? msg.getReplyToText() : "");

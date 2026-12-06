@@ -17,6 +17,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AnimationUtils
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -182,7 +183,15 @@ class LoginActivity : AppCompatActivity() {
                             b.tsTitle.outAnimation = AnimationUtils.loadAnimation(this@LoginActivity, android.R.anim.slide_out_right)
                             b.tsTitle.setText(getDefaultLoginTitle())
 
-                            b.loginBlurCard.setupBlur(b.rootConstraint, 20f)
+                            val targetRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content)
+                                ?: (window.decorView as? ViewGroup)
+                                ?: b.rootConstraint
+                            b.loginBlurCard.setupBlur(
+                                rootView = targetRoot,
+                                blurRadius = 20f,
+                                tintColor = getDefaultBlurOverlayColor(this@LoginActivity),
+                                frameClearDrawable = window.decorView.background
+                            )
                             b.btnBack.setOnClickListener {
                                 if (isRegistrationMode) {
                                     onBackPressedDispatcher.onBackPressed()
@@ -807,11 +816,18 @@ class LoginActivity : AppCompatActivity() {
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         LavaBackgroundState.onActivityResumed()
         binding?.let { b ->
+            applyBlurIntensity(b.loginBlurCard, 20f)
+            setBlurAutoUpdateSafe(b.loginBlurCard, true)
             ColorAccentManager.tintViewTree(b.root, ColorAccentManager.getCurrentAccentColor(this))
             setupContrastColors(b, isDarkThemeActive)
             updateToggleModeButtonStyle(b, isDarkThemeActive, isSecondary = isRegistrationMode || isPasswordState)
             b.root.alpha = 1f
         }
+    }
+
+    override fun onPause() {
+        setBlurAutoUpdateSafe(binding?.loginBlurCard, false)
+        super.onPause()
     }
 
     override fun onDestroy() {

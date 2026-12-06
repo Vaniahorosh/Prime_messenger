@@ -124,7 +124,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
                         android:fontFeatureSettings="tnum"
-                        android:text="00:00"
+                        android:text="0:00"
                         android:textColor="@color/prime_text_secondary"
                         android:textSize="12sp" />
 
@@ -139,7 +139,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
                         android:fontFeatureSettings="tnum"
-                        android:text="00:00"
+                        android:text="0:00"
                         android:textColor="@color/prime_text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>

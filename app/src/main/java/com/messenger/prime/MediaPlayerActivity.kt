@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -24,8 +25,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.OrientationEventListener
 import android.view.ScaleGestureDetector
 import android.view.TextureView
 import android.util.Log
@@ -301,6 +304,22 @@ class MediaPlayerActivity : AppCompatActivity() {
 
             return MediaGallerySelection(mediaMessages, startIndex)
         }
+
+        @JvmStatic
+        fun computeEffectiveVideoDimensions(rawWidth: Int, rawHeight: Int, rotationDegrees: Int): Pair<Int, Int>? {
+            if (rawWidth <= 0 || rawHeight <= 0) return null
+            val normRot = ((rotationDegrees % 360) + 360) % 360
+            return if (normRot == 90 || normRot == 270) {
+                Pair(rawHeight, rawWidth)
+            } else {
+                Pair(rawWidth, rawHeight)
+            }
+        }
+
+        @JvmStatic
+        fun isHorizontalVideoDimensions(effectiveWidth: Int, effectiveHeight: Int): Boolean {
+            return effectiveWidth > 0 && effectiveHeight > 0 && effectiveWidth > effectiveHeight
+        }
     }
 
     private lateinit var vMediaBackdrop: View
@@ -316,10 +335,12 @@ class MediaPlayerActivity : AppCompatActivity() {
     private lateinit var tvTimestamp: TextView
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnFullscreen: ImageButton
+    private lateinit var btnFullscreenTop: ImageButton
     private lateinit var bottomOverlay: View
     private lateinit var tvCaption: TextView
     private lateinit var layoutSeekBarRow: View
     private lateinit var tvDuration: TextView
+    private var isDurationPairMode: Boolean = false
     private lateinit var wavyProgressIndicator: WavySeekBar
     private lateinit var navBarProgressBar: ProgressBar
     private lateinit var blurSpeedIndicator: View
@@ -365,9 +386,18 @@ class MediaPlayerActivity : AppCompatActivity() {
     private var isScrubbing = false
     private var scrubTargetMs: Long = -1L
     private var wasPlayingBeforeScrub = false
+    private var lastLiveSeekTimeMs: Long = 0L
+    private var lastLiveSeekTargetMs: Long = -1L
+    private var pendingLiveSeekTargetMs: Long = -1L
     private var pendingSeekGuardTargetMs: Long = -1L
     private var pendingSeekGuardUntilElapsedMs: Long = 0L
-    private var isZoomed = false
+    private var isLandscapeMode = false
+    private var enteredLandscapeViaButton = false
+    private var lockedPortraitAfterButtonExit = false
+    private var orientationUnlockListener: OrientationEventListener? = null
+    private var shouldShowOrientationButtonForCurrentPage = false
+    private val videoDimensionsMap = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
+    private val probingVideoPaths = java.util.Collections.synchronizedSet(HashSet<String>())
     private var isSpeedingUp = false
     private var sourceRect: Rect? = null
     private var initialMediaId: String? = null
@@ -423,6 +453,22 @@ class MediaPlayerActivity : AppCompatActivity() {
     private val fastOutSlowIn = FastOutSlowInInterpolator()
 
     private val islandHideRunnable = Runnable { hideIslandBadge() }
+
+    private val pendingLiveSeekRunnable = Runnable {
+        if (!isScrubbing || !isCurrentVideo || isFinishing || isDestroyed) return@Runnable
+        val player = currentPlayer ?: return@Runnable
+        val target = pendingLiveSeekTargetMs
+        if (target < 0L || player.playbackState == Player.STATE_IDLE) return@Runnable
+        if (kotlin.math.abs(target - lastLiveSeekTargetMs) < 80L) return@Runnable
+        lastLiveSeekTimeMs = SystemClock.elapsedRealtime()
+        lastLiveSeekTargetMs = target
+        pendingSeekGuardTargetMs = target
+        pendingSeekGuardUntilElapsedMs = lastLiveSeekTimeMs + 350L
+        try {
+            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+            player.seekTo(target)
+        } catch (_: Throwable) {}
+    }
 
     private val deletionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -1166,6 +1212,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         tvTimestamp = findViewById(R.id.tvTimestamp)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnFullscreen = findViewById(R.id.btnFullscreen)
+        btnFullscreenTop = findViewById(R.id.btnFullscreenTop)
         bottomOverlay = findViewById(R.id.bottomOverlay)
         tvCaption = findViewById(R.id.tvCaption)
         layoutSeekBarRow = findViewById(R.id.layoutSeekBarRow)
@@ -1181,6 +1228,8 @@ class MediaPlayerActivity : AppCompatActivity() {
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val colorStateList = android.content.res.ColorStateList.valueOf(accentColor)
         navBarProgressBar.progressTintList = colorStateList
+        isDurationPairMode = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            .getBoolean("media_player_duration_pair_mode", false)
         applyTabletTouchTargets()
     }
 
@@ -1196,6 +1245,18 @@ class MediaPlayerActivity : AppCompatActivity() {
                 lp.width = minTargetPx
                 lp.height = minTargetPx
                 btn.layoutParams = lp
+            }
+        }
+        val topBtnPx = if (resources.configuration.screenWidthDp >= 600) {
+            (46 * resources.displayMetrics.density).toInt()
+        } else {
+            (40 * resources.displayMetrics.density).toInt()
+        }
+        btnFullscreenTop.layoutParams?.let { lp ->
+            if (lp.width != topBtnPx || lp.height != topBtnPx) {
+                lp.width = topBtnPx
+                lp.height = topBtnPx
+                btnFullscreenTop.layoutParams = lp
             }
         }
     }
@@ -1283,38 +1344,62 @@ class MediaPlayerActivity : AppCompatActivity() {
             togglePlayPause()
         }
 
-        btnFullscreen.setOnClickListener {
-            isZoomed = !isZoomed
-            val recyclerView = viewPager.getChildAt(0) as? RecyclerView
-            val holder = recyclerView?.findViewHolderForAdapterPosition(viewPager.currentItem) as? MediaViewHolder
-            if (isZoomed) {
-                holder?.playerView?.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                showIslandBadge("Заполнение экрана")
+        val onRotateButtonClick = View.OnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            val currentlyLandscape = isLandscapeMode || resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (currentlyLandscape) {
+                enteredLandscapeViaButton = false
+                setLandscapeOrientation(false, showBadge = true)
             } else {
-                holder?.playerView?.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                showIslandBadge("Вместить в экран")
+                enteredLandscapeViaButton = true
+                lockedPortraitAfterButtonExit = false
+                setLandscapeOrientation(true, showBadge = true)
             }
+            showControls()
         }
+        btnFullscreen.setOnClickListener(onRotateButtonClick)
+        btnFullscreenTop.setOnClickListener(onRotateButtonClick)
 
         btnMoreMenu.setOnClickListener {
             showMultifunctionalMenu()
         }
 
-        var lastSeekTimeMs = 0L
+        tvDuration.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            isDurationPairMode = !isDurationPairMode
+            getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("media_player_duration_pair_mode", isDurationPairMode)
+                .apply()
+            val player = currentPlayer
+            if (player != null) {
+                val total = player.duration.coerceAtLeast(0L)
+                val current = if (scrubTargetMs >= 0L) scrubTargetMs else player.currentPosition.coerceAtLeast(0L)
+                updateDurationText(current, total)
+            } else {
+                val curList = sharedMediaList
+                val pos = viewPager.currentItem
+                val item = if (curList != null && pos in curList.indices) curList[pos] else null
+                val rawDur = ChatAdapter.normalizeSingleDurationLabel(item?.videoDuration)
+                tvDuration.text = if (isDurationPairMode) "0:00 / $rawDur" else rawDur
+            }
+            showControls()
+        }
 
         wavyProgressIndicator.onScrubStateChangeListener = { scrubbing ->
             isScrubbing = scrubbing
             if (scrubbing) {
                 handler.removeCallbacks(autoHideControlsRunnable)
                 handler.removeCallbacks(updateProgressRunnable)
+                handler.removeCallbacks(pendingLiveSeekRunnable)
+                lastLiveSeekTimeMs = 0L
+                lastLiveSeekTargetMs = -1L
+                pendingLiveSeekTargetMs = -1L
 
                 if (isCurrentVideo) {
                     val player = currentPlayer
                     wasPlayingBeforeScrub = player?.let { it.isPlaying || it.playWhenReady } == true
-                    if (player != null && player.isPlaying) {
-                        player.pause()
-                    }
-                    wavyProgressIndicator.isPlaying = false
+                    wavyProgressIndicator.isPlaying = wasPlayingBeforeScrub
 
                     val initialPosMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
                     scrubTargetMs = initialPosMs
@@ -1337,6 +1422,8 @@ class MediaPlayerActivity : AppCompatActivity() {
                         .start()
                 }
             } else {
+                handler.removeCallbacks(pendingLiveSeekRunnable)
+                pendingLiveSeekTargetMs = -1L
                 pendingScrubRequest.set(null)
                 if (cardScrubPreview.visibility == View.VISIBLE) {
                     cardScrubPreview.animate().cancel()
@@ -1359,16 +1446,24 @@ class MediaPlayerActivity : AppCompatActivity() {
                     pendingSeekGuardTargetMs = clampedTarget
                     pendingSeekGuardUntilElapsedMs = SystemClock.elapsedRealtime() + 450L
 
-                    player.setSeekParameters(SeekParameters(50_000L, 50_000L))
-                    player.seekTo(clampedTarget)
-                    if (wasPlayingBeforeScrub) {
-                        player.playWhenReady = true
-                        player.play()
-                        btnPlayPause.setImageResource(R.drawable.ic_media_pause)
-                    } else {
-                        player.playWhenReady = false
-                        btnPlayPause.setImageResource(R.drawable.ic_media_play)
-                    }
+                    try {
+                        if (player.playbackState == Player.STATE_IDLE) {
+                            player.prepare()
+                        }
+                        player.setSeekParameters(SeekParameters(50_000L, 50_000L))
+                        if (lastLiveSeekTargetMs < 0L || kotlin.math.abs(clampedTarget - lastLiveSeekTargetMs) > 60L) {
+                            player.seekTo(clampedTarget)
+                        }
+                        if (wasPlayingBeforeScrub) {
+                            player.playWhenReady = true
+                            player.play()
+                            btnPlayPause.setImageResource(R.drawable.ic_media_pause)
+                        } else {
+                            player.playWhenReady = false
+                            btnPlayPause.setImageResource(R.drawable.ic_media_play)
+                        }
+                    } catch (_: Throwable) {}
+                    lastLiveSeekTargetMs = -1L
                     val finalProg = (clampedTarget.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                     wavyProgressIndicator.forceProgress(finalProg)
                     wavyProgressIndicator.isPlaying = wasPlayingBeforeScrub
@@ -1376,6 +1471,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                     updateDurationText(clampedTarget, total)
                 } else {
                     scrubTargetMs = -1L
+                    lastLiveSeekTargetMs = -1L
                 }
                 showControls()
                 handler.post(updateProgressRunnable)
@@ -1392,6 +1488,26 @@ class MediaPlayerActivity : AppCompatActivity() {
                 tvScrubTimeBadge.text = formatMs(targetMs)
                 navBarProgressBar.progress = (prog * 1000).toInt()
                 showControls()
+
+                val now = SystemClock.elapsedRealtime()
+                pendingLiveSeekTargetMs = targetMs
+                if (player.playbackState != Player.STATE_IDLE &&
+                    now - lastLiveSeekTimeMs >= 160L &&
+                    (lastLiveSeekTargetMs < 0L || kotlin.math.abs(targetMs - lastLiveSeekTargetMs) >= 150L)
+                ) {
+                    handler.removeCallbacks(pendingLiveSeekRunnable)
+                    lastLiveSeekTimeMs = now
+                    lastLiveSeekTargetMs = targetMs
+                    pendingSeekGuardTargetMs = targetMs
+                    pendingSeekGuardUntilElapsedMs = now + 350L
+                    try {
+                        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                        player.seekTo(targetMs)
+                    } catch (_: Throwable) {}
+                } else {
+                    handler.removeCallbacks(pendingLiveSeekRunnable)
+                    handler.postDelayed(pendingLiveSeekRunnable, 140L)
+                }
 
                 val density = resources.displayMetrics.density
                 val mediaRoot = findViewById<View>(R.id.mediaRoot) ?: bottomOverlay
@@ -1773,12 +1889,13 @@ class MediaPlayerActivity : AppCompatActivity() {
             layoutSeekBarRow.visibility = View.VISIBLE
             btnPlayPause.visibility = if (areControlsVisible) View.VISIBLE else View.GONE
             btnPlayPause.setImageResource(R.drawable.ic_media_play)
-            btnFullscreen.visibility = View.VISIBLE
+            val initialDur = ChatAdapter.normalizeSingleDurationLabel(item.videoDuration)
+            tvDuration.text = if (isDurationPairMode) "0:00 / $initialDur" else initialDur
         } else {
             layoutSeekBarRow.visibility = View.GONE
             btnPlayPause.visibility = View.GONE
-            btnFullscreen.visibility = View.GONE
         }
+        updateFullscreenOrientationButtonForCurrentPage()
 
         if (areControlsVisible && hasBottomContent()) {
             bottomOverlay.visibility = View.VISIBLE
@@ -2037,22 +2154,31 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     private fun updateDurationText(currentMs: Long, totalMs: Long) {
-        val curStr = formatMs(currentMs)
-        val totalStr = formatMs(totalMs)
-        val res = "$curStr / $totalStr"
-        tvDuration.text = res
+        val safeTotal = totalMs.coerceAtLeast(0L)
+        val safeCurrent = if (safeTotal > 0L) currentMs.coerceIn(0L, safeTotal) else currentMs.coerceAtLeast(0L)
+        tvDuration.text = if (isDurationPairMode) {
+            "${formatMs(safeCurrent)} / ${formatMs(safeTotal)}"
+        } else if (safeTotal > 0L) {
+            formatMs((safeTotal - safeCurrent).coerceAtLeast(0L))
+        } else {
+            val curList = sharedMediaList
+            val pos = if (::viewPager.isInitialized) viewPager.currentItem else -1
+            val item = if (curList != null && pos in curList.indices) curList[pos] else null
+            val fallback = item?.videoDuration?.takeIf { it.isNotBlank() }
+            if (fallback != null) ChatAdapter.normalizeSingleDurationLabel(fallback) else "0:00"
+        }
     }
 
     private fun formatMs(ms: Long): String {
-        if (ms <= 0) return "00:00"
+        if (ms <= 0) return "0:00"
         val totalSec = ms / 1000
         val hours = totalSec / 3600
         val mins = (totalSec % 3600) / 60
         val secs = totalSec % 60
         return if (hours > 0) {
-            String.format(Locale.getDefault(), "%02d:%02d:%02d", hours, mins, secs)
+            String.format(Locale.getDefault(), "%d:%02d:%02d", hours, mins, secs)
         } else {
-            String.format(Locale.getDefault(), "%02d:%02d", mins, secs)
+            String.format(Locale.getDefault(), "%d:%02d", mins, secs)
         }
     }
 
@@ -2078,6 +2204,15 @@ class MediaPlayerActivity : AppCompatActivity() {
             if (isCurrentVideo) {
                 btnPlayPause.visibility = View.VISIBLE
                 btnPlayPause.animate().setListener(null).alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
+            }
+
+            val isLandscapeNow = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (shouldShowOrientationButtonForCurrentPage && !isLandscapeNow) {
+                btnFullscreenTop.visibility = View.VISIBLE
+                btnFullscreenTop.animate().setListener(null).alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(emphasizedDecelerate).start()
+                positionTopOrientationButton()
+            } else {
+                btnFullscreenTop.visibility = View.GONE
             }
 
             if (hasBottomContent()) {
@@ -2133,6 +2268,15 @@ class MediaPlayerActivity : AppCompatActivity() {
                     }
                 }).start()
 
+            if (btnFullscreenTop.visibility == View.VISIBLE) {
+                btnFullscreenTop.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(200).setInterpolator(emphasizedAccelerate)
+                    .setListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (!areControlsVisible) btnFullscreenTop.visibility = View.GONE
+                        }
+                    }).start()
+            }
+
             if (bottomOverlay.visibility == View.VISIBLE) {
                 bottomOverlay.animate().alpha(0f).translationY(24f).setDuration(220).setInterpolator(emphasizedAccelerate)
                     .setListener(object : AnimatorListenerAdapter() {
@@ -2184,14 +2328,14 @@ class MediaPlayerActivity : AppCompatActivity() {
             val currentPos = viewPager.currentItem
             if (currentPos > 0) {
                 viewPager.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                viewPager.setCurrentItem(currentPos - 1, true)
+                viewPager.setCurrentItem(currentPos - 1, false)
             }
         } else if (tapX >= viewWidth - edgeWidthPx) {
             val currentPos = viewPager.currentItem
             val totalCount = viewPager.adapter?.itemCount ?: 0
             if (currentPos < totalCount - 1) {
                 viewPager.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                viewPager.setCurrentItem(currentPos + 1, true)
+                viewPager.setCurrentItem(currentPos + 1, false)
             }
         } else {
             toggleControls()
@@ -2202,10 +2346,206 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (areControlsVisible) hideControls() else showControls()
     }
 
+    private fun isSystemAutoRotateEnabled(): Boolean {
+        return try {
+            Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun ensureOrientationUnlockListener() {
+        if (orientationUnlockListener == null) {
+            orientationUnlockListener = object : OrientationEventListener(this) {
+                override fun onOrientationChanged(orientation: Int) {
+                    if (orientation == ORIENTATION_UNKNOWN || !lockedPortraitAfterButtonExit) return
+                    val isNearUpright = orientation <= 28 || orientation >= 332
+                    if (isNearUpright) {
+                        lockedPortraitAfterButtonExit = false
+                        disable()
+                        if (!isFinishing && !isDestroyed && !enteredLandscapeViaButton) {
+                            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        }
+                    }
+                }
+            }
+        }
+        orientationUnlockListener?.takeIf { it.canDetectOrientation() }?.enable()
+    }
+
+    private fun setLandscapeOrientation(landscape: Boolean, showBadge: Boolean) {
+        if (isLandscapeMode == landscape && ((resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) == landscape)) {
+            return
+        }
+        isLandscapeMode = landscape
+        if (landscape) {
+            lockedPortraitAfterButtonExit = false
+            orientationUnlockListener?.disable()
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            if (isSystemAutoRotateEnabled()) {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                lockedPortraitAfterButtonExit = true
+                ensureOrientationUnlockListener()
+            } else {
+                lockedPortraitAfterButtonExit = false
+                orientationUnlockListener?.disable()
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+        val desc = if (landscape) "Обычный режим" else "Повернуть экран"
+        btnFullscreen.contentDescription = desc
+        btnFullscreenTop.contentDescription = desc
+        if (showBadge) {
+            showIslandBadge(if (landscape) "Широкий режим" else "Обычный режим")
+        }
+    }
+
+    private fun positionTopOrientationButton(knownDims: Pair<Int, Int>? = null) {
+        if (!::btnFullscreenTop.isInitialized) return
+        val mediaRoot = findViewById<View>(R.id.mediaRoot) ?: return
+        val rootW = mediaRoot.width
+        val rootH = mediaRoot.height
+        val topBase = topOverlay.bottom
+        if (rootW <= 0 || rootH <= 0 || topBase <= 0) {
+            mediaRoot.post {
+                if (!isFinishing && !isDestroyed && btnFullscreenTop.visibility == View.VISIBLE) {
+                    positionTopOrientationButton(knownDims)
+                }
+            }
+            return
+        }
+        val density = resources.displayMetrics.density
+        val dims = knownDims ?: getKnownVideoDimensions(getCurrentVideoPath())
+        val btnH = btnFullscreenTop.height.takeIf { it > 0 } ?: (40 * density).toInt()
+        val bottomTop = if (bottomOverlay.top > 0) bottomOverlay.top else rootH
+        val minY = topBase + 8f * density
+        val maxY = (bottomTop - btnH - 8f * density).coerceAtLeast(minY)
+        val desiredY = if (dims != null && dims.first > 0 && dims.second > 0) {
+            val scale = minOf(rootW.toFloat() / dims.first.toFloat(), rootH.toFloat() / dims.second.toFloat())
+            val renderedH = dims.second.toFloat() * scale
+            val videoTopY = (rootH.toFloat() - renderedH) / 2f
+            (videoTopY - btnH - 10f * density).coerceIn(minY, maxY)
+        } else {
+            minY
+        }
+        btnFullscreenTop.translationY = (desiredY - topBase).coerceAtLeast(0f)
+    }
+
+    private fun getKnownVideoDimensions(path: String?): Pair<Int, Int>? {
+        if (path.isNullOrEmpty()) return null
+        videoDimensionsMap[path]?.let { return it }
+        val cached = ChatAdapter.getCachedMediaDimensionsOrNull(this, path)
+        if (cached != null && cached.size >= 2 && cached[0] > 0 && cached[1] > 0) {
+            val pair = Pair(cached[0], cached[1])
+            videoDimensionsMap[path] = pair
+            return pair
+        }
+        return null
+    }
+
+    private fun probeVideoDimensionsAsync(path: String) {
+        if (path.isEmpty() || !probingVideoPaths.add(path)) return
+        ioExecutor.execute {
+            var retriever: MediaMetadataRetriever? = null
+            try {
+                retriever = MediaMetadataRetriever()
+                if (path.startsWith("content://") || path.startsWith("file://") || path.startsWith("http://") || path.startsWith("https://")) {
+                    retriever.setDataSource(this@MediaPlayerActivity, Uri.parse(path))
+                } else {
+                    retriever.setDataSource(path)
+                }
+                val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                val effective = computeEffectiveVideoDimensions(w, h, rot)
+                if (effective != null) {
+                    videoDimensionsMap[path] = effective
+                    ChatAdapter.cacheVideoDimensions(path, effective.first, effective.second)
+                    handler.post {
+                        if (!isFinishing && !isDestroyed) {
+                            updateFullscreenOrientationButtonForCurrentPage()
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                probingVideoPaths.remove(path)
+                try { retriever?.release() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun updateFullscreenOrientationButtonForCurrentPage() {
+        val list = sharedMediaList
+        val pos = viewPager.currentItem
+        val item = if (list != null && pos in list.indices) list[pos] else null
+        val isVid = item != null && (item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO)
+        if (!isVid) {
+            shouldShowOrientationButtonForCurrentPage = false
+            btnFullscreen.visibility = View.GONE
+            btnFullscreenTop.visibility = View.GONE
+            if (enteredLandscapeViaButton && (isLandscapeMode || resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)) {
+                enteredLandscapeViaButton = false
+                setLandscapeOrientation(false, showBadge = false)
+            }
+            return
+        }
+        val path = item.imagePath
+        val dims = getKnownVideoDimensions(path)
+        if (dims == null) {
+            shouldShowOrientationButtonForCurrentPage = false
+            btnFullscreen.visibility = View.GONE
+            btnFullscreenTop.visibility = View.GONE
+            if (!path.isNullOrEmpty()) {
+                probeVideoDimensionsAsync(path)
+            }
+            return
+        }
+        val isHorizontal = isHorizontalVideoDimensions(dims.first, dims.second)
+        shouldShowOrientationButtonForCurrentPage = isHorizontal
+        val currentlyLandscape = isLandscapeMode || resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val desc = if (currentlyLandscape) "Обычный режим" else "Повернуть экран"
+        btnFullscreen.contentDescription = desc
+        btnFullscreenTop.contentDescription = desc
+
+        if (isHorizontal) {
+            if (currentlyLandscape) {
+                btnFullscreen.visibility = View.VISIBLE
+                btnFullscreenTop.visibility = View.GONE
+            } else {
+                btnFullscreen.visibility = View.GONE
+                if (areControlsVisible) {
+                    btnFullscreenTop.visibility = View.VISIBLE
+                    btnFullscreenTop.alpha = 1f
+                    btnFullscreenTop.scaleX = 1f
+                    btnFullscreenTop.scaleY = 1f
+                    positionTopOrientationButton(dims)
+                } else {
+                    btnFullscreenTop.visibility = View.GONE
+                }
+            }
+        } else {
+            btnFullscreen.visibility = View.GONE
+            btnFullscreenTop.visibility = View.GONE
+            if (enteredLandscapeViaButton && currentlyLandscape) {
+                enteredLandscapeViaButton = false
+                setLandscapeOrientation(false, showBadge = false)
+            }
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        isLandscapeMode = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
         applyTabletTouchTargets()
         setupInsets()
+        updateFullscreenOrientationButtonForCurrentPage()
+        findViewById<View>(R.id.mediaRoot)?.post {
+            if (!isFinishing && !isDestroyed) {
+                updateFullscreenOrientationButtonForCurrentPage()
+            }
+        }
     }
 
     override fun onResume() {
@@ -2235,6 +2575,8 @@ class MediaPlayerActivity : AppCompatActivity() {
         } catch (_: Exception) {}
 
         handler.removeCallbacksAndMessages(null)
+        orientationUnlockListener?.disable()
+        orientationUnlockListener = null
         pendingScrubRequest.set(null)
         scrubFrameExecutor.shutdownNow()
         ioExecutor.shutdownNow()
@@ -2619,7 +2961,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 playerView.visibility = View.VISIBLE
                 imageView.visibility = View.VISIBLE
 
-                playerView.resizeMode = if (isZoomed) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
 
                 val uriStr = item.imagePath
                 if (!uriStr.isNullOrEmpty()) {
@@ -2669,8 +3011,17 @@ class MediaPlayerActivity : AppCompatActivity() {
 
                     player!!.addListener(object : Player.Listener {
                         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
-                            if (videoSize.width > 0 && videoSize.height > 0) {
-                                ChatAdapter.cacheVideoDimensions(uriStr, videoSize.width, videoSize.height)
+                            @Suppress("DEPRECATION")
+                            val rotDeg = videoSize.unappliedRotationDegrees
+                            val effective = computeEffectiveVideoDimensions(
+                                videoSize.width,
+                                videoSize.height,
+                                rotDeg
+                            ) ?: return
+                            videoDimensionsMap[uriStr] = effective
+                            ChatAdapter.cacheVideoDimensions(uriStr, effective.first, effective.second)
+                            if (bindingAdapterPosition == viewPager.currentItem) {
+                                updateFullscreenOrientationButtonForCurrentPage()
                             }
                         }
 
@@ -2708,8 +3059,22 @@ class MediaPlayerActivity : AppCompatActivity() {
                             }
                         }
 
+                        private var recoveredSeekErrorOnce = false
+
                         override fun onPlayerError(error: PlaybackException) {
                             Log.e("MediaPlayer", "ExoPlayer error on pos $bindingAdapterPosition: ${error.message}", error)
+                            val p = player
+                            if (!recoveredSeekErrorOnce && p != null && !isClosing) {
+                                recoveredSeekErrorOnce = true
+                                val resumePos = if (scrubTargetMs >= 0L) scrubTargetMs else p.currentPosition.coerceAtLeast(0L)
+                                try {
+                                    p.setSeekParameters(SeekParameters.DEFAULT)
+                                    p.prepare()
+                                    p.seekTo(resumePos)
+                                    p.playWhenReady = true
+                                    return
+                                } catch (_: Throwable) {}
+                            }
                             if (bindingAdapterPosition == viewPager.currentItem && !isClosing && isActive) {
                                 showIslandBadge("Ошибка воспроизведения видео")
                             }

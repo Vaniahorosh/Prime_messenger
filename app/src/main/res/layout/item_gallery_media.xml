@@ -6,6 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="110dp"
     android:layout_margin="3dp"
+    app:cardBackgroundColor="@color/prime_search_bg"
     app:cardCornerRadius="12dp"
     app:cardElevation="1dp"
     app:strokeWidth="0dp">

@@ -29,4 +29,5 @@
     <item name="tag_plugin_banner_attached" type="id" />
     <item name="tag_blur_setup_sig" type="id" />
     <item name="tag_blur_layout_listener" type="id" />
+    <item name="tag_media_path_key" type="id" />
 </resources>

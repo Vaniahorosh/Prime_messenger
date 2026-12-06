@@ -24,6 +24,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -51,7 +52,7 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
         cachedToolbarBlurViews.forEach {
             applyBlurIntensity(it, 22f)
-            setBlurAutoUpdateSafe(it, true)
+            setBlurAutoUpdateSafe(it, it.isVisible)
         }
     }
 

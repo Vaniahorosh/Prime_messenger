@@ -276,12 +276,10 @@ class ChatListMediaIslandController(
             binding.pbChatListMediaProgress.progress = 0
         }
         val curSec = safeCur / 1000
-        val durSec = safeDur / 1000
         binding.tvChatListMediaTime.text = String.format(
             Locale.US,
-            "%02d:%02d / %02d:%02d",
-            curSec / 60, curSec % 60,
-            durSec / 60, durSec % 60
+            "%d:%02d",
+            curSec / 60, curSec % 60
         )
     }
 

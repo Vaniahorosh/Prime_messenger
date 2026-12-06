@@ -258,55 +258,62 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <LinearLayout
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurPullIndicatorCard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center_horizontal"
             android:background="@drawable/bg_floating_island"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="10dp">
+            android:outlineProvider="background">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="10dp">
 
-                <TextView
-                    android:id="@+id/tvPullStatus"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Профиль"
-                    android:textColor="@color/prime_text_primary"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                <ImageView
-                    android:id="@+id/ivPullCheck"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:contentDescription="Статус"
-                    android:src="@drawable/ic_done"
-                    app:tint="@color/prime_success"
-                    android:visibility="gone"
-                    android:layout_marginStart="6dp" />
+                    <TextView
+                        android:id="@+id/tvPullStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Профиль"
+                        android:textColor="@color/prime_text_primary"
+                        android:textSize="13sp"
+                        android:fontFamily="sans-serif-medium" />
+
+                    <ImageView
+                        android:id="@+id/ivPullCheck"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="Статус"
+                        android:src="@drawable/ic_done"
+                        app:tint="@color/prime_success"
+                        android:visibility="gone"
+                        android:layout_marginStart="6dp" />
+                </LinearLayout>
+
+                <!-- Односекционный прогресс-бар индикатора перетягивания -->
+                <ProgressBar
+                    android:id="@+id/pbPullProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="140dp"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="6dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressDrawable="@drawable/bg_progress_bar_custom" />
+
             </LinearLayout>
-
-            <!-- Односекционный прогресс-бар индикатора перетягивания -->
-            <ProgressBar
-                android:id="@+id/pbPullProgress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="140dp"
-                android:layout_height="4dp"
-                android:layout_marginTop="6dp"
-                android:max="100"
-                android:progress="0"
-                android:progressDrawable="@drawable/bg_progress_bar_custom" />
-
-        </LinearLayout>
+        </eightbitlab.com.blurview.BlurView>
     </LinearLayout>
 
     <!-- 2. Верхний парящий блок (Разделенные островки: Кнопка назад + Собеседник) -->
@@ -961,7 +968,7 @@
                             android:fontFeatureSettings="tnum"
                             android:textColor="@color/prime_brand"
                             android:textSize="11sp"
-                            tools:text="01:23 / 03:45" />
+                            tools:text="0:00" />
                     </LinearLayout>
 
                     <ImageButton
@@ -1046,7 +1053,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFeatureSettings="tnum"
-                            android:text="00:00 / 00:00"
+                            android:text="0:00"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -1137,46 +1144,64 @@
     </FrameLayout>
 
     <!-- Плавающая плашка даты при скроллинге (текст слева) -->
-    <TextView
-        android:id="@+id/tvFloatingDate"
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/blurFloatingDate"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginStart="16dp"
         android:background="@drawable/bg_floating_island"
+        android:outlineProvider="background"
         android:clickable="true"
         android:focusable="true"
         android:elevation="8dp"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/prime_text_primary"
-        android:textSize="12sp"
-        android:fontFamily="sans-serif-medium"
         android:visibility="gone"
-        tools:text="12 марта"
         tools:visibility="visible"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/layoutTopBannersStack" />
+        app:layout_constraintTop_toBottomOf="@id/layoutTopBannersStack">
+
+        <TextView
+            android:id="@+id/tvFloatingDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/prime_text_primary"
+            android:textSize="12sp"
+            android:fontFamily="sans-serif-medium"
+            tools:text="12 марта" />
+    </eightbitlab.com.blurview.BlurView>
 
     <!-- Кнопка прокрутки вниз -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
+    <eightbitlab.com.blurview.BlurView
         android:id="@+id/fabScrollToBottom"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="12dp"
         android:alpha="0"
-        tools:ignore="HardcodedText"
+        android:background="@drawable/bg_floating_island"
+        android:clickable="true"
+        android:clipToOutline="true"
         android:contentDescription="Прокрутить вниз"
-        android:elevation="10dp"
-        android:rotation="-90"
-        android:src="@drawable/ic_arrow_back"
+        android:elevation="8dp"
+        android:focusable="true"
+        android:outlineProvider="background"
         android:visibility="gone"
-        app:backgroundTint="@color/prime_brand"
-        app:fabCustomSize="44dp"
         app:layout_constraintBottom_toTopOf="@+id/bottomContainer"
         app:layout_constraintEnd_toEndOf="parent"
-        app:tint="@color/white" />
+        tools:ignore="HardcodedText">
+
+        <ImageView
+            android:id="@+id/ivScrollToBottom"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:rotation="-90"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/prime_brand" />
+    </eightbitlab.com.blurview.BlurView>
 
     <!-- 3. Отдельный плавающий Островок действий (Ответы, Вложения, Редактирование, Прогресс) поверх контента с реальным BlurView -->
     <eightbitlab.com.blurview.BlurView
@@ -2010,67 +2035,73 @@
         </LinearLayout>
 
         <!-- Центральная панель кнопок съемки (Отмена, Переворот, Пауза/Плей, Финиш) -->
-        <LinearLayout
+        <eightbitlab.com.blurview.BlurView
             android:id="@+id/layoutVideoCenterControls"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="28dp"
-            android:gravity="center"
-            android:orientation="horizontal"
             android:background="@drawable/bg_floating_island"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="10dp"
+            android:outlineProvider="background"
             android:visibility="gone">
 
-            <!-- 1. Кнопка Отмена / Мусорка -->
-            <ImageButton
-                android:id="@+id/btnVideoRecordCancelMid"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="6dp"
-                android:padding="11dp"
-                android:scaleType="fitCenter"
-                android:background="@drawable/bg_circle_danger_button"
-                android:src="@drawable/ic_trash"
-                app:tint="#FF5252" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp">
 
-            <!-- 2. Кнопка Переворота Камеры -->
-            <ImageButton
-                android:id="@+id/btnVideoRecordFlipMid"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="6dp"
-                android:padding="11dp"
-                android:scaleType="fitCenter"
-                android:background="@drawable/bg_circle_glass_button"
-                android:src="@drawable/ic_flip_camera"
-                app:tint="#FFFFFF" />
+                <!-- 1. Кнопка Отмена / Мусорка -->
+                <ImageButton
+                    android:id="@+id/btnVideoRecordCancelMid"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:background="@drawable/bg_circle_danger_button"
+                    android:src="@drawable/ic_trash"
+                    app:tint="#FF5252" />
 
-            <!-- 3. Кнопка Паузы / Возобновления -->
-            <ImageButton
-                android:id="@+id/btnVideoRecordPauseResume"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="6dp"
-                android:padding="11dp"
-                android:scaleType="fitCenter"
-                android:background="@drawable/bg_circle_glass_button"
-                android:src="@drawable/ic_media_pause"
-                app:tint="#FFFFFF" />
+                <!-- 2. Кнопка Переворота Камеры -->
+                <ImageButton
+                    android:id="@+id/btnVideoRecordFlipMid"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:background="@drawable/bg_circle_glass_button"
+                    android:src="@drawable/ic_flip_camera"
+                    app:tint="#FFFFFF" />
 
-            <!-- 4. Кнопка Финиша / Завершения -->
-            <ImageButton
-                android:id="@+id/btnVideoRecordFinishLocked"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="6dp"
-                android:padding="11dp"
-                android:scaleType="fitCenter"
-                android:background="@drawable/bg_circle_primary_button"
-                android:src="@drawable/ic_send"
-                app:tint="#FFFFFF" />
-        </LinearLayout>
+                <!-- 3. Кнопка Паузы / Возобновления -->
+                <ImageButton
+                    android:id="@+id/btnVideoRecordPauseResume"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:background="@drawable/bg_circle_glass_button"
+                    android:src="@drawable/ic_media_pause"
+                    app:tint="#FFFFFF" />
+
+                <!-- 4. Кнопка Финиша / Завершения -->
+                <ImageButton
+                    android:id="@+id/btnVideoRecordFinishLocked"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:background="@drawable/bg_circle_primary_button"
+                    android:src="@drawable/ic_send"
+                    app:tint="#FFFFFF" />
+            </LinearLayout>
+        </eightbitlab.com.blurview.BlurView>
 
         <!-- Кнопка Стоп (появляется при свайпе вверх) -->
         <ImageButton
@@ -2125,17 +2156,12 @@
     </FrameLayout>
 
     <!-- Индикатор свайпа справа налево для открытия профиля собеседника -->
-    <LinearLayout
+    <eightbitlab.com.blurview.BlurView
         android:id="@+id/layoutSwipeRightIndicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
         android:background="@drawable/bg_floating_island"
-        android:paddingStart="14dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp"
+        android:outlineProvider="background"
         android:alpha="0"
         android:visibility="gone"
         android:elevation="14dp"
@@ -2143,33 +2169,44 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <ImageView
-            android:id="@+id/ivSwipeRightIcon"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:src="@drawable/ic_arrow_back"
-            android:contentDescription="Профиль"
-            app:tint="@color/prime_accent" />
-
-        <TextView
-            android:id="@+id/tvSwipeRightStatus"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="Информация о собеседнике"
-            android:textColor="@color/prime_text_primary"
-            android:textSize="13sp"
-            android:fontFamily="sans-serif-medium" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
 
-        <ImageView
-            android:id="@+id/ivSwipeRightCheck"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="Готово"
-            android:src="@drawable/ic_done"
-            app:tint="@color/prime_success"
-            android:visibility="gone"
-            android:layout_marginStart="6dp" />
-    </LinearLayout>
+            <ImageView
+                android:id="@+id/ivSwipeRightIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_arrow_back"
+                android:contentDescription="Профиль"
+                app:tint="@color/prime_accent" />
+
+            <TextView
+                android:id="@+id/tvSwipeRightStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Информация о собеседнике"
+                android:textColor="@color/prime_text_primary"
+                android:textSize="13sp"
+                android:fontFamily="sans-serif-medium" />
+
+            <ImageView
+                android:id="@+id/ivSwipeRightCheck"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="Готово"
+                android:src="@drawable/ic_done"
+                app:tint="@color/prime_success"
+                android:visibility="gone"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
+    </eightbitlab.com.blurview.BlurView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

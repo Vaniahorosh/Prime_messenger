@@ -852,10 +852,10 @@ object PrimeMusicManager {
     }
 
     fun formatDuration(ms: Long): String {
-        if (ms <= 0) return "00:00"
+        if (ms <= 0) return "0:00"
         val totalSec = ms / 1000
         val min = totalSec / 60
         val sec = totalSec % 60
-        return String.format(Locale.US, "%02d:%02d", min, sec)
+        return String.format(Locale.US, "%d:%02d", min, sec)
     }
 }

@@ -561,7 +561,7 @@
                     android:textColor="@color/prime_brand"
                     android:textSize="12sp"
                     android:textStyle="bold"
-                    tools:text="00:00" />
+                    tools:text="0:00" />
 
                 <View
                     android:layout_width="0dp"

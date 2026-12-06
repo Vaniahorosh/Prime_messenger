@@ -23,7 +23,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
@@ -212,6 +214,8 @@ class PhotoPickerBottomSheet(
         }
         rvMedia?.layoutManager = GridLayoutManager(activity, spanCount)
         rvMedia?.setHasFixedSize(true)
+        rvMedia?.setItemViewCacheSize(24)
+        (rvMedia?.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         val gridAdapter = PickerGridAdapter { item ->
             madeSelection = true
             d.dismiss()
@@ -374,9 +378,24 @@ class PhotoPickerBottomSheet(
 
         private var items: List<PickerMediaItem> = emptyList()
 
+        init {
+            setHasStableIds(true)
+        }
+
         fun setItems(newItems: List<PickerMediaItem>) {
             items = newItems
             notifyDataSetChanged()
+        }
+
+        override fun getItemId(position: Int): Long {
+            if (position !in items.indices) return RecyclerView.NO_ID
+            val key = items[position].uri.toString()
+            var h = -0x340d631b7bdddcdbL
+            for (i in key.indices) {
+                h = h xor key[i].code.toLong()
+                h *= 0x100000001b3L
+            }
+            return if (h == RecyclerView.NO_ID) 1L else h
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -396,11 +415,17 @@ class PhotoPickerBottomSheet(
             } else {
                 holder.tvVideoBadge.visibility = View.GONE
             }
-            Glide.with(holder.ivThumb.context)
-                .load(item.uri)
-                .centerCrop()
-                .placeholder(if (item.isVideo) R.drawable.ic_video else R.drawable.ic_photo)
-                .into(holder.ivThumb)
+            val prevUri = holder.ivThumb.getTag(R.id.tag_media_path_key)
+            if (prevUri != item.uri || holder.ivThumb.drawable == null) {
+                holder.ivThumb.setTag(R.id.tag_media_path_key, item.uri)
+                Glide.with(holder.ivThumb.context)
+                    .load(item.uri)
+                    .override(240, 240)
+                    .centerCrop()
+                    .dontAnimate()
+                    .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                    .into(holder.ivThumb)
+            }
             holder.itemView.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 onClick(item)
