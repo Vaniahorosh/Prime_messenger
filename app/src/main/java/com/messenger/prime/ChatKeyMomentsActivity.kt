@@ -330,14 +330,17 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
     }
 
     private fun setupChips() {
-        val categories = listOf(
-            ChatSearchEngine.KeyMomentCategory.ALL to "Все",
-            ChatSearchEngine.KeyMomentCategory.PINNED to "Закреплённые",
-            ChatSearchEngine.KeyMomentCategory.LINKS to "Ссылки",
-            ChatSearchEngine.KeyMomentCategory.IMPORTANT to "Важное и даты",
-            ChatSearchEngine.KeyMomentCategory.REACTIONS to "Реакции",
-            ChatSearchEngine.KeyMomentCategory.MEDIA to "Медиа и файлы"
-        )
+        val isNotesChat = NotesHelper.isNotesTarget(targetUsername) || NotesHelper.isNotesTarget(deviceAddress)
+        val categories = buildList {
+            add(ChatSearchEngine.KeyMomentCategory.ALL to "Все")
+            add(ChatSearchEngine.KeyMomentCategory.PINNED to "Закреплённые")
+            add(ChatSearchEngine.KeyMomentCategory.LINKS to "Ссылки")
+            add(ChatSearchEngine.KeyMomentCategory.IMPORTANT to "Важное и даты")
+            if (!isNotesChat) {
+                add(ChatSearchEngine.KeyMomentCategory.REACTIONS to "Реакции")
+            }
+            add(ChatSearchEngine.KeyMomentCategory.MEDIA to "Медиа и файлы")
+        }
         val density = resources.displayMetrics.density
         layoutChips.removeAllViews()
         chipViews.clear()

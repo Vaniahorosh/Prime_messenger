@@ -35,5 +35,22 @@
             android:textColor="@color/white"
             android:textSize="11sp"
             android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvPickerVideoBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_m3_active_indicator"
+            android:backgroundTint="#B30F172A"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="0:00"
+            android:textColor="@color/white"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </FrameLayout>
 </com.google.android.material.card.MaterialCardView>

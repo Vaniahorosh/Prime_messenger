@@ -35,6 +35,7 @@ class PhotoPickerBottomSheet(
     private val activity: Activity,
     private val title: String = "Выбор фото",
     private val allowGif: Boolean = true,
+    private val allowVideo: Boolean = false,
     private val showPresets: Boolean = false,
     private val onMediaSelected: (uri: Uri, isGif: Boolean) -> Unit,
     private val onOpenSystemPicker: () -> Unit,
@@ -45,7 +46,10 @@ class PhotoPickerBottomSheet(
 
     data class PickerMediaItem(
         val uri: Uri,
-        val isGif: Boolean
+        val isGif: Boolean,
+        val isVideo: Boolean = false,
+        val durationMs: Long = 0L,
+        val dateAdded: Long = 0L
     )
 
     private var dialog: BottomSheetDialog? = null
@@ -78,6 +82,21 @@ class PhotoPickerBottomSheet(
                 arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+            } else {
+                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+        }
+
+        fun getRequiredMediaPermissions(includeVideo: Boolean): Array<String> {
+            if (!includeVideo) return getRequiredImagePermissions()
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                arrayOf(
+                    Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_MEDIA_VIDEO,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
             } else {
                 arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
@@ -266,12 +285,16 @@ class PhotoPickerBottomSheet(
                 if (loaded.isEmpty()) {
                     rvMedia?.visibility = View.GONE
                     layoutEmpty?.visibility = View.VISIBLE
-                    tvEmpty?.text = "Фотографии не найдены"
+                    tvEmpty?.text = if (allowVideo) "Медиафайлы не найдены" else "Фотографии не найдены"
                     tvSubtitle?.text = "Откройте системную галерею"
                 } else {
                     rvMedia?.visibility = View.VISIBLE
                     layoutEmpty?.visibility = View.GONE
-                    tvSubtitle?.text = if (allowGif) "Недавние фото и GIF • ${loaded.size}" else "Недавние фото • ${loaded.size}"
+                    tvSubtitle?.text = when {
+                        allowVideo -> "Недавние фото, видео и GIF • ${loaded.size}"
+                        allowGif -> "Недавние фото и GIF • ${loaded.size}"
+                        else -> "Недавние фото • ${loaded.size}"
+                    }
                 }
             }
         }
@@ -279,33 +302,65 @@ class PhotoPickerBottomSheet(
 
     private fun queryRecentImages(): List<PickerMediaItem> {
         val result = mutableListOf<PickerMediaItem>()
-        val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
+        val imgUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val imgProjection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.MIME_TYPE,
-            MediaStore.Images.Media.DISPLAY_NAME
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_ADDED
         )
-        val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        val sortOrder = "${MediaStore.MediaColumns.DATE_ADDED} DESC"
         try {
-            activity.contentResolver.query(uri, projection, null, null, sortOrder)?.use { cursor ->
+            activity.contentResolver.query(imgUri, imgProjection, null, null, sortOrder)?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
                 val mimeCol = cursor.getColumnIndex(MediaStore.Images.Media.MIME_TYPE)
                 val nameCol = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                val dateCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
                 var count = 0
                 while (cursor.moveToNext() && count < 90) {
                     val id = cursor.getLong(idCol)
                     val mime = if (mimeCol != -1) cursor.getString(mimeCol) ?: "" else ""
                     val name = if (nameCol != -1) cursor.getString(nameCol) ?: "" else ""
+                    val dateAdded = if (dateCol != -1) cursor.getLong(dateCol) else 0L
                     val isGif = mime.equals("image/gif", ignoreCase = true) ||
                         name.lowercase(Locale.ROOT).endsWith(".gif")
                     if (!allowGif && isGif) continue
 
-                    val itemUri = ContentUris.withAppendedId(uri, id)
-                    result.add(PickerMediaItem(itemUri, isGif))
+                    val itemUri = ContentUris.withAppendedId(imgUri, id)
+                    result.add(PickerMediaItem(itemUri, isGif = isGif, isVideo = false, dateAdded = dateAdded))
                     count++
                 }
             }
         } catch (_: Exception) {}
+
+        if (allowVideo) {
+            val vidUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            val vidProjection = arrayOf(
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DURATION,
+                MediaStore.Video.Media.DATE_ADDED
+            )
+            try {
+                activity.contentResolver.query(vidUri, vidProjection, null, null, sortOrder)?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                    val durCol = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
+                    val dateCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_ADDED)
+                    var count = 0
+                    while (cursor.moveToNext() && count < 60) {
+                        val id = cursor.getLong(idCol)
+                        val durMs = if (durCol != -1) cursor.getLong(durCol) else 0L
+                        val dateAdded = if (dateCol != -1) cursor.getLong(dateCol) else 0L
+                        val itemUri = ContentUris.withAppendedId(vidUri, id)
+                        result.add(PickerMediaItem(itemUri, isGif = false, isVideo = true, durationMs = durMs, dateAdded = dateAdded))
+                        count++
+                    }
+                }
+            } catch (_: Exception) {}
+            result.sortByDescending { it.dateAdded }
+            if (result.size > 110) {
+                return result.subList(0, 110)
+            }
+        }
         return result
     }
 
@@ -332,10 +387,19 @@ class PhotoPickerBottomSheet(
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = items[position]
             holder.tvGifBadge.visibility = if (item.isGif) View.VISIBLE else View.GONE
+            if (item.isVideo) {
+                val totalSec = (item.durationMs / 1000L).coerceAtLeast(0L)
+                val mins = totalSec / 60L
+                val secs = totalSec % 60L
+                holder.tvVideoBadge.text = String.format(Locale.US, "%d:%02d", mins, secs)
+                holder.tvVideoBadge.visibility = View.VISIBLE
+            } else {
+                holder.tvVideoBadge.visibility = View.GONE
+            }
             Glide.with(holder.ivThumb.context)
                 .load(item.uri)
                 .centerCrop()
-                .placeholder(R.drawable.ic_photo)
+                .placeholder(if (item.isVideo) R.drawable.ic_video else R.drawable.ic_photo)
                 .into(holder.ivThumb)
             holder.itemView.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -348,6 +412,7 @@ class PhotoPickerBottomSheet(
         class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             val ivThumb: ImageView = itemView.findViewById(R.id.ivPickerThumb)
             val tvGifBadge: TextView = itemView.findViewById(R.id.tvPickerGifBadge)
+            val tvVideoBadge: TextView = itemView.findViewById(R.id.tvPickerVideoBadge)
         }
     }
 }

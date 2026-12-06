@@ -75,7 +75,11 @@ public class ChatMessage {
         if (trimmed.startsWith("Фотография") || trimmed.startsWith("Фото:") || trimmed.startsWith("Фото ") || trimmed.equalsIgnoreCase("Фото")) {
             return "Фото";
         }
-        return trimmed;
+        if (NotesHelper.isChecklistText(trimmed)) {
+            return NotesHelper.formatChecklistSummary(trimmed);
+        }
+        String cleaned = NotesHelper.stripFormattingTags(trimmed);
+        return cleaned.isEmpty() ? trimmed : cleaned;
     }
 
     public static class MediaItem {

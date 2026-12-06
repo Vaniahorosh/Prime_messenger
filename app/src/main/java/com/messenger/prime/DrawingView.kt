@@ -23,12 +23,21 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
     private var lastTouchX = 0f
     private var lastTouchY = 0f
 
+    var isDrawingEnabled: Boolean = false
+
     private var onDrawingStateListener: ((Boolean) -> Unit)? = null
     private var onUndoAvailableListener: ((Boolean) -> Unit)? = null
     private var onRedoAvailableListener: ((Boolean) -> Unit)? = null
 
     private var lastWidth = 0
     private var lastHeight = 0
+
+    data class Snapshot(
+        val paths: List<Path>,
+        val paints: List<Paint>,
+        val redoPaths: List<Path>,
+        val redoPaints: List<Paint>
+    )
 
     // История для Undo / Redo
     private val paths = mutableListOf<Path>()
@@ -86,6 +95,7 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isDrawingEnabled) return false
         val touchX = event.x
         val touchY = event.y
 
@@ -237,6 +247,34 @@ class DrawingView(context: Context, attrs: AttributeSet) : View(context, attrs) 
         canvasBitmap?.recycle()
         canvasBitmap = null
         drawCanvas = null
+    }
+
+    fun exportSnapshot(): Snapshot? {
+        if (paths.isEmpty() && redoPaths.isEmpty()) return null
+        return Snapshot(
+            paths = paths.map { Path(it) },
+            paints = paints.map { Paint(it) },
+            redoPaths = redoPaths.map { Path(it) },
+            redoPaints = redoPaints.map { Paint(it) }
+        )
+    }
+
+    fun restoreSnapshot(snapshot: Snapshot?) {
+        paths.clear()
+        paints.clear()
+        redoPaths.clear()
+        redoPaints.clear()
+        drawPath.reset()
+        if (snapshot != null) {
+            paths.addAll(snapshot.paths.map { Path(it) })
+            paints.addAll(snapshot.paints.map { Paint(it) })
+            redoPaths.addAll(snapshot.redoPaths.map { Path(it) })
+            redoPaints.addAll(snapshot.redoPaints.map { Paint(it) })
+        }
+        redrawOnBitmap()
+        invalidate()
+        onUndoAvailableListener?.invoke(paths.isNotEmpty())
+        onRedoAvailableListener?.invoke(redoPaths.isNotEmpty())
     }
 
     fun hasHistory(): Boolean = paths.isNotEmpty()

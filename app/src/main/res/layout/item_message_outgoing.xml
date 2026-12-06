@@ -633,6 +633,13 @@
             android:textColor="@color/chat_bubble_outgoing_text"
             android:textSize="16sp" />
 
+        <LinearLayout
+            android:id="@+id/layoutChecklistContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
         <WebView
             android:id="@+id/wvRichMessage"
             android:layout_width="match_parent"

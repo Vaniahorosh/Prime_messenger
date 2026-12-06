@@ -28,7 +28,7 @@
             android:alpha="0.35"
             android:background="@drawable/bg_date_bubble" />
 
-        <!-- Контейнер для 4-х основных разделов -->
+        <!-- Контейнер для разделов панели -->
         <FrameLayout
             android:id="@+id/layoutSectionsContainer"
             android:layout_width="match_parent"
@@ -119,6 +119,8 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:paddingHorizontal="16dp"
                         android:text="Нет файлов"
                         android:textColor="@color/prime_text_secondary"
                         android:textSize="13sp"
@@ -159,14 +161,6 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <com.messenger.prime.PrimeWaterLoadingView
-                    android:id="@+id/pbGifLoading"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="center"
-                    android:indeterminate="true"
-                    android:visibility="gone" />
-
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
@@ -181,12 +175,22 @@
                         app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
                         app:spanCount="2" />
 
+                    <com.messenger.prime.PrimeWaterLoadingView
+                        android:id="@+id/pbGifLoading"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_gravity="center"
+                        android:indeterminate="true"
+                        android:visibility="gone" />
+
                     <TextView
                         android:id="@+id/tvGifEmpty"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:paddingHorizontal="16dp"
                         android:text="GIF не найдены"
                         android:textColor="@color/prime_text_secondary"
                         android:textSize="13sp"
@@ -340,9 +344,189 @@
                     app:strokeColor="@color/chat_island_stroke"
                     app:strokeWidth="1dp" />
             </LinearLayout>
+
+            <!-- Раздел 4: Конструктор стилизованного списка -->
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/layoutSectionChecklist"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:fillViewport="true"
+                android:paddingBottom="8dp"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="4dp">
+
+                    <EditText
+                        android:id="@+id/etChecklistTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:background="@drawable/bg_search_input"
+                        android:fontFamily="sans-serif-medium"
+                        android:hint="Название списка (необязательно)"
+                        android:imeOptions="actionNext"
+                        android:inputType="textCapSentences"
+                        android:maxLines="1"
+                        android:paddingHorizontal="12dp"
+                        android:textColor="@color/prime_text_primary"
+                        android:textColorHint="@color/prime_text_secondary"
+                        android:textSize="14sp" />
+
+                    <!-- Панель оформления стиля списка -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/chipChecklistMarkerBox"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_search_input"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="Чекбокс"
+                                android:textColor="@color/prime_text_primary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/chipChecklistMarkerCircle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_search_input"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="Круг"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/chipChecklistMarkerNumber"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_search_input"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="1·2·3"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/chipChecklistMarkerBullet"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_search_input"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="Точки"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/chipChecklistProgressToggle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_search_input"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="Прогресс"
+                                android:textColor="@color/prime_text_primary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/chipChecklistStrikeToggle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_search_input"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="Зачёркивать"
+                                android:textColor="@color/prime_text_primary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
+
+                    <!-- Палитра акцентов списка -->
+                    <LinearLayout
+                        android:id="@+id/layoutChecklistColorSwatches"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+
+                    <!-- Строки пунктов списка с живым предпросмотром маркера -->
+                    <LinearLayout
+                        android:id="@+id/layoutChecklistItemsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAddChecklistItem"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_gravity="start"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingHorizontal="14dp"
+                        android:text="Добавить пункт"
+                        android:textAllCaps="false"
+                        android:textColor="@color/prime_brand"
+                        android:textSize="13sp"
+                        app:backgroundTint="@color/prime_search_bg"
+                        app:cornerRadius="16dp"
+                        app:icon="@drawable/ic_add"
+                        app:iconPadding="6dp"
+                        app:iconSize="18dp"
+                        app:iconTint="@color/prime_brand"
+                        app:strokeColor="@color/chat_island_stroke"
+                        app:strokeWidth="1dp" />
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
         </FrameLayout>
 
-        <!-- Нижний островок с 4 главными разделами и кнопкой подтверждения -->
+        <!-- Нижний островок с разделами и кнопкой подтверждения -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -524,6 +708,46 @@
                             android:layout_marginStart="8dp"
                             android:fontFamily="sans-serif-medium"
                             android:text="Музыка"
+                            android:textColor="@color/prime_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <!-- Раздел 4: Список -->
+                    <LinearLayout
+                        android:id="@+id/layoutModeChecklist"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginHorizontal="2dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="8dp">
+
+                        <FrameLayout
+                            android:id="@+id/vModeChecklistBg"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_circular_mode_idle">
+
+                            <ImageView
+                                android:id="@+id/ivModeChecklistIcon"
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Список"
+                                android:src="@drawable/ic_format_list_bulleted"
+                                app:tint="@color/prime_text_secondary" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/tvModeChecklistLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Список"
                             android:textColor="@color/prime_text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>

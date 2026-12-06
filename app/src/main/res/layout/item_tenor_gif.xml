@@ -2,20 +2,37 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="110dp"
+    android:layout_height="112dp"
     android:layout_margin="4dp"
     android:clickable="true"
     android:focusable="true"
+    app:cardBackgroundColor="@color/prime_search_bg"
     app:cardCornerRadius="12dp"
-    app:cardElevation="1dp"
-    app:strokeColor="@color/prime_brand"
-    app:strokeWidth="0dp">
+    app:cardElevation="0dp"
+    app:strokeColor="@color/chat_island_stroke"
+    app:strokeWidth="1dp">
 
-    <ImageView
-        android:id="@+id/ivGifThumbnail"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="GIF"
-        android:scaleType="centerCrop" />
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/ivGifThumbnail"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="GIF"
+            android:scaleType="centerCrop" />
+
+        <ImageView
+            android:id="@+id/ivGifErrorIcon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:alpha="0.6"
+            android:contentDescription="GIF недоступна"
+            android:src="@drawable/ic_gif"
+            android:visibility="gone"
+            app:tint="@color/prime_text_secondary" />
+    </FrameLayout>
 
 </com.google.android.material.card.MaterialCardView>

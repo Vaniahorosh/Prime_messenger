@@ -725,6 +725,8 @@ public class ChatHistoryManager {
             memoryCache.put(userKey, new ArrayList<>(history));
         }
 
+        removePinnedMessage(appContext, targetUsername, null, cleanId);
+
         executor.execute(() -> {
             List<ChatMessage> snapshot;
             synchronized (memoryCache) {
@@ -828,12 +830,14 @@ public class ChatHistoryManager {
             List<ChatMessage> history = loadMessages(appContext, targetUsername);
             boolean updated = false;
             String cleanId = messageId.trim();
+            ChatMessage updatedMsg = null;
             for (int i = 0; i < history.size(); i++) {
                 ChatMessage m = history.get(i);
                 if (cleanId.equals(m.getMessageId()) || (m.getMessageId() != null && m.getMessageId().trim().equals(cleanId))) {
                     m.setEdited(true);
                     m.setText(newText);
                     updated = true;
+                    updatedMsg = m;
                     break;
                 }
             }
@@ -844,6 +848,7 @@ public class ChatHistoryManager {
                         m.setEdited(true);
                         m.setText(newText);
                         updated = true;
+                        updatedMsg = m;
                         break;
                     }
                 }
@@ -855,13 +860,22 @@ public class ChatHistoryManager {
                         m.setEdited(true);
                         m.setText(newText);
                         updated = true;
+                        updatedMsg = m;
                         break;
                     }
                 }
             }
             if (updated) {
                 saveHistoryList(appContext, targetUsername, history);
+                String preview = NotesHelper.isNotesTarget(targetUsername)
+                        ? NotesHelper.formatChecklistSummary(updatedMsg.getText())
+                        : ChatMessage.getSummaryDescription(updatedMsg);
+                updatePinnedMessageText(appContext, targetUsername, null, updatedMsg.getMessageId(), preview);
+                if (history.get(history.size() - 1) == updatedMsg) {
+                    syncPersistedChatPreview(appContext, targetUsername, updatedMsg, false);
+                }
                 ChatListNotifier.emitEvent(ChatEvent.GeneralUpdate.INSTANCE);
+                ChatListNotifier.INSTANCE.notifyChanged();
             }
         });
     }
@@ -999,6 +1013,9 @@ public class ChatHistoryManager {
     public static String getStorageKey(Context context, String nameOrAddress) {
         if (context == null || nameOrAddress == null || nameOrAddress.trim().isEmpty()) return "";
         String clean = nameOrAddress.trim();
+        if (NotesHelper.isNotesTarget(clean)) {
+            return NotesHelper.NOTES_CANONICAL_NAME;
+        }
 
         if (BluetoothAdapter.checkBluetoothAddress(clean.toUpperCase(Locale.US))) {
             String currentUser = getCurrentUser(context);
@@ -1542,11 +1559,10 @@ public class ChatHistoryManager {
 
     private static String getNormalizedPinnedUserKey(String targetUser) {
         if (targetUser == null || targetUser.trim().isEmpty()) return "";
-        String key = targetUser.trim().toLowerCase(java.util.Locale.US);
-        if ("заметки".equals(key) || "notes_chat_item".equals(key)) {
-            return "notes_chat_item";
+        if (NotesHelper.isNotesTarget(targetUser)) {
+            return NotesHelper.NOTES_DEVICE_ID;
         }
-        return key;
+        return targetUser.trim().toLowerCase(java.util.Locale.US);
     }
 
     public static List<PinnedMessageItem> getPinnedMessages(Context context, String targetUser) {
@@ -1610,6 +1626,22 @@ public class ChatHistoryManager {
         }
         list.add(new PinnedMessageItem(msgId, msgText != null ? msgText : "Сообщение", System.currentTimeMillis()));
         savePinnedMessagesList(context, targetUser, deviceAddress, list);
+    }
+
+    public static void updatePinnedMessageText(Context context, String targetUser, String deviceAddress, String msgId, String msgText) {
+        if (context == null || msgId == null || msgId.isEmpty()) return;
+        List<PinnedMessageItem> list = getPinnedMessages(context, targetUser, deviceAddress);
+        boolean changed = false;
+        for (PinnedMessageItem item : list) {
+            if (java.util.Objects.equals(item.id, msgId)) {
+                item.text = (msgText != null && !msgText.isEmpty()) ? msgText : "Сообщение";
+                changed = true;
+                break;
+            }
+        }
+        if (changed) {
+            savePinnedMessagesList(context, targetUser, deviceAddress, list);
+        }
     }
 
     public static void removePinnedMessage(Context context, String targetUser, String msgId) {

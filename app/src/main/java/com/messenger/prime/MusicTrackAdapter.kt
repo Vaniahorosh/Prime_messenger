@@ -22,8 +22,46 @@ class MusicTrackAdapter @JvmOverloads constructor(
     private var activeTrackId: String? = null
     private var isPlaying: Boolean = false
     private val selectedTracks = mutableSetOf<String>()
+    var onItemLongClick: ((Int) -> Unit)? = null
 
     fun getSelectedItems(): List<TrackItem> = tracks.filter { selectedTracks.contains(it.path) }
+
+    fun isPositionSelected(position: Int): Boolean {
+        val track = tracks.getOrNull(position) ?: return false
+        return selectedTracks.contains(track.path)
+    }
+
+    fun setPositionSelected(position: Int, selected: Boolean): Boolean {
+        if (isQueueMode) return false
+        val track = tracks.getOrNull(position) ?: return false
+        val changed = if (selected) {
+            if (selectedTracks.size >= 20 && !selectedTracks.contains(track.path)) return false
+            selectedTracks.add(track.path)
+        } else {
+            selectedTracks.remove(track.path)
+        }
+        if (changed) {
+            notifyItemChanged(position)
+            onSelectionChanged(selectedTracks.size)
+        }
+        return true
+    }
+
+    fun attachDragSelect(recyclerView: RecyclerView): DragSelectRecyclerTouchHelper {
+        val helper = DragSelectRecyclerTouchHelper(
+            recyclerView.context,
+            recyclerView,
+            object : DragSelectRecyclerTouchHelper.Callback {
+                override fun getItemCount(): Int = tracks.size
+                override fun isSelected(position: Int): Boolean = isPositionSelected(position)
+                override fun setSelected(position: Int, selected: Boolean): Boolean =
+                    setPositionSelected(position, selected)
+            }
+        )
+        recyclerView.addOnItemTouchListener(helper)
+        onItemLongClick = { pos -> helper.startDragSelection(pos) }
+        return helper
+    }
 
     fun clearSelection() {
         selectedTracks.clear()
@@ -154,6 +192,20 @@ class MusicTrackAdapter @JvmOverloads constructor(
             } else {
                 toggleSelection()
             }
+        }
+
+        if (!isQueueMode && onItemLongClick != null) {
+            holder.itemView.setOnLongClickListener {
+                val adapterPos = holder.bindingAdapterPosition
+                if (adapterPos != RecyclerView.NO_POSITION) {
+                    onItemLongClick?.invoke(adapterPos)
+                    true
+                } else {
+                    false
+                }
+            }
+        } else {
+            holder.itemView.setOnLongClickListener(null)
         }
     }
 

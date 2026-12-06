@@ -5,23 +5,71 @@
     android:id="@+id/photoEditorRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B0F17"
+    android:background="@android:color/transparent"
     tools:context=".PhotoEditorActivity">
 
-    <!-- Область предпросмотра -->
-    <ImageView
-        android:id="@+id/ivEditorPreview"
+    <View
+        android:id="@+id/vEditorBackdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:contentDescription="Предпросмотр изображения"
-        android:scaleType="matrix" />
+        android:background="#0B0F17" />
 
-    <!-- Слой для рисования -->
-    <com.messenger.prime.DrawingView
-        android:id="@+id/drawingView"
+    <!-- Контейнер холста для плавного Hero-перехода и свайпа между медиа -->
+    <FrameLayout
+        android:id="@+id/editorCanvasContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
+        android:layout_height="match_parent">
+
+        <!-- Область предпросмотра -->
+        <ImageView
+            android:id="@+id/ivEditorPreview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Предпросмотр изображения"
+            android:scaleType="matrix" />
+
+        <!-- OpenGL ES предпросмотр видео с цветокоррекцией и трансформациями -->
+        <com.messenger.prime.VideoPreviewGLView
+            android:id="@+id/videoPreviewView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- Слой для рисования -->
+        <com.messenger.prime.DrawingView
+            android:id="@+id/drawingView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Центральный индикатор Play/Pause для видео -->
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/blurVideoPlayOverlay"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:alpha="0"
+        android:background="@drawable/bg_blur_glass_panel"
+        android:clickable="false"
+        android:clipToOutline="true"
+        android:elevation="8dp"
+        android:outlineProvider="background"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:id="@+id/ivVideoPlayOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Воспроизведение"
+            android:padding="18dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_media_play"
+            app:tint="@color/white" />
+    </eightbitlab.com.blurview.BlurView>
 
     <!-- Предпросмотр размера кисти -->
     <View
@@ -35,65 +83,12 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Маскировка области кадрирования (включается только для аватара, стикера и ручного выбора пропорций) -->
-    <View
-        android:id="@+id/maskTop"
+    <!-- Интерактивная рамка кадрирования (свободная и по пропорциям, с сеткой третей и 8 ручками) -->
+    <com.messenger.prime.CropOverlayView
+        android:id="@+id/cropOverlayView"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:background="#9E070A10"
-        android:clickable="false"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/cropFrame"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <View
-        android:id="@+id/maskBottom"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:background="#9E070A10"
-        android:clickable="false"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/cropFrame" />
-
-    <View
-        android:id="@+id/maskLeft"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="#9E070A10"
-        android:clickable="false"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/maskBottom"
-        app:layout_constraintEnd_toStartOf="@+id/cropFrame"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/maskTop" />
-
-    <View
-        android:id="@+id/maskRight"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="#9E070A10"
-        android:clickable="false"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/maskBottom"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/cropFrame"
-        app:layout_constraintTop_toBottomOf="@+id/maskTop" />
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cropFrame"
-        android:layout_width="300dp"
-        android:layout_height="300dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="@android:color/transparent"
-        app:cardCornerRadius="24dp"
-        app:cardElevation="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:strokeColor="#CCFFFFFF"
-        app:strokeWidth="1.5dp" />
+        android:layout_height="match_parent"
+        android:visibility="gone" />
 
     <!-- Верхняя плавающая split-панель M3E + BlurView -->
     <LinearLayout
@@ -194,7 +189,36 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Выбрать другое фото"
                     android:src="@drawable/ic_photo"
+                    android:visibility="gone"
                     app:tint="@color/white" />
+
+                <FrameLayout
+                    android:id="@+id/flAttachCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="Отметить для прикрепления"
+                    android:focusable="true">
+
+                    <FrameLayout
+                        android:id="@+id/vAttachCheckBadge"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_gallery_check_idle">
+
+                        <ImageView
+                            android:id="@+id/ivAttachCheckIcon"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Отмечено"
+                            android:src="@drawable/ic_done"
+                            android:visibility="gone"
+                            app:tint="@color/white" />
+                    </FrameLayout>
+                </FrameLayout>
             </eightbitlab.com.blurview.BlurView>
         </LinearLayout>
 
@@ -282,81 +306,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintWidth_max="640dp">
 
-        <!-- Капсула «Без редактирования» -->
-        <LinearLayout
-            android:id="@+id/layoutSetOriginal"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <eightbitlab.com.blurview.BlurView
-                android:id="@+id/blurSetOriginal"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_blur_glass_panel"
-                android:clipToOutline="true"
-                android:elevation="6dp"
-                android:outlineProvider="background">
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="6dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="4dp"
-                    android:paddingBottom="2dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSetOriginal"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minHeight="40dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Отправить без редактирования"
-                        android:textAllCaps="false"
-                        android:textColor="@color/white"
-                        android:textSize="13sp"
-                        app:cornerRadius="20dp"
-                        app:strokeWidth="0dp" />
-
-                    <FrameLayout
-                        android:id="@+id/layoutCloseTimer"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp">
-
-                        <ProgressBar
-                            android:id="@+id/pbCloseTimer"
-                            style="?android:attr/progressBarStyleHorizontal"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:indeterminate="false"
-                            android:max="1000"
-                            android:progress="0"
-                            android:progressDrawable="@drawable/bg_notification_timer"
-                            android:visibility="invisible" />
-
-                        <ImageButton
-                            android:id="@+id/btnCloseOriginal"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:layout_gravity="center"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="Скрыть"
-                            android:src="@drawable/ic_cancel"
-                            app:tint="#CCFFFFFF" />
-                    </FrameLayout>
-                </LinearLayout>
-            </eightbitlab.com.blurview.BlurView>
-        </LinearLayout>
-
         <!-- Панель параметров выбранного инструмента (BlurView) -->
         <eightbitlab.com.blurview.BlurView
             android:id="@+id/groupSlidersContainer"
@@ -370,7 +319,7 @@
             android:visibility="gone"
             tools:visibility="visible">
 
-            <androidx.core.widget.NestedScrollView
+            <com.messenger.prime.MaxHeightNestedScrollView
                 android:id="@+id/scrollToolControls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -390,6 +339,21 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:visibility="gone">
+
+                        <HorizontalScrollView
+                            android:id="@+id/hsvFilterPresets"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="12dp"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/layoutFilterPresets"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -480,61 +444,165 @@
                         </LinearLayout>
                         <com.google.android.material.slider.Slider android:id="@+id/sliderPerspective" android:layout_width="match_parent" android:layout_height="wrap_content" android:value="0" android:valueFrom="-0.5" android:valueTo="0.5" app:labelBehavior="gone" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:id="@+id/layoutCropSection"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:fontFamily="sans-serif-medium"
-                            android:text="Пропорции"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12.5sp" />
+                            android:orientation="vertical">
 
-                        <FrameLayout
-                            android:id="@+id/aspectSelectorContainer"
-                            android:layout_width="match_parent"
-                            android:layout_height="46dp"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_aspect_selector"
-                            android:padding="4dp">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Кадрирование и пропорции"
+                                android:textColor="#E2E8F0"
+                                android:textSize="12.5sp" />
 
-                            <View
-                                android:id="@+id/aspectSelectionDrop"
-                                android:layout_width="76dp"
-                                android:layout_height="match_parent"
-                                android:background="@drawable/bg_aspect_drop" />
+                            <HorizontalScrollView
+                                android:id="@+id/aspectSelectorContainer"
+                                android:layout_width="match_parent"
+                                android:layout_height="44dp"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/bg_aspect_selector"
+                                android:clipToPadding="false"
+                                android:padding="4dp"
+                                android:scrollbars="none">
+
+                                <LinearLayout
+                                    android:id="@+id/aspectLabelsLayout"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView android:id="@+id/chipCropFull" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#1EFFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="Весь" android:textColor="@color/white" android:textSize="12.5sp" />
+                                    <TextView android:id="@+id/chipCropFree" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#14FFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="Свободно" android:textColor="#CBD5E1" android:textSize="12.5sp" />
+                                    <TextView android:id="@+id/chipCrop11" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#14FFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:gravity="center" android:paddingHorizontal="14dp" android:text="1:1" android:textColor="#CBD5E1" android:textSize="12.5sp" />
+                                    <TextView android:id="@+id/chipCrop45" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#14FFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:gravity="center" android:paddingHorizontal="14dp" android:text="4:5" android:textColor="#CBD5E1" android:textSize="12.5sp" />
+                                    <TextView android:id="@+id/chipCrop43" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#14FFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:gravity="center" android:paddingHorizontal="14dp" android:text="4:3" android:textColor="#CBD5E1" android:textSize="12.5sp" />
+                                    <TextView android:id="@+id/chipCrop32" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#14FFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:gravity="center" android:paddingHorizontal="14dp" android:text="3:2" android:textColor="#CBD5E1" android:textSize="12.5sp" />
+                                    <TextView android:id="@+id/chipCrop169" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:background="@drawable/bg_blur_glass_panel" android:backgroundTint="#14FFFFFF" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:gravity="center" android:paddingHorizontal="14dp" android:text="16:9" android:textColor="#CBD5E1" android:textSize="12.5sp" />
+                                </LinearLayout>
+                            </HorizontalScrollView>
 
                             <LinearLayout
-                                android:id="@+id/aspectLabelsLayout"
+                                android:id="@+id/layoutCropActionRow"
                                 android:layout_width="match_parent"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
                                 android:orientation="horizontal"
-                                android:weightSum="4">
-                                <TextView android:id="@+id/tvRatio11" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="1:1" android:textColor="@color/white" android:textSize="13sp" />
-                                <TextView android:id="@+id/tvRatio169" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="16:9" android:textColor="@color/white" android:textSize="13sp" />
-                                <TextView android:id="@+id/tvRatio43" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="4:3" android:textColor="@color/white" android:textSize="13sp" />
-                                <TextView android:id="@+id/tvRatioFull" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:clickable="true" android:focusable="true" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="Full" android:textColor="@color/white" android:textSize="13sp" />
-                            </LinearLayout>
-                        </FrameLayout>
+                                android:visibility="gone">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnFlipToggle"
-                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnFlipCropOrientation"
+                                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="40dp"
+                                    android:layout_weight="1"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minHeight="40dp"
+                                    android:text="Повернуть рамку"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/white"
+                                    android:textSize="12.5sp"
+                                    app:backgroundTint="#1EFFFFFF"
+                                    app:cornerRadius="16dp"
+                                    app:strokeWidth="0dp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnResetCropFrame"
+                                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="40dp"
+                                    android:layout_marginStart="8dp"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minHeight="40dp"
+                                    android:paddingHorizontal="14dp"
+                                    android:text="Сбросить"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/white"
+                                    android:textSize="12.5sp"
+                                    app:backgroundTint="#1EFFFFFF"
+                                    app:cornerRadius="16dp"
+                                    app:strokeWidth="0dp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:fontFamily="sans-serif-medium"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="Отразить по горизонтали"
-                            android:textAllCaps="false"
-                            android:textColor="@color/white"
-                            android:textSize="13sp"
-                            app:backgroundTint="#22FFFFFF"
-                            app:cornerRadius="16dp"
-                            app:icon="@drawable/ic_flip"
-                            app:iconSize="18dp"
-                            app:iconTint="@color/white"
-                            app:strokeWidth="0dp" />
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnRotateLeft90"
+                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="-90°"
+                                android:textAllCaps="false"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                app:backgroundTint="#1EFFFFFF"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_undo_modern"
+                                app:iconSize="16dp"
+                                app:iconTint="@color/white"
+                                app:strokeWidth="0dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnRotateRight90"
+                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="+90°"
+                                android:textAllCaps="false"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                app:backgroundTint="#1EFFFFFF"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_redo_modern"
+                                app:iconSize="16dp"
+                                app:iconTint="@color/white"
+                                app:strokeWidth="0dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnFlipToggle"
+                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1.2"
+                                android:fontFamily="sans-serif-medium"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="Отразить"
+                                android:textAllCaps="false"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                app:backgroundTint="#22FFFFFF"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_flip"
+                                app:iconSize="17dp"
+                                app:iconTint="@color/white"
+                                app:strokeWidth="0dp" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- Группа 3: Кисть -->
@@ -648,8 +716,241 @@
                                 app:strokeWidth="0dp" />
                         </com.google.android.material.button.MaterialButtonToggleGroup>
                     </LinearLayout>
+
+                    <!-- Группа 4: Видео (таймлайн, скорость, звук, стоп-кадр) -->
+                    <LinearLayout
+                        android:id="@+id/layoutGroupVideoTrim"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvTrimPlayheadTime"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:text="00:00"
+                                android:textColor="@color/white"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/tvTrimRangeLabel"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFeatureSettings="tnum"
+                                android:gravity="center"
+                                android:text="00:00 — 00:00"
+                                android:textColor="#94A3B8"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tvTrimDurationBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#24FFFFFF"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="00:00"
+                                android:textColor="#E2E8F0"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <com.messenger.prime.VideoTimelineTrimmerView
+                            android:id="@+id/videoTimelineTrimmer"
+                            android:layout_width="match_parent"
+                            android:layout_height="56dp"
+                            android:layout_marginTop="8dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <ImageButton
+                                android:id="@+id/btnVideoPlayPause"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#24FFFFFF"
+                                android:contentDescription="Пауза"
+                                android:padding="13dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_media_play"
+                                app:tint="@color/white" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnVideoMuteToggle"
+                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:maxLines="1"
+                                android:minHeight="44dp"
+                                android:paddingHorizontal="12dp"
+                                android:text="Звук"
+                                android:textAllCaps="false"
+                                android:textColor="@color/white"
+                                android:textSize="12.5sp"
+                                app:backgroundTint="#22FFFFFF"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_volume_up"
+                                app:iconGravity="textStart"
+                                app:iconPadding="6dp"
+                                app:iconSize="18dp"
+                                app:iconTint="@color/white"
+                                app:strokeWidth="0dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnCaptureVideoFrame"
+                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:maxLines="1"
+                                android:minHeight="44dp"
+                                android:paddingHorizontal="14dp"
+                                android:text="Кадр"
+                                android:textAllCaps="false"
+                                android:textColor="@color/white"
+                                android:textSize="12.5sp"
+                                app:backgroundTint="#22FFFFFF"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_camera"
+                                app:iconGravity="textStart"
+                                app:iconPadding="6dp"
+                                app:iconSize="18dp"
+                                app:iconTint="@color/white"
+                                app:strokeWidth="0dp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="10dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Скорость"
+                                android:textColor="#94A3B8"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/chipSpeed05"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#18FFFFFF"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:gravity="center"
+                                android:text="0.5×"
+                                android:textColor="#CBD5E1"
+                                android:textSize="12.5sp" />
+
+                            <TextView
+                                android:id="@+id/chipSpeed10"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#2EFFFFFF"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:gravity="center"
+                                android:text="1×"
+                                android:textColor="@color/white"
+                                android:textSize="12.5sp" />
+
+                            <TextView
+                                android:id="@+id/chipSpeed15"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#18FFFFFF"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:gravity="center"
+                                android:text="1.5×"
+                                android:textColor="#CBD5E1"
+                                android:textSize="12.5sp" />
+
+                            <TextView
+                                android:id="@+id/chipSpeed20"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#18FFFFFF"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:gravity="center"
+                                android:text="2×"
+                                android:textColor="#CBD5E1"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </FrameLayout>
-            </androidx.core.widget.NestedScrollView>
+            </com.messenger.prime.MaxHeightNestedScrollView>
+        </eightbitlab.com.blurview.BlurView>
+
+        <!-- Лента миниатюр галереи для быстрого просмотра всех фото/видео -->
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurGalleryStrip"
+            android:layout_width="wrap_content"
+            android:layout_height="60dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_blur_glass_panel"
+            android:clipToOutline="true"
+            android:elevation="6dp"
+            android:outlineProvider="background"
+            android:visibility="gone">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvEditorGalleryStrip"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp" />
         </eightbitlab.com.blurview.BlurView>
 
         <!-- Нижняя панель: подпись + док инструментов + кнопка отправки -->
@@ -742,6 +1043,20 @@
                                 app:tint="@color/white" />
 
                             <ImageButton
+                                android:id="@+id/toolVideoTrim"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_blur_glass_panel"
+                                android:backgroundTint="#00000000"
+                                android:contentDescription="Обрезка видео"
+                                android:padding="11dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_content_cut"
+                                android:visibility="gone"
+                                app:tint="@color/white" />
+
+                            <ImageButton
                                 android:id="@+id/toolLight"
                                 android:layout_width="44dp"
                                 android:layout_height="44dp"
@@ -801,21 +1116,139 @@
                     </HorizontalScrollView>
                 </eightbitlab.com.blurview.BlurView>
 
-                <ImageButton
-                    android:id="@+id/btnDone"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                <FrameLayout
+                    android:id="@+id/flDoneContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:background="@drawable/bg_blur_glass_panel"
-                    android:backgroundTint="@color/prime_brand"
-                    android:contentDescription="Отправить"
-                    android:elevation="8dp"
-                    android:padding="16dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_arrow_forward"
-                    app:tint="@color/white" />
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <ImageButton
+                        android:id="@+id/btnDone"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_blur_glass_panel"
+                        android:backgroundTint="@color/prime_brand"
+                        android:contentDescription="Отправить"
+                        android:elevation="8dp"
+                        android:padding="16dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_arrow_forward"
+                        app:tint="@color/white" />
+
+                    <TextView
+                        android:id="@+id/tvDoneCountBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="20dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-2dp"
+                        android:layout_marginEnd="-2dp"
+                        android:background="@drawable/bg_circular_mode_active"
+                        android:backgroundTint="@color/white"
+                        android:elevation="10dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
+                        android:minWidth="20dp"
+                        android:paddingHorizontal="5dp"
+                        android:textColor="#0F172A"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </FrameLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Оверлей экспорта видео (BlurView + M3E) -->
+    <FrameLayout
+        android:id="@+id/layoutExportProgress"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#88070A10"
+        android:clickable="true"
+        android:elevation="20dp"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurExportCard"
+            android:layout_width="304dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_blur_glass_panel"
+            android:clipToOutline="true"
+            android:elevation="12dp"
+            android:outlineProvider="background">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:id="@+id/tvExportTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Подготовка видео"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/tvExportStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Обработка кадров…"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/pbExportProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:max="100"
+                    android:progress="0"
+                    app:indicatorColor="@color/prime_brand"
+                    app:trackColor="#24FFFFFF"
+                    app:trackCornerRadius="4dp"
+                    app:trackThickness="6dp" />
+
+                <TextView
+                    android:id="@+id/tvExportPercent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="0%"
+                    android:textColor="#E2E8F0"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCancelExport"
+                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="14dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Отмена"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white"
+                    android:textSize="13.5sp"
+                    app:backgroundTint="#24FFFFFF"
+                    app:cornerRadius="20dp"
+                    app:strokeWidth="0dp" />
+            </LinearLayout>
+        </eightbitlab.com.blurview.BlurView>
+    </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

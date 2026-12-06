@@ -42,8 +42,15 @@ import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.text.Spannable;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
+import android.text.TextPaint;
 import android.text.method.LinkMovementMethod;
 import android.text.style.BackgroundColorSpan;
+import android.text.style.ClickableSpan;
+import android.text.style.StyleSpan;
+import android.text.style.URLSpan;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.util.Log;
 import android.util.Size;
 import android.view.ActionMode;
@@ -142,6 +149,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         void onRetryMessage(ChatMessage message, int position);
         default void onSaveAttachment(ChatMessage message, int attachmentIndex) {}
         default void onShareAttachment(ChatMessage message, int attachmentIndex) {}
+        default void onChecklistItemToggled(ChatMessage message, String updatedText, int position) {}
+        default void onHashtagClicked(String tag) {}
     }
 
     public ChatAdapter() {
@@ -155,6 +164,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private String targetUsername = "";
     private String sourceDeviceAddress = "";
     private boolean isConnectionActive = false;
+    private long lastHashtagClickMs = 0L;
 
     public void setTargetUsername(String targetUsername) {
         this.targetUsername = targetUsername;
@@ -3682,6 +3692,11 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     private void bindMessageStatusIcon(ImageView ivStatus, ChatMessage message, int position, boolean isOutgoing, boolean isOverlayBadge) {
         if (ivStatus == null || message == null) return;
+        if (isNotesChat()) {
+            ivStatus.setVisibility(View.GONE);
+            ivStatus.setOnClickListener(null);
+            return;
+        }
         ensureAppearanceCache(ivStatus.getContext());
         ivStatus.clearColorFilter();
 
@@ -3733,6 +3748,353 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         } else {
             ivStatus.setVisibility(View.GONE);
             ivStatus.setOnClickListener(null);
+        }
+    }
+
+    private void bindTextWithHashtags(TextView tvMessageText, String cleanText, boolean isOutgoing) {
+        if (tvMessageText == null) return;
+        tvMessageText.setText(cleanText);
+        if (!isNotesChat() || cleanText == null || cleanText.indexOf('#') == -1) {
+            return;
+        }
+        CharSequence currentText = tvMessageText.getText();
+        List<NotesHelper.HashtagSpanRange> tags = NotesHelper.findHashtagRanges(currentText);
+        if (tags.isEmpty()) return;
+
+        SpannableStringBuilder ssb = new SpannableStringBuilder(currentText);
+        URLSpan[] existingUrls = ssb.getSpans(0, ssb.length(), URLSpan.class);
+        int tagColor = isOutgoing ? cachedOnAccentColor : cachedAccentColor;
+        int tagBg = ColorUtils.setAlphaComponent(tagColor, isOutgoing ? 38 : 28);
+
+        boolean addedAny = false;
+        for (NotesHelper.HashtagSpanRange range : tags) {
+            boolean overlapsUrl = false;
+            for (URLSpan urlSpan : existingUrls) {
+                int uStart = ssb.getSpanStart(urlSpan);
+                int uEnd = ssb.getSpanEnd(urlSpan);
+                if (range.getStart() < uEnd && range.getEnd() > uStart) {
+                    overlapsUrl = true;
+                    break;
+                }
+            }
+            if (overlapsUrl) continue;
+            final String clickedTag = range.getTag();
+            ssb.setSpan(new ClickableSpan() {
+                @Override
+                public void onClick(@NonNull View widget) {
+                    lastHashtagClickMs = SystemClock.uptimeMillis();
+                    widget.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (actionListener != null) {
+                        actionListener.onHashtagClicked(clickedTag);
+                    }
+                }
+
+                @Override
+                public void updateDrawState(@NonNull TextPaint ds) {
+                    ds.setColor(tagColor);
+                    ds.setUnderlineText(false);
+                }
+            }, range.getStart(), range.getEnd(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ssb.setSpan(new BackgroundColorSpan(tagBg), range.getStart(), range.getEnd(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ssb.setSpan(new StyleSpan(Typeface.BOLD), range.getStart(), range.getEnd(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            addedAny = true;
+        }
+        if (addedAny) {
+            tvMessageText.setText(ssb, TextView.BufferType.SPANNABLE);
+        }
+    }
+
+    private void bindChecklistView(
+            LinearLayout container,
+            ChatMessage message,
+            NotesHelper.ParsedChecklist checklist,
+            int position,
+            boolean isOutgoing,
+            View itemView,
+            float[] lastTouchRaw
+    ) {
+        if (container == null || checklist == null) return;
+        Context ctx = container.getContext();
+        ensureAppearanceCache(ctx);
+        container.removeAllViews();
+        container.setVisibility(View.VISIBLE);
+
+        int maxWidthPx = (int) (ctx.getResources().getDisplayMetrics().widthPixels * 0.72f);
+        int padH = (int) (6 * cachedDensity);
+        int padV = (int) (4 * cachedDensity);
+        container.setPadding(padH, padV, padH, padV);
+
+        NotesHelper.ChecklistStyle style = checklist.getStyle();
+        String marker = style != null ? style.getMarker() : NotesHelper.ChecklistStyle.MARKER_CHECKBOX;
+        boolean showProgress = style == null || style.getShowProgress();
+        boolean strikeDone = style == null || style.getStrikeDone();
+
+        Integer customAccent = null;
+        if (style != null && style.getColorHex() != null && !style.getColorHex().isEmpty()) {
+            try {
+                customAccent = Color.parseColor(style.getColorHex());
+            } catch (Throwable ignored) {}
+        }
+
+        int primaryTextColor = isOutgoing ? cachedOnAccentColor : cachedIncomingTextPrimary;
+        int secondaryTextColor = isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary;
+        int effectiveAccent = customAccent != null ? customAccent : cachedAccentColor;
+
+        int checkedFillColor;
+        int checkedIconTint;
+        int progressTintColor;
+        int uncheckedAccentColor;
+        if (isOutgoing) {
+            boolean highContrast = customAccent != null
+                    && ColorUtils.calculateContrast(customAccent, cachedAccentColor) >= 2.4;
+            checkedFillColor = highContrast ? customAccent : cachedOnAccentColor;
+            checkedIconTint = highContrast
+                    ? ColorAccentManager.getOnAccentColor(customAccent)
+                    : (customAccent != null ? customAccent : cachedAccentColor);
+            progressTintColor = highContrast ? customAccent : cachedOnAccentColor;
+            uncheckedAccentColor = highContrast
+                    ? ColorUtils.setAlphaComponent(customAccent, 210)
+                    : secondaryTextColor;
+        } else {
+            checkedFillColor = effectiveAccent;
+            checkedIconTint = ColorAccentManager.getOnAccentColor(effectiveAccent);
+            progressTintColor = effectiveAccent;
+            uncheckedAccentColor = customAccent != null
+                    ? ColorUtils.setAlphaComponent(customAccent, 185)
+                    : secondaryTextColor;
+        }
+        int trackBgColor = ColorUtils.setAlphaComponent(primaryTextColor, isOutgoing ? 42 : 28);
+
+        if (checklist.getTitle() != null && !checklist.getTitle().isEmpty()) {
+            TextView tvTitle = new TextView(ctx);
+            tvTitle.setText(checklist.getTitle());
+            tvTitle.setTextColor(primaryTextColor);
+            tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+            tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tvTitle.setMaxWidth(maxWidthPx);
+            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            titleLp.bottomMargin = (int) (4 * cachedDensity);
+            tvTitle.setLayoutParams(titleLp);
+            container.addView(tvTitle);
+        }
+
+        int doneCount = checklist.getDoneCount();
+        int totalCount = checklist.getTotalCount();
+
+        if (showProgress) {
+            LinearLayout headerRow = new LinearLayout(ctx);
+            headerRow.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            headerLp.bottomMargin = (int) (6 * cachedDensity);
+            headerRow.setLayoutParams(headerLp);
+
+            TextView tvProgress = new TextView(ctx);
+            tvProgress.setText("Выполнено " + doneCount + " из " + totalCount);
+            tvProgress.setTextColor(secondaryTextColor);
+            tvProgress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            tvProgress.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tvProgress.setFontFeatureSettings("tnum");
+            headerRow.addView(tvProgress);
+
+            ProgressBar pb = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
+            pb.setMax(Math.max(1, totalCount));
+            pb.setProgress(doneCount);
+            GradientDrawable trackDrawable = new GradientDrawable();
+            trackDrawable.setShape(GradientDrawable.RECTANGLE);
+            trackDrawable.setCornerRadius(3f * cachedDensity);
+            trackDrawable.setColor(trackBgColor);
+            GradientDrawable fillDrawable = new GradientDrawable();
+            fillDrawable.setShape(GradientDrawable.RECTANGLE);
+            fillDrawable.setCornerRadius(3f * cachedDensity);
+            fillDrawable.setColor(progressTintColor);
+            android.graphics.drawable.ClipDrawable clipDrawable = new android.graphics.drawable.ClipDrawable(
+                    fillDrawable, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL
+            );
+            android.graphics.drawable.LayerDrawable layerDrawable = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{trackDrawable, clipDrawable}
+            );
+            layerDrawable.setId(0, android.R.id.background);
+            layerDrawable.setId(1, android.R.id.progress);
+            pb.setProgressDrawable(layerDrawable);
+            LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                    Math.max((int) (180 * cachedDensity), ViewGroup.LayoutParams.MATCH_PARENT),
+                    (int) (4 * cachedDensity)
+            );
+            pbLp.topMargin = (int) (4 * cachedDensity);
+            pb.setLayoutParams(pbLp);
+            headerRow.addView(pb);
+            container.addView(headerRow);
+        }
+
+        TypedValue outValue = new TypedValue();
+        ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, outValue, true);
+
+        List<NotesHelper.ChecklistLine> items = checklist.getItems();
+        for (int idx = 0; idx < items.size(); idx++) {
+            NotesHelper.ChecklistLine line = items.get(idx);
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight((int) (40 * cachedDensity));
+            row.setPadding((int) (2 * cachedDensity), (int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity));
+            row.setClickable(true);
+            row.setFocusable(true);
+            if (outValue.resourceId != 0) {
+                row.setBackgroundResource(outValue.resourceId);
+            }
+
+            FrameLayout box = new FrameLayout(ctx);
+            int boxSize = NotesHelper.ChecklistStyle.MARKER_NUMBERED.equals(marker)
+                    ? (int) (22 * cachedDensity)
+                    : (int) (20 * cachedDensity);
+            LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(boxSize, boxSize);
+            boxLp.setMarginEnd((int) (10 * cachedDensity));
+            box.setLayoutParams(boxLp);
+
+            int strokePx = (int) Math.max(1.5f * cachedDensity, 2f);
+            if (NotesHelper.ChecklistStyle.MARKER_NUMBERED.equals(marker)) {
+                GradientDrawable numBg = new GradientDrawable();
+                numBg.setShape(GradientDrawable.OVAL);
+                if (line.getChecked()) {
+                    numBg.setColor(checkedFillColor);
+                } else {
+                    numBg.setColor(ColorUtils.setAlphaComponent(uncheckedAccentColor, isOutgoing ? 38 : 28));
+                    numBg.setStroke(Math.max(1, (int) cachedDensity), ColorUtils.setAlphaComponent(uncheckedAccentColor, 120));
+                }
+                box.setBackground(numBg);
+
+                if (line.getChecked()) {
+                    ImageView check = new ImageView(ctx);
+                    int iconPad = (int) (4 * cachedDensity);
+                    check.setPadding(iconPad, iconPad, iconPad, iconPad);
+                    check.setImageResource(R.drawable.ic_done);
+                    check.setImageTintList(ColorStateList.valueOf(checkedIconTint));
+                    box.addView(check, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                    ));
+                } else {
+                    TextView tvNum = new TextView(ctx);
+                    tvNum.setText(String.valueOf(idx + 1));
+                    tvNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+                    tvNum.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                    tvNum.setFontFeatureSettings("tnum");
+                    tvNum.setGravity(Gravity.CENTER);
+                    tvNum.setTextColor(isOutgoing ? primaryTextColor : effectiveAccent);
+                    box.addView(tvNum, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                    ));
+                }
+            } else if (NotesHelper.ChecklistStyle.MARKER_BULLET.equals(marker)) {
+                if (line.getChecked()) {
+                    GradientDrawable dotFill = new GradientDrawable();
+                    dotFill.setShape(GradientDrawable.OVAL);
+                    dotFill.setColor(checkedFillColor);
+                    box.setBackground(dotFill);
+                    ImageView check = new ImageView(ctx);
+                    int iconPad = (int) (3 * cachedDensity);
+                    check.setPadding(iconPad, iconPad, iconPad, iconPad);
+                    check.setImageResource(R.drawable.ic_done);
+                    check.setImageTintList(ColorStateList.valueOf(checkedIconTint));
+                    box.addView(check, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                    ));
+                } else {
+                    View dot = new View(ctx);
+                    int dotSize = (int) (8 * cachedDensity);
+                    FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dotSize, dotSize, Gravity.CENTER);
+                    GradientDrawable dotBg = new GradientDrawable();
+                    dotBg.setShape(GradientDrawable.OVAL);
+                    dotBg.setColor(uncheckedAccentColor);
+                    dot.setBackground(dotBg);
+                    box.addView(dot, dotLp);
+                }
+            } else {
+                boolean isCircle = NotesHelper.ChecklistStyle.MARKER_CIRCLE.equals(marker);
+                GradientDrawable boxBg = new GradientDrawable();
+                boxBg.setShape(isCircle ? GradientDrawable.OVAL : GradientDrawable.RECTANGLE);
+                if (!isCircle) {
+                    boxBg.setCornerRadius(6f * cachedDensity);
+                }
+                if (line.getChecked()) {
+                    boxBg.setColor(checkedFillColor);
+                } else {
+                    boxBg.setColor(Color.TRANSPARENT);
+                    boxBg.setStroke(strokePx, uncheckedAccentColor);
+                }
+                box.setBackground(boxBg);
+
+                if (line.getChecked()) {
+                    ImageView check = new ImageView(ctx);
+                    int iconPad = (int) (3 * cachedDensity);
+                    check.setPadding(iconPad, iconPad, iconPad, iconPad);
+                    check.setImageResource(R.drawable.ic_done);
+                    check.setImageTintList(ColorStateList.valueOf(checkedIconTint));
+                    box.addView(check, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                    ));
+                }
+            }
+            row.addView(box);
+
+            TextView tvItem = new TextView(ctx);
+            tvItem.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            tvItem.setMaxWidth(maxWidthPx - (int) (36 * cachedDensity));
+            if (line.getChecked()) {
+                tvItem.setTextColor(secondaryTextColor);
+                if (strikeDone) {
+                    tvItem.setPaintFlags(tvItem.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                } else {
+                    tvItem.setPaintFlags(tvItem.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+                }
+            } else {
+                tvItem.setTextColor(primaryTextColor);
+                tvItem.setPaintFlags(tvItem.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            }
+            bindTextWithHashtags(tvItem, line.getText(), isOutgoing);
+            row.addView(tvItem);
+
+            row.setOnClickListener(v -> {
+                if (isMultiSelectionMode) {
+                    toggleMessageSelection(message);
+                    return;
+                }
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                String updated = NotesHelper.toggleChecklistItem(message.getText(), line.getRawLineIndex());
+                if (updated != null && !updated.equals(message.getText())) {
+                    message.setText(updated);
+                    message.setEdited(true);
+                    int adapterPos = position;
+                    if (actionListener != null) {
+                        actionListener.onChecklistItemToggled(message, updated, adapterPos);
+                    } else if (targetUsername != null && !targetUsername.isEmpty()) {
+                        ChatHistoryManager.updateMessageText(ctx, targetUsername, message.getMessageId(), updated);
+                    }
+                    NotesHelper.ParsedChecklist nextParsed = NotesHelper.parseChecklist(updated);
+                    if (nextParsed != null) {
+                        bindChecklistView(container, message, nextParsed, adapterPos, isOutgoing, itemView, lastTouchRaw);
+                    }
+                }
+            });
+            row.setOnLongClickListener(v -> {
+                if (!isMultiSelectionMode) {
+                    showMessageContextMenu(v, message, position, lastTouchRaw[0], lastTouchRaw[1]);
+                } else {
+                    toggleMessageSelection(message);
+                }
+                return true;
+            });
+
+            container.addView(row);
         }
     }
 
@@ -5594,6 +5956,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     class IncomingViewHolder extends RecyclerView.ViewHolder {
         TextView tvDateHeader;
         TextView tvMessageText;
+        LinearLayout layoutChecklistContainer;
         TextView tvMessageTime;
         ImageView ivMessageImage;
         TextView tvMessageReaction;
@@ -5659,6 +6022,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ivSelectionCheck = itemView.findViewById(R.id.ivSelectionCheck);
             tvDateHeader = itemView.findViewById(R.id.tvDateHeader);
             tvMessageText = itemView.findViewById(R.id.tvMessageText);
+            layoutChecklistContainer = itemView.findViewById(R.id.layoutChecklistContainer);
             tvMessageTime = itemView.findViewById(R.id.tvMessageTime);
             ivMessageImage = itemView.findViewById(R.id.ivMessageImage);
             layoutMessageReaction = itemView.findViewById(R.id.layoutMessageReaction);
@@ -5863,6 +6227,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
                 if (message.isRichFormatted()) {
                     tvMessageText.setVisibility(View.GONE);
+                    if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
                     if (wvRichMessage != null) {
                         wvRichMessage.setVisibility(View.VISIBLE);
                         wvRichMessage.getSettings().setJavaScriptEnabled(false);
@@ -5917,25 +6282,38 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         wvRichMessage.setVisibility(View.GONE);
                         wvRichMessage.loadUrl("about:blank");
                     }
-                    tvMessageText.setVisibility(View.VISIBLE);
-                    tvMessageText.setTextColor(cachedIncomingTextPrimary);
-                    applyResponsiveTextMaxWidth(tvMessageText, ctx);
-                    tvMessageText.setText(message.getCleanText());
-                    tvMessageText.setPadding((int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity), (int) (2 * cachedDensity));
-                    tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
-                    tvMessageText.setTextIsSelectable(true);
-                    setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
-                    bindLinkPreview(itemView, text, message);
-                    tvMessageText.setOnClickListener(v -> {
-                        if (isMultiSelectionMode) {
-                            toggleMessageSelection(message);
-                        } else if (!tvMessageText.hasSelection()) {
-                            showMessageContextMenu(v, message, position, lastTouchRaw[0], lastTouchRaw[1]);
-                        }
-                    });
+                    String cleanText = message.getCleanText();
+                    NotesHelper.ParsedChecklist checklist = NotesHelper.parseChecklist(cleanText);
+                    if (checklist != null && layoutChecklistContainer != null) {
+                        tvMessageText.setVisibility(View.GONE);
+                        bindChecklistView(layoutChecklistContainer, message, checklist, position, false, itemView, lastTouchRaw);
+                        if (layoutLinkPreview != null) layoutLinkPreview.setVisibility(View.GONE);
+                    } else {
+                        if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
+                        tvMessageText.setVisibility(View.VISIBLE);
+                        tvMessageText.setTextColor(cachedIncomingTextPrimary);
+                        applyResponsiveTextMaxWidth(tvMessageText, ctx);
+                        bindTextWithHashtags(tvMessageText, cleanText, false);
+                        tvMessageText.setPadding((int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity), (int) (2 * cachedDensity));
+                        tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
+                        tvMessageText.setTextIsSelectable(true);
+                        setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
+                        bindLinkPreview(itemView, text, message);
+                        tvMessageText.setOnClickListener(v -> {
+                            if (SystemClock.uptimeMillis() - lastHashtagClickMs < 350L) {
+                                return;
+                            }
+                            if (isMultiSelectionMode) {
+                                toggleMessageSelection(message);
+                            } else if (!tvMessageText.hasSelection()) {
+                                showMessageContextMenu(v, message, position, lastTouchRaw[0], lastTouchRaw[1]);
+                            }
+                        });
+                    }
                 }
             } else {
                 tvMessageText.setVisibility(View.GONE);
+                if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
                 if (wvRichMessage != null) {
                     wvRichMessage.setVisibility(View.GONE);
                     wvRichMessage.loadUrl("about:blank");
@@ -6029,6 +6407,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     class OutgoingViewHolder extends RecyclerView.ViewHolder {
         TextView tvDateHeader;
         TextView tvMessageText;
+        LinearLayout layoutChecklistContainer;
         TextView tvMessageTime;
         ImageView ivMessageImage;
         ImageView ivMessageStatus;
@@ -6097,6 +6476,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ivSelectionCheck = itemView.findViewById(R.id.ivSelectionCheck);
             tvDateHeader = itemView.findViewById(R.id.tvDateHeader);
             tvMessageText = itemView.findViewById(R.id.tvMessageText);
+            layoutChecklistContainer = itemView.findViewById(R.id.layoutChecklistContainer);
             tvMessageTime = itemView.findViewById(R.id.tvMessageTime);
             ivMessageImage = itemView.findViewById(R.id.ivMessageImage);
             ivMessageStatus = itemView.findViewById(R.id.ivMessageStatus);
@@ -6300,6 +6680,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
                 if (message.isRichFormatted()) {
                     tvMessageText.setVisibility(View.GONE);
+                    if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
                     if (wvRichMessage != null) {
                         wvRichMessage.setVisibility(View.VISIBLE);
                         wvRichMessage.getSettings().setJavaScriptEnabled(false);
@@ -6355,25 +6736,38 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         wvRichMessage.setVisibility(View.GONE);
                         wvRichMessage.loadUrl("about:blank");
                     }
-                    tvMessageText.setVisibility(View.VISIBLE);
-                    tvMessageText.setTextColor(cachedOnAccentColor);
-                    applyResponsiveTextMaxWidth(tvMessageText, ctx);
-                    tvMessageText.setText(message.getCleanText());
-                    tvMessageText.setPadding((int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity), (int) (2 * cachedDensity));
-                    tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
-                    tvMessageText.setTextIsSelectable(true);
-                    setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
-                    bindLinkPreview(itemView, text, message);
-                    tvMessageText.setOnClickListener(v -> {
-                        if (isMultiSelectionMode) {
-                            toggleMessageSelection(message);
-                        } else if (!tvMessageText.hasSelection()) {
-                            showMessageContextMenu(v, message, position, lastTouchRaw[0], lastTouchRaw[1]);
-                        }
-                    });
+                    String cleanText = message.getCleanText();
+                    NotesHelper.ParsedChecklist checklist = NotesHelper.parseChecklist(cleanText);
+                    if (checklist != null && layoutChecklistContainer != null) {
+                        tvMessageText.setVisibility(View.GONE);
+                        bindChecklistView(layoutChecklistContainer, message, checklist, position, true, itemView, lastTouchRaw);
+                        if (layoutLinkPreview != null) layoutLinkPreview.setVisibility(View.GONE);
+                    } else {
+                        if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
+                        tvMessageText.setVisibility(View.VISIBLE);
+                        tvMessageText.setTextColor(cachedOnAccentColor);
+                        applyResponsiveTextMaxWidth(tvMessageText, ctx);
+                        bindTextWithHashtags(tvMessageText, cleanText, true);
+                        tvMessageText.setPadding((int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity), (int) (2 * cachedDensity));
+                        tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
+                        tvMessageText.setTextIsSelectable(true);
+                        setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
+                        bindLinkPreview(itemView, text, message);
+                        tvMessageText.setOnClickListener(v -> {
+                            if (SystemClock.uptimeMillis() - lastHashtagClickMs < 350L) {
+                                return;
+                            }
+                            if (isMultiSelectionMode) {
+                                toggleMessageSelection(message);
+                            } else if (!tvMessageText.hasSelection()) {
+                                showMessageContextMenu(v, message, position, lastTouchRaw[0], lastTouchRaw[1]);
+                            }
+                        });
+                    }
                 }
             } else {
                 tvMessageText.setVisibility(View.GONE);
+                if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
                 if (wvRichMessage != null) {
                     wvRichMessage.setVisibility(View.GONE);
                     wvRichMessage.loadUrl("about:blank");
@@ -6670,8 +7064,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         boolean hasShareableFileOrMedia = hasSavableMedia ||
                 (message.getImagePath() != null && !message.getImagePath().isEmpty() && !message.isSticker());
 
+        boolean effectiveConnected = isConnectionActive || isNotesChat();
         // Check connection status: when offline/disconnected, only Copy / Save / Share / Pin are available
-        if (!isConnectionActive) {
+        if (!effectiveConnected) {
             if (layoutReactionsRow != null) layoutReactionsRow.setVisibility(View.GONE);
             if (btnMenuReply != null) btnMenuReply.setVisibility(View.GONE);
             if (btnMenuForward != null) btnMenuForward.setVisibility(View.GONE);
@@ -6683,8 +7078,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (btnMenuSelect != null) btnMenuSelect.setVisibility(View.GONE);
             if (btnMenuCopy != null) btnMenuCopy.setVisibility(View.VISIBLE);
         } else {
-            // Online/Connected state
-            if (layoutReactionsRow != null) layoutReactionsRow.setVisibility(View.VISIBLE);
+            // Online/Connected state (or Notes)
+            if (layoutReactionsRow != null) layoutReactionsRow.setVisibility(isNotesChat() ? View.GONE : View.VISIBLE);
             if (btnMenuReply != null) btnMenuReply.setVisibility(View.VISIBLE);
             if (btnMenuCopy != null) btnMenuCopy.setVisibility(View.VISIBLE);
             if (btnMenuForward != null) btnMenuForward.setVisibility(View.VISIBLE);
@@ -6693,10 +7088,10 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (btnMenuPin != null) btnMenuPin.setVisibility(View.VISIBLE);
             if (btnMenuSelect != null) btnMenuSelect.setVisibility(View.VISIBLE);
 
-            boolean isMyMessage = message.isOutgoing();
+            boolean isMyMessage = message.isOutgoing() || isNotesChat();
             boolean isTextMessage = message.getText() != null && !message.getText().isEmpty()
                     && !"Фото".equals(message.getText()) && !"Файл".equals(message.getText())
-                    && !message.getText().startsWith("VIDEO_NOTE:");
+                    && !message.getText().startsWith("VIDEO_NOTE:") && !message.isSticker();
 
             if (btnMenuEdit != null) {
                 btnMenuEdit.setVisibility((isMyMessage && isTextMessage) ? View.VISIBLE : View.GONE);
@@ -6735,7 +7130,6 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         if (isNotesChat()) {
             if (layoutReactionsRow != null) layoutReactionsRow.setVisibility(View.GONE);
-            if (btnMenuSelect != null) btnMenuSelect.setVisibility(View.GONE);
         }
 
         // Setup Reactions listeners
@@ -6814,23 +7208,20 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             shouldShow = hasSavableMedia;
                         } else if (btn == btnMenuShare) {
                             shouldShow = hasShareableFileOrMedia;
-                        } else if (!isConnectionActive) {
+                        } else if (!(isConnectionActive || isNotesChat())) {
                             shouldShow = (btn == btnMenuCopy || btn == btnMenuPin);
                         } else {
                             if (btn == btnMenuReply || btn == btnMenuCopy || btn == btnMenuForward || btn == btnMenuPin || btn == btnMenuSelect) {
                                 shouldShow = true;
                             } else if (btn == btnMenuEdit) {
-                                boolean isMyMessage = message.isOutgoing();
+                                boolean isMyMessage = message.isOutgoing() || isNotesChat();
                                 boolean isTextMessage = message.getText() != null && !message.getText().isEmpty()
                                         && !"Фото".equals(message.getText()) && !"Файл".equals(message.getText())
-                                        && !message.getText().startsWith("VIDEO_NOTE:");
+                                        && !message.getText().startsWith("VIDEO_NOTE:") && !message.isSticker();
                                 shouldShow = isMyMessage && isTextMessage;
                             } else if (btn == btnMenuDelete) {
-                                shouldShow = message.isOutgoing();
+                                shouldShow = message.isOutgoing() || isNotesChat();
                             }
-                        }
-                        if (btn == btnMenuSelect && isNotesChat()) {
-                            shouldShow = false;
                         }
                         if (shouldShow) {
                             btn.setVisibility(View.VISIBLE);
@@ -6949,7 +7340,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (btnMenuCopy != null) {
             btnMenuCopy.setOnClickListener(v -> {
                 popupWindow.dismiss();
-                String copyText = message.getText();
+                String copyText = message.isRichFormatted()
+                        ? NotesHelper.stripFormattingTags(message.getText())
+                        : message.getText();
                 if (copyText == null || copyText.isEmpty()) {
                     if (ctxAttIdx >= 0 && ctxMediaItems != null) {
                         copyText = ctxMediaItems.get(ctxAttIdx).path;
@@ -7049,22 +7442,18 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
 
         if (btnMenuSelect != null) {
-            if (isNotesChat()) {
-                btnMenuSelect.setVisibility(View.GONE);
-            } else {
-                btnMenuSelect.setOnClickListener(v -> {
-                    popupWindow.dismiss();
-                    setMultiSelectionMode(true);
-                    if (attachmentIndex >= 0 && message.isMultiMedia()) {
-                        toggleAttachmentSelection(message, attachmentIndex);
-                    } else {
-                        toggleMessageSelection(message);
-                    }
-                    if (actionListener != null) {
-                        actionListener.onSelectMessage(message, position);
-                    }
-                });
-            }
+            btnMenuSelect.setOnClickListener(v -> {
+                popupWindow.dismiss();
+                setMultiSelectionMode(true);
+                if (attachmentIndex >= 0 && message.isMultiMedia()) {
+                    toggleAttachmentSelection(message, attachmentIndex);
+                } else {
+                    toggleMessageSelection(message);
+                }
+                if (actionListener != null) {
+                    actionListener.onSelectMessage(message, position);
+                }
+            });
         }
 
         // Anchor & Position calculation from touch point

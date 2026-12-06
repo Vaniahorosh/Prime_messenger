@@ -119,6 +119,15 @@ object ChatSearchEngine {
         if (raw.startsWith("STICKER:")) return ""
 
         var cleaned = raw
+        val checklist = NotesHelper.parseChecklist(cleaned)
+        if (checklist != null) {
+            val parts = ArrayList<String>()
+            if (!checklist.title.isNullOrBlank()) parts.add(checklist.title)
+            for (item in checklist.items) {
+                if (item.text.isNotBlank()) parts.add(item.text)
+            }
+            return parts.joinToString(" ").replace("\\s+".toRegex(), " ").trim()
+        }
         if (msg.isRichFormatted || (cleaned.contains("<") && cleaned.contains(">"))) {
             cleaned = try {
                 Html.fromHtml(cleaned, Html.FROM_HTML_MODE_COMPACT)?.toString()
@@ -582,6 +591,9 @@ object ChatSearchEngine {
         cleanText: String,
         firstUrl: String?
     ): String {
+        if (NotesHelper.isChecklistText(msg.text)) {
+            return NotesHelper.formatChecklistSummary(msg.text)
+        }
         if (category == KeyMomentCategory.MEDIA) {
             if (!msg.fileName.isNullOrBlank()) return msg.fileName
             if (msg.messageType == ChatMessage.MessageType.MUSIC && !msg.trackTitle.isNullOrBlank()) {

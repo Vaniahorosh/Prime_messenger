@@ -93,6 +93,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.core.app.ActivityCompat
+import androidx.core.app.ActivityOptionsCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONArray
 import org.json.JSONObject
@@ -738,11 +739,48 @@ class ChatListActivity : AppCompatActivity() {
 
     private val embeddedEditPhotoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data != null) {
-            val editedUriStr = result.data?.getStringExtra("EDITED_IMAGE_URI")
-                ?: result.data?.getStringExtra("EXTRA_IMAGE_URI")
-            val caption = result.data?.getStringExtra("EXTRA_CAPTION")
+            val data = result.data!!
+            val caption = data.getStringExtra("EXTRA_CAPTION")
+            val resultUris = data.getStringArrayListExtra(PhotoEditorActivity.EXTRA_RESULT_MEDIA_LIST)
+            val resultIsVideo = data.getBooleanArrayExtra(PhotoEditorActivity.EXTRA_RESULT_MEDIA_IS_VIDEO)
+            if (!resultUris.isNullOrEmpty()) {
+                resultUris.forEachIndexed { index, uriStr ->
+                    if (!uriStr.isNullOrBlank()) {
+                        val editedUri = uriStr.toUri()
+                        val mime = try { contentResolver.getType(editedUri) } catch (_: Exception) { null }
+                        val looksLikeVideo = (resultIsVideo != null && index < resultIsVideo.size && resultIsVideo[index]) ||
+                            mime?.startsWith("video/", ignoreCase = true) == true ||
+                            uriStr.lowercase(Locale.US).let {
+                                it.endsWith(".mp4") || it.endsWith(".mkv") || it.endsWith(".mov") || it.endsWith(".webm")
+                            }
+                        val itemCaption = if (index == 0) caption else null
+                        if (looksLikeVideo) {
+                            activeEmbeddedChatViewController?.sendVideoOrFileUri(editedUri, true, itemCaption)
+                        } else {
+                            activeEmbeddedChatViewController?.sendImageUri(editedUri, itemCaption)
+                        }
+                    }
+                }
+                return@registerForActivityResult
+            }
+
+            val editedUriStr = data.getStringExtra("EDITED_IMAGE_URI")
+                ?: data.getStringExtra("EXTRA_IMAGE_URI")
+                ?: data.getStringExtra("EDITED_MEDIA_URI")
+            val isVideoResult = data.getBooleanExtra("IS_VIDEO_RESULT", false)
             if (!editedUriStr.isNullOrBlank()) {
-                activeEmbeddedChatViewController?.sendImageUri(editedUriStr.toUri(), caption)
+                val editedUri = editedUriStr.toUri()
+                val mime = try { contentResolver.getType(editedUri) } catch (_: Exception) { null }
+                val looksLikeVideo = isVideoResult ||
+                    mime?.startsWith("video/", ignoreCase = true) == true ||
+                    editedUriStr.lowercase(Locale.US).let {
+                        it.endsWith(".mp4") || it.endsWith(".mkv") || it.endsWith(".mov") || it.endsWith(".webm")
+                    }
+                if (looksLikeVideo) {
+                    activeEmbeddedChatViewController?.sendVideoOrFileUri(editedUri, true, caption)
+                } else {
+                    activeEmbeddedChatViewController?.sendImageUri(editedUri, caption)
+                }
             }
         }
     }
@@ -764,7 +802,8 @@ class ChatListActivity : AppCompatActivity() {
                         putExtra("EXTRA_CONTACT_NAME", controller.getTargetTitle())
                         putExtra("IS_HD_QUALITY", true)
                     }
-                    embeddedEditPhotoLauncher.launch(intent)
+                    val opts = ActivityOptionsCompat.makeCustomAnimation(this, 0, 0)
+                    embeddedEditPhotoLauncher.launch(intent, opts)
                 }
             }
         }
@@ -772,7 +811,21 @@ class ChatListActivity : AppCompatActivity() {
 
     private val pickEmbeddedVideoLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            activeEmbeddedChatViewController?.sendVideoOrFileUri(uri, true)
+            val controller = activeEmbeddedChatViewController
+            if (controller != null) {
+                val intent = Intent(this, PhotoEditorActivity::class.java).apply {
+                    setDataAndType(uri, "video/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    putExtra("EXTRA_IMAGE_URI", uri.toString())
+                    putExtra("IS_VIDEO_MODE", true)
+                    putExtra("EXTRA_CONTACT_NAME", controller.getTargetTitle())
+                    putExtra("IS_HD_QUALITY", true)
+                }
+                val opts = ActivityOptionsCompat.makeCustomAnimation(this, 0, 0)
+                embeddedEditPhotoLauncher.launch(intent, opts)
+            } else {
+                activeEmbeddedChatViewController?.sendVideoOrFileUri(uri, true)
+            }
         }
     }
 
@@ -1287,12 +1340,12 @@ class ChatListActivity : AppCompatActivity() {
             val savedName = AvatarManager.getContactDisplayName(activity, deviceAddress, targetUsername, targetUsername)
             val displayContactName = if (BluetoothAdapter.checkBluetoothAddress(savedName)) "Собеседник" else savedName
 
-            val isNotes = targetUsername.equals("Заметки", ignoreCase = true) || targetUsername.equals("notes_chat_item", ignoreCase = true)
+            val isNotes = NotesHelper.isNotesTarget(targetUsername) || NotesHelper.isNotesTarget(deviceAddress)
             val isConnected = if (isNotes) true else (BluetoothConnectionManager.getInstance().isConnected(targetAddr) ||
                 BluetoothSocketHolder.isConnectedWith(deviceAddress, targetUsername))
 
             if (isNotes) {
-                b.tvChatName.text = "Заметки"
+                b.tvChatName.text = NotesHelper.NOTES_CANONICAL_NAME
                 b.tvChatStatus.text = "Личное пространство"
                 AvatarFrameHelper.applyPeerAvatarFrame(
                     b.avatarFrameChatHeader,
@@ -1310,7 +1363,7 @@ class ChatListActivity : AppCompatActivity() {
                     val menu = PrimePopupMenu.create(activity, v)
                     menu.addItem("Больше", R.drawable.ic_more) {
                         val intent = Intent(activity, PersonInformationActivity::class.java).apply {
-                            putExtra("EXTRA_CHAT_NAME", "Заметки")
+                            putExtra("EXTRA_CHAT_NAME", NotesHelper.NOTES_CANONICAL_NAME)
                             putExtra("EXTRA_IS_NOTES", true)
                         }
                         PrimeTransitions.startActivityWithTransition(activity, intent)
@@ -1346,27 +1399,27 @@ class ChatListActivity : AppCompatActivity() {
                     }
                     PrimeTransitions.startActivityWithTransition(activity, intent)
                 }
-            }
 
-            b.layoutHeader.setOnLongClickListener {
-                val menuOptions = arrayOf("Профиль", "Очистить историю", "Переподключить")
-                PrimeBlurDialog.showList(
-                    activity = activity,
-                    title = displayContactName,
-                    items = menuOptions
-                ) { index, _ ->
-                    when (index) {
-                        0 -> b.layoutHeader.performClick()
-                        1 -> showClearHistoryDialog()
-                        2 -> {
-                            embeddedRetryCount = 0
-                            autoRetryHandler.removeCallbacksAndMessages(null)
-                            autoRetryHandler.post(autoRetryRunnable)
-                            PrimeNotification.show(activity, "Попытка переподключения...")
+                b.layoutHeader.setOnLongClickListener {
+                    val menuOptions = arrayOf("Профиль", "Очистить историю", "Переподключить")
+                    PrimeBlurDialog.showList(
+                        activity = activity,
+                        title = displayContactName,
+                        items = menuOptions
+                    ) { index, _ ->
+                        when (index) {
+                            0 -> b.layoutHeader.performClick()
+                            1 -> showClearHistoryDialog()
+                            2 -> {
+                                embeddedRetryCount = 0
+                                autoRetryHandler.removeCallbacksAndMessages(null)
+                                autoRetryHandler.post(autoRetryRunnable)
+                                PrimeNotification.show(activity, "Попытка переподключения...")
+                            }
                         }
                     }
+                    true
                 }
-                true
             }
 
             val history = ChatHistoryManager.loadMessages(activity, targetUsername)
@@ -1453,8 +1506,9 @@ class ChatListActivity : AppCompatActivity() {
                 private var lastSent = 0L
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    val isNotes = NotesHelper.isNotesTarget(activeTargetUsername) || NotesHelper.isNotesTarget(activeDeviceAddress)
                     val now = System.currentTimeMillis()
-                    if (now - lastSent > 1500 && isConnected) {
+                    if (!isNotes && now - lastSent > 1500 && isConnected) {
                         lastSent = now
                         val payload = "STATE:TYPING".toByteArray(java.nio.charset.StandardCharsets.UTF_8)
                         BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x04.toByte(), payload)
@@ -1471,51 +1525,82 @@ class ChatListActivity : AppCompatActivity() {
             }
 
             b.btnSend.setOnClickListener {
-                val currentConn = BluetoothConnectionManager.getInstance().isConnected(targetAddr) ||
-                    BluetoothSocketHolder.isConnectedWith(deviceAddress, targetUsername)
-
                 val text = b.etMessage.text.toString().trim()
                 if (text.isEmpty()) return@setOnClickListener
+
+                val isNotes = NotesHelper.isNotesTarget(activeTargetUsername) || NotesHelper.isNotesTarget(activeDeviceAddress)
+                val currentConn = !isNotes && (BluetoothConnectionManager.getInstance().isConnected(targetAddr) ||
+                    BluetoothSocketHolder.isConnectedWith(deviceAddress, targetUsername))
 
                 if (isEditMode && editingMessageId != null) {
                     val editId = editingMessageId!!
                     chatAdapter?.updateMessageTextById(editId, text)
                     ChatHistoryManager.updateMessageText(activity, targetUsername, editId, text)
-
-                    val payloadStr = "$editId:::$text"
-                    if (currentConn) {
+                    if (isNotes) {
+                        ChatHistoryManager.updatePinnedMessageText(
+                            activity,
+                            targetUsername,
+                            activeDeviceAddress,
+                            editId,
+                            NotesHelper.formatChecklistSummary(text)
+                        )
+                        ChatListNotifier.notifyChanged()
+                    } else if (currentConn) {
+                        val payloadStr = "$editId:::$text"
                         BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x05.toByte(), payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
                     }
 
                     exitEditMode()
                     b.etMessage.setText("")
-                    PrimeNotification.show(activity, "Сообщение изменено")
+                    PrimeNotification.show(activity, if (isNotes) "Заметка изменена" else "Сообщение изменено")
                     return@setOnClickListener
                 }
 
-                val timestamp = System.currentTimeMillis()
-                val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
-                val messageId = "${myDisplayName}_${timestamp}_${UUID.randomUUID().toString().substring(0, 4)}"
+                sendTextMessage(text)
+                b.etMessage.setText("")
+            }
 
-                val msg = ChatMessage(text, time, myDisplayName, true, null, timestamp, null, messageId)
-                msg.messageStatus = if (currentConn) MessageStatus.SENT else MessageStatus.SENDING
+            b.btnCloseEditBar?.setOnClickListener { exitEditMode() }
+            b.btnCloseReplyBar?.setOnClickListener { cancelReply() }
+        }
 
-                if (replyingToMessage != null) {
-                    msg.replyToMessageId = replyingToMessage?.messageId
-                    msg.replyToSender = replyingToMessage?.senderLogin
-                    msg.replyToText = if (replyingToAttachmentIndex >= 0) {
-                        replyingToMessage?.getMediaItemSummary(replyingToAttachmentIndex)
-                    } else {
-                        replyingToMessage?.text
-                    }
-                    msg.replyToAttachmentIndex = replyingToAttachmentIndex
-                    cancelReply()
+        private fun sendTextMessage(text: String) {
+            val b = binding ?: return
+            val targetUser = activeTargetUsername ?: return
+            val targetAddr = if (!activeDeviceAddress.isNullOrEmpty()) activeDeviceAddress!! else targetUser
+            val sharedPrefs = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            val currentUserId = sharedPrefs.getString("current_user", "") ?: ""
+            val myDisplayName = sharedPrefs.getString("${currentUserId}_name", currentUserId) ?: "Пользователь"
+
+            val isNotes = NotesHelper.isNotesTarget(activeTargetUsername) || NotesHelper.isNotesTarget(activeDeviceAddress)
+            val currentConn = !isNotes && (BluetoothConnectionManager.getInstance().isConnected(targetAddr) ||
+                BluetoothSocketHolder.isConnectedWith(activeDeviceAddress, activeTargetUsername))
+
+            val timestamp = System.currentTimeMillis()
+            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
+            val messageId = "${myDisplayName}_${timestamp}_${UUID.randomUUID().toString().substring(0, 4)}"
+
+            val msg = ChatMessage(text, time, myDisplayName, true, null, timestamp, null, messageId)
+            msg.messageStatus = if (isNotes) MessageStatus.NONE else if (currentConn) MessageStatus.SENT else MessageStatus.SENDING
+
+            if (replyingToMessage != null) {
+                msg.replyToMessageId = replyingToMessage?.messageId
+                msg.replyToSender = replyingToMessage?.senderLogin
+                msg.replyToText = if (replyingToAttachmentIndex >= 0) {
+                    replyingToMessage?.getMediaItemSummary(replyingToAttachmentIndex)
+                } else {
+                    replyingToMessage?.text
                 }
+                msg.replyToAttachmentIndex = replyingToAttachmentIndex
+                cancelReply()
+            }
 
-                ChatHistoryManager.saveMessage(activity, targetUsername, msg)
-                chatAdapter?.addMessage(msg)
-                b.rvMessages.scrollToPosition((chatAdapter?.itemCount ?: 1) - 1)
-
+            ChatHistoryManager.saveMessage(activity, targetUser, msg)
+            chatAdapter?.addMessage(msg)
+            b.rvMessages.scrollToPosition((chatAdapter?.itemCount ?: 1) - 1)
+            if (isNotes) {
+                ChatListNotifier.notifyChanged()
+            } else {
                 var packetContent = "$messageId:::$text"
                 if (msg.isReply) {
                     packetContent += MultiMediaLayoutHelper.buildReplyWireSuffix(
@@ -1529,12 +1614,7 @@ class ChatListActivity : AppCompatActivity() {
                 if (currentConn) {
                     BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x01.toByte(), payload)
                 }
-
-                b.etMessage.setText("")
             }
-
-            b.btnCloseEditBar?.setOnClickListener { exitEditMode() }
-            b.btnCloseReplyBar?.setOnClickListener { cancelReply() }
         }
 
         private var resetTypingRunnable: Runnable? = null
@@ -1543,7 +1623,7 @@ class ChatListActivity : AppCompatActivity() {
             val b = binding ?: return
             activity.runOnUiThread {
                 val user = activeTargetUsername ?: return@runOnUiThread
-                val isNotes = user.equals("Заметки", ignoreCase = true) || user.equals("notes_chat_item", ignoreCase = true)
+                val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
                 if (isNotes) {
                     b.tvChatStatus.text = "Личное пространство"
                     b.tvChatStatus.setTextColor(ContextCompat.getColor(activity, R.color.prime_brand))
@@ -1611,7 +1691,7 @@ class ChatListActivity : AppCompatActivity() {
 
         fun updateInputState(isConnected: Boolean) {
             val user = activeTargetUsername
-            val isNotes = user != null && (user.equals("Заметки", ignoreCase = true) || user.equals("notes_chat_item", ignoreCase = true))
+            val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
             val effectiveConnected = if (isNotes) true else isConnected
             updateChatStatus(effectiveConnected)
             val b = binding ?: return
@@ -1636,13 +1716,13 @@ class ChatListActivity : AppCompatActivity() {
 
                 b.btnAttach.isEnabled = true
                 b.btnAttach.isClickable = true
-                b.btnAttach.alpha = if (isConnected) 1.0f else 0.4f
+                b.btnAttach.alpha = if (effectiveConnected) 1.0f else 0.4f
 
-                if (!isConnected && attachmentDialog?.isShowing == true) {
+                if (!effectiveConnected && attachmentDialog?.isShowing == true) {
                     attachmentDialog?.dismiss()
                 }
 
-                chatAdapter?.setConnectionActive(isConnected)
+                chatAdapter?.setConnectionActive(effectiveConnected)
             }
         }
 
@@ -1766,6 +1846,7 @@ class ChatListActivity : AppCompatActivity() {
                         val photoPath = file?.absolutePath ?: uri.toString()
 
                         val cleanCaption = caption?.trim().orEmpty()
+                        val isNotes = NotesHelper.isNotesTarget(targetUser) || NotesHelper.isNotesTarget(activeDeviceAddress)
                         val msg = ChatMessage(
                             cleanCaption.ifEmpty { "Фотография" },
                             time,
@@ -1776,16 +1857,20 @@ class ChatListActivity : AppCompatActivity() {
                             photoPath,
                             messageId
                         )
-                        msg.messageStatus = MessageStatus.SENT
+                        msg.messageType = ChatMessage.MessageType.IMAGE
+                        msg.messageStatus = if (isNotes) MessageStatus.NONE else MessageStatus.SENT
 
                         ChatHistoryManager.saveMessage(activity, targetUser, msg)
-
-                        val payloadStr = "$messageId:::$photoPath"
-                        val payload = payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
-                        BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x02.toByte(), payload)
-                        if (cleanCaption.isNotEmpty()) {
-                            val captionPayload = "${messageId}_cap:::$cleanCaption".toByteArray(java.nio.charset.StandardCharsets.UTF_8)
-                            BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x01.toByte(), captionPayload)
+                        if (isNotes) {
+                            ChatListNotifier.notifyChanged()
+                        } else {
+                            val payloadStr = "$messageId:::$photoPath"
+                            val payload = payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+                            BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x02.toByte(), payload)
+                            if (cleanCaption.isNotEmpty()) {
+                                val captionPayload = "${messageId}_cap:::$cleanCaption".toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+                                BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x01.toByte(), captionPayload)
+                            }
                         }
 
                         activity.runOnUiThread {
@@ -1799,7 +1884,7 @@ class ChatListActivity : AppCompatActivity() {
             }
         }
 
-        fun sendVideoOrFileUri(uri: Uri, isVideo: Boolean) {
+        fun sendVideoOrFileUri(uri: Uri, isVideo: Boolean, caption: String? = null) {
             val targetUser = activeTargetUsername ?: return
             val targetAddr = if (!activeDeviceAddress.isNullOrEmpty()) activeDeviceAddress!! else targetUser
             val sharedPrefs = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
@@ -1817,16 +1902,26 @@ class ChatListActivity : AppCompatActivity() {
 
                         val file = ChatHistoryManager.saveBytesToAtomicFile(activity, "${prefix}${timestamp}.dat", bytes)
                         val filePath = file?.absolutePath ?: uri.toString()
-                        val summaryText = if (isVideo) "Видеозапись" else "Файл"
+                        val cleanCaption = caption?.trim().orEmpty()
+                        val summaryText = cleanCaption.ifEmpty { if (isVideo) "Видеозапись" else "Файл" }
+                        val isNotes = NotesHelper.isNotesTarget(targetUser) || NotesHelper.isNotesTarget(activeDeviceAddress)
 
                         val msg = ChatMessage(summaryText, time, myDisplayName, true, null, timestamp, filePath, messageId)
-                        msg.messageStatus = MessageStatus.SENT
+                        msg.messageType = if (isVideo) ChatMessage.MessageType.VIDEO else ChatMessage.MessageType.FILE
+                        msg.messageStatus = if (isNotes) MessageStatus.NONE else MessageStatus.SENT
 
                         ChatHistoryManager.saveMessage(activity, targetUser, msg)
-
-                        val payloadStr = "$messageId:::$filePath"
-                        val payload = payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
-                        BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x0E.toByte(), payload)
+                        if (isNotes) {
+                            ChatListNotifier.notifyChanged()
+                        } else {
+                            val payloadStr = "$messageId:::$filePath"
+                            val payload = payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+                            BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x0E.toByte(), payload)
+                            if (cleanCaption.isNotEmpty()) {
+                                val captionPayload = "${messageId}_cap:::$cleanCaption".toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+                                BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x01.toByte(), captionPayload)
+                            }
+                        }
 
                         activity.runOnUiThread {
                             chatAdapter?.addMessage(msg)
@@ -1853,19 +1948,23 @@ class ChatListActivity : AppCompatActivity() {
                     val messageId = "${myDisplayName}_${timestamp}_${UUID.randomUUID()}"
 
                     val summaryText = if (!caption.isNullOrBlank()) caption else "${track.artist} - ${track.title}"
+                    val isNotes = NotesHelper.isNotesTarget(targetUser) || NotesHelper.isNotesTarget(activeDeviceAddress)
 
                     val msg = ChatMessage(summaryText, time, myDisplayName, true, null, timestamp, track.path, messageId)
                     msg.messageType = ChatMessage.MessageType.MUSIC
                     msg.trackTitle = track.title
                     msg.artistName = track.artist
                     msg.audioDuration = track.durationStr
-                    msg.messageStatus = MessageStatus.SENT
+                    msg.messageStatus = if (isNotes) MessageStatus.NONE else MessageStatus.SENT
 
                     ChatHistoryManager.saveMessage(activity, targetUser, msg)
-
-                    val payloadStr = "$messageId:::${track.path}:::MUSIC:::${track.title}:::${track.artist}:::${track.durationStr}"
-                    val payload = payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
-                    BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x0E.toByte(), payload)
+                    if (isNotes) {
+                        ChatListNotifier.notifyChanged()
+                    } else {
+                        val payloadStr = "$messageId:::${track.path}:::MUSIC:::${track.title}:::${track.artist}:::${track.durationStr}"
+                        val payload = payloadStr.toByteArray(java.nio.charset.StandardCharsets.UTF_8)
+                        BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x0E.toByte(), payload)
+                    }
 
                     activity.runOnUiThread {
                         chatAdapter?.addMessage(msg)
@@ -1959,6 +2058,7 @@ class ChatListActivity : AppCompatActivity() {
                     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
                     val messageId = "${myDisplayName}_${timestamp}_${UUID.randomUUID()}"
 
+                    val isNotes = NotesHelper.isNotesTarget(targetUser) || NotesHelper.isNotesTarget(activeDeviceAddress)
                     val msg = ChatMessage(caption, time, myDisplayName, true, null, timestamp, file.absolutePath, messageId)
                     msg.messageType = ChatMessage.MessageType.STICKER
                     msg.stickerPackId = packId
@@ -1968,11 +2068,13 @@ class ChatListActivity : AppCompatActivity() {
                     if (isVideoSticker) {
                         msg.videoDuration = "0:03"
                     }
-                    msg.messageStatus = MessageStatus.SENT
+                    msg.messageStatus = if (isNotes) MessageStatus.NONE else MessageStatus.SENT
 
                     ChatHistoryManager.saveMessage(activity, targetUser, msg)
 
-                    if (isVideoSticker) {
+                    if (isNotes) {
+                        ChatListNotifier.notifyChanged()
+                    } else if (isVideoSticker) {
                         val header = "$messageId:::${file.name}:::${rawBytes.size}:::$caption:::DURATION:::0:03:::IS_VIDEO:::1:::MSG_TYPE:::STICKER:::HEADER_END:::"
                         val headerBytes = header.toByteArray(Charsets.UTF_8)
                         val fullPayload = ByteArray(headerBytes.size + rawBytes.size)
@@ -2052,8 +2154,10 @@ class ChatListActivity : AppCompatActivity() {
         private var attachmentDialog: BottomSheetDialog? = null
 
         fun openAttachmentPanel() {
+            val isNotes = NotesHelper.isNotesTarget(activeTargetUsername) || NotesHelper.isNotesTarget(activeDeviceAddress)
             val targetAddr = if (!activeDeviceAddress.isNullOrEmpty()) activeDeviceAddress!! else (activeTargetUsername ?: "")
-            val isConnected = (targetAddr.isNotEmpty() && BluetoothConnectionManager.getInstance().isConnected(targetAddr)) ||
+            val isConnected = isNotes ||
+                (targetAddr.isNotEmpty() && BluetoothConnectionManager.getInstance().isConnected(targetAddr)) ||
                 BluetoothSocketHolder.isConnectedWith(activeDeviceAddress, activeTargetUsername)
             if (!isConnected) {
                 PrimeNotification.show(activity, "Действие недоступно: нет подключения к собеседнику")
@@ -2119,16 +2223,14 @@ class ChatListActivity : AppCompatActivity() {
                 }
             }
 
-            dialog.setOnDismissListener {
-                setBlurAutoUpdateSafe(layoutAttachmentPanel, false)
-            }
-
             if (dialog.window != null) {
                 dialog.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
                 dialog.window?.setDimAmount(0.5f)
             }
 
             fun checkConn(): Boolean {
+                val isNotes = NotesHelper.isNotesTarget(activeTargetUsername) || NotesHelper.isNotesTarget(activeDeviceAddress)
+                if (isNotes) return true
                 val targetAddr = if (!activeDeviceAddress.isNullOrEmpty()) activeDeviceAddress!! else (activeTargetUsername ?: "")
                 val isConn = (targetAddr.isNotEmpty() && BluetoothConnectionManager.getInstance().isConnected(targetAddr)) ||
                     BluetoothSocketHolder.isConnectedWith(activeDeviceAddress, activeTargetUsername)
@@ -2165,20 +2267,25 @@ class ChatListActivity : AppCompatActivity() {
             val layoutModePhoto = dialogView.findViewById<View>(R.id.layoutModePhoto)
             val layoutModeFiles = dialogView.findViewById<View>(R.id.layoutModeFiles)
             val layoutModeMusic = dialogView.findViewById<View>(R.id.layoutModeMusic)
+            val layoutModeChecklist = dialogView.findViewById<View>(R.id.layoutModeChecklist)
 
             val layoutSectionCamera = dialogView.findViewById<View>(R.id.layoutSectionCamera)
             val layoutSectionPhoto = dialogView.findViewById<View>(R.id.layoutSectionPhoto)
             val layoutSectionFiles = dialogView.findViewById<View>(R.id.layoutSectionFiles)
             val layoutSectionMusic = dialogView.findViewById<View>(R.id.layoutSectionMusic)
+            val layoutSectionChecklist = dialogView.findViewById<View>(R.id.layoutSectionChecklist)
 
             val tvGalleryEmpty = dialogView.findViewById<TextView>(R.id.tvGalleryEmpty)
             val tvFilesEmpty = dialogView.findViewById<TextView>(R.id.tvFilesEmpty)
             val tvGifEmpty = dialogView.findViewById<TextView>(R.id.tvGifEmpty)
+            val pbGifLoading = dialogView.findViewById<View>(R.id.pbGifLoading)
+            val rvTenorGifs = dialogView.findViewById<RecyclerView>(R.id.rvTenorGifs)
+            val etGifSearch = dialogView.findViewById<EditText>(R.id.etGifSearch)
             tvGalleryEmpty?.text = "Выберите фото через системную галерею"
             tvGalleryEmpty?.visibility = View.VISIBLE
             tvFilesEmpty?.text = "Откройте файловый менеджер"
             tvFilesEmpty?.visibility = View.VISIBLE
-            tvGifEmpty?.visibility = View.VISIBLE
+            tvGifEmpty?.visibility = View.GONE
 
             val rvMusicGrid = dialogView.findViewById<RecyclerView>(R.id.rvMusicGrid)
             val btnMusicTabDevice = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnMusicTabDevice)
@@ -2190,27 +2297,142 @@ class ChatListActivity : AppCompatActivity() {
             val vModePhotoBg = dialogView.findViewById<View>(R.id.vModePhotoBg)
             val vModeFilesBg = dialogView.findViewById<View>(R.id.vModeFilesBg)
             val vModeMusicBg = dialogView.findViewById<View>(R.id.vModeMusicBg)
+            val vModeChecklistBg = dialogView.findViewById<View>(R.id.vModeChecklistBg)
 
             val tvModeCameraLabel = dialogView.findViewById<TextView>(R.id.tvModeCameraLabel)
             val tvModePhotoLabel = dialogView.findViewById<TextView>(R.id.tvModePhotoLabel)
             val tvModeFilesLabel = dialogView.findViewById<TextView>(R.id.tvModeFilesLabel)
             val tvModeMusicLabel = dialogView.findViewById<TextView>(R.id.tvModeMusicLabel)
+            val tvModeChecklistLabel = dialogView.findViewById<TextView>(R.id.tvModeChecklistLabel)
 
             val ivModeCameraIcon = dialogView.findViewById<ImageView>(R.id.ivModeCameraIcon)
             val ivModePhotoIcon = dialogView.findViewById<ImageView>(R.id.ivModePhotoIcon)
             val ivModeFilesIcon = dialogView.findViewById<ImageView>(R.id.ivModeFilesIcon)
             val ivModeMusicIcon = dialogView.findViewById<ImageView>(R.id.ivModeMusicIcon)
+            val ivModeChecklistIcon = dialogView.findViewById<ImageView>(R.id.ivModeChecklistIcon)
+
+            var activeMode = 0
+            val layoutConfirmContainer = dialogView.findViewById<View>(R.id.layoutConfirmContainer)
+            val tvConfirmBadgeCounter = dialogView.findViewById<TextView>(R.id.tvConfirmBadgeCounter)
+            val btnConfirmAttachment = dialogView.findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(R.id.btnConfirmAttachment)
+
+            var musicCount = 0
+            var checklistController: ChecklistComposerController? = null
+
+            fun updateConfirmUi() {
+                val count = when (activeMode) {
+                    3 -> musicCount
+                    4 -> checklistController?.getValidItemCount() ?: 0
+                    else -> 0
+                }
+                if (count > 0) {
+                    val accentCol = ColorAccentManager.getCurrentAccentColor(activity)
+                    btnConfirmAttachment?.backgroundTintList = ColorStateList.valueOf(accentCol)
+                    tvConfirmBadgeCounter?.setTextColor(accentCol)
+                    tvConfirmBadgeCounter?.text = count.toString()
+                    layoutConfirmContainer?.visibility = View.VISIBLE
+                } else {
+                    layoutConfirmContainer?.visibility = View.GONE
+                }
+            }
+
+            checklistController = ChecklistComposerController(activity, dialogView) {
+                if (activeMode == 4) updateConfirmUi()
+            }
+
+            var embeddedGifList: List<PrimeGifHelper.GifItem> = emptyList()
+            val embeddedGifAdapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                    val v = LayoutInflater.from(parent.context).inflate(R.layout.item_tenor_gif, parent, false)
+                    return object : RecyclerView.ViewHolder(v) {}
+                }
+
+                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                    val item = embeddedGifList.getOrNull(position) ?: return
+                    val ivThumb = holder.itemView.findViewById<ImageView>(R.id.ivGifThumbnail)
+                    val ivErr = holder.itemView.findViewById<View>(R.id.ivGifErrorIcon)
+                    if (ivThumb != null) {
+                        PrimeGifHelper.loadGifThumbnail(ivThumb, item, ivErr)
+                    }
+                    holder.itemView.setOnClickListener {
+                        if (!checkConn()) return@setOnClickListener
+                        if (item.fullUrl.startsWith("file://") || item.fullUrl.startsWith("content://")) {
+                            sendImageUri(Uri.parse(item.fullUrl), null)
+                            dialog.dismiss()
+                            return@setOnClickListener
+                        }
+                        PrimeNotification.show(activity, "Загрузка GIF...")
+                        activity.lifecycleScope.launch(Dispatchers.IO) {
+                            val bytes = PrimeGifHelper.downloadGifBytes(item)
+                            if (bytes != null) {
+                                val gifFile = ChatHistoryManager.saveBytesToAtomicFile(
+                                    activity,
+                                    "sent_gif_${System.currentTimeMillis()}.gif",
+                                    bytes
+                                )
+                                if (gifFile != null) {
+                                    activity.runOnUiThread {
+                                        sendImageUri(Uri.fromFile(gifFile), null)
+                                        dialog.dismiss()
+                                    }
+                                    return@launch
+                                }
+                            }
+                            activity.runOnUiThread {
+                                PrimeNotification.show(activity, "Ошибка загрузки GIF")
+                            }
+                        }
+                    }
+                }
+
+                override fun getItemCount(): Int = embeddedGifList.size
+            }
+            var gifFetchGeneration = 0
+            fun fetchEmbeddedGifs(query: String) {
+                val gen = ++gifFetchGeneration
+                pbGifLoading?.visibility = View.VISIBLE
+                tvGifEmpty?.visibility = View.GONE
+                activity.lifecycleScope.launch(Dispatchers.IO) {
+                    val fetched = PrimeGifHelper.fetchGifs(activity, query)
+                    activity.runOnUiThread {
+                        if (gen != gifFetchGeneration) return@runOnUiThread
+                        pbGifLoading?.visibility = View.GONE
+                        embeddedGifList = fetched
+                        embeddedGifAdapter.notifyDataSetChanged()
+                        tvGifEmpty?.text = if (fetched.isEmpty()) "GIF не найдены. Нажмите для повтора" else ""
+                        tvGifEmpty?.visibility = if (fetched.isEmpty()) View.VISIBLE else View.GONE
+                    }
+                }
+            }
+            rvTenorGifs?.layoutManager = androidx.recyclerview.widget.GridLayoutManager(activity, 2)
+            rvTenorGifs?.adapter = embeddedGifAdapter
+            tvGifEmpty?.setOnClickListener {
+                fetchEmbeddedGifs(etGifSearch?.text?.toString().orEmpty())
+            }
+            etGifSearch?.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                ) {
+                    fetchEmbeddedGifs(etGifSearch.text?.toString().orEmpty())
+                    true
+                } else {
+                    false
+                }
+            }
 
             fun switchMode(mode: Int) {
+                activeMode = mode
                 layoutSectionPhoto?.visibility = if (mode == 0) View.VISIBLE else View.GONE
                 layoutSectionFiles?.visibility = if (mode == 1) View.VISIBLE else View.GONE
                 layoutSectionCamera?.visibility = if (mode == 2) View.VISIBLE else View.GONE
                 layoutSectionMusic?.visibility = if (mode == 3) View.VISIBLE else View.GONE
+                layoutSectionChecklist?.visibility = if (mode == 4) View.VISIBLE else View.GONE
 
                 vModePhotoBg?.setBackgroundResource(if (mode == 0) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
                 vModeFilesBg?.setBackgroundResource(if (mode == 1) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
                 vModeCameraBg?.setBackgroundResource(if (mode == 2) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
                 vModeMusicBg?.setBackgroundResource(if (mode == 3) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
+                vModeChecklistBg?.setBackgroundResource(if (mode == 4) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
 
                 val activeCol = ColorAccentManager.getCurrentAccentColor(activity)
                 val idleCol = ContextCompat.getColor(activity, R.color.prime_text_secondary)
@@ -2219,6 +2441,7 @@ class ChatListActivity : AppCompatActivity() {
                 tvModeFilesLabel?.setTextColor(if (mode == 1) activeCol else idleCol)
                 tvModeCameraLabel?.setTextColor(if (mode == 2) activeCol else idleCol)
                 tvModeMusicLabel?.setTextColor(if (mode == 3) activeCol else idleCol)
+                tvModeChecklistLabel?.setTextColor(if (mode == 4) activeCol else idleCol)
 
                 val whiteList = ColorStateList.valueOf(android.graphics.Color.WHITE)
                 val idleList = ColorStateList.valueOf(idleCol)
@@ -2227,6 +2450,15 @@ class ChatListActivity : AppCompatActivity() {
                 ivModeFilesIcon?.imageTintList = if (mode == 1) whiteList else idleList
                 ivModeCameraIcon?.imageTintList = if (mode == 2) whiteList else idleList
                 ivModeMusicIcon?.imageTintList = if (mode == 3) whiteList else idleList
+                ivModeChecklistIcon?.imageTintList = if (mode == 4) whiteList else idleList
+
+                if (mode == 2 && embeddedGifList.isEmpty()) {
+                    fetchEmbeddedGifs(etGifSearch?.text?.toString().orEmpty())
+                }
+                if (mode == 4) {
+                    checklistController.refreshStyleUi()
+                }
+                updateConfirmUi()
             }
 
             rvMusicGrid?.layoutManager = LinearLayoutManager(activity)
@@ -2236,9 +2468,36 @@ class ChatListActivity : AppCompatActivity() {
                     sendMusicTrack(track, null)
                     dialog.dismiss()
                 },
-                onSelectionChanged = { _ -> }
+                onSelectionChanged = { count ->
+                    musicCount = count
+                    updateConfirmUi()
+                }
             )
             rvMusicGrid?.adapter = musicAdapter
+            if (rvMusicGrid != null) {
+                musicAdapter.attachDragSelect(rvMusicGrid)
+            }
+
+            btnConfirmAttachment?.setOnClickListener {
+                if (!checkConn()) return@setOnClickListener
+                if (activeMode == 4) {
+                    val checklistText = checklistController.buildChecklistText()
+                    if (checklistText.isNullOrEmpty()) {
+                        PrimeNotification.show(activity, "Добавьте хотя бы один пункт")
+                        return@setOnClickListener
+                    }
+                    sendTextMessage(checklistText)
+                    checklistController.reset()
+                    dialog.dismiss()
+                    return@setOnClickListener
+                }
+                val selected = musicAdapter.getSelectedItems()
+                if (selected.isNotEmpty()) {
+                    selected.forEach { sendMusicTrack(it, null) }
+                    musicAdapter.clearSelection()
+                    dialog.dismiss()
+                }
+            }
 
             fun loadMusicTab(tab: Int) {
                 val accentCol = ColorAccentManager.getCurrentAccentColor(activity)
@@ -2284,11 +2543,18 @@ class ChatListActivity : AppCompatActivity() {
                 switchMode(3)
                 loadMusicTab(0)
             }
+            layoutModeChecklist?.setOnClickListener { switchMode(4) }
 
             btnOpenSystemAudioPicker?.setOnClickListener {
                 if (!checkConn()) return@setOnClickListener
                 dialog.dismiss()
                 activity.pickEmbeddedFileLauncher.launch("audio/*")
+            }
+
+            dialog.setOnDismissListener {
+                setBlurAutoUpdateSafe(layoutAttachmentPanel, false)
+                musicAdapter.clearSelection()
+                checklistController?.reset()
             }
 
             switchMode(0)
@@ -2514,6 +2780,8 @@ class ChatListActivity : AppCompatActivity() {
         override fun onSelectMessage(message: ChatMessage?, position: Int) {}
         override fun onSelectionChanged(selectedCount: Int) {}
         override fun onExpandReactions(message: ChatMessage?, anchorView: View?, position: Int) {
+            val isNotes = NotesHelper.isNotesTarget(activeTargetUsername) || NotesHelper.isNotesTarget(activeDeviceAddress)
+            if (isNotes) return
             if (message != null && anchorView != null && chatAdapter != null) {
                 chatAdapter?.showExpandedReactionsPopup(anchorView, message, position)
             }
@@ -2521,11 +2789,12 @@ class ChatListActivity : AppCompatActivity() {
 
         override fun onEditMessage(message: ChatMessage?, position: Int) {
             if (message == null) return
+            val initialText = if (message.isRichFormatted) NotesHelper.stripFormattingTags(message.text) else (message.text ?: "")
             isEditMode = true
             editingMessageId = message.messageId
             binding?.layoutEditBar?.visibility = View.VISIBLE
-            binding?.tvEditBarTitle?.text = message.text ?: ""
-            binding?.etMessage?.setText(message.text ?: "")
+            binding?.tvEditBarTitle?.text = initialText
+            binding?.etMessage?.setText(initialText)
             binding?.etMessage?.setSelection(binding?.etMessage?.text?.length ?: 0)
         }
 
@@ -2534,19 +2803,28 @@ class ChatListActivity : AppCompatActivity() {
             val msgId = message.messageId ?: return
             val user = activeTargetUsername ?: return
             val targetAddr = if (!activeDeviceAddress.isNullOrEmpty()) activeDeviceAddress!! else user
+            val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
 
             val currentHistory = ChatHistoryManager.loadMessages(activity, user).toMutableList()
             currentHistory.removeAll { it.messageId == msgId }
             ChatHistoryManager.saveHistoryList(activity, user, currentHistory)
+            ChatHistoryManager.removePinnedMessage(activity, user, msgId)
             chatAdapter?.setMessages(currentHistory)
 
-            BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x0D.toByte(), msgId.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
-            PrimeNotification.show(activity, "Сообщение удалено")
+            if (isNotes) {
+                ChatListNotifier.notifyChanged()
+                PrimeNotification.show(activity, "Заметка удалена")
+            } else {
+                BluetoothConnectionManager.getInstance().sendPacket(targetAddr, 0x0B.toByte(), msgId.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+                PrimeNotification.show(activity, "Сообщение удалено")
+            }
         }
 
         override fun onQuickReaction(message: ChatMessage?, reaction: String?, position: Int) {
             if (message == null) return
             val user = activeTargetUsername ?: return
+            val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
+            if (isNotes) return
             val targetAddr = if (!activeDeviceAddress.isNullOrEmpty()) activeDeviceAddress!! else user
             val msgId = message.messageId ?: return
 
@@ -2678,15 +2956,19 @@ class ChatListActivity : AppCompatActivity() {
         override fun onPinMessage(message: ChatMessage?, position: Int) {
             if (message == null) return
             val user = activeTargetUsername ?: return
-            val textPreview = if (!message.text.isNullOrBlank()) message.text else if (!message.imagePath.isNullOrEmpty()) "Медиафайл" else "Сообщение"
+            val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
+            val textPreview = if (!message.text.isNullOrBlank()) {
+                if (isNotes) NotesHelper.formatChecklistSummary(message.text) else message.text
+            } else if (!message.imagePath.isNullOrEmpty()) "Медиафайл" else "Сообщение"
             ChatHistoryManager.addPinnedMessage(activity, user, message.messageId, textPreview)
-            PrimeNotification.show(activity, "Сообщение закреплено")
+            PrimeNotification.show(activity, if (isNotes) "Заметка закреплена" else "Сообщение закреплено")
         }
 
         override fun onUnpinMessage(message: ChatMessage?, position: Int) {
             if (message == null) return
             val user = activeTargetUsername ?: return
-            var textPreview = message.text ?: "Сообщение"
+            val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
+            var textPreview = if (isNotes) NotesHelper.formatChecklistSummary(message.text) else (message.text ?: "Сообщение")
             if (textPreview.length > 30) {
                 textPreview = textPreview.substring(0, 30) + "..."
             }
@@ -2718,7 +3000,9 @@ class ChatListActivity : AppCompatActivity() {
             val currentUserId = sharedPrefs.getString("current_user", "") ?: ""
             val myDisplayName = sharedPrefs.getString("${currentUserId}_name", currentUserId) ?: "Пользователь"
 
-            val isCurrentChat = targetName.equals(activeTargetUsername, ignoreCase = true)
+            val isTargetNotes = NotesHelper.isNotesTarget(targetName)
+            val isCurrentChat = targetName.equals(activeTargetUsername, ignoreCase = true) ||
+                (isTargetNotes && NotesHelper.isNotesTarget(activeTargetUsername))
             val text = messageToForward.text ?: ""
             val msgId = "${myDisplayName}_${timestamp}_${UUID.randomUUID().toString().substring(0, 4)}"
 
@@ -2727,13 +3011,19 @@ class ChatListActivity : AppCompatActivity() {
             fwdMsg.fileSize = messageToForward.fileSize
             fwdMsg.videoDuration = messageToForward.videoDuration
             fwdMsg.messageType = messageToForward.messageType
-            fwdMsg.messageStatus = MessageStatus.SENT
+            fwdMsg.messageStatus = if (isTargetNotes) MessageStatus.NONE else MessageStatus.SENT
 
             ChatHistoryManager.saveMessage(activity, targetName, fwdMsg)
 
             if (isCurrentChat) {
                 chatAdapter?.addMessage(fwdMsg)
                 binding?.rvMessages?.scrollToPosition((chatAdapter?.itemCount ?: 1) - 1)
+            }
+
+            if (isTargetNotes) {
+                ChatListNotifier.notifyChanged()
+                PrimeNotification.show(activity, "Сохранено в Заметки")
+                return
             }
 
             val targetAddr = sharedPrefs.getString("contact_address_$targetName", null) ?: targetName
@@ -2752,6 +3042,48 @@ class ChatListActivity : AppCompatActivity() {
 
             BluetoothConnectionManager.getInstance().sendPacket(targetAddr, typeByte, packetContent.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
             PrimeNotification.show(activity, "Сообщение переслано в $targetName")
+        }
+
+        override fun onChecklistItemToggled(message: ChatMessage?, updatedText: String?, position: Int) {
+            if (message == null || updatedText == null) return
+            val user = activeTargetUsername ?: return
+            val msgId = message.messageId ?: return
+            val isNotes = NotesHelper.isNotesTarget(user) || NotesHelper.isNotesTarget(activeDeviceAddress)
+            message.text = updatedText
+            ChatHistoryManager.updateMessageText(activity, user, msgId, updatedText)
+            if (isNotes) {
+                ChatHistoryManager.updatePinnedMessageText(
+                    activity,
+                    user,
+                    activeDeviceAddress,
+                    msgId,
+                    NotesHelper.formatChecklistSummary(updatedText)
+                )
+            }
+            if (position in 0 until (chatAdapter?.itemCount ?: 0)) {
+                chatAdapter?.notifyItemChanged(position)
+            }
+            ChatListNotifier.notifyChanged()
+        }
+
+        override fun onHashtagClicked(tag: String?) {
+            if (tag.isNullOrBlank()) return
+            val user = activeTargetUsername ?: return
+            val list = chatAdapter?.messages.orEmpty()
+            val matches = ChatSearchEngine.searchMessages(
+                activity,
+                user,
+                activeDeviceAddress,
+                list,
+                ChatSearchEngine.ChatSearchFilter(query = tag.trim())
+            )
+            if (matches.isNotEmpty()) {
+                val target = matches.last()
+                onJumpToMessage(target.message.messageId, tag.trim(), -1)
+                PrimeNotification.show(activity, "Найдено по $tag: ${matches.size}")
+            } else {
+                PrimeNotification.show(activity, "Заметок с $tag не найдено")
+            }
         }
 
         override fun onJumpToMessage(messageId: String?) {
@@ -6371,13 +6703,14 @@ class ChatListActivity : AppCompatActivity() {
         val notesChatEnabled = sp.getBoolean("notes_chat_enabled", true)
         resultList.removeAll { it.name.equals("Заметки", ignoreCase = true) || it.id.equals("notes_chat_item", ignoreCase = true) }
         if (notesChatEnabled) {
-            val notesHistory = ChatHistoryManager.loadMessages(this, "Заметки")
+            val notesHistory = ChatHistoryManager.loadMessages(this, NotesHelper.NOTES_CANONICAL_NAME)
             val lastMsg = notesHistory?.lastOrNull()
-            val lastMsgText = lastMsg?.text.takeIf { !it.isNullOrBlank() } ?: "Ваши личные мысли, задачи и файлы"
+            val formattedPreview = lastMsg?.let { NotesHelper.formatNotePreview(it) }?.takeIf { it.isNotBlank() }
+            val lastMsgText = formattedPreview ?: "Ваши личные мысли, задачи и файлы"
             val lastTime = lastMsg?.time ?: ""
             val notesContact = ChatModel(
-                id = "notes_chat_item",
-                name = "Заметки",
+                id = NotesHelper.NOTES_DEVICE_ID,
+                name = NotesHelper.NOTES_CANONICAL_NAME,
                 lastMessage = lastMsgText,
                 time = lastTime,
                 avatarUri = "android.resource://${packageName}/drawable/ic_book",
