@@ -2751,7 +2751,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         vnContainer.animate()
             .scaleX(1.20f)
             .scaleY(1.20f)
-            .translationZ(16f * density)
+            .translationZ(1.5f * density)
             .setDuration(190)
             .setInterpolator(new FastOutSlowInInterpolator())
             .start();
@@ -2766,8 +2766,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     if (pos != RecyclerView.NO_POSITION) {
                         if (pos == position) {
                             child.animate().cancel();
-                            child.setElevation(24f * density);
-                            child.setTranslationZ(24f * density);
+                            child.setElevation(0f);
+                            child.setTranslationZ(2f * density);
                             if (child.getTranslationY() != 0f) {
                                 child.animate()
                                     .translationY(0f)
@@ -3364,6 +3364,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             vnContainer.setScaleX(1.0f);
             vnContainer.setScaleY(1.0f);
             vnContainer.setTranslationZ(0f);
+            itemView.setElevation(0f);
+            itemView.setTranslationZ(0f);
         } else {
             disableParentClipping(vnContainer);
             float density = itemView.getContext().getResources().getDisplayMetrics().density;
@@ -3373,7 +3375,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             vnContainer.setPivotY(h / 2f);
             vnContainer.setScaleX(1.20f);
             vnContainer.setScaleY(1.20f);
-            vnContainer.setTranslationZ(16f * density);
+            vnContainer.setTranslationZ(1.5f * density);
+            itemView.setElevation(0f);
+            itemView.setTranslationZ(2f * density);
             boolean isPausedHere = vvPlayer != null && vvPlayer.getVisibility() == View.VISIBLE && !vvPlayer.isPlaying();
             if (vvPlayer != null && vvPlayer.getVisibility() == View.VISIBLE) {
                 if (ivImg != null) ivImg.setVisibility(View.GONE);

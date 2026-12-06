@@ -5,10 +5,22 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Looper
+import android.os.SystemClock
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -29,6 +41,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.doOnLayout
@@ -37,15 +50,10 @@ import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView as EightBitBlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
-import com.messenger.prime.shapes.PolygonShape
-import com.messenger.prime.shapes.PathShape
-import android.graphics.Outline
-import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Canvas
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
-import com.messenger.prime.shapes.M3EShapes
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 
 fun View.applyM3EShape(shape: RoundedPolygon) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -316,17 +324,14 @@ fun BlurView(
                                     setBlurEnabled(false)
                                     setBackgroundColor(getLowRamBlurFallbackColor(ctx))
                                 } else {
-                                    val algorithm = createSafeBlurAlgorithm(ctx)
+                                    val algorithm = createSafeBlurAlgorithm(ctx, targetRootView, this)
                                     val effectiveRadius = if (safeBlurRadius > 0f) safeBlurRadius else 1.5f
+                                    val safeClearDrawable = resolveSafeFrameClearDrawable(ctx, windowBackground)
 
                                     setupWith(targetRootView, algorithm)
                                         .setBlurRadius(effectiveRadius)
                                         .setOverlayColor(overlayColorInt)
-                                        .apply {
-                                            if (windowBackground != null) {
-                                                setFrameClearDrawable(windowBackground)
-                                            }
-                                        }
+                                        .setFrameClearDrawable(safeClearDrawable)
                                     if (blurLevel <= 0) {
                                         setBlurEnabled(false)
                                         setBackgroundColor(overlayColorInt)
@@ -480,17 +485,14 @@ fun EightBitBlurView.setupBlur(
                     rootView
                 }
 
-                val algorithm = createSafeBlurAlgorithm(context)
+                val algorithm = createSafeBlurAlgorithm(context, targetRoot, this)
+                val safeClearDrawable = resolveSafeFrameClearDrawable(context, frameClearDrawable)
 
                 setupWith(targetRoot, algorithm)
                     .setBlurRadius(effectiveBlurRadius)
                     .setOverlayColor(currentTintColor)
                     .setBlurAutoUpdate(isVisible)
-                    .apply {
-                        if (frameClearDrawable != null) {
-                            setFrameClearDrawable(frameClearDrawable)
-                        }
-                    }
+                    .setFrameClearDrawable(safeClearDrawable)
 
                 if (currentLevel <= 0) {
                     setBlurEnabled(false)
@@ -570,12 +572,363 @@ object BlurViewHelper {
     }
 }
 
-fun createSafeBlurAlgorithm(context: Context): BlurAlgorithm {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+fun resolveSafeFrameClearDrawable(context: Context, drawable: Drawable?): Drawable {
+    if (drawable != null) {
+        if (drawable is ColorDrawable) {
+            if (android.graphics.Color.alpha(drawable.color) >= 255) {
+                return drawable
+            }
+        } else {
+            return drawable
+        }
+    }
+    return ContextCompat.getDrawable(context, R.color.prime_base)
+        ?: ColorDrawable(android.graphics.Color.parseColor("#0B0F17"))
+}
+
+@JvmOverloads
+fun createSafeBlurAlgorithm(
+    context: Context,
+    rootView: ViewGroup? = null,
+    blurView: View? = null
+): BlurAlgorithm {
+    val base: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         SafeRenderEffectBlur()
     } else {
         SafeRenderScriptBlur(context)
     }
+    return if (rootView != null && blurView != null) {
+        TextureAwareBlurAlgorithm(base, rootView, blurView)
+    } else {
+        base
+    }
+}
+
+private object SharedTextureSnapshotCache {
+    private const val MAX_CAPTURE_DIM = 160
+    private const val MIN_CAPTURE_INTERVAL_MS = 45L
+
+    private class CachedFrame(
+        var bitmap: Bitmap,
+        var lastCaptureMs: Long,
+        var lastSurfaceTimestamp: Long,
+        val lastTransform: Matrix = Matrix()
+    )
+
+    private val cache = WeakHashMap<TextureView, CachedFrame>()
+    private val tmpMatrix = Matrix()
+
+    fun getSnapshot(tv: TextureView): Bitmap? {
+        if (Looper.myLooper() != Looper.getMainLooper()) return null
+        if (!tv.isAvailable || !tv.isAttachedToWindow || tv.width <= 0 || tv.height <= 0) return null
+        if (tv is TextureVideoView && !tv.hasRenderedFrame()) return null
+        if (tv is VideoPreviewGLView && !tv.hasRenderedFrame()) return null
+
+        val surfaceTex = tv.surfaceTexture ?: return null
+        val surfaceTs = try { surfaceTex.timestamp } catch (_: Throwable) { 0L }
+        tv.getTransform(tmpMatrix)
+
+        val maxSide = maxOf(tv.width, tv.height).coerceAtLeast(1)
+        val scale = minOf(1f, MAX_CAPTURE_DIM.toFloat() / maxSide)
+        val targetW = (tv.width * scale).toInt().coerceIn(16, MAX_CAPTURE_DIM)
+        val targetH = (tv.height * scale).toInt().coerceIn(16, MAX_CAPTURE_DIM)
+
+        val now = SystemClock.uptimeMillis()
+        val existing = cache[tv]
+        if (existing != null && !existing.bitmap.isRecycled &&
+            existing.bitmap.width == targetW && existing.bitmap.height == targetH
+        ) {
+            if (surfaceTs != 0L && surfaceTs == existing.lastSurfaceTimestamp && tmpMatrix == existing.lastTransform) {
+                return existing.bitmap
+            }
+            if (now - existing.lastCaptureMs < MIN_CAPTURE_INTERVAL_MS) {
+                return existing.bitmap
+            }
+            return try {
+                tv.getBitmap(existing.bitmap)
+                existing.lastCaptureMs = now
+                existing.lastSurfaceTimestamp = surfaceTs
+                existing.lastTransform.set(tmpMatrix)
+                existing.bitmap
+            } catch (_: Throwable) {
+                existing.bitmap
+            }
+        }
+
+        if (cache.size > 10) {
+            val it = cache.entries.iterator()
+            while (it.hasNext()) {
+                val e = it.next()
+                val k = e.key
+                if (k == null || !k.isAttachedToWindow || !k.isAvailable) {
+                    try {
+                        if (!e.value.bitmap.isRecycled) e.value.bitmap.recycle()
+                    } catch (_: Throwable) {}
+                    it.remove()
+                }
+            }
+        }
+
+        return try {
+            val fresh = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            tv.getBitmap(fresh)
+            val entry = CachedFrame(fresh, now, surfaceTs, Matrix(tmpMatrix))
+            cache[tv] = entry
+            fresh
+        } catch (_: Throwable) {
+            null
+        }
+    }
+}
+
+/**
+ * Wraps a BlurAlgorithm so active TextureViews (TextureVideoView, VideoPreviewGLView,
+ * ExoPlayer PlayerView, CameraX PreviewView) behind the BlurView are composited into
+ * BlurView's downscaled offscreen bitmap before blurring.
+ */
+private class TextureAwareBlurAlgorithm(
+    private val delegate: BlurAlgorithm,
+    rootView: ViewGroup,
+    blurView: View
+) : BlurAlgorithm {
+
+    private val rootRef = WeakReference(rootView)
+    private val blurRef = WeakReference(blurView)
+
+    private val collectedTextures = ArrayList<TextureView>(4)
+    private val blurAncestors = HashSet<View>(16)
+    private val locTmp = IntArray(2)
+    private val visRectTmp = Rect()
+    private val clipRectF = RectF()
+    private val dstRectF = RectF()
+    private val clipPathTmp = Path()
+    private val scaleOutTmp = FloatArray(2)
+    private val drawPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    override fun blur(bitmap: Bitmap, blurRadius: Float): Bitmap {
+        if (Looper.myLooper() == Looper.getMainLooper() && bitmap.isMutable && !bitmap.isRecycled) {
+            val root = rootRef.get()
+            val bv = blurRef.get()
+            if (root != null && bv != null &&
+                bv.isAttachedToWindow && bv.isShown &&
+                bv.width > 0 && bv.height > 0 &&
+                bitmap.width > 0 && bitmap.height > 0
+            ) {
+                compositeBehindTextureViews(root, bv, bitmap)
+            }
+        }
+        return delegate.blur(bitmap, blurRadius)
+    }
+
+    private fun compositeBehindTextureViews(root: ViewGroup, bv: View, bitmap: Bitmap) {
+        collectedTextures.clear()
+        collectVisibleTextureViews(root, bv, collectedTextures)
+        if (collectedTextures.isEmpty()) return
+
+        bv.getLocationOnScreen(locTmp)
+        computeCumulativeScale(bv, root, scaleOutTmp)
+        val bvLeft = locTmp[0].toFloat()
+        val bvTop = locTmp[1].toFloat()
+        val bvScaledW = (bv.width * scaleOutTmp[0]).coerceAtLeast(1f)
+        val bvScaledH = (bv.height * scaleOutTmp[1]).coerceAtLeast(1f)
+        val bvRight = bvLeft + bvScaledW
+        val bvBottom = bvTop + bvScaledH
+
+        blurAncestors.clear()
+        var bvIsInsideRoot = false
+        var cur: View? = bv
+        while (cur != null) {
+            blurAncestors.add(cur)
+            if (cur === root) {
+                bvIsInsideRoot = true
+                break
+            }
+            cur = cur.parent as? View
+        }
+
+        var canvas: Canvas? = null
+        val bmScaleX = bitmap.width.toFloat() / bvScaledW
+        val bmScaleY = bitmap.height.toFloat() / bvScaledH
+
+        for (i in 0 until collectedTextures.size) {
+            val tv = collectedTextures[i]
+            if (bvIsInsideRoot && !isTextureBehindBlurView(tv, root, bv, blurAncestors)) continue
+            if (!tv.getGlobalVisibleRect(visRectTmp)) continue
+
+            val interLeft = maxOf(visRectTmp.left.toFloat(), bvLeft)
+            val interTop = maxOf(visRectTmp.top.toFloat(), bvTop)
+            val interRight = minOf(visRectTmp.right.toFloat(), bvRight)
+            val interBottom = minOf(visRectTmp.bottom.toFloat(), bvBottom)
+            if (interLeft >= interRight || interTop >= interBottom) continue
+
+            val snap = SharedTextureSnapshotCache.getSnapshot(tv) ?: continue
+
+            tv.getLocationOnScreen(locTmp)
+            computeCumulativeScale(tv, root, scaleOutTmp)
+            val tvLeft = locTmp[0].toFloat()
+            val tvTop = locTmp[1].toFloat()
+            val tvRight = tvLeft + tv.width * scaleOutTmp[0]
+            val tvBottom = tvTop + tv.height * scaleOutTmp[1]
+            if (tvRight <= tvLeft || tvBottom <= tvTop) continue
+
+            val effectiveAlpha = computeCumulativeAlpha(tv, root)
+            if (effectiveAlpha <= 0.01f) continue
+
+            if (canvas == null) {
+                canvas = Canvas(bitmap)
+            }
+
+            clipRectF.set(
+                (interLeft - bvLeft) * bmScaleX,
+                (interTop - bvTop) * bmScaleY,
+                (interRight - bvLeft) * bmScaleX,
+                (interBottom - bvTop) * bmScaleY
+            )
+            dstRectF.set(
+                (tvLeft - bvLeft) * bmScaleX,
+                (tvTop - bvTop) * bmScaleY,
+                (tvRight - bvLeft) * bmScaleX,
+                (tvBottom - bvTop) * bmScaleY
+            )
+
+            val saveCount = canvas.save()
+            canvas.clipRect(clipRectF)
+            applyTextureShapeClipIfPresent(tv, dstRectF, scaleOutTmp[0] * bmScaleX, canvas)
+            drawPaint.alpha = (effectiveAlpha * 255f).toInt().coerceIn(0, 255)
+            canvas.drawBitmap(snap, null, dstRectF, drawPaint)
+            canvas.restoreToCount(saveCount)
+        }
+    }
+
+    private fun collectVisibleTextureViews(node: View, skipView: View, out: MutableList<TextureView>) {
+        if (node === skipView || node.visibility != View.VISIBLE || node.alpha <= 0.02f) return
+        if (node is TextureView) {
+            if (node.isAvailable && node.isAttachedToWindow && node.width > 0 && node.height > 0) {
+                out.add(node)
+            }
+            return
+        }
+        if (node is ViewGroup) {
+            val count = node.childCount
+            for (i in 0 until count) {
+                collectVisibleTextureViews(node.getChildAt(i), skipView, out)
+            }
+        }
+    }
+
+    private fun isTextureBehindBlurView(
+        tv: TextureView,
+        root: ViewGroup,
+        bv: View,
+        bvAncestors: HashSet<View>
+    ): Boolean {
+        var childTv: View = tv
+        var lca: ViewGroup? = null
+        var p = tv.parent
+        while (p is View) {
+            if (p === bv) return false
+            if (p in bvAncestors && p is ViewGroup) {
+                lca = p
+                break
+            }
+            if (p === root) break
+            childTv = p
+            p = p.parent
+        }
+        if (lca == null) return false
+
+        var childBv: View = bv
+        var bp = bv.parent
+        while (bp is View && bp !== lca) {
+            childBv = bp
+            bp = bp.parent
+        }
+        if (childTv === childBv) return false
+
+        val tvZ = childTv.z
+        val bvZ = childBv.z
+        if (tvZ < bvZ - 0.01f) return true
+        if (tvZ > bvZ + 0.01f) return false
+        return lca.indexOfChild(childTv) < lca.indexOfChild(childBv)
+    }
+
+    private fun computeCumulativeScale(view: View, stopAt: View, out: FloatArray) {
+        var sx = 1f
+        var sy = 1f
+        var cur: View? = view
+        while (cur != null) {
+            sx *= cur.scaleX
+            sy *= cur.scaleY
+            if (cur === stopAt) break
+            cur = cur.parent as? View
+        }
+        out[0] = if (sx > 0.01f) sx else 1f
+        out[1] = if (sy > 0.01f) sy else 1f
+    }
+
+    private fun computeCumulativeAlpha(view: View, stopAt: View): Float {
+        var alpha = 1f
+        var cur: View? = view
+        while (cur != null) {
+            alpha *= cur.alpha
+            if (cur === stopAt || alpha <= 0.01f) break
+            cur = cur.parent as? View
+        }
+        return alpha.coerceIn(0f, 1f)
+    }
+
+    private fun applyTextureShapeClipIfPresent(
+        tv: TextureView,
+        dst: RectF,
+        pxToBmScale: Float,
+        canvas: Canvas
+    ) {
+        val parent = tv.parent as? View
+        val shapeKey = (tv.getTag(R.id.tag_video_note_shape_key) as? String)
+            ?: (parent?.getTag(R.id.tag_video_note_shape_key) as? String)
+        if (shapeKey != null) {
+            val tag = shapeKey.substringBefore(':')
+            val path = VideoNoteShapeHelper.getShapePath(tag, dst.width(), dst.height(), 0f)
+            if (path != null && !path.isEmpty) {
+                clipPathTmp.rewind()
+                clipPathTmp.addPath(path)
+                clipPathTmp.offset(dst.left, dst.top)
+                canvas.clipPath(clipPathTmp)
+                return
+            }
+            val percent = VideoNoteShapeHelper.getCornerRadiusPercent(tag, 50)
+            if (percent > 0) {
+                val r = if (percent >= 50) {
+                    minOf(dst.width(), dst.height()) * 0.5f
+                } else {
+                    minOf(dst.width(), dst.height()) * (percent / 100f)
+                }
+                clipPathTmp.rewind()
+                clipPathTmp.addRoundRect(dst, r, r, Path.Direction.CW)
+                canvas.clipPath(clipPathTmp)
+                return
+            }
+        }
+
+        val radiusPx = (tv.getTag(R.id.tag_clip_radius_key) as? Float)
+            ?: (parent?.getTag(R.id.tag_clip_radius_key) as? Float)
+        if (radiusPx != null && radiusPx > 0f) {
+            val r = (radiusPx * pxToBmScale).coerceAtMost(minOf(dst.width(), dst.height()) * 0.5f)
+            clipPathTmp.rewind()
+            clipPathTmp.addRoundRect(dst, r, r, Path.Direction.CW)
+            canvas.clipPath(clipPathTmp)
+        }
+    }
+
+    override fun destroy() = delegate.destroy()
+
+    override fun canModifyBitmap(): Boolean = delegate.canModifyBitmap()
+
+    override fun getSupportedBitmapConfig(): Bitmap.Config = delegate.getSupportedBitmapConfig()
+
+    override fun scaleFactor(): Float = delegate.scaleFactor()
+
+    override fun render(canvas: Canvas, bitmap: Bitmap) = delegate.render(canvas, bitmap)
 }
 
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)

@@ -248,9 +248,10 @@ class PrimeVideoMessageRecorder(
             try {
                 val decorView = activity.window.decorView
                 val rootView = decorView.findViewById<ViewGroup>(android.R.id.content)
-                val windowBackground = decorView.background
+                    ?: (decorView as ViewGroup)
+                val windowBackground = resolveSafeFrameClearDrawable(activity, decorView.background)
 
-                bv.setupWith(rootView, createSafeBlurAlgorithm(activity))
+                bv.setupWith(rootView, createSafeBlurAlgorithm(activity, rootView, bv))
                     .setFrameClearDrawable(windowBackground)
                     .setBlurRadius(16f)
                     .setBlurAutoUpdate(false)

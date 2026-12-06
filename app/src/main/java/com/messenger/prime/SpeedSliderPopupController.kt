@@ -296,8 +296,9 @@ class SpeedSliderPopupController(
                 Color.parseColor("#78FFFFFF")
             }
 
-            menu.setupWith(rootView, createSafeBlurAlgorithm(context))
-                .setFrameClearDrawable(decorView.background)
+            syncGlassBackgroundForBlur(menu)
+            menu.setupWith(rootView, createSafeBlurAlgorithm(context, rootView, menu))
+                .setFrameClearDrawable(resolveSafeFrameClearDrawable(context, decorView.background))
                 .setOverlayColor(overlayColor)
                 .setBlurRadius(resolveGlassBlurRadius(context, 18f))
             menu.invalidateOutline()

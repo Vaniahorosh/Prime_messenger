@@ -343,6 +343,7 @@ class PhotoEditorActivity : AppCompatActivity() {
 
     private var isGifMode = false
     private var originalUri: Uri? = null
+    private var lastVideoBlurRefreshMs = 0L
 
     private val playheadPollRunnable = object : Runnable {
         override fun run() {
@@ -361,6 +362,11 @@ class PhotoEditorActivity : AppCompatActivity() {
                     }
                 }
                 if (player.isPlaying) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastVideoBlurRefreshMs >= 90L) {
+                        lastVideoBlurRefreshMs = now
+                        refreshChromeBlurOnce(b)
+                    }
                     mainHandler.postDelayed(this, 33L)
                 }
             }
@@ -666,7 +672,12 @@ class PhotoEditorActivity : AppCompatActivity() {
     private fun setupBlurChrome(b: ActivityPhotoEditorContentBinding) {
         val overlayDark = "#990B0F17".toColorInt()
         val overlayPanel = "#B30E131D".toColorInt()
-        val bg = window.decorView.background
+        val rawBg = window.decorView.background
+        val bg = if (rawBg != null && (rawBg !is ColorDrawable || Color.alpha(rawBg.color) >= 255)) {
+            rawBg
+        } else {
+            ColorDrawable("#0B0F17".toColorInt())
+        }
 
         val pills = buildList {
             add(b.blurTopBack)
@@ -1218,9 +1229,12 @@ class PhotoEditorActivity : AppCompatActivity() {
                         b.ivEditorPreview.setImageDrawable(null)
                         b.ivEditorPreview.alpha = 1f
                         b.ivEditorPreview.scaleType = ImageView.ScaleType.MATRIX
+                        refreshChromeBlurOnce(b)
                     }
                 }
                 .start()
+        } else {
+            refreshChromeBlurOnce(b)
         }
     }
 
@@ -2232,6 +2246,9 @@ class PhotoEditorActivity : AppCompatActivity() {
                 }
                 updateTrimLabels(b)
                 updateTopActionVisibility(b)
+                b.videoPreviewView.postDelayed({
+                    if (!isDestroyed && !isFinishing) refreshChromeBlurOnce(b)
+                }, 60L)
             }
 
             override fun onScrubStart() {
@@ -2256,6 +2273,9 @@ class PhotoEditorActivity : AppCompatActivity() {
                     player.seekTo(positionMs)
                 }
                 b.tvTrimPlayheadTime.text = formatVideoTime(positionMs)
+                b.videoPreviewView.postDelayed({
+                    if (!isDestroyed && !isFinishing) refreshChromeBlurOnce(b)
+                }, 60L)
             }
         }
 
@@ -4155,6 +4175,13 @@ class PhotoEditorActivity : AppCompatActivity() {
         if (isVideoMode) {
             b.videoPreviewView.setDisplayMatrix(displayMatrix)
             b.videoPreviewView.setColorMatrix(cm)
+            if (exoPlayer?.isPlaying != true) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastVideoBlurRefreshMs >= 90L) {
+                    lastVideoBlurRefreshMs = now
+                    refreshChromeBlurOnce(b)
+                }
+            }
         } else {
             b.ivEditorPreview.imageMatrix = displayMatrix
             b.ivEditorPreview.colorFilter = ColorMatrixColorFilter(cm)

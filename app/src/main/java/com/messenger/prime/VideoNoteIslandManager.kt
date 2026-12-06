@@ -3,8 +3,6 @@ package com.messenger.prime
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.Outline
 import android.util.Log
 import android.view.HapticFeedbackConstants
@@ -114,19 +112,13 @@ class VideoNoteIslandManager(
                 }
             }
 
-            val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            val overlayColor = if (isDark) {
-                Color.parseColor("#400F172A")
-            } else {
-                Color.parseColor("#40FFFFFF")
-            }
+            val windowBackground = resolveSafeFrameClearDrawable(context, decorView.background)
+            syncGlassBackgroundForBlur(islandView)
 
-            val windowBackground = decorView.background
-
-            islandView.setupWith(rootView, createSafeBlurAlgorithm(context))
+            islandView.setupWith(rootView, createSafeBlurAlgorithm(context, rootView, islandView))
                 .setFrameClearDrawable(windowBackground)
-                .setOverlayColor(overlayColor)
-                .setBlurRadius(16f)
+                .setOverlayColor(getDefaultBlurOverlayColor(context))
+                .setBlurRadius(resolveGlassBlurRadius(context, 18f))
                 .setBlurAutoUpdate(true)
             islandView.invalidateOutline()
         } catch (t: Throwable) {

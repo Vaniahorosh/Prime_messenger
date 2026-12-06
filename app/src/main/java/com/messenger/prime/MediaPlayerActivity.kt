@@ -1262,7 +1262,12 @@ class MediaPlayerActivity : AppCompatActivity() {
         val rootView = findViewById<ViewGroup>(R.id.mediaRoot)
             ?: window.decorView.findViewById<ViewGroup>(android.R.id.content)
             ?: window.decorView as ViewGroup
-        val windowBg = window.decorView.background
+        val rawBg = window.decorView.background
+        val windowBg = if (rawBg != null && (rawBg !is ColorDrawable || Color.alpha(rawBg.color) >= 255)) {
+            rawBg
+        } else {
+            ColorDrawable(Color.parseColor("#090C12"))
+        }
         val overlayColor = Color.parseColor("#780B0F17")
 
         val speedBlur = findViewById<BlurView>(R.id.blurSpeedIndicator)

@@ -58,6 +58,8 @@ class TextureVideoView @JvmOverloads constructor(
     private var hasRenderedFirstFrame = false
     private var nativeSurface: Surface? = null
 
+    fun hasRenderedFrame(): Boolean = hasRenderedFirstFrame
+
     @JvmField
     var onProgressUpdateListener: OnProgressUpdateListener? = null
 
