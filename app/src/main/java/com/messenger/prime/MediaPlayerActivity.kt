@@ -382,6 +382,7 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     private var currentPlayer: ExoPlayer? = null
     private var isCurrentVideo = false
+    private val mediaHolders = java.util.Collections.newSetFromMap(java.util.WeakHashMap<MediaViewHolder, Boolean>())
 
     private var isScrubbing = false
     private var scrubTargetMs: Long = -1L
@@ -1066,6 +1067,10 @@ class MediaPlayerActivity : AppCompatActivity() {
             btnPlayPause.animate().cancel()
             btnPlayPause.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).start()
         }
+        if (btnFullscreenTop.visibility == View.VISIBLE) {
+            btnFullscreenTop.animate().cancel()
+            btnFullscreenTop.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).start()
+        }
         if (blurMediaCounterBadge?.visibility == View.VISIBLE) {
             blurMediaCounterBadge?.animate()?.cancel()
             blurMediaCounterBadge?.animate()?.alpha(0f)?.setDuration(150)?.start()
@@ -1230,6 +1235,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         navBarProgressBar.progressTintList = colorStateList
         isDurationPairMode = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
             .getBoolean("media_player_duration_pair_mode", false)
+        isLandscapeMode = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         applyTabletTouchTargets()
     }
 
@@ -1885,15 +1891,42 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         isCurrentVideo = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
 
+        if (isSpeedingUp) {
+            isSpeedingUp = false
+            try {
+                currentPlayer?.playbackParameters = PlaybackParameters(1.0f)
+            } catch (_: Throwable) {}
+            hideIslandBadge()
+        }
+
+        isScrubbing = false
+        handler.removeCallbacks(pendingLiveSeekRunnable)
+        pendingLiveSeekTargetMs = -1L
+        lastLiveSeekTargetMs = -1L
+        pendingSeekGuardTargetMs = -1L
+        scrubTargetMs = -1L
+        pendingScrubRequest.set(null)
+        if (cardScrubPreview.visibility == View.VISIBLE) {
+            cardScrubPreview.animate().cancel()
+            cardScrubPreview.visibility = View.GONE
+        }
+        if (!isCurrentVideo || path != activeScrubVideoPath) {
+            activeScrubVideoPath = if (isCurrentVideo) path else null
+            ivScrubFramePreview.setImageDrawable(null)
+        }
+
         if (isCurrentVideo) {
             layoutSeekBarRow.visibility = View.VISIBLE
             btnPlayPause.visibility = if (areControlsVisible) View.VISIBLE else View.GONE
             btnPlayPause.setImageResource(R.drawable.ic_media_play)
             val initialDur = ChatAdapter.normalizeSingleDurationLabel(item.videoDuration)
             tvDuration.text = if (isDurationPairMode) "0:00 / $initialDur" else initialDur
+            pauseAllPlayersExcept(position)
         } else {
             layoutSeekBarRow.visibility = View.GONE
             btnPlayPause.visibility = View.GONE
+            pauseAllPlayersExcept(RecyclerView.NO_POSITION)
+            currentPlayer = null
         }
         updateFullscreenOrientationButtonForCurrentPage()
 
@@ -1904,31 +1937,16 @@ class MediaPlayerActivity : AppCompatActivity() {
             bottomOverlay.visibility = View.GONE
         }
 
-        pendingSeekGuardTargetMs = -1L
-        scrubTargetMs = -1L
-        pendingScrubRequest.set(null)
-        if (!isCurrentVideo || path != activeScrubVideoPath) {
-            activeScrubVideoPath = if (isCurrentVideo) path else null
-            ivScrubFramePreview.setImageDrawable(null)
-        }
-
         handler.removeCallbacks(updateProgressRunnable)
         handler.post {
-            if (isFinishing || isDestroyed) return@post
-            val recyclerView = viewPager.getChildAt(0) as? RecyclerView
-            if (recyclerView != null) {
-                for (i in 0 until recyclerView.childCount) {
-                    val child = recyclerView.getChildAt(i)
-                    val holder = recyclerView.getChildViewHolder(child) as? MediaViewHolder
-                    if (holder?.bindingAdapterPosition != position) {
-                        holder?.player?.pause()
-                    }
-                }
-            }
+            if (isFinishing || isDestroyed || position != viewPager.currentItem) return@post
+            val activePos = if (isCurrentVideo) position else RecyclerView.NO_POSITION
+            pauseAllPlayersExcept(activePos)
 
+            val recyclerView = viewPager.getChildAt(0) as? RecyclerView
             val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? MediaViewHolder
 
-            if (holder != null && holder.player != null) {
+            if (isCurrentVideo && holder != null && holder.player != null) {
                 onPlayerActiveAndReady(holder.player!!, position)
             } else if (!isCurrentVideo) {
                 currentPlayer = null
@@ -1936,6 +1954,33 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
 
         showControls()
+    }
+
+    private fun pauseAllPlayersExcept(activePosition: Int) {
+        handler.removeCallbacks(pendingLiveSeekRunnable)
+        for (h in mediaHolders.toList()) {
+            if (activePosition == RecyclerView.NO_POSITION || h.bindingAdapterPosition != activePosition) {
+                h.pausePlayback()
+            }
+        }
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        if (recyclerView != null) {
+            for (i in 0 until recyclerView.childCount) {
+                val child = recyclerView.getChildAt(i)
+                val holder = recyclerView.getChildViewHolder(child) as? MediaViewHolder
+                if (holder != null && (activePosition == RecyclerView.NO_POSITION || holder.bindingAdapterPosition != activePosition)) {
+                    holder.pausePlayback()
+                }
+            }
+        }
+        if (activePosition == RecyclerView.NO_POSITION) {
+            currentPlayer?.let { p ->
+                try {
+                    p.playWhenReady = false
+                    p.pause()
+                } catch (_: Throwable) {}
+            }
+        }
     }
 
     private fun getCurrentVideoPath(): String? {
@@ -2118,26 +2163,32 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     fun onPlayerActiveAndReady(player: ExoPlayer, position: Int) {
-        if (position == viewPager.currentItem) {
-            currentPlayer = player
-            if (isCurrentVideo) {
-                val recyclerView = viewPager.getChildAt(0) as? RecyclerView
-                val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? MediaViewHolder
-                if (player.playbackState == Player.STATE_READY) {
-                    holder?.imageView?.visibility = View.GONE
-                } else if (player.playbackState == Player.STATE_IDLE) {
-                    player.prepare()
-                }
-                updateDurationText(player.currentPosition, player.duration.coerceAtLeast(0L))
-                handler.removeCallbacks(updateProgressRunnable)
-                handler.post(updateProgressRunnable)
-                player.setSeekParameters(SeekParameters(50_000L, 50_000L))
-                player.playWhenReady = true
-                player.play()
-                wavyProgressIndicator.isPlaying = player.isPlaying
-                btnPlayPause.setImageResource(R.drawable.ic_media_pause)
+        if (position != viewPager.currentItem || !isCurrentVideo || isFinishing || isDestroyed) {
+            try {
+                player.playWhenReady = false
+                player.pause()
+            } catch (_: Throwable) {}
+            if (!isCurrentVideo) {
+                currentPlayer = null
             }
+            return
         }
+        currentPlayer = player
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? MediaViewHolder
+        if (player.playbackState == Player.STATE_READY) {
+            holder?.imageView?.visibility = View.GONE
+        } else if (player.playbackState == Player.STATE_IDLE) {
+            player.prepare()
+        }
+        updateDurationText(player.currentPosition, player.duration.coerceAtLeast(0L))
+        handler.removeCallbacks(updateProgressRunnable)
+        handler.post(updateProgressRunnable)
+        player.setSeekParameters(SeekParameters(50_000L, 50_000L))
+        player.playWhenReady = true
+        player.play()
+        wavyProgressIndicator.isPlaying = player.isPlaying
+        btnPlayPause.setImageResource(R.drawable.ic_media_pause)
     }
 
     private fun togglePlayPause() {
@@ -2206,7 +2257,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 btnPlayPause.animate().setListener(null).alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
             }
 
-            val isLandscapeNow = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val isLandscapeNow = isLandscapeMode || resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             if (shouldShowOrientationButtonForCurrentPage && !isLandscapeNow) {
                 btnFullscreenTop.visibility = View.VISIBLE
                 btnFullscreenTop.animate().setListener(null).alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(emphasizedDecelerate).start()
@@ -2407,7 +2458,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         val rootW = mediaRoot.width
         val rootH = mediaRoot.height
         val topBase = topOverlay.bottom
-        if (rootW <= 0 || rootH <= 0 || topBase <= 0) {
+        if (rootW <= 0 || rootH <= 0 || topBase <= 0 || (bottomOverlay.visibility == View.VISIBLE && bottomOverlay.top <= 0)) {
             mediaRoot.post {
                 if (!isFinishing && !isDestroyed && btnFullscreenTop.visibility == View.VISIBLE) {
                     positionTopOrientationButton(knownDims)
@@ -2418,16 +2469,16 @@ class MediaPlayerActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
         val dims = knownDims ?: getKnownVideoDimensions(getCurrentVideoPath())
         val btnH = btnFullscreenTop.height.takeIf { it > 0 } ?: (40 * density).toInt()
-        val bottomTop = if (bottomOverlay.top > 0) bottomOverlay.top else rootH
+        val bottomTop = if (bottomOverlay.visibility == View.VISIBLE && bottomOverlay.top > 0) bottomOverlay.top else rootH
         val minY = topBase + 8f * density
-        val maxY = (bottomTop - btnH - 8f * density).coerceAtLeast(minY)
+        val maxY = (bottomTop - btnH - 10f * density).coerceAtLeast(minY)
         val desiredY = if (dims != null && dims.first > 0 && dims.second > 0) {
             val scale = minOf(rootW.toFloat() / dims.first.toFloat(), rootH.toFloat() / dims.second.toFloat())
             val renderedH = dims.second.toFloat() * scale
-            val videoTopY = (rootH.toFloat() - renderedH) / 2f
-            (videoTopY - btnH - 10f * density).coerceIn(minY, maxY)
+            val videoBottomY = (rootH.toFloat() + renderedH) / 2f
+            (videoBottomY + 10f * density).coerceIn(minY, maxY)
         } else {
-            minY
+            maxY
         }
         btnFullscreenTop.translationY = (desiredY - topBase).coerceAtLeast(0f)
     }
@@ -2558,7 +2609,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         setBlurAutoUpdateSafe(blurSpeedIndicator, false)
         setBlurAutoUpdateSafe(blurMediaCounterBadge, false)
         super.onPause()
-        currentPlayer?.pause()
+        pauseAllPlayersExcept(RecyclerView.NO_POSITION)
         btnPlayPause.setImageResource(R.drawable.ic_media_play)
     }
 
@@ -2586,6 +2637,11 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (!isChangingConfigurations) {
             sharedMediaList = null
         }
+
+        for (h in mediaHolders.toList()) {
+            h.releasePlayer()
+        }
+        mediaHolders.clear()
 
         val recyclerView = viewPager.getChildAt(0) as? RecyclerView
         if (recyclerView != null) {
@@ -2652,6 +2708,21 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         override fun getItemCount(): Int = items.size
 
+        override fun onViewAttachedToWindow(holder: MediaViewHolder) {
+            super.onViewAttachedToWindow(holder)
+            if (holder.bindingAdapterPosition != viewPager.currentItem || !isCurrentVideo) {
+                holder.pausePlayback()
+            }
+        }
+
+        override fun onViewDetachedFromWindow(holder: MediaViewHolder) {
+            super.onViewDetachedFromWindow(holder)
+            holder.pausePlayback()
+            if (holder.player === currentPlayer) {
+                currentPlayer = null
+            }
+        }
+
         override fun onViewRecycled(holder: MediaViewHolder) {
             holder.releasePlayer()
             super.onViewRecycled(holder)
@@ -2662,6 +2733,19 @@ class MediaPlayerActivity : AppCompatActivity() {
         val playerView: PlayerView = itemView.findViewById(R.id.playerView)
         val imageView: ImageView = itemView.findViewById(R.id.imageView)
         var player: ExoPlayer? = null
+
+        init {
+            mediaHolders.add(this)
+        }
+
+        fun pausePlayback() {
+            player?.let { p ->
+                try {
+                    p.playWhenReady = false
+                    p.pause()
+                } catch (_: Throwable) {}
+            }
+        }
 
         var scaleFactor = 1.0f
         private var lastFocusX = 0f
@@ -2863,6 +2947,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                             topOverlay.alpha = uiFade
                             bottomOverlay.alpha = uiFade
                             if (btnPlayPause.visibility == View.VISIBLE) btnPlayPause.alpha = uiFade
+                            if (btnFullscreenTop.visibility == View.VISIBLE) btnFullscreenTop.alpha = uiFade
                             if (blurMediaCounterBadge?.visibility == View.VISIBLE) blurMediaCounterBadge?.alpha = uiFade
                             applyBehindActivityDepth(fade)
                         }
@@ -2931,6 +3016,10 @@ class MediaPlayerActivity : AppCompatActivity() {
                                     if (isCurrentVideo && btnPlayPause.visibility == View.VISIBLE) {
                                         btnPlayPause.animate().cancel()
                                         btnPlayPause.animate().alpha(1f).setDuration(200).start()
+                                    }
+                                    if (btnFullscreenTop.visibility == View.VISIBLE) {
+                                        btnFullscreenTop.animate().cancel()
+                                        btnFullscreenTop.animate().alpha(1f).setDuration(200).start()
                                     }
                                     if (blurMediaCounterBadge?.visibility == View.VISIBLE) {
                                         blurMediaCounterBadge?.animate()?.cancel()
@@ -3042,19 +3131,42 @@ class MediaPlayerActivity : AppCompatActivity() {
                         }
 
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
-                            if (bindingAdapterPosition == viewPager.currentItem && !isScrubbing) {
+                            val isActivePage = bindingAdapterPosition != RecyclerView.NO_POSITION &&
+                                bindingAdapterPosition == viewPager.currentItem &&
+                                isCurrentVideo &&
+                                !isFinishing &&
+                                !isDestroyed
+                            if (!isActivePage) {
+                                if (isPlaying) {
+                                    pausePlayback()
+                                }
+                                return
+                            }
+                            if (!isScrubbing) {
                                 wavyProgressIndicator.isPlaying = isPlaying
                                 btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
                             }
                         }
 
                         override fun onPlaybackStateChanged(playbackState: Int) {
-                            if (bindingAdapterPosition == viewPager.currentItem) {
-                                if (playbackState == Player.STATE_READY) {
-                                    imageView.visibility = View.GONE
-                                    if (player != null && !isScrubbing && currentPlayer !== player) {
-                                        onPlayerActiveAndReady(player!!, bindingAdapterPosition)
+                            val isActivePage = bindingAdapterPosition != RecyclerView.NO_POSITION &&
+                                bindingAdapterPosition == viewPager.currentItem &&
+                                isCurrentVideo &&
+                                !isFinishing &&
+                                !isDestroyed
+                            if (!isActivePage) {
+                                player?.let { p ->
+                                    if (p.playWhenReady || p.isPlaying) {
+                                        p.playWhenReady = false
+                                        p.pause()
                                     }
+                                }
+                                return
+                            }
+                            if (playbackState == Player.STATE_READY) {
+                                imageView.visibility = View.GONE
+                                if (player != null && !isScrubbing && currentPlayer !== player) {
+                                    onPlayerActiveAndReady(player!!, bindingAdapterPosition)
                                 }
                             }
                         }
@@ -3064,7 +3176,8 @@ class MediaPlayerActivity : AppCompatActivity() {
                         override fun onPlayerError(error: PlaybackException) {
                             Log.e("MediaPlayer", "ExoPlayer error on pos $bindingAdapterPosition: ${error.message}", error)
                             val p = player
-                            if (!recoveredSeekErrorOnce && p != null && !isClosing) {
+                            val isActivePage = bindingAdapterPosition == viewPager.currentItem && isCurrentVideo
+                            if (!recoveredSeekErrorOnce && p != null && !isClosing && isActivePage) {
                                 recoveredSeekErrorOnce = true
                                 val resumePos = if (scrubTargetMs >= 0L) scrubTargetMs else p.currentPosition.coerceAtLeast(0L)
                                 try {
@@ -3075,7 +3188,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                                     return
                                 } catch (_: Throwable) {}
                             }
-                            if (bindingAdapterPosition == viewPager.currentItem && !isClosing && isActive) {
+                            if (isActivePage && !isClosing && isActive) {
                                 showIslandBadge("Ошибка воспроизведения видео")
                             }
                         }
@@ -3114,6 +3227,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
 
         fun releasePlayer() {
+            pausePlayback()
             player?.release()
             player = null
             playerView.player = null
