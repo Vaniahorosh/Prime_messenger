@@ -95,6 +95,11 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
                 PrimeBluetoothService.startService(appCtx)
             } catch (_: Exception) {}
         }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                com.messenger.prime.browser.AppBrowserManager.warmUp(appCtx)
+            } catch (_: Exception) {}
+        }, 1200L)
     }
 
     private fun createNotificationChannels() {

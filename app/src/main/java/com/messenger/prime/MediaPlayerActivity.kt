@@ -4,11 +4,17 @@ import android.annotation.SuppressLint
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.app.PendingIntent
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -19,6 +25,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,12 +33,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
+import android.util.Rational
 import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.OrientationEventListener
 import android.view.ScaleGestureDetector
 import android.view.TextureView
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -39,18 +48,22 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
-import android.view.HapticFeedbackConstants
 import android.view.animation.PathInterpolator
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ProgressBar
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
@@ -61,6 +74,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -76,7 +90,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.signature.ObjectKey
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.messenger.prime.browser.AppBrowserManager
 import eightbitlab.com.blurview.BlurView
 import java.io.File
 import java.text.SimpleDateFormat
@@ -124,6 +138,41 @@ class MediaPlayerActivity : AppCompatActivity() {
         const val EXTRA_MEDIA_ID = "EXTRA_MEDIA_ID"
         const val EXTRA_CORNER_RADIUS_PX = "EXTRA_CORNER_RADIUS_PX"
         const val EXTRA_MEDIA_ASPECT = "EXTRA_MEDIA_ASPECT"
+        const val EXTRA_EXTERNAL_VIDEO_URL = "EXTRA_EXTERNAL_VIDEO_URL"
+        const val EXTRA_EXTERNAL_VIDEO_TITLE = "EXTRA_EXTERNAL_VIDEO_TITLE"
+
+        private const val ACTION_PIP_PLAY_PAUSE = "com.messenger.prime.ACTION_PIP_PLAY_PAUSE"
+        private const val ACTION_PIP_REWIND = "com.messenger.prime.ACTION_PIP_REWIND"
+        private const val ACTION_PIP_FORWARD = "com.messenger.prime.ACTION_PIP_FORWARD"
+
+        @JvmOverloads
+        @JvmStatic
+        fun openExternalVideo(context: Context, url: String, title: String? = null) {
+            val normalized = ExternalVideoSupport.normalizeUrl(url) ?: return
+            val displayTitle = title?.takeIf { it.isNotBlank() }
+                ?: ExternalVideoSupport.platformDisplayName(normalized)
+            val msg = ChatMessage(
+                displayTitle,
+                "",
+                ExternalVideoSupport.platformDisplayName(normalized),
+                false,
+                null,
+                System.currentTimeMillis(),
+                normalized,
+                "ext_video_${normalized.hashCode()}"
+            ).apply {
+                messageType = ChatMessage.MessageType.VIDEO
+            }
+            setSharedMediaList(listOf(msg), 0)
+            val intent = Intent(context, MediaPlayerActivity::class.java).apply {
+                putExtra(EXTRA_EXTERNAL_VIDEO_URL, normalized)
+                putExtra(EXTRA_EXTERNAL_VIDEO_TITLE, displayTitle)
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(intent)
+        }
 
         data class HeroTarget(
             val rect: Rect,
@@ -382,6 +431,13 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     private var currentPlayer: ExoPlayer? = null
     private var isCurrentVideo = false
+    private var isCurrentExternalWeb = false
+    private var externalIsPlaying = false
+    private var externalAssumePlaying = false
+    private var externalHasJsBridge = false
+    private var externalPositionMs = 0L
+    private var externalDurationMs = 0L
+    private var isEnteringPip = false
     private val mediaHolders = java.util.Collections.newSetFromMap(java.util.WeakHashMap<MediaViewHolder, Boolean>())
 
     private var isScrubbing = false
@@ -514,10 +570,21 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
     }
 
+    private val pipActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                ACTION_PIP_PLAY_PAUSE -> togglePlayPause()
+                ACTION_PIP_REWIND -> seekRelative(-10_000L)
+                ACTION_PIP_FORWARD -> seekRelative(10_000L)
+            }
+        }
+    }
+
     private val updateProgressRunnable = object : Runnable {
         override fun run() {
             if (!isScrubbing && !wavyProgressIndicator.isScrubbing) {
-                currentPlayer?.let { player ->
+                val player = currentPlayer
+                if (player != null) {
                     val isPlaying = player.isPlaying
                     val total = player.duration.coerceAtLeast(1L)
                     val guardTarget = pendingSeekGuardTargetMs
@@ -536,6 +603,14 @@ class MediaPlayerActivity : AppCompatActivity() {
                     val intProgress = ((current * 1000) / total).toInt().coerceIn(0, 1000)
                     navBarProgressBar.progress = intProgress
 
+                    updateDurationText(current, total)
+                } else if (isCurrentExternalWeb && externalDurationMs > 0L) {
+                    val total = externalDurationMs.coerceAtLeast(1L)
+                    val current = externalPositionMs.coerceIn(0L, total)
+                    val prog = (current.toFloat() / total).coerceIn(0f, 1f)
+                    wavyProgressIndicator.setProgress(prog)
+                    wavyProgressIndicator.isPlaying = externalIsPlaying
+                    navBarProgressBar.progress = (prog * 1000).toInt().coerceIn(0, 1000)
                     updateDurationText(current, total)
                 }
             }
@@ -559,16 +634,14 @@ class MediaPlayerActivity : AppCompatActivity() {
         sourceCornerRadiusPx = intent.getFloatExtra(EXTRA_CORNER_RADIUS_PX, 16f * resources.displayMetrics.density)
         initialMediaAspect = intent.getFloatExtra(EXTRA_MEDIA_ASPECT, 0f)
 
-        if (sourceRect != null) {
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            window.setFormat(PixelFormat.TRANSLUCENT)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                try { setTranslucent(true) } catch (_: Throwable) {}
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
-                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
-            }
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setFormat(PixelFormat.TRANSLUCENT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try { setTranslucent(true) } catch (_: Throwable) {}
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -578,11 +651,39 @@ class MediaPlayerActivity : AppCompatActivity() {
             sharedStartIndex = savedInstanceState.getInt("KEY_SAVED_POSITION", sharedStartIndex)
         }
 
+        if (sharedMediaList.isNullOrEmpty()) {
+            val extUrl = intent.getStringExtra(EXTRA_EXTERNAL_VIDEO_URL)
+            if (!extUrl.isNullOrBlank()) {
+                val extTitle = intent.getStringExtra(EXTRA_EXTERNAL_VIDEO_TITLE)
+                    ?: ExternalVideoSupport.platformDisplayName(extUrl)
+                val msg = ChatMessage(
+                    extTitle,
+                    "",
+                    ExternalVideoSupport.platformDisplayName(extUrl),
+                    false,
+                    null,
+                    System.currentTimeMillis(),
+                    extUrl,
+                    "ext_video_${extUrl.hashCode()}"
+                ).apply {
+                    messageType = ChatMessage.MessageType.VIDEO
+                }
+                setSharedMediaList(listOf(msg), 0)
+            }
+        }
+
         val filter = IntentFilter().apply {
             addAction("com.messenger.prime.CHAT_DELETED")
             addAction("com.messenger.prime.MSG_DELETED")
         }
         ContextCompat.registerReceiver(this, deletionReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        val pipFilter = IntentFilter().apply {
+            addAction(ACTION_PIP_PLAY_PAUSE)
+            addAction(ACTION_PIP_REWIND)
+            addAction(ACTION_PIP_FORWARD)
+        }
+        ContextCompat.registerReceiver(this, pipActionReceiver, pipFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         initViews()
         setupInsets()
@@ -661,7 +762,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         restoreHiddenSourceView()
         restoreBehindActivity()
         super.finish()
-        if (sourceRect != null) {
+        if (sourceRect != null || isClosing) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
             } else {
@@ -981,6 +1082,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                     applyBehindActivityDepth(1f)
                     setBehindActivityLayerHardware(false)
                     restoreHiddenSourceView()
+                    updatePictureInPictureParams()
                 }
             })
         }
@@ -1032,6 +1134,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private fun startExitAnimation() {
         if (isClosing) return
         isClosing = true
+        updatePictureInPictureParams()
         activeHeroAnimator?.cancel()
         cancelBehindAnimator?.cancel()
         cancelBehindAnimator = null
@@ -1475,6 +1578,16 @@ class MediaPlayerActivity : AppCompatActivity() {
                     wavyProgressIndicator.isPlaying = wasPlayingBeforeScrub
                     navBarProgressBar.progress = (finalProg * 1000).toInt().coerceIn(0, 1000)
                     updateDurationText(clampedTarget, total)
+                } else if (isCurrentExternalWeb && externalDurationMs > 0L && scrubTargetMs >= 0L) {
+                    val clampedTarget = scrubTargetMs.coerceIn(0L, externalDurationMs)
+                    scrubTargetMs = -1L
+                    lastLiveSeekTargetMs = -1L
+                    externalPositionMs = clampedTarget
+                    evaluateActiveExternalJs("seekToMs($clampedTarget)")
+                    val finalProg = (clampedTarget.toFloat() / externalDurationMs.toFloat()).coerceIn(0f, 1f)
+                    wavyProgressIndicator.forceProgress(finalProg)
+                    navBarProgressBar.progress = (finalProg * 1000).toInt().coerceIn(0, 1000)
+                    updateDurationText(clampedTarget, externalDurationMs)
                 } else {
                     scrubTargetMs = -1L
                     lastLiveSeekTargetMs = -1L
@@ -1536,12 +1649,27 @@ class MediaPlayerActivity : AppCompatActivity() {
                 if (!videoPath.isNullOrEmpty()) {
                     requestScrubPreviewFrame(videoPath, targetMs)
                 }
+            } else if (isCurrentExternalWeb && externalDurationMs > 0L) {
+                val targetMs = (prog * externalDurationMs.toFloat()).toLong().coerceIn(0L, externalDurationMs)
+                scrubTargetMs = targetMs
+                updateDurationText(targetMs, externalDurationMs)
+                navBarProgressBar.progress = (prog * 1000).toInt()
+                showControls()
             }
         }
     }
 
     private fun seekRelative(offsetMs: Long) {
-        val player = currentPlayer ?: return
+        val player = currentPlayer
+        if (player == null) {
+            if (isCurrentExternalWeb) {
+                evaluateActiveExternalJs("seekBySec(${offsetMs / 1000.0})")
+                val text = if (offsetMs > 0) "+10 сек" else "-10 сек"
+                showIslandBadge(text, 1200L)
+                showControls()
+            }
+            return
+        }
         val duration = player.duration.coerceAtLeast(1L)
         val basePos = if (pendingSeekGuardTargetMs >= 0L && SystemClock.elapsedRealtime() < pendingSeekGuardUntilElapsedMs) {
             pendingSeekGuardTargetMs
@@ -1619,6 +1747,8 @@ class MediaPlayerActivity : AppCompatActivity() {
         val pos = viewPager.currentItem
         if (pos !in list.indices) return
         val item = list[pos]
+        val path = item.imagePath.orEmpty()
+        val isExternalHttp = ExternalVideoSupport.isHttpUrl(path)
 
         val isContactAvatarPreview = item.messageId?.contains("contact_avatar_preview") == true
         val isMyAvatarPreview = item.messageId?.contains("my_avatar_preview") == true
@@ -1630,30 +1760,59 @@ class MediaPlayerActivity : AppCompatActivity() {
                 || item.time == "В прайме!"
 
         val popup = PrimePopupMenu.create(this, btnMoreMenu)
-            .addItem("Сохранить", R.drawable.ic_download) {
-                saveCurrentMediaToGallery(item)
-            }
 
-        if (isAvatarPreview && !isContactAvatarPreview) {
-            popup.addItem("Установить по умолчанию", R.drawable.ic_done) {
-                val path = item.imagePath ?: return@addItem
-                if (item.isOutgoing) {
-                    AvatarHistoryManager.addMyAvatar(this, path)
-                    sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
-                    showIslandBadge("Аватар установлен по умолчанию")
-                    finish()
-                } else {
-                    val sender = item.senderLogin ?: ""
-                    AvatarHistoryManager.addContactAvatar(this, sender, path)
-                    sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
-                    showIslandBadge("Аватар установлен по умолчанию")
-                    finish()
-                }
+        if (isCurrentVideo && canUsePip()) {
+            popup.addItem("Мини-проигрыватель", R.drawable.ic_video) {
+                enterMediaPictureInPictureMode()
             }
         }
 
-        popup.addItem("Информация", R.drawable.ic_clock) {
-            showMediaInfoDialog(item)
+        if (isExternalHttp) {
+            popup.addItem("Открыть в браузере", R.drawable.ic_globe) {
+                AppBrowserManager.openUrl(this, path, forceBrowser = true)
+            }
+            popup.addItem("Копировать ссылку", R.drawable.ic_copy) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("URL", path))
+                showIslandBadge("Ссылка скопирована")
+            }
+            popup.addItem("Поделиться", R.drawable.ic_share) {
+                try {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        putExtra(Intent.EXTRA_TEXT, path)
+                        type = "text/plain"
+                    }
+                    startActivity(Intent.createChooser(shareIntent, "Поделиться ссылкой"))
+                } catch (_: Exception) {
+                    showIslandBadge("Не удалось поделиться")
+                }
+            }
+        } else {
+            popup.addItem("Сохранить", R.drawable.ic_download) {
+                saveCurrentMediaToGallery(item)
+            }
+
+            if (isAvatarPreview && !isContactAvatarPreview) {
+                popup.addItem("Установить по умолчанию", R.drawable.ic_done) {
+                    val avatarPath = item.imagePath ?: return@addItem
+                    if (item.isOutgoing) {
+                        AvatarHistoryManager.addMyAvatar(this, avatarPath)
+                        sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
+                        showIslandBadge("Аватар установлен по умолчанию")
+                        finish()
+                    } else {
+                        val sender = item.senderLogin ?: ""
+                        AvatarHistoryManager.addContactAvatar(this, sender, avatarPath)
+                        sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
+                        showIslandBadge("Аватар установлен по умолчанию")
+                        finish()
+                    }
+                }
+            }
+
+            popup.addItem("Информация", R.drawable.ic_clock) {
+                showMediaInfoDialog(item)
+            }
         }
 
         popup.show()
@@ -1872,8 +2031,9 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
 
         val path = item.imagePath ?: ""
+        val isRemoteUrl = ExternalVideoSupport.isHttpUrl(path)
         val isGif = path.lowercase(Locale.US).endsWith(".gif") || path.lowercase(Locale.US).contains("gif")
-        if (path.isNotEmpty()) {
+        if (path.isNotEmpty() && !isRemoteUrl) {
             val model: Any = parseAvatarModelAndFile(path).first ?: Uri.parse(path)
             if (isGif) {
                 Glide.with(this)
@@ -1887,9 +2047,17 @@ class MediaPlayerActivity : AppCompatActivity() {
                     .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
                     .into(ivBlurredBackground)
             }
+        } else if (isRemoteUrl) {
+            ivBlurredBackground.setImageDrawable(null)
         }
 
         isCurrentVideo = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
+        isCurrentExternalWeb = isRemoteUrl && !ExternalVideoSupport.isDirectVideoStreamUrl(path)
+        externalIsPlaying = false
+        externalAssumePlaying = isCurrentExternalWeb
+        externalHasJsBridge = false
+        externalPositionMs = 0L
+        externalDurationMs = 0L
 
         if (isSpeedingUp) {
             isSpeedingUp = false
@@ -1916,11 +2084,16 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
 
         if (isCurrentVideo) {
-            layoutSeekBarRow.visibility = View.VISIBLE
-            btnPlayPause.visibility = if (areControlsVisible) View.VISIBLE else View.GONE
-            btnPlayPause.setImageResource(R.drawable.ic_media_play)
-            val initialDur = ChatAdapter.normalizeSingleDurationLabel(item.videoDuration)
-            tvDuration.text = if (isDurationPairMode) "0:00 / $initialDur" else initialDur
+            if (isCurrentExternalWeb) {
+                layoutSeekBarRow.visibility = if (externalDurationMs > 0L) View.VISIBLE else View.GONE
+                btnPlayPause.visibility = View.GONE
+            } else {
+                layoutSeekBarRow.visibility = View.VISIBLE
+                btnPlayPause.visibility = if (areControlsVisible) View.VISIBLE else View.GONE
+                btnPlayPause.setImageResource(R.drawable.ic_media_play)
+                val initialDur = ChatAdapter.normalizeSingleDurationLabel(item.videoDuration)
+                tvDuration.text = if (isDurationPairMode) "0:00 / $initialDur" else initialDur
+            }
             pauseAllPlayersExcept(position)
         } else {
             layoutSeekBarRow.visibility = View.GONE
@@ -1930,7 +2103,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
         updateFullscreenOrientationButtonForCurrentPage()
 
-        if (areControlsVisible && hasBottomContent()) {
+        if (areControlsVisible && hasBottomContent() && (!isCurrentExternalWeb || tvCaption.visibility == View.VISIBLE || externalDurationMs > 0L)) {
             bottomOverlay.visibility = View.VISIBLE
             bottomOverlay.alpha = 1f
         } else {
@@ -1950,9 +2123,12 @@ class MediaPlayerActivity : AppCompatActivity() {
                 onPlayerActiveAndReady(holder.player!!, position)
             } else if (!isCurrentVideo) {
                 currentPlayer = null
+            } else if (isCurrentExternalWeb) {
+                handler.post(updateProgressRunnable)
             }
         }
 
+        updatePictureInPictureParams()
         showControls()
     }
 
@@ -2174,6 +2350,7 @@ class MediaPlayerActivity : AppCompatActivity() {
             return
         }
         currentPlayer = player
+        isCurrentExternalWeb = false
         val recyclerView = viewPager.getChildAt(0) as? RecyclerView
         val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? MediaViewHolder
         if (player.playbackState == Player.STATE_READY) {
@@ -2189,6 +2366,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         player.play()
         wavyProgressIndicator.isPlaying = player.isPlaying
         btnPlayPause.setImageResource(R.drawable.ic_media_pause)
+        updatePictureInPictureParams()
     }
 
     private fun togglePlayPause() {
@@ -2200,8 +2378,20 @@ class MediaPlayerActivity : AppCompatActivity() {
                 currentPlayer!!.play()
                 btnPlayPause.setImageResource(R.drawable.ic_media_pause)
             }
+        } else if (isCurrentVideo && isCurrentExternalWeb) {
+            evaluateActiveExternalJs("toggle()")
+            externalIsPlaying = !externalIsPlaying
+            externalAssumePlaying = externalIsPlaying
+            btnPlayPause.setImageResource(if (externalIsPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
         }
+        updatePictureInPictureParams()
         showControls()
+    }
+
+    private fun evaluateActiveExternalJs(methodCall: String) {
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return
+        val holder = recyclerView.findViewHolderForAdapterPosition(viewPager.currentItem) as? MediaViewHolder ?: return
+        holder.evaluateExternalPlayerJs(methodCall)
     }
 
     private fun updateDurationText(currentMs: Long, totalMs: Long) {
@@ -2244,6 +2434,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     private fun showControls() {
+        if (isInPictureInPictureMode) return
         handler.removeCallbacks(autoHideControlsRunnable)
         updateSystemBarsVisibility(true)
         if (!areControlsVisible) {
@@ -2252,9 +2443,11 @@ class MediaPlayerActivity : AppCompatActivity() {
             topOverlay.visibility = View.VISIBLE
             topOverlay.animate().setListener(null).alpha(1f).translationY(0f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
 
-            if (isCurrentVideo) {
+            if (isCurrentVideo && !isCurrentExternalWeb) {
                 btnPlayPause.visibility = View.VISIBLE
                 btnPlayPause.animate().setListener(null).alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
+            } else {
+                btnPlayPause.visibility = View.GONE
             }
 
             val isLandscapeNow = isLandscapeMode || resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -2266,7 +2459,8 @@ class MediaPlayerActivity : AppCompatActivity() {
                 btnFullscreenTop.visibility = View.GONE
             }
 
-            if (hasBottomContent()) {
+            val showBottom = hasBottomContent() && (!isCurrentExternalWeb || tvCaption.visibility == View.VISIBLE || externalDurationMs > 0L)
+            if (showBottom) {
                 bottomOverlay.visibility = View.VISIBLE
                 bottomOverlay.animate().setListener(null).alpha(1f).translationY(0f).setDuration(260).setInterpolator(emphasizedDecelerate).start()
             } else {
@@ -2296,7 +2490,9 @@ class MediaPlayerActivity : AppCompatActivity() {
                     }
                 }).start()
         }
-        handler.postDelayed(autoHideControlsRunnable, 2500L)
+        if (!isCurrentExternalWeb) {
+            handler.postDelayed(autoHideControlsRunnable, 2500L)
+        }
     }
 
     private fun hideControls() {
@@ -2586,31 +2782,212 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
     }
 
+    private fun canUsePip(): Boolean {
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+            ExternalVideoSupport.isPipEnabled(this)
+    }
+
+    private fun isCurrentlyPlayingForPip(): Boolean {
+        if (!isCurrentVideo) return false
+        val player = currentPlayer
+        if (player != null) {
+            return player.isPlaying || player.playWhenReady
+        }
+        return isCurrentExternalWeb && (externalIsPlaying || (!externalHasJsBridge && externalAssumePlaying))
+    }
+
+    private fun shouldAutoEnterPip(): Boolean {
+        return canUsePip() && isCurrentVideo && !isFinishing && !isDestroyed && !isClosing && isCurrentlyPlayingForPip()
+    }
+
+    private fun buildPipParams(): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder()
+        val dims = getKnownVideoDimensions(getCurrentVideoPath())
+        val ratio = if (dims != null && dims.first > 0 && dims.second > 0) {
+            val raw = dims.first.toFloat() / dims.second.toFloat()
+            when {
+                raw < 0.45f -> Rational(9, 20)
+                raw > 2.35f -> Rational(235, 100)
+                else -> Rational(dims.first, dims.second)
+            }
+        } else {
+            Rational(16, 9)
+        }
+        builder.setAspectRatio(ratio)
+
+        val playing = isCurrentlyPlayingForPip()
+        val rewindIntent = PendingIntent.getBroadcast(
+            this,
+            101,
+            Intent(ACTION_PIP_REWIND).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val playPauseIntent = PendingIntent.getBroadcast(
+            this,
+            102,
+            Intent(ACTION_PIP_PLAY_PAUSE).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val forwardIntent = PendingIntent.getBroadcast(
+            this,
+            103,
+            Intent(ACTION_PIP_FORWARD).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val actions = ArrayList<RemoteAction>(3)
+        actions.add(
+            RemoteAction(
+                Icon.createWithResource(this, R.drawable.ic_skip_previous),
+                "-10 сек",
+                "-10 секунд",
+                rewindIntent
+            )
+        )
+        actions.add(
+            RemoteAction(
+                Icon.createWithResource(this, if (playing) R.drawable.ic_media_pause else R.drawable.ic_media_play),
+                if (playing) "Пауза" else "Играть",
+                if (playing) "Пауза" else "Воспроизвести",
+                playPauseIntent
+            )
+        )
+        actions.add(
+            RemoteAction(
+                Icon.createWithResource(this, R.drawable.ic_skip_next),
+                "+10 сек",
+                "+10 секунд",
+                forwardIntent
+            )
+        )
+        builder.setActions(actions)
+
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
+        val holder = recyclerView?.findViewHolderForAdapterPosition(viewPager.currentItem) as? MediaViewHolder
+        val targetView = when {
+            holder?.externalWebContainer?.visibility == View.VISIBLE -> holder.externalWebContainer
+            holder?.playerView?.visibility == View.VISIBLE -> holder.playerView
+            else -> null
+        }
+        if (targetView != null && targetView.width > 0 && targetView.height > 0) {
+            val hintRect = Rect()
+            if (targetView.getGlobalVisibleRect(hintRect) && !hintRect.isEmpty) {
+                builder.setSourceRectHint(hintRect)
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(shouldAutoEnterPip())
+            builder.setSeamlessResizeEnabled(true)
+        }
+        return builder.build()
+    }
+
+    private fun updatePictureInPictureParams() {
+        if (isFinishing || isDestroyed) return
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        try {
+            setPictureInPictureParams(buildPipParams())
+        } catch (_: Throwable) {}
+    }
+
+    private fun enterMediaPictureInPictureMode() {
+        if (!canUsePip() || !isCurrentVideo || isFinishing || isDestroyed || isClosing) return
+        isEnteringPip = true
+        try {
+            enterPictureInPictureMode(buildPipParams())
+        } catch (_: Throwable) {
+            isEnteringPip = false
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!isInPictureInPictureMode && shouldAutoEnterPip()) {
+            enterMediaPictureInPictureMode()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isEnteringPip = false
+        if (isInPictureInPictureMode) {
+            handler.removeCallbacks(autoHideControlsRunnable)
+            areControlsVisible = false
+            topOverlay.animate().cancel()
+            bottomOverlay.animate().cancel()
+            btnPlayPause.animate().cancel()
+            btnFullscreenTop.animate().cancel()
+            blurMediaCounterBadge?.animate()?.cancel()
+            blurSpeedIndicator.animate().cancel()
+            cardScrubPreview.animate().cancel()
+
+            topOverlay.visibility = View.GONE
+            bottomOverlay.visibility = View.GONE
+            btnPlayPause.visibility = View.GONE
+            btnFullscreen.visibility = View.GONE
+            btnFullscreenTop.visibility = View.GONE
+            blurMediaCounterBadge?.visibility = View.GONE
+            blurSpeedIndicator.visibility = View.GONE
+            cardScrubPreview.visibility = View.GONE
+            navBarProgressBar.visibility = View.GONE
+            ivBlurredBackground.visibility = View.GONE
+            vMediaBackdrop.setBackgroundColor(Color.BLACK)
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try { setTranslucent(true) } catch (_: Throwable) {}
+            }
+            vMediaBackdrop.setBackgroundColor(Color.parseColor("#090C12"))
+            ivBlurredBackground.visibility = View.VISIBLE
+            ivBlurredBackground.alpha = 0.42f
+            updateFullscreenOrientationButtonForCurrentPage()
+            updatePictureInPictureParams()
+            showControls()
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         isLandscapeMode = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
-        applyTabletTouchTargets()
-        setupInsets()
-        updateFullscreenOrientationButtonForCurrentPage()
-        findViewById<View>(R.id.mediaRoot)?.post {
-            if (!isFinishing && !isDestroyed) {
-                updateFullscreenOrientationButtonForCurrentPage()
+        if (!isInPictureInPictureMode) {
+            applyTabletTouchTargets()
+            setupInsets()
+            updateFullscreenOrientationButtonForCurrentPage()
+            findViewById<View>(R.id.mediaRoot)?.post {
+                if (!isFinishing && !isDestroyed && !isInPictureInPictureMode) {
+                    updateFullscreenOrientationButtonForCurrentPage()
+                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        isEnteringPip = false
         setBlurAutoUpdateSafe(blurSpeedIndicator, true)
         setBlurAutoUpdateSafe(blurMediaCounterBadge, true)
+        if (!isInPictureInPictureMode) {
+            updatePictureInPictureParams()
+        }
     }
 
     override fun onPause() {
         setBlurAutoUpdateSafe(blurSpeedIndicator, false)
         setBlurAutoUpdateSafe(blurMediaCounterBadge, false)
         super.onPause()
-        pauseAllPlayersExcept(RecyclerView.NO_POSITION)
-        btnPlayPause.setImageResource(R.drawable.ic_media_play)
+        if (!isInPictureInPictureMode && !isEnteringPip) {
+            pauseAllPlayersExcept(RecyclerView.NO_POSITION)
+            btnPlayPause.setImageResource(R.drawable.ic_media_play)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        isEnteringPip = false
+        if (isInPictureInPictureMode || !isChangingConfigurations) {
+            pauseAllPlayersExcept(RecyclerView.NO_POSITION)
+            btnPlayPause.setImageResource(R.drawable.ic_media_play)
+        }
     }
 
     override fun onDestroy() {
@@ -2623,6 +3000,9 @@ class MediaPlayerActivity : AppCompatActivity() {
         super.onDestroy()
         try {
             unregisterReceiver(deletionReceiver)
+        } catch (_: Exception) {}
+        try {
+            unregisterReceiver(pipActionReceiver)
         } catch (_: Exception) {}
 
         handler.removeCallbacksAndMessages(null)
@@ -2640,6 +3020,7 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         for (h in mediaHolders.toList()) {
             h.releasePlayer()
+            h.destroyWebView()
         }
         mediaHolders.clear()
 
@@ -2649,6 +3030,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                 val child = recyclerView.getChildAt(i)
                 val holder = recyclerView.getChildViewHolder(child) as? MediaViewHolder
                 holder?.releasePlayer()
+                holder?.destroyWebView()
             }
         }
 
@@ -2732,10 +3114,27 @@ class MediaPlayerActivity : AppCompatActivity() {
     inner class MediaViewHolder(itemView: View, listener: MediaPageInteractionListener) : RecyclerView.ViewHolder(itemView) {
         val playerView: PlayerView = itemView.findViewById(R.id.playerView)
         val imageView: ImageView = itemView.findViewById(R.id.imageView)
+        val externalWebContainer: FrameLayout = itemView.findViewById(R.id.externalWebContainer)
+        val externalWebView: WebView = itemView.findViewById(R.id.externalWebView)
+        val externalWebProgress: ProgressBar = itemView.findViewById(R.id.externalWebProgress)
         var player: ExoPlayer? = null
+        private var boundExternalUrl: String? = null
+        private var isExternalWebInitialized = false
+        private var currentExternalVideoId: String? = null
+        private var currentExternalPlatform: ExternalVideoSupport.VideoPlatform? = null
 
         init {
             mediaHolders.add(this)
+        }
+
+        fun evaluateExternalPlayerJs(methodCall: String) {
+            if (externalWebContainer.visibility != View.VISIBLE) return
+            try {
+                externalWebView.evaluateJavascript(
+                    "if (window.__primePlayer && window.__primePlayer.$methodCall) { }",
+                    null
+                )
+            } catch (_: Throwable) {}
         }
 
         fun pausePlayback() {
@@ -2743,6 +3142,15 @@ class MediaPlayerActivity : AppCompatActivity() {
                 try {
                     p.playWhenReady = false
                     p.pause()
+                } catch (_: Throwable) {}
+            }
+            if (externalWebContainer.visibility == View.VISIBLE) {
+                try {
+                    externalWebView.evaluateJavascript(
+                        "if (window.__primePlayer && window.__primePlayer.pause) window.__primePlayer.pause();",
+                        null
+                    )
+                    externalWebView.onPause()
                 } catch (_: Throwable) {}
             }
         }
@@ -3047,154 +3455,40 @@ class MediaPlayerActivity : AppCompatActivity() {
             val isVid = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
 
             if (isVid) {
-                playerView.visibility = View.VISIBLE
-                imageView.visibility = View.VISIBLE
-
-                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-
                 val uriStr = item.imagePath
                 if (!uriStr.isNullOrEmpty()) {
-                    val uri = if (uriStr.startsWith("content://") || uriStr.startsWith("file://") || uriStr.startsWith("http://") || uriStr.startsWith("https://")) {
+                    val isRemoteHttp = ExternalVideoSupport.isHttpUrl(uriStr)
+                    val isDirectStream = isRemoteHttp && ExternalVideoSupport.isDirectVideoStreamUrl(uriStr)
+                    if (isRemoteHttp && !isDirectStream) {
+                        bindExternalVideo(uriStr, isActive)
+                        return
+                    }
+
+                    externalWebContainer.visibility = View.GONE
+                    playerView.visibility = View.VISIBLE
+                    imageView.visibility = View.VISIBLE
+                    playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+
+                    val uri = if (isRemoteHttp || uriStr.startsWith("content://") || uriStr.startsWith("file://")) {
                         Uri.parse(uriStr)
                     } else {
                         val file = File(uriStr)
                         if (file.exists()) Uri.fromFile(file) else Uri.parse("file://$uriStr")
                     }
 
-                    Glide.with(itemView.context)
-                        .load(uri)
-                        .dontAnimate()
-                        .into(imageView)
-
-                    val audioAttributes = AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build()
-
-                    val renderersFactory = DefaultRenderersFactory(itemView.context)
-                        .setEnableDecoderFallback(true)
-
-                    val loadControl = DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(250, 10_000, 50, 80)
-                        .setBackBuffer(2_000, true)
-                        .setPrioritizeTimeOverSizeThresholds(true)
-                        .build()
-
-                    player = ExoPlayer.Builder(itemView.context, renderersFactory)
-                        .setAudioAttributes(audioAttributes, true)
-                        .setLoadControl(loadControl)
-                        .setSeekParameters(SeekParameters(50_000L, 50_000L))
-                        .build()
-
-                    playerView.player = player
-                    player!!.setMediaItem(MediaItem.fromUri(uri))
-                    player!!.repeatMode = Player.REPEAT_MODE_ONE
-                    player!!.prepare()
-
-                    if (isActive) {
-                        player!!.playWhenReady = true
+                    if (!isRemoteHttp) {
+                        Glide.with(itemView.context)
+                            .load(uri)
+                            .dontAnimate()
+                            .into(imageView)
                     } else {
-                        player!!.playWhenReady = false
-                        player!!.pause()
+                        imageView.setImageDrawable(null)
                     }
 
-                    player!!.addListener(object : Player.Listener {
-                        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
-                            @Suppress("DEPRECATION")
-                            val rotDeg = videoSize.unappliedRotationDegrees
-                            val effective = computeEffectiveVideoDimensions(
-                                videoSize.width,
-                                videoSize.height,
-                                rotDeg
-                            ) ?: return
-                            videoDimensionsMap[uriStr] = effective
-                            ChatAdapter.cacheVideoDimensions(uriStr, effective.first, effective.second)
-                            if (bindingAdapterPosition == viewPager.currentItem) {
-                                updateFullscreenOrientationButtonForCurrentPage()
-                            }
-                        }
-
-                        override fun onRenderedFirstFrame() {
-                            if (bindingAdapterPosition == viewPager.currentItem) {
-                                imageView.visibility = View.GONE
-                            }
-                        }
-
-                        override fun onPositionDiscontinuity(
-                            oldPosition: Player.PositionInfo,
-                            newPosition: Player.PositionInfo,
-                            reason: Int
-                        ) {
-                            if (reason == Player.DISCONTINUITY_REASON_SEEK && bindingAdapterPosition == viewPager.currentItem) {
-                                pendingSeekGuardTargetMs = -1L
-                            }
-                        }
-
-                        override fun onIsPlayingChanged(isPlaying: Boolean) {
-                            val isActivePage = bindingAdapterPosition != RecyclerView.NO_POSITION &&
-                                bindingAdapterPosition == viewPager.currentItem &&
-                                isCurrentVideo &&
-                                !isFinishing &&
-                                !isDestroyed
-                            if (!isActivePage) {
-                                if (isPlaying) {
-                                    pausePlayback()
-                                }
-                                return
-                            }
-                            if (!isScrubbing) {
-                                wavyProgressIndicator.isPlaying = isPlaying
-                                btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
-                            }
-                        }
-
-                        override fun onPlaybackStateChanged(playbackState: Int) {
-                            val isActivePage = bindingAdapterPosition != RecyclerView.NO_POSITION &&
-                                bindingAdapterPosition == viewPager.currentItem &&
-                                isCurrentVideo &&
-                                !isFinishing &&
-                                !isDestroyed
-                            if (!isActivePage) {
-                                player?.let { p ->
-                                    if (p.playWhenReady || p.isPlaying) {
-                                        p.playWhenReady = false
-                                        p.pause()
-                                    }
-                                }
-                                return
-                            }
-                            if (playbackState == Player.STATE_READY) {
-                                imageView.visibility = View.GONE
-                                if (player != null && !isScrubbing && currentPlayer !== player) {
-                                    onPlayerActiveAndReady(player!!, bindingAdapterPosition)
-                                }
-                            }
-                        }
-
-                        private var recoveredSeekErrorOnce = false
-
-                        override fun onPlayerError(error: PlaybackException) {
-                            Log.e("MediaPlayer", "ExoPlayer error on pos $bindingAdapterPosition: ${error.message}", error)
-                            val p = player
-                            val isActivePage = bindingAdapterPosition == viewPager.currentItem && isCurrentVideo
-                            if (!recoveredSeekErrorOnce && p != null && !isClosing && isActivePage) {
-                                recoveredSeekErrorOnce = true
-                                val resumePos = if (scrubTargetMs >= 0L) scrubTargetMs else p.currentPosition.coerceAtLeast(0L)
-                                try {
-                                    p.setSeekParameters(SeekParameters.DEFAULT)
-                                    p.prepare()
-                                    p.seekTo(resumePos)
-                                    p.playWhenReady = true
-                                    return
-                                } catch (_: Throwable) {}
-                            }
-                            if (isActivePage && !isClosing && isActive) {
-                                showIslandBadge("Ошибка воспроизведения видео")
-                            }
-                        }
-                    })
+                    initExoPlayer(uri, uriStr, isActive, isRemoteHttp)
                 }
             } else {
+                externalWebContainer.visibility = View.GONE
                 playerView.visibility = View.GONE
                 imageView.visibility = View.VISIBLE
 
@@ -3226,11 +3520,329 @@ class MediaPlayerActivity : AppCompatActivity() {
             }
         }
 
+        private fun initExoPlayer(uri: Uri, cacheKeyPath: String, isActive: Boolean, isRemoteStream: Boolean) {
+            externalWebContainer.visibility = View.GONE
+            playerView.visibility = View.VISIBLE
+            playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build()
+
+            val renderersFactory = DefaultRenderersFactory(itemView.context)
+                .setEnableDecoderFallback(true)
+
+            val loadControl = if (isRemoteStream) {
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(1_200, 30_000, 400, 900)
+                    .setBackBuffer(5_000, true)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build()
+            } else {
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(250, 10_000, 50, 80)
+                    .setBackBuffer(2_000, true)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build()
+            }
+
+            player = ExoPlayer.Builder(itemView.context, renderersFactory)
+                .setAudioAttributes(audioAttributes, true)
+                .setLoadControl(loadControl)
+                .setSeekParameters(SeekParameters(50_000L, 50_000L))
+                .build()
+
+            playerView.player = player
+            val mediaItemBuilder = MediaItem.Builder().setUri(uri)
+            val uriLower = uri.toString().lowercase(Locale.US)
+            if (uriLower.contains(".m3u8")) {
+                mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            } else if (uriLower.contains(".mpd")) {
+                mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
+            }
+            player!!.setMediaItem(mediaItemBuilder.build())
+            player!!.repeatMode = Player.REPEAT_MODE_ONE
+            player!!.prepare()
+
+            if (isActive) {
+                player!!.playWhenReady = true
+            } else {
+                player!!.playWhenReady = false
+                player!!.pause()
+            }
+
+            player!!.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                    @Suppress("DEPRECATION")
+                    val rotDeg = videoSize.unappliedRotationDegrees
+                    val effective = computeEffectiveVideoDimensions(
+                        videoSize.width,
+                        videoSize.height,
+                        rotDeg
+                    ) ?: return
+                    videoDimensionsMap[cacheKeyPath] = effective
+                    ChatAdapter.cacheVideoDimensions(cacheKeyPath, effective.first, effective.second)
+                    if (bindingAdapterPosition == viewPager.currentItem) {
+                        updateFullscreenOrientationButtonForCurrentPage()
+                        updatePictureInPictureParams()
+                    }
+                }
+
+                override fun onRenderedFirstFrame() {
+                    if (bindingAdapterPosition == viewPager.currentItem) {
+                        imageView.visibility = View.GONE
+                    }
+                }
+
+                override fun onPositionDiscontinuity(
+                    oldPosition: Player.PositionInfo,
+                    newPosition: Player.PositionInfo,
+                    reason: Int
+                ) {
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK && bindingAdapterPosition == viewPager.currentItem) {
+                        pendingSeekGuardTargetMs = -1L
+                    }
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    val isActivePage = bindingAdapterPosition != RecyclerView.NO_POSITION &&
+                        bindingAdapterPosition == viewPager.currentItem &&
+                        isCurrentVideo &&
+                        !isFinishing &&
+                        !isDestroyed
+                    if (!isActivePage) {
+                        if (isPlaying) {
+                            pausePlayback()
+                        }
+                        return
+                    }
+                    if (!isScrubbing) {
+                        wavyProgressIndicator.isPlaying = isPlaying
+                        btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
+                    }
+                    updatePictureInPictureParams()
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    val isActivePage = bindingAdapterPosition != RecyclerView.NO_POSITION &&
+                        bindingAdapterPosition == viewPager.currentItem &&
+                        isCurrentVideo &&
+                        !isFinishing &&
+                        !isDestroyed
+                    if (!isActivePage) {
+                        player?.let { p ->
+                            if (p.playWhenReady || p.isPlaying) {
+                                p.playWhenReady = false
+                                p.pause()
+                            }
+                        }
+                        return
+                    }
+                    if (playbackState == Player.STATE_READY) {
+                        imageView.visibility = View.GONE
+                        if (player != null && !isScrubbing && currentPlayer !== player) {
+                            onPlayerActiveAndReady(player!!, bindingAdapterPosition)
+                        }
+                    }
+                }
+
+                private var recoveredSeekErrorOnce = false
+
+                override fun onPlayerError(error: PlaybackException) {
+                    Log.e("MediaPlayer", "ExoPlayer error on pos $bindingAdapterPosition: ${error.message}", error)
+                    val p = player
+                    val isActivePage = bindingAdapterPosition == viewPager.currentItem && isCurrentVideo
+                    if (!recoveredSeekErrorOnce && p != null && !isClosing && isActivePage) {
+                        recoveredSeekErrorOnce = true
+                        val resumePos = if (scrubTargetMs >= 0L) scrubTargetMs else p.currentPosition.coerceAtLeast(0L)
+                        try {
+                            p.setSeekParameters(SeekParameters.DEFAULT)
+                            p.prepare()
+                            p.seekTo(resumePos)
+                            p.playWhenReady = true
+                            return
+                        } catch (_: Throwable) {}
+                    }
+                    if (isActivePage && !isClosing && isActive) {
+                        showIslandBadge("Ошибка воспроизведения видео")
+                    }
+                }
+            })
+        }
+
+        @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+        private fun ensureExternalWebViewConfigured() {
+            if (isExternalWebInitialized) return
+            isExternalWebInitialized = true
+
+            val settings = externalWebView.settings
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.setSupportMultipleWindows(false)
+            settings.userAgentString =
+                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Mobile Safari/537.36"
+
+            val cookieManager = CookieManager.getInstance()
+            cookieManager.setAcceptCookie(true)
+            cookieManager.setAcceptThirdPartyCookies(externalWebView, true)
+
+            externalWebView.addJavascriptInterface(object {
+                @Suppress("unused")
+                @JavascriptInterface
+                fun onReady(width: Int, height: Int) {
+                    handler.post {
+                        if (isFinishing || isDestroyed || bindingAdapterPosition != viewPager.currentItem) return@post
+                        externalHasJsBridge = true
+                        externalWebProgress.visibility = View.GONE
+                        val pathKey = boundExternalUrl ?: return@post
+                        if (width > 0 && height > 0) {
+                            videoDimensionsMap[pathKey] = Pair(width, height)
+                            updateFullscreenOrientationButtonForCurrentPage()
+                        }
+                        updatePictureInPictureParams()
+                    }
+                }
+
+                @Suppress("unused")
+                @JavascriptInterface
+                fun onPlaybackState(playing: Boolean, currentMs: Long, durationMs: Long) {
+                    handler.post {
+                        if (isFinishing || isDestroyed || bindingAdapterPosition != viewPager.currentItem) return@post
+                        externalHasJsBridge = true
+                        val changedPlaying = externalIsPlaying != playing
+                        externalIsPlaying = playing
+                        externalAssumePlaying = playing
+                        externalPositionMs = currentMs.coerceAtLeast(0L)
+                        if (durationMs > 0L) {
+                            externalDurationMs = durationMs
+                        }
+                        if (changedPlaying) {
+                            updatePictureInPictureParams()
+                        }
+                    }
+                }
+
+                @Suppress("unused")
+                @JavascriptInterface
+                fun onEmbedError(code: Int) {
+                    handler.post {
+                        if (isFinishing || isDestroyed || bindingAdapterPosition != viewPager.currentItem) return@post
+                        Log.w("MediaPlayer", "External embed error code=$code")
+                        if (currentExternalPlatform == ExternalVideoSupport.VideoPlatform.YOUTUBE &&
+                            !currentExternalVideoId.isNullOrBlank() &&
+                            (code == 101 || code == 150 || code == 153 || code == 100 || code == 5 || code == 2)
+                        ) {
+                            val fallbackUrl = "https://m.youtube.com/watch?v=$currentExternalVideoId"
+                            externalWebProgress.visibility = View.VISIBLE
+                            externalWebView.loadUrl(fallbackUrl)
+                        }
+                    }
+                }
+            }, "PrimeWebVideo")
+
+            externalWebView.webChromeClient = object : WebChromeClient() {}
+            externalWebView.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val u = request?.url?.toString() ?: return false
+                    return !(u.startsWith("http://") || u.startsWith("https://") || u.startsWith("about:"))
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    externalWebProgress.visibility = View.GONE
+                    view?.evaluateJavascript(ExternalVideoSupport.buildHtml5VideoHookScript(), null)
+                    updatePictureInPictureParams()
+                }
+            }
+        }
+
+        private fun bindExternalVideo(uriStr: String, isActive: Boolean) {
+            boundExternalUrl = uriStr
+            playerView.visibility = View.GONE
+            imageView.visibility = View.GONE
+            externalWebContainer.visibility = View.VISIBLE
+            externalWebProgress.visibility = View.VISIBLE
+
+            ioExecutor.execute {
+                val resolved = ExternalVideoSupport.resolveExternalVideo(uriStr)
+                handler.post {
+                    if (isFinishing || isDestroyed || boundExternalUrl != uriStr) return@post
+                    currentExternalVideoId = resolved.parsed.videoId
+                    currentExternalPlatform = resolved.parsed.platform
+
+                    if (bindingAdapterPosition == viewPager.currentItem) {
+                        if (!resolved.title.isNullOrBlank()) {
+                            tvSenderName.text = resolved.parsed.displayName
+                            tvCaption.text = resolved.title
+                            tvCaption.visibility = if (areControlsVisible) View.VISIBLE else View.GONE
+                        }
+                        if (!resolved.thumbnailUrl.isNullOrBlank()) {
+                            Glide.with(this@MediaPlayerActivity)
+                                .load(resolved.thumbnailUrl)
+                                .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
+                                .into(ivBlurredBackground)
+                        }
+                    }
+
+                    if (!resolved.directStreamUrl.isNullOrBlank()) {
+                        isCurrentExternalWeb = false
+                        initExoPlayer(Uri.parse(resolved.directStreamUrl), uriStr, isActive, isRemoteStream = true)
+                        return@post
+                    }
+
+                    ensureExternalWebViewConfigured()
+                    externalWebView.onResume()
+                    if (!resolved.embedHtml.isNullOrBlank()) {
+                        externalWebView.loadDataWithBaseURL(
+                            resolved.baseUrl ?: "https://primemessenger.local/",
+                            resolved.embedHtml,
+                            "text/html",
+                            "utf-8",
+                            null
+                        )
+                    } else if (!resolved.embedUrl.isNullOrBlank()) {
+                        externalWebView.loadUrl(resolved.embedUrl)
+                    } else {
+                        externalWebView.loadUrl(uriStr)
+                    }
+                    updatePictureInPictureParams()
+                }
+            }
+        }
+
         fun releasePlayer() {
             pausePlayback()
+            boundExternalUrl = null
+            currentExternalVideoId = null
+            currentExternalPlatform = null
             player?.release()
             player = null
             playerView.player = null
+            if (isExternalWebInitialized) {
+                try {
+                    externalWebView.stopLoading()
+                    externalWebView.loadUrl("about:blank")
+                    externalWebView.onPause()
+                } catch (_: Throwable) {}
+            }
+            externalWebContainer.visibility = View.GONE
+            externalWebProgress.visibility = View.GONE
+        }
+
+        fun destroyWebView() {
+            if (!isExternalWebInitialized) return
+            isExternalWebInitialized = false
+            try {
+                externalWebView.stopLoading()
+                externalWebView.loadUrl("about:blank")
+                externalWebView.removeJavascriptInterface("PrimeWebVideo")
+                (externalWebView.parent as? ViewGroup)?.removeView(externalWebView)
+                externalWebView.destroy()
+            } catch (_: Throwable) {}
         }
     }
 }

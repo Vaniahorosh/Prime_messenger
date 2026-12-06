@@ -4,14 +4,45 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Looper
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import android.webkit.CookieManager
+import android.webkit.WebSettings
 import androidx.fragment.app.FragmentActivity
+import com.messenger.prime.ExternalVideoSupport
+import com.messenger.prime.MediaPlayerActivity
+import java.util.concurrent.atomic.AtomicBoolean
 
 object AppBrowserManager {
 
+    private val warmedUp = AtomicBoolean(false)
+
     @JvmStatic
-    fun openUrl(context: Context, rawUrl: String?) {
+    fun warmUp(context: Context) {
+        if (!warmedUp.compareAndSet(false, true)) return
+        val appCtx = context.applicationContext
+        try {
+            Looper.myQueue().addIdleHandler {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        WebSettings.getDefaultUserAgent(appCtx)
+                    }
+                    CookieManager.getInstance().setAcceptCookie(
+                        BrowserPreferences.areCookiesEnabled(appCtx)
+                    )
+                } catch (_: Throwable) {
+                }
+                false
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    @JvmOverloads
+    @JvmStatic
+    fun openUrl(context: Context, rawUrl: String?, forceBrowser: Boolean = false) {
         if (rawUrl.isNullOrEmpty()) return
 
         var targetUrl = rawUrl.trim()
@@ -21,7 +52,14 @@ object AppBrowserManager {
             targetUrl = "https://$targetUrl"
         }
 
-        Log.d("BrowserDebug", "Opening browser for url: $targetUrl")
+        if (!forceBrowser && ExternalVideoSupport.isAutoPlayableVideoUrl(targetUrl)) {
+            try {
+                MediaPlayerActivity.openExternalVideo(context, targetUrl)
+                return
+            } catch (e: Exception) {
+                Log.e("BrowserDebug", "Failed to open external video in MediaPlayerActivity", e)
+            }
+        }
 
         val useInternal = BrowserPreferences.isInternalBrowserEnabled(context)
         val activity = findActivity(context)
@@ -40,7 +78,6 @@ object AppBrowserManager {
                         if (!activity.isFinishing && !activity.isDestroyed && !activity.supportFragmentManager.isStateSaved) {
                             val dialog = BrowserBottomSheetDialogFragment.newInstance(targetUrl)
                             dialog.show(activity.supportFragmentManager, "BrowserBottomSheet")
-                            Log.d("BrowserDebug", "Dialog.show called successfully with url: $targetUrl")
                         } else {
                             openExternalFallback(context, targetUrl)
                         }

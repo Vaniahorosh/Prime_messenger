@@ -607,4 +607,6 @@
     <string name="action_search">Search</string>
     <string name="action_pin">Pin</string>
     <string name="action_mute">Mute</string>
+    <string name="settings_chat_media_pip_title">Mini video player</string>
+    <string name="settings_chat_media_pip_sub">Keep playing video in a floating window when leaving the app</string>
 </resources>

@@ -611,4 +611,6 @@
     <string name="action_search">Поиск</string>
     <string name="action_pin">Закрепить</string>
     <string name="action_mute">Отключить звук</string>
+    <string name="settings_chat_media_pip_title">Мини-проигрыватель видео</string>
+    <string name="settings_chat_media_pip_sub">Продолжать воспроизведение в маленьком окне при выходе из приложения</string>
 </resources>

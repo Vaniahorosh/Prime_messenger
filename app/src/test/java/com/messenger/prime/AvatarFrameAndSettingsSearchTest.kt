@@ -33,6 +33,7 @@ class AvatarFrameAndSettingsSearchTest {
             "chat_header_style" to Triple("Чаты", "Стиль верхней панели чата", "Островок шапки"),
             "chat_partner_info_gesture" to Triple("Чаты", "Профиль собеседника", "Жест перехода"),
             "chat_m3e_buttons" to Triple("Чаты", "M3E формы кнопок в чате", "Фигуры кнопок"),
+            "chat_media_pip" to Triple("Чаты", "Мини-проигрыватель видео", "Продолжать воспроизведение в маленьком окне при выходе из приложения"),
             "chat_blocks_radius" to Triple("Чаты", "Скругление блоков в чате", "Радиус строки ввода"),
             "chat_video_notes" to Triple("Чаты", "Видеокружки и камера", "Форма M3E и качество"),
             "browser_internal" to Triple("Браузер", "Встроенный браузер", "Открывать ссылки в Prime"),
@@ -133,6 +134,9 @@ class AvatarFrameAndSettingsSearchTest {
 
         val videoNotes = SettingsSearchRegistry.filterEntries(resolved, "видеокружки")
         assertEquals("chat_video_notes", videoNotes.first().entry.id)
+
+        val pipResults = SettingsSearchRegistry.filterEntries(resolved, "мини-плеер")
+        assertEquals("chat_media_pip", pipResults.first().entry.id)
 
         assertTrue(SettingsSearchRegistry.filterEntries(resolved, "   ").isEmpty())
         assertTrue(SettingsSearchRegistry.filterEntries(resolved, "несуществующий_запрос_xyz").isEmpty())

@@ -18,8 +18,22 @@
         <com.messenger.prime.browser.ObservableWebView
             android:id="@+id/webView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:focusableInTouchMode="true" />
     </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/layoutBrowserFullscreenVideo"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#000000"
+        android:elevation="24dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- 2. ВЕРХНЯЯ ЧАСТЬ: Ручка шторки поверх WebView -->
     <LinearLayout
@@ -92,8 +106,11 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:background="@null"
+                    android:focusable="true"
+                    android:focusableInTouchMode="true"
                     android:hint="Поиск на странице"
-                    android:imeOptions="actionSearch"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:inputType="text"
                     android:minHeight="40dp"
                     android:singleLine="true"
                     android:textColor="@color/prime_text_primary"
@@ -256,8 +273,10 @@
                         android:layout_marginStart="8dp"
                         android:layout_marginEnd="4dp"
                         android:background="@null"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
                         android:hint="Поиск или URL"
-                        android:imeOptions="actionGo"
+                        android:imeOptions="actionGo|flagNoExtractUi"
                         android:inputType="textUri"
                         android:selectAllOnFocus="true"
                         android:singleLine="true"

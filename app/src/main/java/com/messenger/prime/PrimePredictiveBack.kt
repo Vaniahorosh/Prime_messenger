@@ -148,7 +148,7 @@ object PrimePredictiveBack {
         deferTranslucency: Boolean = false,
         onBackCompleted: (() -> Unit)? = null
     ) {
-        if (activity is MediaPlayerActivity && activity.intent.hasExtra("EXTRA_RECT")) {
+        if (activity is MediaPlayerActivity) {
             return
         }
         val isMultiPane = isMultiPaneLayout(activity)

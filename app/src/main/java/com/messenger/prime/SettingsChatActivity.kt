@@ -83,6 +83,7 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         setupPartnerInfoOpenModeSection()
         setupPartnerInfoSection()
         setupM3EShapesChatSection()
+        setupMediaPipSection()
         setupBottomBarRadiusSection()
         setupVideoMessageSection()
 
@@ -820,6 +821,15 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             sendBroadcast(Intent("com.messenger.prime.CHAT_UI_RADIUS_CHANGED").setPackage(packageName))
         }
         b.rowM3EShapesChat.setOnClickListener { b.switchM3EShapesChat.toggle() }
+    }
+
+    private fun setupMediaPipSection() {
+        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        b.switchMediaPip.isChecked = sharedPrefs.getBoolean("media_player_pip_enabled", true)
+        b.switchMediaPip.setOnCheckedChangeListener { _, isChecked ->
+            sharedPrefs.edit().putBoolean("media_player_pip_enabled", isChecked).apply()
+        }
+        b.rowMediaPip.setOnClickListener { b.switchMediaPip.toggle() }
     }
 
     private fun setupBottomBarRadiusSection() {

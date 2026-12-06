@@ -66,7 +66,7 @@ object PrimeTransitions {
         if (PrimePredictiveBack.isBottomSheetOrDialog(activity)) return
         if (isTabletFloatingModal(activity)) return
         if (activity is RichEditorActivity || activity is PhotoEditorActivity) return
-        if (activity is MediaPlayerActivity && activity.intent?.hasExtra("EXTRA_RECT") == true) return
+        if (activity is MediaPlayerActivity && !isEmbedded(activity)) return
         if (!isEmbedded(activity) && !isTabletOrMultiPane(activity)) return
 
         val nightMask = activity.resources.configuration.uiMode and

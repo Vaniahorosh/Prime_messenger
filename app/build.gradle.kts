@@ -87,6 +87,8 @@ dependencies {
 
     // Media3 & Playback
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.ui)
     implementation(libs.media3.datasource)
     implementation(libs.media3.extractor)

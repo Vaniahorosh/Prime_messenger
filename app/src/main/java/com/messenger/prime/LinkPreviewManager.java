@@ -123,7 +123,7 @@ public class LinkPreviewManager {
 
             Request request = new Request.Builder()
                     .url(urlString)
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36")
                     .build();
 
             try (Response response = httpClient.newCall(request).execute()) {
@@ -161,7 +161,20 @@ public class LinkPreviewManager {
                 data.description = getMetaTagContent(doc, "og:description", "twitter:description", "description");
 
                 data.imageUrl = getMetaTagContent(doc, "og:image", "og:image:secure_url", "twitter:image", "twitter:image:src");
+                if (data.imageUrl == null || data.imageUrl.isEmpty()) {
+                    Element itempropImg = doc.selectFirst("meta[itemprop=image]");
+                    if (itempropImg != null) {
+                        data.imageUrl = itempropImg.attr("content");
+                    }
+                }
+                if (data.imageUrl == null || data.imageUrl.isEmpty()) {
+                    Element linkImg = doc.selectFirst("link[rel=image_src]");
+                    if (linkImg != null) {
+                        data.imageUrl = linkImg.attr("href");
+                    }
+                }
                 if (data.imageUrl != null && !data.imageUrl.isEmpty()) {
+                    data.imageUrl = data.imageUrl.trim();
                     try {
                         data.imageUrl = new URL(url, data.imageUrl).toString();
                     } catch (Exception ignored) {
@@ -195,6 +208,10 @@ public class LinkPreviewManager {
     }
 
     private LinkPreviewData parseYouTubePreview(String urlString) {
+        ExternalVideoSupport.ParsedExternalVideo parsed = ExternalVideoSupport.parseVideoUrl(urlString);
+        String fallbackThumb = (parsed != null && parsed.getVideoId() != null && !parsed.getVideoId().isEmpty())
+                ? "https://i.ytimg.com/vi/" + parsed.getVideoId() + "/hqdefault.jpg"
+                : "";
         try {
             String oembedUrl = "https://www.youtube.com/oembed?url=" + java.net.URLEncoder.encode(urlString, "UTF-8") + "&format=json";
             Request request = new Request.Builder().url(oembedUrl).build();
@@ -205,16 +222,23 @@ public class LinkPreviewManager {
                     LinkPreviewData data = new LinkPreviewData();
                     data.url = urlString;
                     data.domain = "youtube.com";
-                    data.title = json.optString("title", "YouTube Video");
+                    data.title = json.optString("title", "YouTube");
                     data.description = json.optString("author_name", "");
-                    data.imageUrl = json.optString("thumbnail_url", "");
+                    String thumb = json.optString("thumbnail_url", "");
+                    data.imageUrl = !thumb.isEmpty() ? thumb : fallbackThumb;
                     return data;
                 }
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to parse YouTube oEmbed for " + urlString + ": " + e.getMessage());
         }
-        return createFallbackData(urlString);
+        LinkPreviewData fallback = createFallbackData(urlString);
+        if (!fallbackThumb.isEmpty()) {
+            fallback.domain = "youtube.com";
+            fallback.title = "YouTube";
+            fallback.imageUrl = fallbackThumb;
+        }
+        return fallback;
     }
 
     private LinkPreviewData createFallbackData(String urlString) {

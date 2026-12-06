@@ -685,59 +685,87 @@
             android:background="@drawable/bg_quoted_reply"
             android:clickable="true"
             android:focusable="true"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:padding="8dp"
             android:visibility="gone">
 
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/ivLinkPreviewImage"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginEnd="8dp"
-                android:contentDescription="Ссылка"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_search"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small"
-                app:tint="@color/prime_brand" />
+            <FrameLayout
+                android:id="@+id/layoutLinkPreviewMediaContainer"
+                android:layout_width="match_parent"
+                android:layout_height="156dp"
+                android:layout_marginBottom="8dp"
+                android:visibility="gone">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivLinkPreviewImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Ссылка"
+                    android:scaleType="centerCrop"
+                    app:shapeAppearanceOverlay="@style/Rounded12dpImageView" />
+
+                <ImageView
+                    android:id="@+id/ivLinkPreviewPlayBadge"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_glass_button"
+                    android:contentDescription="Воспроизвести"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_media_play"
+                    android:visibility="gone"
+                    app:tint="@color/white" />
+            </FrameLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tvLinkPreviewTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/prime_brand"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <View
+                    android:id="@+id/vLinkPreviewAccentBar"
+                    android:layout_width="3dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="8dp"
+                    android:background="@color/prime_brand" />
 
-                <TextView
-                    android:id="@+id/tvLinkPreviewDescription"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textColor="@color/chat_bubble_incoming_text"
-                    android:textSize="11sp"
-                    android:visibility="gone" />
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tvLinkPreviewUrl"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/prime_text_secondary"
-                    android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/tvLinkPreviewTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="@color/prime_brand"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvLinkPreviewDescription"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="3"
+                        android:textColor="@color/chat_bubble_incoming_text"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvLinkPreviewUrl"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

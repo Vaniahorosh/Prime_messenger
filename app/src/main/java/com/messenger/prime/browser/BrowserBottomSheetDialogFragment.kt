@@ -1,20 +1,25 @@
 package com.messenger.prime.browser
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
-import com.messenger.prime.SearchHubActivity
-import com.messenger.prime.DownloadsManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Message
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -22,13 +27,13 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -38,28 +43,41 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
-import com.messenger.prime.PrimeNotification
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.messenger.prime.DownloadsManager
+import com.messenger.prime.MediaPlayerActivity
+import com.messenger.prime.PrimeNotification
 import com.messenger.prime.PrimePopupMenu
-import com.messenger.prime.setupBlur
 import com.messenger.prime.PrimePredictiveBack
 import com.messenger.prime.R
+import com.messenger.prime.SearchHubActivity
 import com.messenger.prime.SettingsActivity
+import com.messenger.prime.SettingsSupport
+import com.messenger.prime.setupBlur
 
 class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var initialUrl: String = "https://www.google.com"
 
     private lateinit var layoutBrowserHeader: LinearLayout
+    private lateinit var layoutBrowserFullscreenVideo: FrameLayout
     private lateinit var tvPageTitle: TextView
     private lateinit var ivSecurityStatus: ImageView
     private lateinit var webView: ObservableWebView
     private lateinit var progressBar: ProgressBar
 
     private var isLoadingPage: Boolean = false
+    private var lastScrollProgressUpdateMs: Long = 0L
+    private var lastScrollProgressPercent: Int = -1
 
     private lateinit var layoutBottomBarContainer: View
     private lateinit var layoutControlsRow: LinearLayout
@@ -88,13 +106,36 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var isDesktopUserAgent = false
     private lateinit var defaultMobileUserAgent: String
-    private val desktopUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
+    private val desktopUserAgent =
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+
+    private var customVideoView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
+    private var popupRedirectWebView: WebView? = null
+
+    private val fileChooserLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val callback = pendingFilePathCallback ?: return@registerForActivityResult
+            pendingFilePathCallback = null
+            val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            if (uris != null) {
+                callback.onReceiveValue(uris)
+            } else if (result.resultCode == Activity.RESULT_OK && result.data?.data != null) {
+                callback.onReceiveValue(arrayOf(result.data!!.data!!))
+            } else {
+                callback.onReceiveValue(null)
+            }
+        }
 
     private val webBackPressedCallback = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (::webView.isInitialized && webView.canGoBack()) {
+            if (customVideoView != null) {
+                exitCustomFullscreenView()
+                updateBackButtonEnabled()
+            } else if (::webView.isInitialized && webView.canGoBack()) {
                 webView.goBack()
-                isEnabled = webView.canGoBack()
+                updateBackButtonEnabled()
             } else {
                 isEnabled = false
             }
@@ -125,10 +166,23 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState) as BottomSheetDialog
         dialog.dismissWithAnimation = true
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.window?.let { w ->
+            w.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+            )
+            w.clearFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            )
+        }
 
         dialog.setOnShowListener { dialogInterface ->
             val bottomSheetDialog = dialogInterface as BottomSheetDialog
+            bottomSheetDialog.window?.clearFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            )
             val bottomSheet = bottomSheetDialog.findViewById<FrameLayout>(
                 com.google.android.material.R.id.design_bottom_sheet
             )
@@ -141,11 +195,10 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 behavior.state = BottomSheetBehavior.STATE_EXPANDED
                 behavior.skipCollapsed = true
                 behavior.isDraggable = true
-                Log.d("BrowserDebug", "BottomSheet shown, height set to MATCH_PARENT")
             }
         }
 
-        webBackPressedCallback.isEnabled = ::webView.isInitialized && webView.canGoBack()
+        updateBackButtonEnabled()
         dialog.onBackPressedDispatcher.addCallback(this, webBackPressedCallback)
         return dialog
     }
@@ -155,7 +208,6 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        Log.d("BrowserDebug", "onCreateView called")
         return try {
             inflater.inflate(R.layout.dialog_browser_bottom_sheet, container, false)
         } catch (e: Exception) {
@@ -171,42 +223,59 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             setupWebView()
             setupListeners()
 
-            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
-                val systemBars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-                val bottomInset = systemBars.bottom.coerceAtLeast(0)
+            ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+                val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || imeInsets.bottom > systemBars.bottom
+                val bottomInset = maxOf(systemBars.bottom, imeInsets.bottom).coerceAtLeast(0)
                 val density = resources.displayMetrics.density
                 val baseMargin = (12 * density).toInt()
 
+                if (imeVisible) {
+                    expandBottomBar()
+                }
+
                 val layoutParams = layoutBottomBarContainer.layoutParams as? ViewGroup.MarginLayoutParams
                 if (layoutParams != null) {
-                    layoutParams.bottomMargin = baseMargin + bottomInset
-                    layoutBottomBarContainer.layoutParams = layoutParams
+                    val targetMargin = baseMargin + bottomInset
+                    if (layoutParams.bottomMargin != targetMargin) {
+                        layoutParams.bottomMargin = targetMargin
+                        layoutBottomBarContainer.layoutParams = layoutParams
+                    }
                 }
 
                 val restoreParams = btnRestorePanel.layoutParams as? ViewGroup.MarginLayoutParams
                 if (restoreParams != null) {
-                    restoreParams.bottomMargin = (16 * density).toInt() + bottomInset
-                    btnRestorePanel.layoutParams = restoreParams
+                    val targetRestore = (16 * density).toInt() + bottomInset
+                    if (restoreParams.bottomMargin != targetRestore) {
+                        restoreParams.bottomMargin = targetRestore
+                        btnRestorePanel.layoutParams = restoreParams
+                    }
                 }
 
                 val islandHeight = layoutBottomBarContainer.height.takeIf { it > 0 } ?: (90 * density).toInt()
-                webView.setPadding(
-                    webView.paddingLeft,
-                    webView.paddingTop,
-                    webView.paddingRight,
-                    islandHeight + bottomInset + baseMargin
-                )
-                webView.clipToPadding = false
+                val targetWebBottom = islandHeight + bottomInset + baseMargin
+                if (webView.paddingBottom != targetWebBottom) {
+                    webView.setPadding(
+                        webView.paddingLeft,
+                        webView.paddingTop,
+                        webView.paddingRight,
+                        targetWebBottom
+                    )
+                    webView.clipToPadding = false
+                }
 
                 insets
             }
 
             view.post {
-                setupBlurView(view)
+                if (isAdded) {
+                    setupBlurView(view)
+                    ViewCompat.requestApplyInsets(view)
+                }
             }
 
             val startUrl = BrowserPreferences.buildSearchOrUrl(requireContext(), initialUrl)
-            Log.d("BrowserDebug", "onViewCreated loading URL: $startUrl")
             webView.loadUrl(startUrl)
         } catch (e: Exception) {
             Log.e("BrowserDebug", "Error initializing views in onViewCreated", e)
@@ -219,6 +288,13 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         PrimePredictiveBack.isGestureLocked = true
 
         val dialog = dialog as? BottomSheetDialog ?: return
+        dialog.window?.let { w ->
+            w.clearFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            )
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
         val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
 
         bottomSheet.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
@@ -279,13 +355,23 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         inactivityHandler.removeCallbacksAndMessages(null)
         PrimePredictiveBack.isGestureLocked = false
+        exitCustomFullscreenView()
+        pendingFilePathCallback?.onReceiveValue(null)
+        pendingFilePathCallback = null
+        try {
+            popupRedirectWebView?.let { temp ->
+                temp.stopLoading()
+                temp.destroy()
+            }
+            popupRedirectWebView = null
+        } catch (_: Exception) {}
         try {
             if (::webView.isInitialized) {
                 (webView.parent as? ViewGroup)?.removeView(webView)
                 webView.stopLoading()
                 webView.loadUrl("about:blank")
                 webView.webChromeClient = null
-                webView.webViewClient = android.webkit.WebViewClient()
+                webView.webViewClient = WebViewClient()
                 webView.removeAllViews()
                 webView.destroy()
             }
@@ -297,6 +383,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun bindViews(root: View) {
         layoutBrowserHeader = root.findViewById(R.id.layoutBrowserHeader)
+        layoutBrowserFullscreenVideo = root.findViewById(R.id.layoutBrowserFullscreenVideo)
         tvPageTitle = root.findViewById(R.id.tvPageTitle)
         ivSecurityStatus = root.findViewById(R.id.ivSecurityStatus)
         webView = root.findViewById(R.id.webView)
@@ -323,6 +410,25 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         btnFindClose = root.findViewById(R.id.btnFindClose)
     }
 
+    private fun updateBackButtonEnabled() {
+        webBackPressedCallback.isEnabled = customVideoView != null ||
+            (::webView.isInitialized && webView.canGoBack())
+    }
+
+    private fun exitCustomFullscreenView() {
+        val current = customVideoView ?: return
+        customVideoView = null
+        if (::layoutBrowserFullscreenVideo.isInitialized) {
+            layoutBrowserFullscreenVideo.removeView(current)
+            layoutBrowserFullscreenVideo.visibility = View.GONE
+        }
+        try {
+            customViewCallback?.onCustomViewHidden()
+        } catch (_: Throwable) {}
+        customViewCallback = null
+        updateBackButtonEnabled()
+    }
+
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun setupWebView() {
         val context = requireContext()
@@ -341,21 +447,43 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         settings.displayZoomControls = false
         settings.mediaPlaybackRequiresUserGesture = false
         settings.javaScriptCanOpenWindowsAutomatically = true
-        settings.setSupportMultipleWindows(false)
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        settings.setSupportMultipleWindows(true)
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            settings.offscreenPreRaster = true
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.safeBrowsingEnabled = true
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            try {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(
+                    settings,
+                    SettingsSupport.isDarkThemeActive(context)
+                )
+            } catch (_: Throwable) {}
+        }
 
         defaultMobileUserAgent = settings.userAgentString.orEmpty()
         isDesktopUserAgent = BrowserPreferences.isDesktopModeEnabled(context)
         settings.userAgentString = if (isDesktopUserAgent) desktopUserAgent else defaultMobileUserAgent
 
         val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(BrowserPreferences.areCookiesEnabled(context))
-        cookieManager.setAcceptThirdPartyCookies(webView, BrowserPreferences.areCookiesEnabled(context))
+        val cookiesEnabled = BrowserPreferences.areCookiesEnabled(context)
+        cookieManager.setAcceptCookie(cookiesEnabled)
+        cookieManager.setAcceptThirdPartyCookies(webView, cookiesEnabled)
+
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
 
         webView.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (::etAddressInput.isInitialized && etAddressInput.hasFocus()) {
+                        etAddressInput.clearFocus()
+                        v.requestFocus()
+                    }
                     v.parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -373,23 +501,27 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         webView.setDownloadListener { downloadUrl, userAgent, contentDisposition, mimetype, contentLength ->
-            Log.d("BrowserDebug", "Download triggered for URL: $downloadUrl")
-            context?.let { ctx ->
-                DownloadsManager.downloadBrowserFile(
-                    context = ctx,
-                    downloadUrl = downloadUrl,
-                    userAgent = userAgent,
-                    contentDisposition = contentDisposition,
-                    mimetype = mimetype,
-                    contentLength = contentLength
-                )
-            }
+            DownloadsManager.downloadBrowserFile(
+                context = requireContext(),
+                downloadUrl = downloadUrl,
+                userAgent = userAgent,
+                contentDisposition = contentDisposition,
+                mimetype = mimetype,
+                contentLength = contentLength
+            )
         }
 
         webView.setOnObservableScrollChangeListener { _, scrollY, _, oldScrollY ->
             if (!isLoadingPage) {
-                val scrollProgress = webView.getScrollPercentage()
-                updateProgressBar(scrollProgress, animate = false)
+                val now = SystemClock.elapsedRealtime()
+                if (scrollY <= 15 || now - lastScrollProgressUpdateMs >= 80L) {
+                    lastScrollProgressUpdateMs = now
+                    val scrollProgress = webView.getScrollPercentage()
+                    if (scrollProgress != lastScrollProgressPercent) {
+                        lastScrollProgressPercent = scrollProgress
+                        updateProgressBar(scrollProgress, animate = false)
+                    }
+                }
             }
 
             if (isPanelHiddenCompletely) return@setOnObservableScrollChangeListener
@@ -397,41 +529,115 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             val dy = scrollY - oldScrollY
             if (scrollY <= 15) {
                 expandBottomBar()
-            } else if (dy > 12) {
+            } else if (dy > 14) {
                 collapseBottomBar()
-            } else if (dy < -12) {
+            } else if (dy < -14) {
                 expandBottomBar()
             }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                Log.d("BrowserDebug", "onProgressChanged: $newProgress%")
                 if (newProgress < 100) {
                     isLoadingPage = true
                     updateProgressBar(newProgress, animate = true)
                 } else {
                     isLoadingPage = false
                     val scrollProgress = webView.getScrollPercentage()
+                    lastScrollProgressPercent = scrollProgress
                     updateProgressBar(scrollProgress, animate = true)
                 }
             }
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
-                Log.d("BrowserDebug", "onReceivedTitle: $title")
                 updateNavigationState(view?.url)
             }
 
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                Log.d("BrowserDebug", "JS Console [${consoleMessage?.messageLevel()}]: ${consoleMessage?.message()} (source: ${consoleMessage?.sourceId()}:${consoleMessage?.lineNumber()})")
-                return true
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (view == null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                if (customVideoView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                customVideoView = view
+                customViewCallback = callback
+                layoutBrowserFullscreenVideo.removeAllViews()
+                layoutBrowserFullscreenVideo.addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                layoutBrowserFullscreenVideo.visibility = View.VISIBLE
+                updateBackButtonEnabled()
+            }
+
+            override fun onHideCustomView() {
+                exitCustomFullscreenView()
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                val ctx = activity ?: run {
+                    request.deny()
+                    return
+                }
+                val allowed = ArrayList<String>()
+                for (res in request.resources) {
+                    when (res) {
+                        PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID -> allowed.add(res)
+                        PermissionRequest.RESOURCE_VIDEO_CAPTURE -> {
+                            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                allowed.add(res)
+                            }
+                        }
+                        PermissionRequest.RESOURCE_AUDIO_CAPTURE -> {
+                            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                allowed.add(res)
+                            }
+                        }
+                    }
+                }
+                if (allowed.isNotEmpty()) {
+                    request.grant(allowed.toTypedArray())
+                } else {
+                    request.deny()
+                }
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                pendingFilePathCallback?.onReceiveValue(null)
+                pendingFilePathCallback = filePathCallback
+                return try {
+                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    fileChooserLauncher.launch(intent)
+                    true
+                } catch (_: Exception) {
+                    pendingFilePathCallback = null
+                    false
+                }
             }
 
             override fun onCreateWindow(
                 view: WebView?,
                 isDialog: Boolean,
                 isUserGesture: Boolean,
-                resultMsg: android.os.Message?
+                resultMsg: Message?
             ): Boolean {
                 val result = view?.hitTestResult
                 val data = result?.extra
@@ -439,33 +645,59 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                     view.loadUrl(data)
                     return true
                 }
-                val transport = resultMsg?.obj as? WebView.WebViewTransport
-                if (transport != null) {
-                    transport.webView = view
-                    resultMsg.sendToTarget()
-                    return true
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                val ctx = context ?: return false
+                try {
+                    popupRedirectWebView?.destroy()
+                } catch (_: Exception) {}
+                val tempWebView = WebView(ctx).apply {
+                    settings.javaScriptEnabled = BrowserPreferences.isJavaScriptEnabled(ctx)
+                    webViewClient = object : WebViewClient() {
+                        private var forwarded = false
+                        override fun shouldOverrideUrlLoading(
+                            w: WebView?,
+                            request: WebResourceRequest?
+                        ): Boolean {
+                            val target = request?.url?.toString()
+                            if (!forwarded && !target.isNullOrEmpty() && target != "about:blank") {
+                                forwarded = true
+                                forwardPopupUrl(target, this@apply)
+                            }
+                            return true
+                        }
+
+                        override fun onPageStarted(w: WebView?, url: String?, favicon: Bitmap?) {
+                            if (!forwarded && !url.isNullOrEmpty() && url != "about:blank") {
+                                forwarded = true
+                                forwardPopupUrl(url, this@apply)
+                            }
+                        }
+                    }
                 }
-                return false
+                popupRedirectWebView = tempWebView
+                transport.webView = tempWebView
+                resultMsg.sendToTarget()
+                return true
             }
         }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
-                Log.d("BrowserDebug", "shouldOverrideUrlLoading: $url")
                 return handleUrlLoading(url)
             }
 
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (url == null) return false
-                Log.d("BrowserDebug", "shouldOverrideUrlLoading (deprecated): $url")
                 return handleUrlLoading(url)
             }
 
             private fun handleUrlLoading(url: String): Boolean {
                 val lowerUrl = url.lowercase()
-                if (lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://") || lowerUrl.startsWith("about:") || lowerUrl.startsWith("file://")) {
+                if (lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://") ||
+                    lowerUrl.startsWith("about:") || lowerUrl.startsWith("file://")
+                ) {
                     return false
                 }
                 if (lowerUrl.startsWith("intent://") || lowerUrl.startsWith("intent:")) {
@@ -499,39 +731,40 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 }
             }
 
-            override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: android.net.http.SslError?) {
-                Log.e("BrowserDebug", "onReceivedSslError: ${error?.primaryError}")
+            override fun onReceivedSslError(
+                view: WebView?,
+                handler: SslErrorHandler?,
+                error: android.net.http.SslError?
+            ) {
                 handler?.cancel()
                 tvPageTitle.text = "Ошибка SSL-сертификата"
                 ivSecurityStatus.setImageResource(R.drawable.ic_globe)
-                ivSecurityStatus.setColorFilter(ContextCompat.getColor(requireContext(), R.color.prime_text_secondary))
+                ivSecurityStatus.setColorFilter(
+                    ContextCompat.getColor(requireContext(), R.color.prime_text_secondary)
+                )
             }
 
-            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
-                Log.e("BrowserDebug", "onReceivedError: ${error?.description} (code ${error?.errorCode}) for URL: ${request?.url}")
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
                 if (request?.isForMainFrame == true) {
                     tvPageTitle.text = "Ошибка загрузки страницы"
                 }
             }
 
-            override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
-                Log.e("BrowserDebug", "onReceivedHttpError: status ${errorResponse?.statusCode} (${errorResponse?.reasonPhrase}) for URL: ${request?.url}")
-            }
-
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                Log.d("BrowserDebug", "onPageStarted: $url")
                 isLoadingPage = true
+                lastScrollProgressPercent = -1
                 updateProgressBar(0, animate = false)
-                webView.post {
-                    Log.d("BrowserDebug", "WebView size on page start: width=${webView.width}, height=${webView.height}, measuredWidth=${webView.measuredWidth}, measuredHeight=${webView.measuredHeight}")
-                }
                 updateNavigationState(url)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                Log.d("BrowserDebug", "onPageFinished: $url")
                 isLoadingPage = false
                 val scrollProgress = webView.getScrollPercentage()
+                lastScrollProgressPercent = scrollProgress
                 updateProgressBar(scrollProgress, animate = true)
                 updateNavigationState(url)
             }
@@ -539,11 +772,26 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
         webView.setFindListener { activeMatchOrdinal, numberOfMatches, isDoneCounting ->
             if (isDoneCounting) {
-                if (numberOfMatches == 0) {
-                    tvFindMatches.text = "0/0"
+                tvFindMatches.text = if (numberOfMatches == 0) {
+                    "0/0"
                 } else {
-                    tvFindMatches.text = "${activeMatchOrdinal + 1}/$numberOfMatches"
+                    "${activeMatchOrdinal + 1}/$numberOfMatches"
                 }
+            }
+        }
+    }
+
+    private fun forwardPopupUrl(url: String, tempWebView: WebView) {
+        if (::webView.isInitialized && isAdded) {
+            webView.loadUrl(url)
+        }
+        tempWebView.post {
+            try {
+                tempWebView.stopLoading()
+                tempWebView.destroy()
+            } catch (_: Exception) {}
+            if (popupRedirectWebView === tempWebView) {
+                popupRedirectWebView = null
             }
         }
     }
@@ -566,7 +814,9 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         btnBackClose.setOnClickListener {
-            if (webView.canGoBack()) {
+            if (customVideoView != null) {
+                exitCustomFullscreenView()
+            } else if (webView.canGoBack()) {
                 webView.goBack()
             } else {
                 dismiss()
@@ -587,20 +837,45 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
+        val focusAndShowAddressKeyboard = View.OnClickListener {
+            expandBottomBar()
+            if (!etAddressInput.hasFocus()) {
+                etAddressInput.requestFocus()
+            }
+            showKeyboard(etAddressInput)
+        }
+        cardAddressBar.setOnClickListener(focusAndShowAddressKeyboard)
+        etAddressInput.setOnClickListener(focusAndShowAddressKeyboard)
+
         etAddressInput.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) {
                 expandBottomBar()
                 etAddressInput.selectAll()
                 btnGoOrRefresh.setImageResource(R.drawable.ic_send)
                 ivAddressSearchIcon.setImageResource(R.drawable.ic_search)
+                showKeyboard(etAddressInput)
             } else {
                 btnGoOrRefresh.setImageResource(R.drawable.ic_refresh)
                 ivAddressSearchIcon.setImageResource(R.drawable.ic_globe)
             }
         }
 
-        etAddressInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
+        etAddressInput.setOnEditorActionListener { _, actionId, event ->
+            val isAction = actionId == EditorInfo.IME_ACTION_GO ||
+                actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                actionId == EditorInfo.IME_ACTION_SEND ||
+                (actionId == EditorInfo.IME_NULL && event?.action == KeyEvent.ACTION_DOWN)
+            if (isAction) {
+                performSearchFromInput()
+                true
+            } else {
+                false
+            }
+        }
+
+        etAddressInput.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP) {
                 performSearchFromInput()
                 true
             } else {
@@ -612,7 +887,24 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             showBrowserOptionsMenu(v)
         }
 
-        // In-page search listeners
+        etFindQuery.setOnClickListener {
+            etFindQuery.requestFocus()
+            showKeyboard(etFindQuery)
+        }
+
+        etFindQuery.setOnEditorActionListener { _, actionId, event ->
+            val isAction = actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                (actionId == EditorInfo.IME_NULL && event?.action == KeyEvent.ACTION_DOWN)
+            if (isAction) {
+                webView.findNext(true)
+                hideKeyboard(etFindQuery)
+                true
+            } else {
+                false
+            }
+        }
+
         etFindQuery.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -658,7 +950,9 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
     private fun collapseBottomBar() {
-        if (isBottomBarCollapsed || ::etAddressInput.isInitialized && etAddressInput.hasFocus() || ::layoutFindInPage.isInitialized && layoutFindInPage.visibility == View.VISIBLE) return
+        if (isBottomBarCollapsed || (::etAddressInput.isInitialized && etAddressInput.hasFocus()) ||
+            (::layoutFindInPage.isInitialized && layoutFindInPage.visibility == View.VISIBLE)
+        ) return
         isBottomBarCollapsed = true
 
         inactivityHandler.removeCallbacks(expandRunnable)
@@ -671,10 +965,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             duration = 200
             interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
         }
-        androidx.transition.TransitionManager.beginDelayedTransition(
-            container,
-            transition
-        )
+        androidx.transition.TransitionManager.beginDelayedTransition(container, transition)
         layoutControlsRow.visibility = View.GONE
     }
 
@@ -690,10 +981,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             duration = 200
             interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
         }
-        androidx.transition.TransitionManager.beginDelayedTransition(
-            container,
-            transition
-        )
+        androidx.transition.TransitionManager.beginDelayedTransition(container, transition)
         layoutControlsRow.visibility = View.VISIBLE
     }
 
@@ -742,10 +1030,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             duration = 200
             interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
         }
-        androidx.transition.TransitionManager.beginDelayedTransition(
-            rootContainer,
-            transition
-        )
+        androidx.transition.TransitionManager.beginDelayedTransition(rootContainer, transition)
         layoutBottomBarContainer.visibility = View.GONE
         btnRestorePanel.visibility = View.VISIBLE
     }
@@ -762,10 +1047,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             duration = 200
             interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
         }
-        androidx.transition.TransitionManager.beginDelayedTransition(
-            rootContainer,
-            transition
-        )
+        androidx.transition.TransitionManager.beginDelayedTransition(rootContainer, transition)
         btnRestorePanel.visibility = View.GONE
         btnRestorePanel.translationX = 0f
         btnRestorePanel.translationY = 0f
@@ -827,14 +1109,10 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private fun updateNavigationState(currentUrl: String? = webView.url) {
         val canGoBack = webView.canGoBack()
         val canGoForward = webView.canGoForward()
-        webBackPressedCallback.isEnabled = canGoBack
+        updateBackButtonEnabled()
 
         btnBackClose.setImageResource(R.drawable.ic_arrow_back)
-        if (canGoBack) {
-            btnBackClose.alpha = 1.0f
-        } else {
-            btnBackClose.alpha = 0.5f
-        }
+        btnBackClose.alpha = if (canGoBack) 1.0f else 0.5f
 
         if (canGoForward) {
             btnForward.isEnabled = true
@@ -855,19 +1133,19 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             ivSecurityStatus.setImageResource(R.drawable.ic_lock_closed)
             ivSecurityStatus.setColorFilter(ContextCompat.getColor(requireContext(), R.color.prime_brand))
             val title = webView.title
-            if (!title.isNullOrEmpty() && title != currentUrl) {
-                tvPageTitle.text = "$title ($host)"
+            tvPageTitle.text = if (!title.isNullOrEmpty() && title != currentUrl) {
+                "$title ($host)"
             } else {
-                tvPageTitle.text = if (host.isNotEmpty()) "$host — Защищенное соединение" else "Загрузка..."
+                if (host.isNotEmpty()) "$host — Защищенное соединение" else "Загрузка..."
             }
         } else {
             ivSecurityStatus.setImageResource(R.drawable.ic_globe)
             ivSecurityStatus.setColorFilter(ContextCompat.getColor(requireContext(), R.color.prime_text_secondary))
             val title = webView.title
-            if (!title.isNullOrEmpty() && title != currentUrl) {
-                tvPageTitle.text = "$title ($host)"
+            tvPageTitle.text = if (!title.isNullOrEmpty() && title != currentUrl) {
+                "$title ($host)"
             } else {
-                tvPageTitle.text = if (host.isNotEmpty()) "$host — Незащищенное соединение" else "Загрузка..."
+                if (host.isNotEmpty()) "$host — Незащищенное соединение" else "Загрузка..."
             }
         }
     }
@@ -879,6 +1157,12 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 layoutFindInPage.visibility = View.VISIBLE
                 etFindQuery.requestFocus()
                 showKeyboard(etFindQuery)
+            }
+            .addItem(11, "Открыть в плеере", R.drawable.ic_video) {
+                val url = webView.url ?: etAddressInput.text.toString()
+                if (url.isNotBlank()) {
+                    MediaPlayerActivity.openExternalVideo(requireContext(), url, webView.title)
+                }
             }
             .addItem(2, "Обновить страницу", R.drawable.ic_refresh) {
                 webView.reload()
@@ -940,7 +1224,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             }
             val shareIntent = Intent.createChooser(sendIntent, "Поделиться ссылкой")
             startActivity(shareIntent)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             PrimeNotification.show(requireContext(), "Не удалось поделиться")
         }
     }
@@ -950,7 +1234,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             startActivity(intent)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             PrimeNotification.show(requireContext(), "Не удалось открыть браузер")
         }
     }
@@ -959,7 +1243,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         try {
             val intent = Intent(requireContext(), SettingsActivity::class.java)
             startActivity(intent)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Ignore
         }
     }
@@ -971,12 +1255,26 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
     private fun showKeyboard(view: View) {
-        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+        view.requestFocus()
+        view.post {
+            if (!isAdded) return@post
+            dialog?.window?.let { w ->
+                w.clearFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                )
+                WindowCompat.getInsetsController(w, view).show(WindowInsetsCompat.Type.ime())
+            }
+            val imm = context?.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun hideKeyboard(view: View) {
-        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(view.windowToken, 0)
+        dialog?.window?.let { w ->
+            WindowCompat.getInsetsController(w, view).hide(WindowInsetsCompat.Type.ime())
+        }
+        val imm = context?.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(view.windowToken, 0)
     }
 }

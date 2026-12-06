@@ -2099,9 +2099,29 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return String.format(Locale.getDefault(), "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
     }
 
-    private void bindLinkPreview(View itemView, String messageText, ChatMessage message) {
+    private int resolveLinkPreviewHeroWidthPx(Context context, int attachmentWidthPx) {
+        if (attachmentWidthPx > 0) return attachmentWidthPx;
+        ensureAppearanceCache(context);
+        android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int maxAvailable = Math.max((int) (210 * cachedDensity), dm.widthPixels - (int) (106 * cachedDensity));
+        return Math.min((int) (276 * cachedDensity), maxAvailable);
+    }
+
+    private void setViewWidthIfChanged(View view, int targetW) {
+        if (view == null) return;
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        if (lp != null && lp.width != targetW) {
+            lp.width = targetW;
+            view.setLayoutParams(lp);
+        }
+    }
+
+    private void bindLinkPreview(View itemView, String messageText, ChatMessage message, int attachmentWidthPx) {
         View layoutLinkPreview = itemView.findViewById(R.id.layoutLinkPreview);
+        View layoutLinkPreviewMediaContainer = itemView.findViewById(R.id.layoutLinkPreviewMediaContainer);
         ImageView ivLinkPreviewImage = itemView.findViewById(R.id.ivLinkPreviewImage);
+        ImageView ivLinkPreviewPlayBadge = itemView.findViewById(R.id.ivLinkPreviewPlayBadge);
+        View vLinkPreviewAccentBar = itemView.findViewById(R.id.vLinkPreviewAccentBar);
         TextView tvLinkPreviewTitle = itemView.findViewById(R.id.tvLinkPreviewTitle);
         TextView tvLinkPreviewDescription = itemView.findViewById(R.id.tvLinkPreviewDescription);
         TextView tvLinkPreviewUrl = itemView.findViewById(R.id.tvLinkPreviewUrl);
@@ -2115,7 +2135,17 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 float cardRadius = Math.max(8f * cachedDensity, Math.min(16f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
                 applyCardSurface(layoutLinkPreview, isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg, cardRadius);
 
+                layoutLinkPreview.setTag(R.id.photoRootContainer, url);
                 layoutLinkPreview.setVisibility(View.VISIBLE);
+                int compactWidth = attachmentWidthPx > 0 ? attachmentWidthPx : ViewGroup.LayoutParams.MATCH_PARENT;
+                setViewWidthIfChanged(layoutLinkPreview, compactWidth);
+
+                if (layoutLinkPreviewMediaContainer != null) {
+                    layoutLinkPreviewMediaContainer.setVisibility(View.GONE);
+                }
+                if (ivLinkPreviewPlayBadge != null) {
+                    ivLinkPreviewPlayBadge.setVisibility(View.GONE);
+                }
 
                 String domain = url;
                 try {
@@ -2126,6 +2156,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 final int titleColor = isOutgoing ? cachedOnAccentColor : cachedAccentColor;
                 final int descColor = isOutgoing ? cachedOnAccentColor : cachedIncomingTextPrimary;
                 final int urlColor = isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary;
+                if (vLinkPreviewAccentBar != null) {
+                    android.graphics.drawable.GradientDrawable barDrawable = new android.graphics.drawable.GradientDrawable();
+                    barDrawable.setColor(titleColor);
+                    barDrawable.setCornerRadius(2f * cachedDensity);
+                    vLinkPreviewAccentBar.setBackground(barDrawable);
+                }
                 if (tvLinkPreviewTitle != null) {
                     tvLinkPreviewTitle.setText(domain);
                     tvLinkPreviewTitle.setTextColor(titleColor);
@@ -2139,18 +2175,21 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     tvLinkPreviewDescription.setTextColor(descColor);
                 }
                 if (ivLinkPreviewImage != null) {
-                    ivLinkPreviewImage.setTag(R.id.photoRootContainer, url);
-                    ivLinkPreviewImage.setImageResource(R.drawable.ic_search);
-                    ivLinkPreviewImage.setImageTintList(ColorStateList.valueOf(titleColor));
+                    ivLinkPreviewImage.setImageTintList(null);
+                    if (isActivityValid(ctx)) {
+                        Glide.with(ctx).clear(ivLinkPreviewImage);
+                    }
                     if (ivLinkPreviewImage instanceof ShapeableImageView) {
-                        float imgR = Math.max(6f * cachedDensity, cardRadius - 4f * cachedDensity);
+                        float imgR = Math.max(8f * cachedDensity, cardRadius - 2f * cachedDensity);
                         applyShapeAppearanceIfChanged((ShapeableImageView) ivLinkPreviewImage, imgR, imgR, imgR, imgR);
                     }
                 }
 
+                final boolean isPlayableVideo = ExternalVideoSupport.isAutoPlayableVideoUrl(url);
+
                 LinkPreviewManager.getInstance().fetchPreview(url, data -> {
                     if (data != null && itemView.isAttachedToWindow()) {
-                        if (ivLinkPreviewImage != null && !url.equals(ivLinkPreviewImage.getTag(R.id.photoRootContainer))) {
+                        if (!url.equals(layoutLinkPreview.getTag(R.id.photoRootContainer))) {
                             return; // View was recycled for another URL
                         }
                         if (tvLinkPreviewTitle != null && data.title != null && !data.title.isEmpty()) {
@@ -2163,26 +2202,56 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         if (tvLinkPreviewUrl != null && data.domain != null && !data.domain.isEmpty()) {
                             tvLinkPreviewUrl.setText(data.domain);
                         }
-                        if (ivLinkPreviewImage != null && data.imageUrl != null && !data.imageUrl.isEmpty() && isActivityValid(itemView.getContext())) {
+                        if (ivLinkPreviewImage != null && layoutLinkPreviewMediaContainer != null
+                                && data.imageUrl != null && !data.imageUrl.isEmpty()
+                                && isActivityValid(itemView.getContext())) {
+                            int heroW = resolveLinkPreviewHeroWidthPx(itemView.getContext(), attachmentWidthPx);
+                            setViewWidthIfChanged(layoutLinkPreview, heroW);
+
+                            int heroH = Math.round(Math.max(140 * cachedDensity, Math.min(184 * cachedDensity, heroW * 0.56f)));
+                            ViewGroup.LayoutParams mediaLp = layoutLinkPreviewMediaContainer.getLayoutParams();
+                            if (mediaLp != null && mediaLp.height != heroH) {
+                                mediaLp.height = heroH;
+                                layoutLinkPreviewMediaContainer.setLayoutParams(mediaLp);
+                            }
+                            layoutLinkPreviewMediaContainer.setVisibility(View.VISIBLE);
+                            if (ivLinkPreviewPlayBadge != null) {
+                                ivLinkPreviewPlayBadge.setVisibility(isPlayableVideo ? View.VISIBLE : View.GONE);
+                            }
+
                             Glide.with(itemView.getContext())
                                     .load(data.imageUrl)
                                     .centerCrop()
                                     .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
-                                    .error(R.drawable.ic_search)
                                     .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
                                         @Override
                                         public boolean onLoadFailed(com.bumptech.glide.load.engine.GlideException e, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, boolean isFirstResource) {
-                                            ivLinkPreviewImage.setImageTintList(ColorStateList.valueOf(titleColor));
+                                            if (url.equals(layoutLinkPreview.getTag(R.id.photoRootContainer))) {
+                                                layoutLinkPreviewMediaContainer.setVisibility(View.GONE);
+                                                if (ivLinkPreviewPlayBadge != null) ivLinkPreviewPlayBadge.setVisibility(View.GONE);
+                                                setViewWidthIfChanged(layoutLinkPreview, compactWidth);
+                                            }
                                             return false;
                                         }
 
                                         @Override
                                         public boolean onResourceReady(android.graphics.drawable.Drawable resource, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
-                                            ivLinkPreviewImage.setImageTintList(null);
+                                            if (url.equals(layoutLinkPreview.getTag(R.id.photoRootContainer))) {
+                                                layoutLinkPreviewMediaContainer.setVisibility(View.VISIBLE);
+                                                ivLinkPreviewImage.setImageTintList(null);
+                                            }
                                             return false;
                                         }
                                     })
                                     .into(ivLinkPreviewImage);
+                        } else {
+                            if (layoutLinkPreviewMediaContainer != null) {
+                                layoutLinkPreviewMediaContainer.setVisibility(View.GONE);
+                            }
+                            if (ivLinkPreviewPlayBadge != null) {
+                                ivLinkPreviewPlayBadge.setVisibility(View.GONE);
+                            }
+                            setViewWidthIfChanged(layoutLinkPreview, compactWidth);
                         }
                     }
                 });
@@ -2199,7 +2268,17 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     }
                 });
             } else {
+                layoutLinkPreview.setTag(R.id.photoRootContainer, null);
                 layoutLinkPreview.setVisibility(View.GONE);
+                if (layoutLinkPreviewMediaContainer != null) {
+                    layoutLinkPreviewMediaContainer.setVisibility(View.GONE);
+                }
+                if (ivLinkPreviewPlayBadge != null) {
+                    ivLinkPreviewPlayBadge.setVisibility(View.GONE);
+                }
+                if (ivLinkPreviewImage != null && isActivityValid(itemView.getContext())) {
+                    Glide.with(itemView.getContext()).clear(ivLinkPreviewImage);
+                }
             }
         }
     }
@@ -6726,7 +6805,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
                         tvMessageText.setTextIsSelectable(!isMultiSelectionMode);
                         setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
-                        bindLinkPreview(itemView, text, message);
+                        bindLinkPreview(itemView, text, message, attachmentConstraintWidthPx);
                         tvMessageText.setOnClickListener(v -> {
                             if (SystemClock.uptimeMillis() - lastHashtagClickMs < 350L) {
                                 return;
@@ -7195,7 +7274,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
                         tvMessageText.setTextIsSelectable(!isMultiSelectionMode);
                         setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
-                        bindLinkPreview(itemView, text, message);
+                        bindLinkPreview(itemView, text, message, attachmentConstraintWidthPx);
                         tvMessageText.setOnClickListener(v -> {
                             if (SystemClock.uptimeMillis() - lastHashtagClickMs < 350L) {
                                 return;

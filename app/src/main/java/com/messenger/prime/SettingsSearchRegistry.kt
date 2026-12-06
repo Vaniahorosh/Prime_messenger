@@ -304,6 +304,17 @@ object SettingsSearchRegistry {
             keywords = listOf("кнопки m3e", "формы кнопок", "отправка", "медиа", "назад", "chat buttons", "shapes")
         ),
         SettingsSearchEntry(
+            id = "chat_media_pip",
+            activityClass = SettingsChatActivity::class.java,
+            targetViewIdName = "rowMediaPip",
+            fallbackViewIdName = "cardChatUiAndGestures",
+            sectionTitleRes = R.string.settings_hub_chat_title,
+            titleRes = R.string.settings_chat_media_pip_title,
+            subtitleRes = R.string.settings_chat_media_pip_sub,
+            iconRes = R.drawable.ic_video,
+            keywords = listOf("мини-плеер", "мини проигрыватель", "картинка в картинке", "pip", "mini player", "видео", "окно", "фон")
+        ),
+        SettingsSearchEntry(
             id = "chat_blocks_radius",
             activityClass = SettingsChatActivity::class.java,
             targetViewIdName = "sliderBottomBarRadius",
