@@ -185,23 +185,32 @@
     });
   });
 
-  // 5. Вкладки списка изменений
-  const clTabs = document.querySelectorAll('[data-cl-tab]');
-  const clPanes = document.querySelectorAll('[data-cl-pane]');
+  // 5. Вкладки списка изменений (делегирование для динамических вкладок)
+  const changelogTabsEl = document.getElementById('changelog-tabs');
+  const changelogPanelEl = document.getElementById('changelog-panel');
 
-  clTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const target = tab.getAttribute('data-cl-tab');
-      clTabs.forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle('is-active', active);
-        t.setAttribute('aria-selected', String(active));
-      });
-      clPanes.forEach((pane) => {
-        pane.classList.toggle('is-active', pane.getAttribute('data-cl-pane') === target);
-      });
+  const activateChangelogTab = (target) => {
+    if (!changelogTabsEl || !changelogPanelEl) return;
+    const tabs = changelogTabsEl.querySelectorAll('[data-cl-tab]');
+    const panes = changelogPanelEl.querySelectorAll('[data-cl-pane]');
+    tabs.forEach((t) => {
+      const active = t.getAttribute('data-cl-tab') === target;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
     });
-  });
+    panes.forEach((pane) => {
+      pane.classList.toggle('is-active', pane.getAttribute('data-cl-pane') === target);
+    });
+  };
+
+  if (changelogTabsEl) {
+    changelogTabsEl.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-cl-tab]');
+      if (!tab) return;
+      const target = tab.getAttribute('data-cl-tab');
+      if (target) activateChangelogTab(target);
+    });
+  }
 
   // 6. Демо волновой перемотки звука
   const wavyBtn = document.getElementById('wavy-play-btn');
@@ -719,55 +728,380 @@
     requestAnimationFrame(tick);
   }
 
-  // 10. Актуализация последнего релиза с GitHub
+  // 10. Умная актуализация последнего релиза и списка изменений с GitHub
   const repo = 'Vaniahorosh/Prime_messenger';
   const refreshBtn = document.getElementById('refresh-release-btn');
   const syncNote = document.getElementById('auto-sync-note');
+  const RELEASE_CACHE_KEY = 'prime-releases-cache-v1';
+  const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 
-  const applyRelease = (release) => {
-    if (!release || !release.tag_name) return;
-    const apkAsset = (release.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
+  const stripVersionPrefix = (tag) => String(tag || '').replace(/^v/i, '').trim();
+
+  const getMinorBase = (ver) => {
+    const parts = stripVersionPrefix(ver).split('.');
+    return parts.length >= 2 ? `${parts[0]}.${parts[1]}` : stripVersionPrefix(ver);
+  };
+
+  const formatRuDate = (iso) => {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return new Intl.DateTimeFormat('ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(d);
+    } catch {
+      return '';
+    }
+  };
+
+  const escapeHtml = (str) =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const renderInlineMarkdown = (text) => {
+    let htmlStr = escapeHtml(text);
+    htmlStr = htmlStr.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => (
+      `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
+    ));
+    htmlStr = htmlStr.replace(/`([^`]+)`/g, '<code>$1</code>');
+    htmlStr = htmlStr.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    htmlStr = htmlStr.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return htmlStr;
+  };
+
+  const cleanHeadingTitle = (raw) =>
+    String(raw || '')
+      .replace(/^#+\s*/, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const extractWarningText = (body) => {
+    if (!body) return null;
+    const lines = body.replace(/\r\n/g, '\n').split('\n');
+    const alertLines = [];
+    let inAlert = false;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^>\s*\[!(WARNING|CAUTION|IMPORTANT)\]/i.test(trimmed)) {
+        inAlert = true;
+        continue;
+      }
+      if (inAlert) {
+        if (trimmed.startsWith('>')) {
+          const content = trimmed.replace(/^>\s*/, '').replace(/\*\*/g, '').trim();
+          if (content) alertLines.push(content);
+        } else if (trimmed === '') {
+          if (alertLines.length) break;
+        } else {
+          break;
+        }
+      }
+    }
+
+    if (alertLines.length) {
+      const full = alertLines.join(' ').replace(/\s+/g, ' ').trim();
+      if (full.length <= 180) return full;
+      const firstSentence = full.split(/(?<=[.!?])\s+/)[0];
+      return firstSentence && firstSentence.length >= 24 ? firstSentence : `${full.slice(0, 177)}...`;
+    }
+
+    const directWarn = lines.find((l) => /^(⚠️|ВАЖНО:)/i.test(l.trim()));
+    if (directWarn) {
+      return directWarn.trim().replace(/^⚠️\s*/, '').replace(/\*\*/g, '');
+    }
+    return null;
+  };
+
+  const categorizeFlatItems = (items) => {
+    const fixes = [];
+    const ui = [];
+    const features = [];
+
+    items.forEach((item) => {
+      const lower = item.toLowerCase();
+      if (/(исправлен|фикс|почин|убран|баг|вылет|краш|ошибк|\bfix\b)/.test(lower)) {
+        fixes.push(item);
+      } else if (/(дизайн|анимац|рамк|панел|эмодзи|стикер|экран|плеер|видео|голос|обои|шрифт|тема|blur|m3e|\bui\b)/.test(lower)) {
+        ui.push(item);
+      } else {
+        features.push(item);
+      }
+    });
+
+    const buckets = [
+      { id: 'fixes', title: 'Исправления', items: fixes },
+      { id: 'ui', title: 'Интерфейс и медиа', items: ui },
+      { id: 'features', title: 'Функции и система', items: features },
+    ].filter((b) => b.items.length > 0);
+
+    return buckets.length > 1
+      ? buckets
+      : [{ id: 'changes', title: 'Все изменения', items }];
+  };
+
+  const parseReleaseSections = (body) => {
+    if (!body) return [];
+    const lines = body.replace(/\r\n/g, '\n').split('\n');
+    const sections = [];
+    let current = null;
+    let inAlert = false;
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+
+      if (/^>\s*\[!(WARNING|CAUTION|IMPORTANT|NOTE|TIP)\]/i.test(trimmed)) {
+        inAlert = true;
+        continue;
+      }
+      if (inAlert) {
+        if (trimmed.startsWith('>')) continue;
+        inAlert = false;
+      }
+
+      if (!trimmed || /^---+$/.test(trimmed)) continue;
+
+      const headingMatch = trimmed.match(/^(#{2,3})\s+(.+)$/);
+      if (headingMatch) {
+        const title = cleanHeadingTitle(headingMatch[2]);
+        if (/^что нового/i.test(title)) {
+          current = null;
+          continue;
+        }
+        current = {
+          id: `sec-${sections.length + 1}`,
+          title: title || `Раздел ${sections.length + 1}`,
+          items: [],
+        };
+        sections.push(current);
+        continue;
+      }
+
+      const bulletMatch = trimmed.match(/^(?:[-*•]|\d+\.)\s+(.+)$/);
+      if (bulletMatch) {
+        if (!current) {
+          current = { id: 'changes', title: 'Что изменилось', items: [] };
+          sections.push(current);
+        }
+        current.items.push(bulletMatch[1].trim());
+      } else if (current && current.items.length > 0 && !trimmed.startsWith('>')) {
+        current.items[current.items.length - 1] += ` ${trimmed}`;
+      }
+    }
+
+    const nonEmpty = sections.filter((s) => s.items.length > 0);
+    if (nonEmpty.length === 1 && nonEmpty[0].id === 'changes' && nonEmpty[0].items.length >= 6) {
+      return categorizeFlatItems(nonEmpty[0].items);
+    }
+    return nonEmpty;
+  };
+
+  const buildSectionsFromCommits = (commits) => {
+    if (!Array.isArray(commits) || !commits.length) return [];
+    const ignored = /^(docs|chore\(release\)|merge\s|wip\b)/i;
+    const items = [];
+
+    for (let i = commits.length - 1; i >= 0; i--) {
+      const msg = (commits[i]?.commit?.message || '').split('\n')[0].trim();
+      if (!msg || ignored.test(msg)) continue;
+      const cleaned = msg.replace(/^(feat|fix|perf|ui|refactor|chore)(\([^)]*\))?:\s*/i, '').trim();
+      if (cleaned) items.push(cleaned);
+      if (items.length >= 12) break;
+    }
+
+    if (!items.length) return [];
+    return items.length >= 5
+      ? categorizeFlatItems(items)
+      : [{ id: 'changes', title: 'Изменения по коммитам', items }];
+  };
+
+  const renderChangelog = (latest, prev, fallbackSections = null) => {
+    const titleEl = document.getElementById('changelog-title');
+    const subtitleEl = document.getElementById('changelog-subtitle');
+    if (!changelogTabsEl || !changelogPanelEl || !latest) return;
+
+    const latestVer = stripVersionPrefix(latest.tag_name);
+    const prevVer = prev ? stripVersionPrefix(prev.tag_name) : '';
+    const dateText = formatRuDate(latest.published_at);
+
+    if (titleEl) titleEl.textContent = `Что нового в ${latestVer}`;
+    if (subtitleEl) {
+      const baseText = prevVer
+        ? `Изменения по сравнению с версией ${prevVer}`
+        : (latest.name || 'Актуальный список изменений релиза');
+      subtitleEl.textContent = dateText ? `${baseText} · ${dateText}` : baseText;
+    }
+
+    let tabs = parseReleaseSections(latest.body);
+    if (!tabs.length && fallbackSections && fallbackSections.length) {
+      tabs = fallbackSections;
+    }
+
+    // Если это патч (например 0.65.1 -> 0.65) и у него плоский список, добавим вкладку с базовой версией
+    const isSameMinor = prev && getMinorBase(latestVer) === getMinorBase(prevVer);
+    if (tabs.length === 1 && tabs[0].id === 'changes' && isSameMinor && prev.body) {
+      tabs[0].title = `Патч ${latestVer}`;
+      const prevSections = parseReleaseSections(prev.body);
+      const baseItems = prevSections.flatMap((s) => s.items).slice(0, 7);
+      if (baseItems.length) {
+        tabs.push({
+          id: 'base-release',
+          title: `База ${prevVer}`,
+          items: baseItems,
+        });
+      }
+    }
+
+    if (!tabs.length) {
+      tabs = [{
+        id: 'changes',
+        title: `Версия ${latestVer}`,
+        items: [`Опубликован релиз ${latest.tag_name}. Подробности доступны на странице релиза GitHub.`],
+      }];
+    }
+
+    changelogTabsEl.hidden = tabs.length <= 1;
+    changelogTabsEl.innerHTML = tabs
+      .map((sec, idx) => (
+        `<button class="filter-tab${idx === 0 ? ' is-active' : ''}" type="button" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" data-cl-tab="${escapeHtml(sec.id)}">${escapeHtml(sec.title)}</button>`
+      ))
+      .join('');
+
+    changelogPanelEl.innerHTML = tabs
+      .map((sec, idx) => (
+        `<div class="cl-pane${idx === 0 ? ' is-active' : ''}" data-cl-pane="${escapeHtml(sec.id)}"><ul>${
+          sec.items.map((item) => `<li>${renderInlineMarkdown(item)}</li>`).join('')
+        }</ul></div>`
+      ))
+      .join('');
+  };
+
+  const applyRelease = (latest, prev = null, fallbackSections = null) => {
+    if (!latest || !latest.tag_name) return;
+    const cleanVer = stripVersionPrefix(latest.tag_name);
+    const apkAsset = (latest.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
 
     const navVer = document.getElementById('nav-version');
+    const navChangelogLink = document.getElementById('nav-changelog-link');
+    const mobNavVer = document.getElementById('mob-nav-version');
     const heroMeta = document.getElementById('hero-meta-info');
     const releaseBtn = document.getElementById('release-page-btn');
     const downloadBtn = document.getElementById('download-btn');
     const downloadLabel = document.getElementById('download-btn-label');
+    const warningEl = document.getElementById('hero-warning');
+    const warningTextEl = document.getElementById('hero-warning-text');
 
-    if (navVer) navVer.textContent = release.tag_name;
-    if (releaseBtn && release.html_url) releaseBtn.href = release.html_url;
+    if (navVer) navVer.textContent = latest.tag_name;
+    if (navChangelogLink) navChangelogLink.textContent = `Версия ${cleanVer}`;
+    if (mobNavVer) mobNavVer.textContent = cleanVer;
+    if (releaseBtn && latest.html_url) releaseBtn.href = latest.html_url;
 
     let sizeText = '9.2 МБ';
     if (apkAsset) {
       sizeText = `${(apkAsset.size / (1024 * 1024)).toFixed(1)} МБ`;
       if (downloadBtn) {
         downloadBtn.href = apkAsset.browser_download_url;
-        downloadBtn.setAttribute('download', `PrimeMessenger-${release.tag_name}.apk`);
+        downloadBtn.setAttribute('download', `PrimeMessenger-${latest.tag_name}.apk`);
       }
     }
 
     if (downloadLabel) downloadLabel.textContent = 'Скачать APK';
-    if (heroMeta) heroMeta.textContent = `Android 8.0+ · ${release.tag_name} · ${sizeText}`;
+    if (heroMeta) heroMeta.textContent = `Android 8.0+ · ${latest.tag_name} · ${sizeText}`;
+
+    const warningMsg = extractWarningText(latest.body);
+    if (warningEl && warningTextEl) {
+      if (warningMsg) {
+        warningTextEl.textContent = warningMsg;
+        warningEl.hidden = false;
+      } else {
+        warningEl.hidden = true;
+      }
+    }
+
+    renderChangelog(latest, prev, fallbackSections);
+  };
+
+  const readReleaseCache = () => {
+    try {
+      const raw = localStorage.getItem(RELEASE_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || Date.now() - parsed.ts > RELEASE_CACHE_TTL_MS) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  };
+
+  const writeReleaseCache = (latest, prev, fallbackSections) => {
+    try {
+      localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({
+        ts: Date.now(),
+        latest,
+        prev,
+        fallbackSections,
+      }));
+    } catch {
+      // Игнорируем переполнение localStorage
+    }
   };
 
   const fetchLatestRelease = (manual = false) => {
+    if (!manual) {
+      const cached = readReleaseCache();
+      if (cached && cached.latest) {
+        applyRelease(cached.latest, cached.prev, cached.fallbackSections);
+        return;
+      }
+    }
+
     if (refreshBtn && manual) refreshBtn.classList.add('is-spinning');
-    fetch(`https://api.github.com/repos/${repo}/releases/latest`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((release) => {
-        if (release) return release;
-        return fetch(`https://api.github.com/repos/${repo}/releases?per_page=1`, { cache: 'no-store' })
-          .then((r) => (r.ok ? r.json() : []))
-          .then((list) => (Array.isArray(list) ? list[0] : null));
+    fetch(`https://api.github.com/repos/${repo}/releases?per_page=8`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : []))
+      .then(async (list) => {
+        const releases = Array.isArray(list) ? list.filter((r) => r && !r.draft) : [];
+        if (!releases.length) return null;
+
+        const latest = releases.find((r) => !r.prerelease) || releases[0];
+        const latestIdx = releases.indexOf(latest);
+        const prev = releases[latestIdx + 1] || null;
+
+        let fallbackSections = null;
+        if (!parseReleaseSections(latest.body).length && prev && prev.tag_name) {
+          try {
+            const cmpRes = await fetch(
+              `https://api.github.com/repos/${repo}/compare/${encodeURIComponent(prev.tag_name)}...${encodeURIComponent(latest.tag_name)}`,
+              { cache: 'no-store' }
+            );
+            if (cmpRes.ok) {
+              const cmpData = await cmpRes.json();
+              fallbackSections = buildSectionsFromCommits(cmpData.commits);
+            }
+          } catch {
+            // Если compare API недоступен, используем стандартный фолбэк
+          }
+        }
+
+        return { latest, prev, fallbackSections };
       })
-      .then((release) => {
-        if (release) {
-          applyRelease(release);
-          if (syncNote && manual) syncNote.textContent = `Проверено: актуальная версия ${release.tag_name}`;
+      .then((payload) => {
+        if (!payload || !payload.latest) return;
+        applyRelease(payload.latest, payload.prev, payload.fallbackSections);
+        writeReleaseCache(payload.latest, payload.prev, payload.fallbackSections);
+        if (syncNote && manual) {
+          syncNote.textContent = `Проверено: актуальная версия ${payload.latest.tag_name}`;
         }
       })
       .catch(() => {
-        if (syncNote && manual) syncNote.textContent = 'Используется прямая ссылка на v0.65';
+        if (syncNote && manual) syncNote.textContent = 'Не удалось обновить с GitHub — показана сохранённая версия';
       })
       .finally(() => {
         if (refreshBtn) refreshBtn.classList.remove('is-spinning');
