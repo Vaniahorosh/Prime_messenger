@@ -139,18 +139,19 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
         b.btnPlayerSaveCollection.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             val track = PrimeMusicManager.getCurrentTrack() ?: return@setOnClickListener
-            if (PrimeMusicManager.isTrackInCollection(context, track.path)) {
+            if (PrimeMusicManager.isTrackInCollection(context, track.path, track.title)) {
                 PrimeNotification.show(context, "Трек уже в коллекции")
                 updateSaveButtonUi(track)
                 return@setOnClickListener
             }
-            val saved = PrimeMusicManager.saveTrackToCollection(context, track.path, track.title, track.artist)
-            if (saved != null) {
-                PrimeNotification.show(context, "Трек сохранен в коллекцию")
-            } else {
-                PrimeNotification.show(context, "Трек уже в коллекции")
+            PrimeMusicManager.saveTrackToCollectionAsync(context, track) { saved ->
+                if (saved != null) {
+                    PrimeNotification.show(context, "Трек сохранен в коллекцию")
+                } else {
+                    PrimeNotification.show(context, "Трек уже в коллекции")
+                }
+                updateSaveButtonUi(PrimeMusicManager.getCurrentTrack())
             }
-            updateSaveButtonUi(track)
         }
 
         b.sbPlayerProgress.onScrubStateChangeListener = { scrubbing ->
@@ -210,7 +211,7 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
     private fun updateSaveButtonUi(track: TrackItem?) {
         val b = binding ?: return
         val accentColor = ColorAccentManager.getCurrentAccentColor(context)
-        val inCollection = track != null && PrimeMusicManager.isTrackInCollection(context, track.path)
+        val inCollection = track != null && PrimeMusicManager.isTrackInCollection(context, track.path, track.title)
         if (inCollection) {
             b.btnPlayerSaveCollection.setImageResource(R.drawable.ic_done)
             b.btnPlayerSaveCollection.imageTintList = ColorStateList.valueOf(accentColor)
@@ -266,6 +267,7 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
         if (track == null) {
             b.tvPlayerTitle.text = "Трек не выбран"
             b.tvPlayerArtist.text = "Выберите трек из списка"
+            b.tvPlayerPlatformBadge.visibility = View.GONE
             b.ivPlayerCover.setImageDrawable(null)
             b.ivPlayerCover.visibility = View.GONE
             b.ivPlayerCoverFallback.visibility = View.VISIBLE
@@ -280,6 +282,25 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
 
         b.tvPlayerTitle.text = track.title
         b.tvPlayerArtist.text = track.artist
+        if (!track.platformName.isNullOrBlank()) {
+            val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+            val density = context.resources.displayMetrics.density
+            b.tvPlayerPlatformBadge.text = if (track.isPreview) {
+                "${track.platformName} · Превью"
+            } else {
+                track.platformName
+            }
+            b.tvPlayerPlatformBadge.setTextColor(accentColor)
+            b.tvPlayerPlatformBadge.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 10f * density
+                setColor(ColorUtils.setAlphaComponent(accentColor, 28))
+                setStroke((1f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(accentColor, 72))
+            }
+            b.tvPlayerPlatformBadge.visibility = View.VISIBLE
+        } else {
+            b.tvPlayerPlatformBadge.visibility = View.GONE
+        }
 
         val durMs = PrimeMusicManager.getCurrentDuration().coerceAtLeast(track.durationMs).coerceAtLeast(1L)
         currentDurationMs = durMs

@@ -104,14 +104,16 @@ internal object EmojiPanelResizeMath {
     }
 }
 
-class PrimeEmojiPanelHelper(
+class PrimeEmojiPanelHelper @JvmOverloads constructor(
     private val activity: ComponentActivity,
     private val panelContainer: View,
     private val composeView: ComposeView,
     private val btnEmojiToggle: ImageButton,
     private val etMessage: EditText,
     private val onSendSticker: (filePath: String, packId: String, packName: String) -> Unit,
-    private val onPickStickerImage: (packId: String) -> Unit
+    private val onPickStickerImage: (packId: String) -> Unit,
+    private val onSendGif: ((gifItem: com.messenger.prime.PrimeGifHelper.GifItem) -> Unit)? = null,
+    private val onPickGifFromGallery: (() -> Unit)? = null
 ) {
     interface PanelAnimationHost {
         fun isAnimationsDisabled(): Boolean
@@ -404,6 +406,12 @@ class PrimeEmojiPanelHelper(
                 },
                 onAddStickerRequested = { packId ->
                     onPickStickerImage(packId)
+                },
+                onGifSelected = { gifItem ->
+                    onSendGif?.invoke(gifItem)
+                },
+                onPickGifFromGallery = {
+                    onPickGifFromGallery?.invoke()
                 },
                 onCloseRequested = {
                     closePanel()

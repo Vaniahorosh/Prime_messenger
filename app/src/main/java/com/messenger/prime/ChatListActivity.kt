@@ -1457,6 +1457,8 @@ class ChatListActivity : AppCompatActivity() {
             // Scroll to bottom FAB & floating date listener
             b.rvMessages.clearOnScrollListeners()
             b.rvMessages.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                private var lastFloatingDateDayKey: Long = -1L
+
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     super.onScrolled(recyclerView, dx, dy)
                     val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
@@ -1485,18 +1487,23 @@ class ChatListActivity : AppCompatActivity() {
                         }
                     }
 
-                    if (firstVisible >= 0 && firstVisible < history.size) {
-                        val msg = history[firstVisible]
-                        val smartDate = activity.formatSmartTime(msg.timestamp)
-                        b.tvFloatingDate.text = smartDate
-                        b.blurFloatingDate.animate().cancel()
-                        if (b.blurFloatingDate.visibility != View.VISIBLE) {
-                            b.blurFloatingDate.alpha = 0f
-                            b.blurFloatingDate.visibility = View.VISIBLE
-                            setBlurAutoUpdateSafe(b.blurFloatingDate, true)
-                        }
-                        if (b.blurFloatingDate.alpha < 0.99f) {
-                            b.blurFloatingDate.animate().alpha(1f).setDuration(150).start()
+                    if (firstVisible in 0 until totalItems) {
+                        val ts = chatAdapter?.getMessageTimestamp(firstVisible) ?: 0L
+                        if (ts > 0L) {
+                            val dayKey = (ts + java.util.TimeZone.getDefault().getOffset(ts)) / 86_400_000L
+                            if (dayKey != lastFloatingDateDayKey || b.tvFloatingDate.text.isNullOrEmpty()) {
+                                lastFloatingDateDayKey = dayKey
+                                b.tvFloatingDate.text = activity.formatSmartTime(ts)
+                            }
+                            b.blurFloatingDate.animate().cancel()
+                            if (b.blurFloatingDate.visibility != View.VISIBLE) {
+                                b.blurFloatingDate.alpha = 0f
+                                b.blurFloatingDate.visibility = View.VISIBLE
+                                setBlurAutoUpdateSafe(b.blurFloatingDate, true)
+                            }
+                            if (b.blurFloatingDate.alpha < 0.99f) {
+                                b.blurFloatingDate.animate().alpha(1f).setDuration(150).start()
+                            }
                         }
                     }
                 }
@@ -1812,6 +1819,16 @@ class ChatListActivity : AppCompatActivity() {
             }
         }
 
+        fun refreshBubbleAppearance(isAvatarChange: Boolean = false) {
+            val adapter = chatAdapter ?: return
+            activity.runOnUiThread {
+                adapter.invalidateAppearanceCache(isAvatarChange)
+                if (!isAvatarChange && adapter.itemCount > 0) {
+                    adapter.notifyItemRangeChanged(0, adapter.itemCount, "APPEARANCE_UPDATE")
+                }
+            }
+        }
+
         fun onResume() {
             updateHeaderInfo()
             if (container.visibility == View.VISIBLE) {
@@ -2050,7 +2067,9 @@ class ChatListActivity : AppCompatActivity() {
             ) { stickerPath, pId, pName ->
                 sendStickerFromEmbedded(stickerPath, pId, pName)
             }
-            sheet.show(activity.supportFragmentManager, "StickerPackBottomSheet")
+            if (!activity.isFinishing && !activity.isDestroyed && !activity.supportFragmentManager.isStateSaved) {
+                sheet.show(activity.supportFragmentManager, "StickerPackBottomSheet")
+            }
         }
 
         private fun sendStickerFromEmbedded(stickerPath: String, packId: String, packName: String) {
@@ -2277,13 +2296,6 @@ class ChatListActivity : AppCompatActivity() {
                 return true
             }
 
-            val btnPickGifFromGallery = dialogView.findViewById<View>(R.id.btnPickGifFromGallery)
-            btnPickGifFromGallery?.setOnClickListener {
-                if (!checkConn()) return@setOnClickListener
-                dialog.dismiss()
-                activity.pickEmbeddedImageLauncher.launch("image/gif")
-            }
-
             val btnOpenSystemGallery = dialogView.findViewById<View>(R.id.btnOpenSystemGallery)
             btnOpenSystemGallery?.setOnClickListener {
                 if (!checkConn()) return@setOnClickListener
@@ -2298,13 +2310,11 @@ class ChatListActivity : AppCompatActivity() {
                 activity.pickEmbeddedFileLauncher.launch("*/*")
             }
 
-            val layoutModeCamera = dialogView.findViewById<View>(R.id.layoutModeCamera)
             val layoutModePhoto = dialogView.findViewById<View>(R.id.layoutModePhoto)
             val layoutModeFiles = dialogView.findViewById<View>(R.id.layoutModeFiles)
             val layoutModeMusic = dialogView.findViewById<View>(R.id.layoutModeMusic)
             val layoutModeChecklist = dialogView.findViewById<View>(R.id.layoutModeChecklist)
 
-            val layoutSectionCamera = dialogView.findViewById<View>(R.id.layoutSectionCamera)
             val layoutSectionPhoto = dialogView.findViewById<View>(R.id.layoutSectionPhoto)
             val layoutSectionFiles = dialogView.findViewById<View>(R.id.layoutSectionFiles)
             val layoutSectionMusic = dialogView.findViewById<View>(R.id.layoutSectionMusic)
@@ -2312,15 +2322,10 @@ class ChatListActivity : AppCompatActivity() {
 
             val tvGalleryEmpty = dialogView.findViewById<TextView>(R.id.tvGalleryEmpty)
             val tvFilesEmpty = dialogView.findViewById<TextView>(R.id.tvFilesEmpty)
-            val tvGifEmpty = dialogView.findViewById<TextView>(R.id.tvGifEmpty)
-            val pbGifLoading = dialogView.findViewById<View>(R.id.pbGifLoading)
-            val rvTenorGifs = dialogView.findViewById<RecyclerView>(R.id.rvTenorGifs)
-            val etGifSearch = dialogView.findViewById<EditText>(R.id.etGifSearch)
             tvGalleryEmpty?.text = "Выберите фото через системную галерею"
             tvGalleryEmpty?.visibility = View.VISIBLE
             tvFilesEmpty?.text = "Откройте файловый менеджер"
             tvFilesEmpty?.visibility = View.VISIBLE
-            tvGifEmpty?.visibility = View.GONE
 
             val rvMusicGrid = dialogView.findViewById<RecyclerView>(R.id.rvMusicGrid)
             val btnMusicTabDevice = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnMusicTabDevice)
@@ -2328,19 +2333,16 @@ class ChatListActivity : AppCompatActivity() {
             val btnOpenSystemAudioPicker = dialogView.findViewById<View>(R.id.btnOpenSystemAudioPicker)
             val tvMusicEmpty = dialogView.findViewById<TextView>(R.id.tvMusicEmpty)
 
-            val vModeCameraBg = dialogView.findViewById<View>(R.id.vModeCameraBg)
             val vModePhotoBg = dialogView.findViewById<View>(R.id.vModePhotoBg)
             val vModeFilesBg = dialogView.findViewById<View>(R.id.vModeFilesBg)
             val vModeMusicBg = dialogView.findViewById<View>(R.id.vModeMusicBg)
             val vModeChecklistBg = dialogView.findViewById<View>(R.id.vModeChecklistBg)
 
-            val tvModeCameraLabel = dialogView.findViewById<TextView>(R.id.tvModeCameraLabel)
             val tvModePhotoLabel = dialogView.findViewById<TextView>(R.id.tvModePhotoLabel)
             val tvModeFilesLabel = dialogView.findViewById<TextView>(R.id.tvModeFilesLabel)
             val tvModeMusicLabel = dialogView.findViewById<TextView>(R.id.tvModeMusicLabel)
             val tvModeChecklistLabel = dialogView.findViewById<TextView>(R.id.tvModeChecklistLabel)
 
-            val ivModeCameraIcon = dialogView.findViewById<ImageView>(R.id.ivModeCameraIcon)
             val ivModePhotoIcon = dialogView.findViewById<ImageView>(R.id.ivModePhotoIcon)
             val ivModeFilesIcon = dialogView.findViewById<ImageView>(R.id.ivModeFilesIcon)
             val ivModeMusicIcon = dialogView.findViewById<ImageView>(R.id.ivModeMusicIcon)
@@ -2356,8 +2358,8 @@ class ChatListActivity : AppCompatActivity() {
 
             fun updateConfirmUi() {
                 val count = when (activeMode) {
-                    3 -> musicCount
-                    4 -> checklistController?.getValidItemCount() ?: 0
+                    2 -> musicCount
+                    3 -> checklistController?.getValidItemCount() ?: 0
                     else -> 0
                 }
                 if (count > 0) {
@@ -2372,125 +2374,38 @@ class ChatListActivity : AppCompatActivity() {
             }
 
             checklistController = ChecklistComposerController(activity, dialogView) {
-                if (activeMode == 4) updateConfirmUi()
-            }
-
-            var embeddedGifList: List<PrimeGifHelper.GifItem> = emptyList()
-            val embeddedGifAdapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-                    val v = LayoutInflater.from(parent.context).inflate(R.layout.item_tenor_gif, parent, false)
-                    return object : RecyclerView.ViewHolder(v) {}
-                }
-
-                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-                    val item = embeddedGifList.getOrNull(position) ?: return
-                    val ivThumb = holder.itemView.findViewById<ImageView>(R.id.ivGifThumbnail)
-                    val ivErr = holder.itemView.findViewById<View>(R.id.ivGifErrorIcon)
-                    if (ivThumb != null) {
-                        PrimeGifHelper.loadGifThumbnail(ivThumb, item, ivErr)
-                    }
-                    holder.itemView.setOnClickListener {
-                        if (!checkConn()) return@setOnClickListener
-                        if (item.fullUrl.startsWith("file://") || item.fullUrl.startsWith("content://")) {
-                            sendImageUri(Uri.parse(item.fullUrl), null)
-                            dialog.dismiss()
-                            return@setOnClickListener
-                        }
-                        PrimeNotification.show(activity, "Загрузка GIF...")
-                        activity.lifecycleScope.launch(Dispatchers.IO) {
-                            val bytes = PrimeGifHelper.downloadGifBytes(item)
-                            if (bytes != null) {
-                                val gifFile = ChatHistoryManager.saveBytesToAtomicFile(
-                                    activity,
-                                    "sent_gif_${System.currentTimeMillis()}.gif",
-                                    bytes
-                                )
-                                if (gifFile != null) {
-                                    activity.runOnUiThread {
-                                        sendImageUri(Uri.fromFile(gifFile), null)
-                                        dialog.dismiss()
-                                    }
-                                    return@launch
-                                }
-                            }
-                            activity.runOnUiThread {
-                                PrimeNotification.show(activity, "Ошибка загрузки GIF")
-                            }
-                        }
-                    }
-                }
-
-                override fun getItemCount(): Int = embeddedGifList.size
-            }
-            var gifFetchGeneration = 0
-            fun fetchEmbeddedGifs(query: String) {
-                val gen = ++gifFetchGeneration
-                pbGifLoading?.visibility = View.VISIBLE
-                tvGifEmpty?.visibility = View.GONE
-                activity.lifecycleScope.launch(Dispatchers.IO) {
-                    val fetched = PrimeGifHelper.fetchGifs(activity, query)
-                    activity.runOnUiThread {
-                        if (gen != gifFetchGeneration) return@runOnUiThread
-                        pbGifLoading?.visibility = View.GONE
-                        embeddedGifList = fetched
-                        embeddedGifAdapter.notifyDataSetChanged()
-                        tvGifEmpty?.text = if (fetched.isEmpty()) "GIF не найдены. Нажмите для повтора" else ""
-                        tvGifEmpty?.visibility = if (fetched.isEmpty()) View.VISIBLE else View.GONE
-                    }
-                }
-            }
-            rvTenorGifs?.layoutManager = androidx.recyclerview.widget.GridLayoutManager(activity, 2)
-            rvTenorGifs?.adapter = embeddedGifAdapter
-            tvGifEmpty?.setOnClickListener {
-                fetchEmbeddedGifs(etGifSearch?.text?.toString().orEmpty())
-            }
-            etGifSearch?.setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
-                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                ) {
-                    fetchEmbeddedGifs(etGifSearch.text?.toString().orEmpty())
-                    true
-                } else {
-                    false
-                }
+                if (activeMode == 3) updateConfirmUi()
             }
 
             fun switchMode(mode: Int) {
                 activeMode = mode
                 layoutSectionPhoto?.visibility = if (mode == 0) View.VISIBLE else View.GONE
                 layoutSectionFiles?.visibility = if (mode == 1) View.VISIBLE else View.GONE
-                layoutSectionCamera?.visibility = if (mode == 2) View.VISIBLE else View.GONE
-                layoutSectionMusic?.visibility = if (mode == 3) View.VISIBLE else View.GONE
-                layoutSectionChecklist?.visibility = if (mode == 4) View.VISIBLE else View.GONE
+                layoutSectionMusic?.visibility = if (mode == 2) View.VISIBLE else View.GONE
+                layoutSectionChecklist?.visibility = if (mode == 3) View.VISIBLE else View.GONE
 
                 vModePhotoBg?.setBackgroundResource(if (mode == 0) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
                 vModeFilesBg?.setBackgroundResource(if (mode == 1) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
-                vModeCameraBg?.setBackgroundResource(if (mode == 2) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
-                vModeMusicBg?.setBackgroundResource(if (mode == 3) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
-                vModeChecklistBg?.setBackgroundResource(if (mode == 4) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
+                vModeMusicBg?.setBackgroundResource(if (mode == 2) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
+                vModeChecklistBg?.setBackgroundResource(if (mode == 3) R.drawable.bg_circular_mode_active else R.drawable.bg_circular_mode_idle)
 
                 val activeCol = ColorAccentManager.getCurrentAccentColor(activity)
                 val idleCol = ContextCompat.getColor(activity, R.color.prime_text_secondary)
 
                 tvModePhotoLabel?.setTextColor(if (mode == 0) activeCol else idleCol)
                 tvModeFilesLabel?.setTextColor(if (mode == 1) activeCol else idleCol)
-                tvModeCameraLabel?.setTextColor(if (mode == 2) activeCol else idleCol)
-                tvModeMusicLabel?.setTextColor(if (mode == 3) activeCol else idleCol)
-                tvModeChecklistLabel?.setTextColor(if (mode == 4) activeCol else idleCol)
+                tvModeMusicLabel?.setTextColor(if (mode == 2) activeCol else idleCol)
+                tvModeChecklistLabel?.setTextColor(if (mode == 3) activeCol else idleCol)
 
                 val whiteList = ColorStateList.valueOf(android.graphics.Color.WHITE)
                 val idleList = ColorStateList.valueOf(idleCol)
 
                 ivModePhotoIcon?.imageTintList = if (mode == 0) whiteList else idleList
                 ivModeFilesIcon?.imageTintList = if (mode == 1) whiteList else idleList
-                ivModeCameraIcon?.imageTintList = if (mode == 2) whiteList else idleList
-                ivModeMusicIcon?.imageTintList = if (mode == 3) whiteList else idleList
-                ivModeChecklistIcon?.imageTintList = if (mode == 4) whiteList else idleList
+                ivModeMusicIcon?.imageTintList = if (mode == 2) whiteList else idleList
+                ivModeChecklistIcon?.imageTintList = if (mode == 3) whiteList else idleList
 
-                if (mode == 2 && embeddedGifList.isEmpty()) {
-                    fetchEmbeddedGifs(etGifSearch?.text?.toString().orEmpty())
-                }
-                if (mode == 4) {
+                if (mode == 3) {
                     checklistController.refreshStyleUi()
                 }
                 updateConfirmUi()
@@ -2515,7 +2430,7 @@ class ChatListActivity : AppCompatActivity() {
 
             btnConfirmAttachment?.setOnClickListener {
                 if (!checkConn()) return@setOnClickListener
-                if (activeMode == 4) {
+                if (activeMode == 3) {
                     val checklistText = checklistController.buildChecklistText()
                     if (checklistText.isNullOrEmpty()) {
                         PrimeNotification.show(activity, "Добавьте хотя бы один пункт")
@@ -2573,12 +2488,11 @@ class ChatListActivity : AppCompatActivity() {
 
             layoutModePhoto?.setOnClickListener { switchMode(0) }
             layoutModeFiles?.setOnClickListener { switchMode(1) }
-            layoutModeCamera?.setOnClickListener { switchMode(2) }
             layoutModeMusic?.setOnClickListener {
-                switchMode(3)
+                switchMode(2)
                 loadMusicTab(0)
             }
-            layoutModeChecklist?.setOnClickListener { switchMode(4) }
+            layoutModeChecklist?.setOnClickListener { switchMode(3) }
 
             btnOpenSystemAudioPicker?.setOnClickListener {
                 if (!checkConn()) return@setOnClickListener
@@ -4070,9 +3984,13 @@ class ChatListActivity : AppCompatActivity() {
         binding.recyclerViewChats.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
-                val navView = findViewById<View>(R.id.blurBottomNav) ?: return
-                val navStyle = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                    .getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+                val navView = cachedNavBarView ?: findViewById<View>(R.id.blurBottomNav)?.also {
+                    cachedNavBarView = it
+                } ?: return
+                val navStyle = cachedNavStyle ?: getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                    .getString("navigation_style", "bottom_bar")?.also {
+                        cachedNavStyle = it
+                    } ?: "bottom_bar"
                 if (navStyle != "bottom_bar") return
                 if (PrimeBottomNavHelper.isRailMode(navView)) {
                     if (navView.translationY != 0f) navView.translationY = 0f
@@ -5026,10 +4944,12 @@ class ChatListActivity : AppCompatActivity() {
                     reloadChatsFromDb()
                     ChatListNotifier.notifyChanged()
                 }
-                "com.messenger.prime.AVATAR_CHANGED", "com.messenger.prime.NAME_CHANGED", "com.messenger.prime.CHAT_METADATA_UPDATED", "com.messenger.prime.ACCENT_CHANGED", "com.messenger.prime.THEME_CHANGED", "com.messenger.prime.BUBBLE_RADIUS_CHANGED", "com.messenger.prime.AVATAR_RADIUS_CHANGED", AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED, "com.messenger.prime.ANIMATIONS_TOGGLED" -> {
+                "com.messenger.prime.AVATAR_CHANGED", "com.messenger.prime.NAME_CHANGED", "com.messenger.prime.CHAT_METADATA_UPDATED", "com.messenger.prime.ACCENT_CHANGED", "com.messenger.prime.THEME_CHANGED", ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED, ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED, "com.messenger.prime.AVATAR_RADIUS_CHANGED", AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED, "com.messenger.prime.ANIMATIONS_TOGGLED" -> {
+                    val isAvatarChange = intent?.action == "com.messenger.prime.AVATAR_CHANGED"
                     runOnUiThread {
                         refreshUserUi()
                         embeddedChatController?.updateHeaderInfo()
+                        embeddedChatController?.refreshBubbleAppearance(isAvatarChange)
                         if (::adapter.isInitialized && adapter.itemCount > 0) {
                             adapter.notifyItemRangeChanged(0, adapter.itemCount)
                         }
@@ -5037,6 +4957,8 @@ class ChatListActivity : AppCompatActivity() {
                 }
                 "com.messenger.prime.NAV_STYLE_CHANGED" -> {
                     lastNavSetupSignature = null
+                    cachedNavStyle = null
+                    cachedNavBarView = null
                     runOnUiThread { updateNavigationStyleUi() }
                 }
             }
@@ -5085,7 +5007,8 @@ class ChatListActivity : AppCompatActivity() {
                 addAction("com.messenger.prime.NAV_STYLE_CHANGED")
                 addAction("com.messenger.prime.ACCENT_CHANGED")
                 addAction("com.messenger.prime.THEME_CHANGED")
-                addAction("com.messenger.prime.BUBBLE_RADIUS_CHANGED")
+                addAction(ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED)
+                addAction(ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED)
                 addAction("com.messenger.prime.AVATAR_RADIUS_CHANGED")
                 addAction(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED)
                 addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
@@ -5314,6 +5237,8 @@ class ChatListActivity : AppCompatActivity() {
 
     private var lastCategoryChipsSignature: String? = null
     private var lastNavSetupSignature: String? = null
+    private var cachedNavBarView: View? = null
+    private var cachedNavStyle: String? = null
 
     private fun applyPanelHorizontalMargins(navStyle: String, navView: View) {
         val density = resources.displayMetrics.density
@@ -5375,7 +5300,9 @@ class ChatListActivity : AppCompatActivity() {
         updateFoldableDualPaneLayout()
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        cachedNavStyle = navStyle
         val navView = findViewById<View>(R.id.blurBottomNav) ?: return
+        cachedNavBarView = navView
 
         val density = resources.displayMetrics.density
         val isRail = navStyle == "bottom_bar" && PrimeBottomNavHelper.isRailMode(navView)

@@ -106,13 +106,22 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import android.widget.ImageView
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import com.bumptech.glide.Glide
 import com.messenger.prime.ColorAccentManager
+import com.messenger.prime.PrimeGifHelper
 import com.messenger.prime.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private enum class PanelTab {
-    EMOJIS, STICKERS
+    EMOJIS, STICKERS, GIFS
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -122,6 +131,8 @@ fun PrimeEmojiStickerPanel(
     onEmojiSelected: (String) -> Unit,
     onStickerSelected: (path: String, packId: String, packName: String) -> Unit,
     onAddStickerRequested: (packId: String) -> Unit,
+    onGifSelected: (PrimeGifHelper.GifItem) -> Unit = {},
+    onPickGifFromGallery: () -> Unit = {},
     onCloseRequested: () -> Unit,
     onResizeDragStart: ((Float) -> Unit)? = null,
     onResizeDragMove: ((Float) -> Unit)? = null,
@@ -135,11 +146,14 @@ fun PrimeEmojiStickerPanel(
     val panelBorder = if (isDark) Color(0x3394A3B8) else Color(0x260F172A)
     val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val brandAccent = Color(ColorAccentManager.getCurrentAccentColor(context))
+    val brandAccentInt = ColorAccentManager.getCurrentAccentColor(context)
+    val brandAccent = Color(brandAccentInt)
+    val onBrandAccent = Color(ColorAccentManager.getOnAccentColor(brandAccentInt))
     val searchBg = if (isDark) Color(0x33000000) else Color(0x1F000000)
 
     var currentTab by remember { mutableStateOf(PanelTab.EMOJIS) }
     var searchQuery by remember { mutableStateOf("") }
+    var gifSearchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
 
     val defaultCategory = if (EmojiStickerSettings.isStartWithRecents(context)) {
@@ -172,8 +186,9 @@ fun PrimeEmojiStickerPanel(
     var packToEdit by remember { mutableStateOf<StickerPack?>(null) }
     var packToDelete by remember { mutableStateOf<StickerPack?>(null) }
 
-    // Fullscreen Blur Sticker Preview state
+    // Fullscreen Blur Preview state
     var previewStickerPath by remember { mutableStateOf<String?>(null) }
+    var previewGifItem by remember { mutableStateOf<PrimeGifHelper.GifItem?>(null) }
 
     fun refreshPacks() {
         val packs = StickerManager.getStickerPacks(context)
@@ -255,19 +270,21 @@ fun PrimeEmojiStickerPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Segmented Tabs Pill
+                // Segmented Tabs Pill (M3E)
                 Row(
                     modifier = Modifier
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(17.dp))
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(searchBg)
-                        .padding(2.dp),
+                        .border(1.dp, panelBorder.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                        .padding(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TabButton(
                         text = "Эмодзи",
                         selected = currentTab == PanelTab.EMOJIS,
                         accentColor = brandAccent,
+                        onAccentColor = onBrandAccent,
                         textColor = textPrimary,
                         onClick = {
                             performFeedback()
@@ -278,11 +295,23 @@ fun PrimeEmojiStickerPanel(
                         text = "Стикеры",
                         selected = currentTab == PanelTab.STICKERS,
                         accentColor = brandAccent,
+                        onAccentColor = onBrandAccent,
                         textColor = textPrimary,
                         onClick = {
                             performFeedback()
                             currentTab = PanelTab.STICKERS
                             refreshPacks()
+                        }
+                    )
+                    TabButton(
+                        text = "GIF",
+                        selected = currentTab == PanelTab.GIFS,
+                        accentColor = brandAccent,
+                        onAccentColor = onBrandAccent,
+                        textColor = textPrimary,
+                        onClick = {
+                            performFeedback()
+                            currentTab = PanelTab.GIFS
                         }
                     )
                 }
@@ -385,6 +414,33 @@ fun PrimeEmojiStickerPanel(
                             searchBg = searchBg
                         )
                     }
+                    PanelTab.GIFS -> {
+                        GifsSectionContent(
+                            searchQuery = gifSearchQuery,
+                            onSearchQueryChange = { gifSearchQuery = it },
+                            onFocusChanged = { isSearchFocused = it },
+                            onGifClick = { gifItem ->
+                                performFeedback()
+                                onGifSelected(gifItem)
+                            },
+                            onPickFromGalleryClick = {
+                                performFeedback()
+                                onPickGifFromGallery()
+                            },
+                            onPreviewGifChanged = { gifItem ->
+                                if (gifItem != previewGifItem) {
+                                    previewGifItem = gifItem
+                                    if (gifItem != null) performFeedback()
+                                }
+                            },
+                            brandAccent = brandAccent,
+                            onBrandAccent = onBrandAccent,
+                            panelBorder = panelBorder,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            searchBg = searchBg
+                        )
+                    }
                 }
             }
         }
@@ -419,10 +475,13 @@ fun PrimeEmojiStickerPanel(
             }
         }
 
-        // 4. TRUE FULLSCREEN BLUR STICKER PREVIEW DIALOG (covers whole screen, no text labels)
-        if (previewStickerPath != null) {
+        // 4. TRUE FULLSCREEN BLUR PREVIEW DIALOG (Stickers & GIFs)
+        if (previewStickerPath != null || previewGifItem != null) {
             Dialog(
-                onDismissRequest = { previewStickerPath = null },
+                onDismissRequest = {
+                    previewStickerPath = null
+                    previewGifItem = null
+                },
                 properties = DialogProperties(
                     usePlatformDefaultWidth = false,
                     decorFitsSystemWindows = false
@@ -474,6 +533,15 @@ fun PrimeEmojiStickerPanel(
                                     path = path,
                                     modifier = Modifier.fillMaxSize(),
                                     previewResolution = 512
+                                )
+                            }
+                            previewGifItem?.let { gifItem ->
+                                GifThumbnailView(
+                                    item = gifItem,
+                                    useFullUrl = true,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
                                 )
                             }
                         }
@@ -769,17 +837,18 @@ private fun TabButton(
     text: String,
     selected: Boolean,
     accentColor: Color,
+    onAccentColor: Color,
     textColor: Color,
     onClick: () -> Unit
 ) {
     val animatedBg by animateColorAsState(
         targetValue = if (selected) accentColor else Color.Transparent,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "tab_btn_bg"
     )
     val animatedTextColor by animateColorAsState(
-        targetValue = if (selected) Color.White else textColor,
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (selected) onAccentColor else textColor,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "tab_btn_text"
     )
 
@@ -788,7 +857,7 @@ private fun TabButton(
             .clip(RoundedCornerShape(15.dp))
             .background(animatedBg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -800,6 +869,310 @@ private fun TabButton(
             )
         )
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GifsSectionContent(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
+    onGifClick: (PrimeGifHelper.GifItem) -> Unit,
+    onPickFromGalleryClick: () -> Unit,
+    onPreviewGifChanged: (PrimeGifHelper.GifItem?) -> Unit,
+    brandAccent: Color,
+    onBrandAccent: Color,
+    panelBorder: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    searchBg: Color
+) {
+    val context = LocalContext.current
+    var gifs by remember { mutableStateOf<List<PrimeGifHelper.GifItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var reloadToken by remember { mutableIntStateOf(0) }
+
+    val gifBounds = remember { mutableMapOf<String, Rect>() }
+    var gridOffsetInWindow by remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(searchQuery, reloadToken) {
+        if (searchQuery.isNotBlank()) {
+            delay(360L)
+        }
+        isLoading = true
+        val fetched = withContext(Dispatchers.IO) {
+            PrimeGifHelper.fetchGifs(context, searchQuery)
+        }
+        gifs = fetched
+        isLoading = false
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        // Search Bar + Gallery GIF Button (4dp/8dp grid, hairline border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(searchBg)
+                    .border(1.dp, panelBorder.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_search),
+                    contentDescription = "Поиск GIF",
+                    tint = textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Поиск GIF",
+                            style = TextStyle(fontSize = 13.sp, color = textSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        textStyle = TextStyle(fontSize = 13.sp, color = textPrimary),
+                        singleLine = true,
+                        cursorBrush = SolidColor(brandAccent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { onFocusChanged(it.isFocused) }
+                    )
+                }
+                if (searchQuery.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable { onSearchQueryChange("") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_close),
+                            contentDescription = "Очистить",
+                            tint = textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(brandAccent.copy(alpha = 0.14f))
+                    .border(1.dp, brandAccent.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onPickFromGalleryClick)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_photo),
+                    contentDescription = null,
+                    tint = brandAccent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Галерея",
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = brandAccent),
+                    maxLines = 1
+                )
+            }
+        }
+
+        if (isLoading && gifs.isNotEmpty()) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(1.dp)),
+                color = brandAccent,
+                trackColor = panelBorder.copy(alpha = 0.35f)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                isLoading && gifs.isEmpty() -> {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = brandAccent,
+                            strokeWidth = 2.5.dp
+                        )
+                        Text(
+                            text = "Загрузка GIF",
+                            style = TextStyle(fontSize = 12.sp, color = textSecondary)
+                        )
+                    }
+                }
+                !isLoading && gifs.isEmpty() -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_gif),
+                            contentDescription = null,
+                            tint = textSecondary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text(
+                            text = "GIF не найдены",
+                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                        )
+                        Button(
+                            onClick = { reloadToken++ },
+                            modifier = Modifier.height(40.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = brandAccent,
+                                contentColor = onBrandAccent
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp)
+                        ) {
+                            Text(
+                                text = "Повторить",
+                                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 136.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned { coordinates ->
+                                gridOffsetInWindow = coordinates.positionInWindow()
+                            }
+                            .pointerInput(gifs) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { offset ->
+                                        val winPos = offset + gridOffsetInWindow
+                                        val hitKey = gifBounds.entries.firstOrNull { it.value.contains(winPos) }?.key
+                                        val hitGif = gifs.firstOrNull { "${it.id}|${it.fullUrl}" == hitKey }
+                                        if (hitGif != null) {
+                                            onPreviewGifChanged(hitGif)
+                                        }
+                                    },
+                                    onDrag = { change, _ ->
+                                        val winPos = change.position + gridOffsetInWindow
+                                        val hitKey = gifBounds.entries.firstOrNull { it.value.contains(winPos) }?.key
+                                        val hitGif = gifs.firstOrNull { "${it.id}|${it.fullUrl}" == hitKey }
+                                        if (hitGif != null) {
+                                            onPreviewGifChanged(hitGif)
+                                        }
+                                    },
+                                    onDragEnd = { onPreviewGifChanged(null) },
+                                    onDragCancel = { onPreviewGifChanged(null) }
+                                )
+                            },
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = gifs,
+                            key = { "${it.id}|${it.fullUrl}" }
+                        ) { gifItem ->
+                            val itemKey = "${gifItem.id}|${gifItem.fullUrl}"
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(108.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(searchBg)
+                                    .border(1.dp, panelBorder.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                    .onGloballyPositioned { coordinates ->
+                                        gifBounds[itemKey] = coordinates.boundsInWindow()
+                                    }
+                                    .combinedClickable(
+                                        onClick = { onGifClick(gifItem) },
+                                        onLongClick = { onPreviewGifChanged(gifItem) }
+                                    )
+                            ) {
+                                GifThumbnailView(
+                                    item = gifItem,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GifThumbnailView(
+    item: PrimeGifHelper.GifItem,
+    modifier: Modifier = Modifier,
+    useFullUrl: Boolean = false
+) {
+    val targetUrl = if (useFullUrl) item.fullUrl else item.previewUrl
+    AndroidView(
+        factory = { ctx ->
+            ImageView(ctx).apply {
+                scaleType = if (useFullUrl) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            }
+        },
+        update = { imageView ->
+            val currentTag = imageView.tag as? String
+            val expectedScaleType = if (useFullUrl) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            if (imageView.scaleType != expectedScaleType) {
+                imageView.scaleType = expectedScaleType
+            }
+            if (currentTag != targetUrl) {
+                imageView.tag = targetUrl
+                val loadItem = if (useFullUrl && item.fullUrl != item.previewUrl) {
+                    item.copy(previewUrl = item.fullUrl, previewMirrors = item.fullMirrors)
+                } else {
+                    item
+                }
+                PrimeGifHelper.loadGifThumbnail(imageView, loadItem, null)
+            }
+        },
+        onRelease = { imageView ->
+            imageView.tag = null
+            try {
+                Glide.with(imageView.context).clear(imageView)
+            } catch (_: Throwable) {}
+        },
+        modifier = modifier
+    )
 }
 
 @Composable

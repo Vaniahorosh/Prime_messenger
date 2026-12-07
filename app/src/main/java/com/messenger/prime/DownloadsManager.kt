@@ -349,19 +349,7 @@ object DownloadsManager {
 
     @JvmStatic
     fun getMimeType(fileName: String): String {
-        val lower = fileName.lowercase(Locale.ROOT)
-        return when {
-            lower.endsWith(".png") -> "image/png"
-            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
-            lower.endsWith(".gif") -> "image/gif"
-            lower.endsWith(".webp") -> "image/webp"
-            lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".3gp") -> "video/mp4"
-            lower.endsWith(".mp3") || lower.endsWith(".aac") || lower.endsWith(".wav") || lower.endsWith(".m4a") || lower.endsWith(".ogg") -> "audio/mpeg"
-            lower.endsWith(".apk") -> "application/vnd.android.package-archive"
-            lower.endsWith(".pdf") -> "application/pdf"
-            lower.endsWith(".txt") || lower.endsWith(".json") || lower.endsWith(".html") -> "text/plain"
-            else -> "*/*"
-        }
+        return ChatFileHelper.resolveMimeType(fileName, null)
     }
 
     @JvmStatic

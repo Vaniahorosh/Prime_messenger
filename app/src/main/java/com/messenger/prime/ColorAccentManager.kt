@@ -40,6 +40,7 @@ object ColorAccentManager {
         cachedIncomingState = null
         cachedOutgoingKey = null
         cachedOutgoingState = null
+        ChatBubbleStyleManager.clearCache()
     }
 
     val PRESET_COLORS = listOf(
@@ -425,32 +426,23 @@ object ColorAccentManager {
 
     @JvmStatic
     fun createIncomingBubbleDrawable(context: Context): GradientDrawable {
-        val isDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val percent = sp.getInt("settings_bubble_radius_percent", 50)
+        val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val config = ChatBubbleStyleManager.getConfig(context)
+        val accentColor = getCurrentAccentColor(context)
         val density = context.resources.displayMetrics.density
-        val key = "$isDark:$percent:$density"
+        val key = "$isDark:$accentColor:$density:${config.cacheSignature()}"
         if (key == cachedIncomingKey) {
             val cached = cachedIncomingState?.newDrawable()?.mutate() as? GradientDrawable
             if (cached != null) return cached
         }
 
-        val radiusPx = getBubbleRadiusPx(context, percent)
-        val tailRadius = getBubbleTailRadiusPx(context, radiusPx)
-        val radii = floatArrayOf(
-            radiusPx, radiusPx,
-            radiusPx, radiusPx,
-            radiusPx, radiusPx,
-            tailRadius, tailRadius
+        val drawable = ChatBubbleStyleManager.createBubbleDrawable(
+            context = context,
+            isOutgoing = false,
+            groupPos = ChatBubbleStyleManager.GroupPosition.SINGLE,
+            config = config,
+            accentColor = accentColor
         )
-
-        val bgCol = if (isDark) Color.parseColor("#1E293B") else Color.WHITE
-
-        val drawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadii = radii
-            setColor(bgCol)
-        }
         cachedIncomingKey = key
         cachedIncomingState = drawable.constantState
         return drawable
@@ -458,31 +450,23 @@ object ColorAccentManager {
 
     @JvmStatic
     fun createOutgoingBubbleDrawable(context: Context): GradientDrawable {
-        val sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val percent = sp.getInt("settings_bubble_radius_percent", 50)
+        val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val config = ChatBubbleStyleManager.getConfig(context)
         val accentColor = getCurrentAccentColor(context)
         val density = context.resources.displayMetrics.density
-        val key = "$accentColor:$percent:$density"
+        val key = "$isDark:$accentColor:$density:${config.cacheSignature()}"
         if (key == cachedOutgoingKey) {
             val cached = cachedOutgoingState?.newDrawable()?.mutate() as? GradientDrawable
             if (cached != null) return cached
         }
 
-        val radiusPx = getBubbleRadiusPx(context, percent)
-        val tailRadius = getBubbleTailRadiusPx(context, radiusPx)
-
-        val radii = floatArrayOf(
-            radiusPx, radiusPx, // top-left
-            radiusPx, radiusPx, // top-right
-            tailRadius, tailRadius, // bottom-right (tail)
-            radiusPx, radiusPx  // bottom-left
+        val drawable = ChatBubbleStyleManager.createBubbleDrawable(
+            context = context,
+            isOutgoing = true,
+            groupPos = ChatBubbleStyleManager.GroupPosition.SINGLE,
+            config = config,
+            accentColor = accentColor
         )
-
-        val drawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadii = radii
-            setColor(accentColor)
-        }
         cachedOutgoingKey = key
         cachedOutgoingState = drawable.constantState
         return drawable

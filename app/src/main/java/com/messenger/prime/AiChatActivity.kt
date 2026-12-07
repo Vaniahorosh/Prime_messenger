@@ -56,8 +56,14 @@ class AiChatActivity : AppCompatActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == WallpaperManager.ACTION_WALLPAPER_CHANGED) {
                 WallpaperManager.applyToView(binding.ivAiChatWallpaper)
-            } else if (intent?.action == "com.messenger.prime.BUBBLE_RADIUS_CHANGED") {
-                adapter.notifyDataSetChanged()
+            } else if (
+                intent?.action == ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED ||
+                intent?.action == ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED
+            ) {
+                ChatBubbleStyleManager.clearCache()
+                if (::adapter.isInitialized && adapter.itemCount > 0) {
+                    adapter.notifyItemRangeChanged(0, adapter.itemCount)
+                }
             }
         }
     }
@@ -90,7 +96,8 @@ class AiChatActivity : AppCompatActivity() {
 
         val filter = IntentFilter().apply {
             addAction(WallpaperManager.ACTION_WALLPAPER_CHANGED)
-            addAction("com.messenger.prime.BUBBLE_RADIUS_CHANGED")
+            addAction(ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED)
+            addAction(ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED)
         }
         ContextCompat.registerReceiver(this, wallpaperReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -1262,8 +1269,10 @@ $systemPrompt
     private fun addUserMessage(text: String) {
         val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         messages.add(AiMessage(text, isUser = true, time = timeStr))
-        adapter.notifyItemInserted(messages.size - 1)
-        binding.rvAiMessages.smoothScrollToPosition(messages.size - 1)
+        val insertedIdx = messages.size - 1
+        adapter.notifyItemInserted(insertedIdx)
+        if (insertedIdx > 0) adapter.notifyItemChanged(insertedIdx - 1)
+        binding.rvAiMessages.smoothScrollToPosition(insertedIdx)
         activeSession?.let { session ->
             session.messages.clear()
             session.messages.addAll(messages)
@@ -1274,8 +1283,10 @@ $systemPrompt
     private fun addAiMessage(text: String) {
         val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         messages.add(AiMessage(text, isUser = false, time = timeStr))
-        adapter.notifyItemInserted(messages.size - 1)
-        binding.rvAiMessages.smoothScrollToPosition(messages.size - 1)
+        val insertedIdx = messages.size - 1
+        adapter.notifyItemInserted(insertedIdx)
+        if (insertedIdx > 0) adapter.notifyItemChanged(insertedIdx - 1)
+        binding.rvAiMessages.smoothScrollToPosition(insertedIdx)
         activeSession?.let { session ->
             session.messages.clear()
             session.messages.addAll(messages)
@@ -1670,8 +1681,61 @@ $systemPrompt
 class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapter<AiMessagesAdapter.ViewHolder>() {
 
     class ViewHolder(val view: View) : RecyclerView.ViewHolder(view) {
+        val bubble: LinearLayout = view.findViewWithTag("ai_bubble")
         val tvText: TextView = view.findViewById(android.R.id.text1)
+        val imagesContainer: LinearLayout = view.findViewWithTag("ai_images_container")
+        val buttonsContainer: LinearLayout = view.findViewWithTag("ai_buttons_container")
         val tvTime: TextView = view.findViewById(android.R.id.text2)
+    }
+
+    private fun parseMinutesOfDay(timeStr: String): Int {
+        val parts = timeStr.trim().split(":")
+        if (parts.size != 2) return -1
+        val h = parts[0].toIntOrNull() ?: return -1
+        val m = parts[1].toIntOrNull() ?: return -1
+        if (h !in 0..23 || m !in 0..59) return -1
+        return h * 60 + m
+    }
+
+    private fun computeTimeGapMs(earlierTime: String, laterTime: String): Long {
+        val earlierMin = parseMinutesOfDay(earlierTime)
+        val laterMin = parseMinutesOfDay(laterTime)
+        if (earlierMin >= 0 && laterMin >= 0) {
+            return if (laterMin >= earlierMin) {
+                (laterMin - earlierMin) * 60_000L
+            } else {
+                ChatBubbleStyleManager.GROUP_WINDOW_MS + 1L
+            }
+        }
+        return if (earlierTime == laterTime) 0L else ChatBubbleStyleManager.GROUP_WINDOW_MS + 1L
+    }
+
+    private fun computeGroupPosition(
+        position: Int,
+        config: ChatBubbleStyleManager.BubbleStyleConfig
+    ): ChatBubbleStyleManager.GroupPosition {
+        val cur = items.getOrNull(position) ?: return ChatBubbleStyleManager.GroupPosition.SINGLE
+        val prev = items.getOrNull(position - 1)
+        val next = items.getOrNull(position + 1)
+
+        val samePrevSender = prev != null && prev.isUser == cur.isUser
+        val prevGapMs = if (prev != null && prev.isUser == cur.isUser) computeTimeGapMs(prev.time, cur.time) else Long.MAX_VALUE
+
+        val sameNextSender = next != null && next.isUser == cur.isUser
+        val nextGapMs = if (next != null && next.isUser == cur.isUser) computeTimeGapMs(cur.time, next.time) else Long.MAX_VALUE
+
+        return ChatBubbleStyleManager.computeGroupPosition(
+            groupingEnabled = config.groupingEnabled,
+            selfGroupable = true,
+            samePrevSender = samePrevSender,
+            prevSameDay = samePrevSender,
+            prevGapMs = prevGapMs,
+            prevGroupable = samePrevSender,
+            sameNextSender = sameNextSender,
+            nextSameDay = sameNextSender,
+            nextGapMs = nextGapMs,
+            nextGroupable = sameNextSender
+        )
     }
 
     private fun resolveButtonIconRes(iconName: String): Int? {
@@ -1701,20 +1765,22 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
         btnIcon: String
     ) {
         val density = context.resources.displayMetrics.density
+        val accent = ColorAccentManager.getCurrentAccentColor(context)
+        val onAccent = ColorAccentManager.getOnAccentColor(accent)
         val btn = com.google.android.material.button.MaterialButton(context).apply {
             text = btnLabel
             textSize = 13.5f
-            setTextColor(Color.WHITE)
+            setTextColor(onAccent)
             isAllCaps = false
             letterSpacing = 0.01f
             cornerRadius = (20 * density).toInt()
-            backgroundTintList = ColorStateList.valueOf(ColorAccentManager.getCurrentAccentColor(context))
+            backgroundTintList = ColorStateList.valueOf(accent)
             insetTop = 0
             insetBottom = 0
 
             if (iconRes != null) {
                 setIconResource(iconRes)
-                iconTint = ColorStateList.valueOf(Color.WHITE)
+                iconTint = ColorStateList.valueOf(onAccent)
                 iconSize = (18 * density).toInt()
                 iconPadding = (6 * density).toInt()
             } else if (btnIcon.startsWith("http://") || btnIcon.startsWith("https://")) {
@@ -1762,20 +1828,14 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
                 orientation = LinearLayout.VERTICAL
-                setPadding((16 * scale).toInt(), (12 * scale).toInt(), (16 * scale).toInt(), (12 * scale).toInt())
-                elevation = 2f * scale // Material Design elevation
+                setPadding((12 * scale).toInt(), (10 * scale).toInt(), (12 * scale).toInt(), (10 * scale).toInt())
+                elevation = 2f * scale
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                background = if (isUser) {
-                    ColorAccentManager.createOutgoingBubbleDrawable(context)
-                } else {
-                    ColorAccentManager.createIncomingBubbleDrawable(context)
-                }
 
                 val text = TextView(context).apply {
                     id = android.R.id.text1
-                    setTextColor(ContextCompat.getColor(context, if (isUser) R.color.white else R.color.prime_text_primary))
-                    textSize = 15.5f // slightly larger for readability
-                    setLineSpacing(2f * scale, 1.1f) // Better line spacing
+                    textSize = 16f
+                    setLineSpacing(2f * scale, 1.1f)
                     setTextIsSelectable(true)
                 }
 
@@ -1805,11 +1865,9 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
 
                 val time = TextView(context).apply {
                     id = android.R.id.text2
-                    setTextColor(ContextCompat.getColor(context, if (isUser) R.color.white else R.color.prime_text_secondary))
                     textSize = 11f
-                    alpha = 0.8f
                     gravity = android.view.Gravity.END
-                    setPadding(0, (6 * scale).toInt(), 0, 0)
+                    setPadding(0, (4 * scale).toInt(), 0, 0)
                 }
 
                 addView(text)
@@ -1836,15 +1894,58 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
             holder.tvText.maxWidth = Int.MAX_VALUE
         }
 
+        val config = ChatBubbleStyleManager.getConfig(context)
+        val accentColor = ColorAccentManager.getCurrentAccentColor(context)
+        val isDark = SettingsSupport.isDarkThemeActive(context)
+        val groupPos = computeGroupPosition(position, config)
+        val palette = ChatBubbleStyleManager.resolveBubblePalette(
+            config = config,
+            accentColor = accentColor,
+            isDark = isDark,
+            density = scale,
+            isOutgoing = msg.isUser
+        )
+
+        val rowPadDp = ChatBubbleStyleManager.computeRowVerticalPaddingDp(config.density, groupPos)
+        holder.itemView.setPadding(
+            (12 * scale).toInt(),
+            (rowPadDp[0] * scale).toInt(),
+            (12 * scale).toInt(),
+            (rowPadDp[1] * scale).toInt()
+        )
+
+        val bubblePadDp = ChatBubbleStyleManager.computeBubblePaddingDp(config.density)
+        holder.bubble.setPadding(
+            (bubblePadDp[0] * scale).toInt(),
+            (bubblePadDp[1] * scale).toInt(),
+            (bubblePadDp[0] * scale).toInt(),
+            (bubblePadDp[1] * scale).toInt()
+        )
+        holder.bubble.elevation = if (
+            config.style == ChatBubbleStyleManager.BubbleStyle.GLASS ||
+            config.style == ChatBubbleStyleManager.BubbleStyle.OUTLINED
+        ) 0f else 2f * scale
+        holder.bubble.background = ChatBubbleStyleManager.createBubbleDrawable(
+            context = context,
+            isOutgoing = msg.isUser,
+            groupPos = groupPos,
+            config = config,
+            accentColor = accentColor
+        )
+
+        holder.tvText.textSize = config.textSizeSp.toFloat()
+        holder.tvText.setTextColor(palette.textPrimary)
+        holder.tvTime.setTextColor(palette.textSecondary)
+        holder.tvTime.alpha = 1.0f
+
         // 1. Process Images in Message
-        val imagesContainer = holder.itemView.findViewWithTag<LinearLayout>("ai_images_container")
+        val imagesContainer = holder.imagesContainer
         val imageUrls = RichAiMessageParser.extractImageUrls(msg.text)
 
-        if (imageUrls.isNotEmpty() && !msg.isUser && imagesContainer != null) {
+        if (imageUrls.isNotEmpty() && !msg.isUser) {
             imagesContainer.removeAllViews()
             imagesContainer.visibility = View.VISIBLE
 
-            val scale = context.resources.displayMetrics.density
             for (url in imageUrls) {
                 val card = com.google.android.material.card.MaterialCardView(context).apply {
                     radius = 16 * scale
@@ -1888,11 +1989,11 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
                 imagesContainer.addView(card)
             }
         } else {
-            imagesContainer?.visibility = View.GONE
+            imagesContainer.visibility = View.GONE
         }
 
         // 2. Process Interactive Buttons & Action Blocks in Message
-        val buttonsContainer = holder.itemView.findViewWithTag<LinearLayout>("ai_buttons_container")
+        val buttonsContainer = holder.buttonsContainer
         val buttonRegex = Regex("```button:(.*?)\\|(.*?)(?:\\|(.*?))?```")
         val actionRegex = Regex("```action:([\\w_:]+)```")
 
@@ -1906,41 +2007,37 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
             cleanText = actionRegex.replace(cleanText, "").trim()
             RichAiMessageParser.formatAndApply(holder.tvText, cleanText)
 
-            if (buttonsContainer != null) {
-                buttonsContainer.removeAllViews()
-                buttonsContainer.visibility = View.VISIBLE
+            buttonsContainer.removeAllViews()
+            buttonsContainer.visibility = View.VISIBLE
 
-                // 2a. Add explicit buttons
-                for (match in buttonMatches) {
-                    val btnLabel = match.groupValues[1].trim()
-                    val btnAction = match.groupValues[2].trim()
-                    val btnIcon = if (match.groupValues.size >= 4) match.groupValues[3].trim() else ""
+            for (match in buttonMatches) {
+                val btnLabel = match.groupValues[1].trim()
+                val btnAction = match.groupValues[2].trim()
+                val btnIcon = if (match.groupValues.size >= 4) match.groupValues[3].trim() else ""
 
-                    val iconRes = if (btnIcon.isNotBlank()) resolveButtonIconRes(btnIcon) else null
-                    createAndAddMessageButton(context, buttonsContainer, btnLabel, btnAction, iconRes, btnIcon)
+                val iconRes = if (btnIcon.isNotBlank()) resolveButtonIconRes(btnIcon) else null
+                createAndAddMessageButton(context, buttonsContainer, btnLabel, btnAction, iconRes, btnIcon)
+            }
+
+            for (match in actionMatches) {
+                val actionKey = match.groupValues[1].trim()
+                val fullAction = "action:$actionKey"
+                val (label, iconName) = when {
+                    actionKey == "open_settings" -> "Открыть настройки" to "settings"
+                    actionKey == "open_search" -> "Глобальный поиск" to "search"
+                    actionKey == "open_media_player" -> "Медиаплеер" to "music"
+                    actionKey == "open_wallpaper_editor" -> "Редактор обоев" to "photo"
+                    actionKey == "open_profile" -> "Открыть профиль" to "person"
+                    actionKey == "open_rich_editor" -> "Редактор текста" to "file"
+                    actionKey == "open_overlay" -> "Плавающее окно" to "desktop"
+                    actionKey.startsWith("run_plugin:") -> "Запустить плагин ${actionKey.removePrefix("run_plugin:")}" to "file"
+                    else -> "Выполнить действие" to "prime"
                 }
-
-                // 2b. Add standalone action blocks as interactive buttons
-                for (match in actionMatches) {
-                    val actionKey = match.groupValues[1].trim()
-                    val fullAction = "action:$actionKey"
-                    val (label, iconName) = when {
-                        actionKey == "open_settings" -> "Открыть настройки" to "settings"
-                        actionKey == "open_search" -> "Глобальный поиск" to "search"
-                        actionKey == "open_media_player" -> "Медиаплеер" to "music"
-                        actionKey == "open_wallpaper_editor" -> "Редактор обоев" to "photo"
-                        actionKey == "open_profile" -> "Открыть профиль" to "person"
-                        actionKey == "open_rich_editor" -> "Редактор текста" to "file"
-                        actionKey == "open_overlay" -> "Плавающее окно" to "desktop"
-                        actionKey.startsWith("run_plugin:") -> "Запустить плагин ${actionKey.removePrefix("run_plugin:")}" to "file"
-                        else -> "Выполнить действие" to "prime"
-                    }
-                    val iconRes = resolveButtonIconRes(iconName)
-                    createAndAddMessageButton(context, buttonsContainer, label, fullAction, iconRes, "")
-                }
+                val iconRes = resolveButtonIconRes(iconName)
+                createAndAddMessageButton(context, buttonsContainer, label, fullAction, iconRes, "")
             }
         } else {
-            buttonsContainer?.visibility = View.GONE
+            buttonsContainer.visibility = View.GONE
             if (msg.isUser) {
                 holder.tvText.text = msg.text
             } else {
@@ -1949,15 +2046,6 @@ class AiMessagesAdapter(private val items: List<AiMessage>) : RecyclerView.Adapt
         }
 
         holder.tvTime.text = msg.time
-
-        val bubble = holder.itemView.findViewWithTag<View>("ai_bubble")
-        if (bubble != null) {
-            bubble.background = if (msg.isUser) {
-                ColorAccentManager.createOutgoingBubbleDrawable(context)
-            } else {
-                ColorAccentManager.createIncomingBubbleDrawable(context)
-            }
-        }
     }
 
     override fun getItemCount() = items.size

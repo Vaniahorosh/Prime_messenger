@@ -30,4 +30,6 @@
     <item name="tag_blur_setup_sig" type="id" />
     <item name="tag_blur_layout_listener" type="id" />
     <item name="tag_media_path_key" type="id" />
+    <item name="tag_reactions_key" type="id" />
+    <item name="tag_bubble_group_key" type="id" />
 </resources>

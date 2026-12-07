@@ -1392,11 +1392,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             return
         }
 
-        PluginRuntime.dispatchFileOpen(this, item.fileName, item.filePath, item.mimeType)
-
-        if (PluginManager.isPluginFileName(item.fileName)) {
+        if (item.fileName.endsWith(".primeplugin", ignoreCase = true)) {
             val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-            val mime = item.mimeType.ifBlank { DownloadsManager.getMimeType(item.fileName) }
             PrimeBlurDialog.show(
                 activity = this,
                 title = getString(R.string.settings_plugins_add_dialog_title),
@@ -1413,46 +1410,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     }
                 },
                 onNegative = {
-                    try {
-                        val intent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, mime)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        startActivity(intent)
-                    } catch (_: Exception) {
-                        PrimeNotification.show(this, getString(R.string.hub_file_open_error))
-                    }
+                    ChatFileHelper.openOrInstallChatFile(this, item.filePath, item.fileName)
                 }
             )
             return
         }
 
-        val isApk = item.fileName.lowercase(Locale.ROOT).endsWith(".apk") ||
-            item.mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
-        if (isApk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            PrimeBlurDialog.show(
-                activity = this,
-                title = getString(R.string.hub_apk_perm_dialog_title),
-                message = getString(R.string.hub_apk_perm_dialog_desc),
-                positiveText = getString(R.string.settings_title),
-                negativeText = getString(R.string.action_cancel),
-                iconRes = R.drawable.ic_download,
-                onPositive = { openUnknownAppSourcesSettings() }
-            )
-            return
-        }
-
-        try {
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-            val mime = item.mimeType.ifBlank { DownloadsManager.getMimeType(item.fileName) }
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(intent)
-        } catch (_: Exception) {
-            PrimeNotification.show(this, getString(R.string.hub_file_open_error))
-        }
+        ChatFileHelper.openOrInstallChatFile(this, item.filePath, item.fileName)
     }
 
     private fun shareFile(item: DownloadItem) {

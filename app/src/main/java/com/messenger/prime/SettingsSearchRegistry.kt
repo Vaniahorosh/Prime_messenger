@@ -260,6 +260,50 @@ object SettingsSearchRegistry {
             keywords = listOf("скругление сообщений", "пузырьки", "углы", "сообщения", "bubble", "corner radius", "messages")
         ),
         SettingsSearchEntry(
+            id = "chat_bubble_style",
+            activityClass = SettingsChatActivity::class.java,
+            targetViewIdName = "chipGroupBubbleStyle",
+            fallbackViewIdName = "cardChatBubblesAndAvatars",
+            sectionTitleRes = R.string.settings_hub_chat_title,
+            titleRes = R.string.settings_search_bubble_style_title,
+            subtitleRes = R.string.settings_search_bubble_style_sub,
+            iconRes = R.drawable.ic_nav_chats,
+            keywords = listOf("стиль пузырей", "стекло", "градиент", "контур", "классика", "прозрачность", "bubble style", "glass", "gradient", "outlined")
+        ),
+        SettingsSearchEntry(
+            id = "chat_bubble_tails_grouping",
+            activityClass = SettingsChatActivity::class.java,
+            targetViewIdName = "layoutBubbleTailsAndGrouping",
+            fallbackViewIdName = "cardChatBubblesAndAvatars",
+            sectionTitleRes = R.string.settings_hub_chat_title,
+            titleRes = R.string.settings_search_bubble_tails_title,
+            subtitleRes = R.string.settings_search_bubble_tails_sub,
+            iconRes = R.drawable.ic_nav_chats,
+            keywords = listOf("хвостики", "группировка", "склейка", "обводка", "контур", "tails", "grouping", "border")
+        ),
+        SettingsSearchEntry(
+            id = "chat_bubble_text_size",
+            activityClass = SettingsChatActivity::class.java,
+            targetViewIdName = "layoutBubbleTypographyAndDensity",
+            fallbackViewIdName = "cardChatBubblesAndAvatars",
+            sectionTitleRes = R.string.settings_hub_chat_title,
+            titleRes = R.string.settings_search_bubble_text_size_title,
+            subtitleRes = R.string.settings_search_bubble_text_size_sub,
+            iconRes = R.drawable.ic_nav_chats,
+            keywords = listOf("размер текста", "шрифт", "плотность", "отступы", "компактно", "просторно", "text size", "font", "density", "padding")
+        ),
+        SettingsSearchEntry(
+            id = "chat_bubble_colors",
+            activityClass = SettingsChatActivity::class.java,
+            targetViewIdName = "layoutBubbleColorOptions",
+            fallbackViewIdName = "cardChatBubblesAndAvatars",
+            sectionTitleRes = R.string.settings_hub_chat_title,
+            titleRes = R.string.settings_search_bubble_color_title,
+            subtitleRes = R.string.settings_search_bubble_color_sub,
+            iconRes = R.drawable.ic_pipette,
+            keywords = listOf("цвет исходящих", "цвет сообщений", "фон входящих", "оттенок", "bubble color", "outgoing color", "incoming tint")
+        ),
+        SettingsSearchEntry(
             id = "chat_avatar_radius",
             activityClass = SettingsChatActivity::class.java,
             targetViewIdName = "sliderAvatarRadius",

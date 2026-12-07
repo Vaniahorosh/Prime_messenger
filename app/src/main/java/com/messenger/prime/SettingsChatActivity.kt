@@ -8,14 +8,16 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -25,11 +27,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.bumptech.glide.Glide
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.messenger.prime.databinding.ActivitySettingsChatBinding
+import com.messenger.prime.databinding.DialogColorPickerBinding
 import com.messenger.prime.shapes.M3EShapes
+import eightbitlab.com.blurview.BlurView
 import java.io.File
 
 class SettingsChatActivity : BaseSettingsDetailActivity() {
@@ -58,8 +67,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             title = getString(R.string.settings_hub_chat_title),
             subtitle = getString(R.string.settings_chat_hero_subtitle),
             heroHeightFraction = 0.36f,
-            heroMinDp = 256,
-            heroMaxDp = 328,
+            heroMinDp = 276,
+            heroMaxDp = 340,
             applyDefaultBackdrop = false,
             animatedCards = listOf(
                 b.cardWallpaperSection,
@@ -73,11 +82,12 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         val isDark = SettingsSupport.isDarkThemeActive(this)
 
         SettingsSupport.applyM3EBadgeIcon(b.ivIconWallpaper, accentColor, M3EShapes.clover4Leaf, isDark)
+        SettingsSupport.applyM3EBadgeIcon(b.ivIconChatBubbles, accentColor, M3EShapes.circle, isDark)
         SettingsSupport.applyM3EBadgeIcon(b.ivIconVideoNotes, accentColor, M3EShapes.cookie7Sided, isDark)
         tintSliders(accentColor)
 
         setupWallpaperSection()
-        setupBubbleRadiusSection()
+        setupBubbleCustomizationSection()
         setupAvatarRadiusSection()
         setupChatStyleSection()
         setupPartnerInfoOpenModeSection()
@@ -96,7 +106,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         val haloTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 32))
 
         val sliders = listOf(
+            b.sliderGlassOpacity,
             b.sliderBubbleRadius,
+            b.sliderBubbleTextSize,
             b.sliderAvatarRadius,
             b.sliderBottomBarRadius,
             b.sliderVideoCornerRadius,
@@ -409,11 +421,11 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         b.layoutWallpaperOptions.addView(addContainer)
     }
 
-    private fun updateThemeChatPreview() {
+    private fun updateThemeChatPreview(animate: Boolean = true) {
         val density = resources.displayMetrics.density
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
-        val onAccentSecondary = ColorUtils.setAlphaComponent(onAccent, 204)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
+        val config = ChatBubbleStyleManager.getConfig(this)
 
         val avatarRadiusPx = getAvatarCornerRadiusPx(this, (28 * density).toInt())
         val avatarBg = GradientDrawable().apply {
@@ -423,78 +435,677 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         }
         b.tvPreviewAvatar.background = avatarBg
 
-        b.layoutPreviewIncomingBubble.background = ColorAccentManager.createIncomingBubbleDrawable(this)
-        b.tvPreviewIncomingText.setTextColor(
-            ContextCompat.getColor(this, R.color.prime_text_primary)
+        val inPalette = ChatBubbleStyleManager.resolveBubblePalette(
+            config = config,
+            accentColor = accentColor,
+            isDark = isDark,
+            density = density,
+            isOutgoing = false
         )
-        b.tvPreviewIncomingTime.setTextColor(
-            ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val outPalette = ChatBubbleStyleManager.resolveBubblePalette(
+            config = config,
+            accentColor = accentColor,
+            isDark = isDark,
+            density = density,
+            isOutgoing = true
         )
 
-        b.layoutPreviewOutgoingBubble.background = ColorAccentManager.createOutgoingBubbleDrawable(this)
-        b.tvPreviewOutgoingText.setTextColor(onAccent)
-        b.tvPreviewOutgoingTime.setTextColor(onAccentSecondary)
-        b.ivPreviewOutgoingStatus.imageTintList = ColorStateList.valueOf(onAccentSecondary)
+        val outFirstPos = if (config.groupingEnabled) {
+            ChatBubbleStyleManager.GroupPosition.FIRST
+        } else {
+            ChatBubbleStyleManager.GroupPosition.SINGLE
+        }
+        val outSecondPos = if (config.groupingEnabled) {
+            ChatBubbleStyleManager.GroupPosition.LAST
+        } else {
+            ChatBubbleStyleManager.GroupPosition.SINGLE
+        }
 
-        if (!PrimeTransitions.areAnimationsDisabled(this)) {
-            val bubbleInterpolator = OvershootInterpolator(1.15f)
-            b.layoutPreviewIncomingBubble.animate().cancel()
-            b.layoutPreviewIncomingBubble.scaleX = 0.96f
-            b.layoutPreviewIncomingBubble.scaleY = 0.96f
-            b.layoutPreviewIncomingBubble.animate()
-                .scaleX(1.0f)
-                .scaleY(1.0f)
-                .setDuration(200)
-                .setInterpolator(bubbleInterpolator)
-                .start()
+        val padDp = ChatBubbleStyleManager.computeBubblePaddingDp(config.density)
+        val padH = (padDp[0] * density).toInt()
+        val padV = ((padDp[1] - 1).coerceAtLeast(6) * density).toInt()
+        val previewTextSize = (config.textSizeSp - 2f).coerceIn(11f, 16f)
 
-            b.layoutPreviewOutgoingBubble.animate().cancel()
-            b.layoutPreviewOutgoingBubble.scaleX = 0.96f
-            b.layoutPreviewOutgoingBubble.scaleY = 0.96f
-            b.layoutPreviewOutgoingBubble.animate()
-                .scaleX(1.0f)
-                .scaleY(1.0f)
-                .setStartDelay(40)
-                .setDuration(200)
-                .setInterpolator(bubbleInterpolator)
-                .start()
+        b.layoutPreviewIncomingBubble.setPadding(padH, padV, padH, padV)
+        b.layoutPreviewIncomingBubble.background = ChatBubbleStyleManager.createBubbleDrawable(
+            context = this,
+            isOutgoing = false,
+            groupPos = ChatBubbleStyleManager.GroupPosition.SINGLE,
+            config = config,
+            accentColor = accentColor
+        )
+        b.tvPreviewIncomingText.textSize = previewTextSize
+        b.tvPreviewIncomingText.setTextColor(inPalette.textPrimary)
+        b.tvPreviewIncomingTime.setTextColor(inPalette.textSecondary)
+
+        val firstLp = b.layoutPreviewOutgoingBubbleFirst.layoutParams as? LinearLayout.LayoutParams
+        if (firstLp != null) {
+            val targetGap = if (config.groupingEnabled) (2 * density).toInt() else (6 * density).toInt()
+            if (firstLp.bottomMargin != targetGap) {
+                firstLp.bottomMargin = targetGap
+                b.layoutPreviewOutgoingBubbleFirst.layoutParams = firstLp
+            }
+        }
+        b.layoutPreviewOutgoingBubbleFirst.setPadding(padH, padV, padH, padV)
+        b.layoutPreviewOutgoingBubbleFirst.background = ChatBubbleStyleManager.createBubbleDrawable(
+            context = this,
+            isOutgoing = true,
+            groupPos = outFirstPos,
+            config = config,
+            accentColor = accentColor
+        )
+        b.tvPreviewOutgoingFirstText.textSize = previewTextSize
+        b.tvPreviewOutgoingFirstText.setTextColor(outPalette.textPrimary)
+        b.tvPreviewOutgoingFirstTime.setTextColor(outPalette.textSecondary)
+        b.ivPreviewOutgoingFirstStatus.imageTintList = ColorStateList.valueOf(outPalette.textSecondary)
+
+        b.layoutPreviewOutgoingBubble.setPadding(padH, padV, padH, padV)
+        b.layoutPreviewOutgoingBubble.background = ChatBubbleStyleManager.createBubbleDrawable(
+            context = this,
+            isOutgoing = true,
+            groupPos = outSecondPos,
+            config = config,
+            accentColor = accentColor
+        )
+        b.tvPreviewOutgoingText.textSize = previewTextSize
+        b.tvPreviewOutgoingText.setTextColor(outPalette.textPrimary)
+        b.tvPreviewOutgoingTime.setTextColor(outPalette.textSecondary)
+        b.ivPreviewOutgoingStatus.imageTintList = ColorStateList.valueOf(outPalette.textSecondary)
+
+        if (animate && !PrimeTransitions.areAnimationsDisabled(this)) {
+            val interp = FastOutSlowInInterpolator()
+            val bubbles = listOf(
+                b.layoutPreviewIncomingBubble,
+                b.layoutPreviewOutgoingBubbleFirst,
+                b.layoutPreviewOutgoingBubble
+            )
+            bubbles.forEach { bubble ->
+                bubble.animate().cancel()
+                bubble.alpha = 0.88f
+                bubble.animate()
+                    .alpha(1.0f)
+                    .setDuration(170L)
+                    .setInterpolator(interp)
+                    .start()
+            }
         }
     }
 
-    private fun setupBubbleRadiusSection() {
-        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val savedPercent = sharedPrefs.getInt("settings_bubble_radius_percent", 50)
-        b.sliderBubbleRadius.value = savedPercent.toFloat().coerceIn(0f, 100f)
+    private fun broadcastBubbleStyleChanged() {
+        sendBroadcast(Intent(ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED).setPackage(packageName))
+        sendBroadcast(Intent(ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED).setPackage(packageName))
+    }
 
-        val updateResetVisibility = { percent: Int ->
-            b.btnResetBubbleRadius.visibility = if (percent != 50) View.VISIBLE else View.GONE
+    private fun styleBubbleControlChip(chip: Chip, selected: Boolean, accentColor: Int, isDark: Boolean) {
+        val density = resources.displayMetrics.density
+        if (selected) {
+            chip.chipBackgroundColor = ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(accentColor, if (isDark) 72 else 36)
+            )
+            chip.setTextColor(accentColor)
+            chip.chipStrokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 140))
+            chip.chipStrokeWidth = 1f * density
+        } else {
+            chip.chipBackgroundColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.prime_base))
+            chip.setTextColor(ContextCompat.getColor(this, R.color.prime_text_primary))
+            chip.chipStrokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.prime_divider))
+            chip.chipStrokeWidth = 1f * density
         }
-        val updateLabel = { percent: Int ->
-            b.tvBubbleRadiusValue.text = getString(R.string.settings_percent_format, percent)
-        }
-        updateLabel(savedPercent)
-        updateResetVisibility(savedPercent)
-        updateThemeChatPreview()
+    }
 
-        b.btnResetBubbleRadius.setOnClickListener {
-            sharedPrefs.edit().putInt("settings_bubble_radius_percent", 50).apply()
-            b.sliderBubbleRadius.value = 50f
-            updateLabel(50)
-            updateResetVisibility(50)
+    private fun applySegmentedSelection(
+        buttons: List<Pair<MaterialButton, Boolean>>,
+        accentColor: Int,
+        onAccent: Int,
+        unselectedColor: Int
+    ) {
+        val activeList = ColorStateList.valueOf(accentColor)
+        val transparentList = ColorStateList.valueOf(Color.TRANSPARENT)
+        for ((btn, selected) in buttons) {
+            btn.tag = "do_not_tint"
+            btn.backgroundTintList = if (selected) activeList else transparentList
+            btn.setTextColor(if (selected) onAccent else unselectedColor)
+        }
+    }
+
+    private fun setupBubbleCustomizationSection() {
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val isDark = SettingsSupport.isDarkThemeActive(this)
+        val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
+        val unselectedColor = ContextCompat.getColor(this, R.color.prime_text_secondary)
+
+        fun refreshResetAllButton() {
+            val config = ChatBubbleStyleManager.getConfig(this)
+            b.btnResetAllBubbleStyles.visibility = if (config.isDefault()) View.GONE else View.VISIBLE
+        }
+
+        fun refreshGlassVisibility(config: ChatBubbleStyleManager.BubbleStyleConfig) {
+            val showGlass = config.style == ChatBubbleStyleManager.BubbleStyle.GLASS ||
+                config.incomingTint == ChatBubbleStyleManager.IncomingBubbleTint.TRANSLUCENT
+            b.layoutGlassOpacitySection.visibility = if (showGlass) View.VISIBLE else View.GONE
+        }
+
+        fun renderOutgoingSwatches(selectedOverride: Int) {
+            val density = resources.displayMetrics.density
+            val dp40 = (40 * density).toInt()
+            val dp8 = (8 * density).toInt()
+            val strokeDefault = ContextCompat.getColor(this, R.color.prime_divider)
+            val activeRingDark = ContextCompat.getColor(this, R.color.prime_text_primary)
+
+            b.layoutOutgoingColorSwatches.tag = "do_not_tint"
+            b.layoutOutgoingColorSwatches.removeAllViews()
+
+            val isAuto = selectedOverride == 0
+            val autoBtn = MaterialButton(this).apply {
+                tag = "do_not_tint"
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp40
+                ).apply { marginEnd = dp8 }
+                insetTop = 0
+                insetBottom = 0
+                minWidth = 0
+                minimumWidth = 0
+                setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
+                cornerRadius = dp40 / 2
+                text = getString(R.string.settings_chat_bubble_outgoing_color_auto)
+                isAllCaps = false
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                backgroundTintList = ColorStateList.valueOf(
+                    if (isAuto) accentColor else ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_base)
+                )
+                setTextColor(
+                    if (isAuto) onAccent else ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_text_primary)
+                )
+                strokeColor = ColorStateList.valueOf(if (isAuto) accentColor else strokeDefault)
+                strokeWidth = (1 * density).toInt()
+                setOnClickListener {
+                    ChatBubbleStyleManager.setOutgoingColorOverride(this@SettingsChatActivity, 0)
+                    renderOutgoingSwatches(0)
+                    refreshResetAllButton()
+                    updateThemeChatPreview()
+                    broadcastBubbleStyleChanged()
+                }
+            }
+            b.layoutOutgoingColorSwatches.addView(autoBtn)
+
+            ColorAccentManager.PRESET_COLORS.forEach { preset ->
+                val swatchColor = if (isDark) preset.darkColor else preset.lightColor
+                val isSelected = selectedOverride != 0 &&
+                    (selectedOverride == swatchColor || selectedOverride == preset.lightColor || selectedOverride == preset.darkColor)
+                val swatchBtn = MaterialButton(this).apply {
+                    tag = "do_not_tint"
+                    layoutParams = LinearLayout.LayoutParams(dp40, dp40).apply { marginEnd = dp8 }
+                    insetTop = 0
+                    insetBottom = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    cornerRadius = dp40 / 2
+                    backgroundTintList = ColorStateList.valueOf(swatchColor)
+                    if (isSelected) {
+                        val ringColor = if (ChatBubbleStyleManager.isLightColor(swatchColor)) activeRingDark else Color.WHITE
+                        strokeColor = ColorStateList.valueOf(ringColor)
+                        strokeWidth = (2.5f * density).toInt()
+                    } else {
+                        strokeColor = ColorStateList.valueOf(strokeDefault)
+                        strokeWidth = (1 * density).toInt()
+                    }
+                    setOnClickListener {
+                        ChatBubbleStyleManager.setOutgoingColorOverride(this@SettingsChatActivity, swatchColor)
+                        renderOutgoingSwatches(swatchColor)
+                        refreshResetAllButton()
+                        updateThemeChatPreview()
+                        broadcastBubbleStyleChanged()
+                    }
+                }
+                b.layoutOutgoingColorSwatches.addView(swatchBtn)
+            }
+
+            val isCustomOther = selectedOverride != 0 && ColorAccentManager.PRESET_COLORS.none {
+                it.lightColor == selectedOverride || it.darkColor == selectedOverride
+            }
+            val pickerBtn = MaterialButton(this).apply {
+                tag = "do_not_tint"
+                layoutParams = LinearLayout.LayoutParams(dp40, dp40)
+                insetTop = 0
+                insetBottom = 0
+                minWidth = 0
+                minimumWidth = 0
+                cornerRadius = dp40 / 2
+                contentDescription = getString(R.string.settings_chat_bubble_outgoing_color_custom_cd)
+                setIconResource(R.drawable.ic_pipette)
+                iconSize = (18 * density).toInt()
+                iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+                iconPadding = 0
+                val bgCol = if (isCustomOther) selectedOverride else ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_base)
+                val fgCol = if (isCustomOther) {
+                    ColorAccentManager.getOnAccentColor(selectedOverride)
+                } else {
+                    ContextCompat.getColor(this@SettingsChatActivity, R.color.prime_text_primary)
+                }
+                backgroundTintList = ColorStateList.valueOf(bgCol)
+                iconTint = ColorStateList.valueOf(fgCol)
+                strokeColor = ColorStateList.valueOf(if (isCustomOther) fgCol else strokeDefault)
+                strokeWidth = if (isCustomOther) (2 * density).toInt() else (1 * density).toInt()
+                setOnClickListener {
+                    showCustomOutgoingColorPicker { chosen ->
+                        ChatBubbleStyleManager.setOutgoingColorOverride(this@SettingsChatActivity, chosen)
+                        renderOutgoingSwatches(chosen)
+                        refreshResetAllButton()
+                        updateThemeChatPreview()
+                        broadcastBubbleStyleChanged()
+                    }
+                }
+            }
+            b.layoutOutgoingColorSwatches.addView(pickerBtn)
+        }
+
+        val initialConfig = ChatBubbleStyleManager.getConfig(this)
+
+        // 1. Style chips
+        val styleEntries = listOf(
+            ChatBubbleStyleManager.BubbleStyle.CLASSIC to R.string.settings_chat_bubble_style_classic,
+            ChatBubbleStyleManager.BubbleStyle.GLASS to R.string.settings_chat_bubble_style_glass,
+            ChatBubbleStyleManager.BubbleStyle.GRADIENT to R.string.settings_chat_bubble_style_gradient,
+            ChatBubbleStyleManager.BubbleStyle.OUTLINED to R.string.settings_chat_bubble_style_outlined
+        )
+        b.chipGroupBubbleStyle.removeAllViews()
+        styleEntries.forEach { (style, labelRes) ->
+            val selected = initialConfig.style == style
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                tag = style.key
+                text = getString(labelRes)
+                isCheckable = true
+                isClickable = true
+                isChecked = selected
+                styleBubbleControlChip(this, selected, accentColor, isDark)
+                setOnClickListener { b.chipGroupBubbleStyle.check(id) }
+            }
+            b.chipGroupBubbleStyle.addView(chip)
+        }
+        b.chipGroupBubbleStyle.setOnCheckedStateChangeListener { group, checkedIds ->
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val chip = group.findViewById<Chip>(checkedId) ?: return@setOnCheckedStateChangeListener
+            val chosen = ChatBubbleStyleManager.BubbleStyle.fromKey(chip.tag as? String)
+            ChatBubbleStyleManager.setBubbleStyle(this, chosen)
+            for (i in 0 until group.childCount) {
+                val c = group.getChildAt(i) as? Chip ?: continue
+                styleBubbleControlChip(c, c.id == checkedId, accentColor, isDark)
+            }
+            refreshGlassVisibility(ChatBubbleStyleManager.getConfig(this))
+            refreshResetAllButton()
             updateThemeChatPreview()
-            sendBroadcast(Intent("com.messenger.prime.BUBBLE_RADIUS_CHANGED").setPackage(packageName))
+            broadcastBubbleStyleChanged()
         }
 
-        b.sliderBubbleRadius.addOnChangeListener { _, value, fromUser ->
-            val percent = value.toInt()
-            sharedPrefs.edit().putInt("settings_bubble_radius_percent", percent).apply()
-            updateLabel(percent)
-            updateResetVisibility(percent)
+        // 2. Glass opacity slider
+        val updateGlassOpacityUi = { opacity: Int ->
+            b.tvGlassOpacityValue.text = getString(R.string.settings_percent_format, opacity)
+            b.btnResetGlassOpacity.visibility =
+                if (opacity != ChatBubbleStyleManager.DEFAULT_GLASS_OPACITY) View.VISIBLE else View.GONE
+        }
+        b.sliderGlassOpacity.value = initialConfig.glassOpacityPercent.toFloat()
+        updateGlassOpacityUi(initialConfig.glassOpacityPercent)
+        refreshGlassVisibility(initialConfig)
+
+        b.btnResetGlassOpacity.setOnClickListener {
+            val def = ChatBubbleStyleManager.DEFAULT_GLASS_OPACITY
+            ChatBubbleStyleManager.setGlassOpacityPercent(this, def)
+            b.sliderGlassOpacity.value = def.toFloat()
+            updateGlassOpacityUi(def)
+            refreshResetAllButton()
             updateThemeChatPreview()
+            broadcastBubbleStyleChanged()
+        }
+        b.sliderGlassOpacity.addOnChangeListener { _, value, fromUser ->
+            val opacity = value.toInt()
+            updateGlassOpacityUi(opacity)
             if (fromUser) {
-                sendBroadcast(Intent("com.messenger.prime.BUBBLE_RADIUS_CHANGED").setPackage(packageName))
+                ChatBubbleStyleManager.setGlassOpacityPercent(this, opacity)
+                refreshResetAllButton()
+                updateThemeChatPreview(animate = false)
+                broadcastBubbleStyleChanged()
             }
         }
+
+        // 3. Bubble corner radius
+        val updateBubbleRadiusUi = { percent: Int ->
+            b.tvBubbleRadiusValue.text = getString(R.string.settings_percent_format, percent)
+            b.btnResetBubbleRadius.visibility =
+                if (percent != ChatBubbleStyleManager.DEFAULT_RADIUS_PERCENT) View.VISIBLE else View.GONE
+        }
+        b.sliderBubbleRadius.value = initialConfig.radiusPercent.toFloat()
+        updateBubbleRadiusUi(initialConfig.radiusPercent)
+
+        b.btnResetBubbleRadius.setOnClickListener {
+            val def = ChatBubbleStyleManager.DEFAULT_RADIUS_PERCENT
+            ChatBubbleStyleManager.setBubbleRadiusPercent(this, def)
+            b.sliderBubbleRadius.value = def.toFloat()
+            updateBubbleRadiusUi(def)
+            refreshResetAllButton()
+            updateThemeChatPreview()
+            broadcastBubbleStyleChanged()
+        }
+        b.sliderBubbleRadius.addOnChangeListener { _, value, fromUser ->
+            val percent = value.toInt()
+            updateBubbleRadiusUi(percent)
+            if (fromUser) {
+                ChatBubbleStyleManager.setBubbleRadiusPercent(this, percent)
+                refreshResetAllButton()
+                updateThemeChatPreview(animate = false)
+                broadcastBubbleStyleChanged()
+            }
+        }
+
+        // 4. Tail mode segmented pill
+        val updateTailModeUi = { mode: ChatBubbleStyleManager.BubbleTailMode ->
+            applySegmentedSelection(
+                listOf(
+                    b.btnTailModeGroup to (mode == ChatBubbleStyleManager.BubbleTailMode.GROUP),
+                    b.btnTailModeAll to (mode == ChatBubbleStyleManager.BubbleTailMode.ALL),
+                    b.btnTailModeNone to (mode == ChatBubbleStyleManager.BubbleTailMode.NONE)
+                ),
+                accentColor, onAccent, unselectedColor
+            )
+        }
+        updateTailModeUi(initialConfig.tailMode)
+        listOf(
+            b.btnTailModeGroup to ChatBubbleStyleManager.BubbleTailMode.GROUP,
+            b.btnTailModeAll to ChatBubbleStyleManager.BubbleTailMode.ALL,
+            b.btnTailModeNone to ChatBubbleStyleManager.BubbleTailMode.NONE
+        ).forEach { (btn, mode) ->
+            btn.setOnClickListener {
+                if (ChatBubbleStyleManager.getConfig(this).tailMode != mode) {
+                    ChatBubbleStyleManager.setBubbleTailMode(this, mode)
+                    updateTailModeUi(mode)
+                    refreshResetAllButton()
+                    updateThemeChatPreview()
+                    broadcastBubbleStyleChanged()
+                }
+            }
+        }
+
+        // 5. Grouping & Border switches
+        b.switchBubbleGrouping.isChecked = initialConfig.groupingEnabled
+        b.switchBubbleGrouping.setOnCheckedChangeListener { _, isChecked ->
+            ChatBubbleStyleManager.setGroupingEnabled(this, isChecked)
+            refreshResetAllButton()
+            updateThemeChatPreview()
+            broadcastBubbleStyleChanged()
+        }
+        b.rowBubbleGrouping.setOnClickListener { b.switchBubbleGrouping.toggle() }
+
+        b.switchBubbleBorder.isChecked = initialConfig.borderEnabled
+        b.switchBubbleBorder.setOnCheckedChangeListener { _, isChecked ->
+            ChatBubbleStyleManager.setBorderEnabled(this, isChecked)
+            refreshResetAllButton()
+            updateThemeChatPreview()
+            broadcastBubbleStyleChanged()
+        }
+        b.rowBubbleBorder.setOnClickListener { b.switchBubbleBorder.toggle() }
+
+        // 6. Text size slider
+        val updateTextSizeUi = { sizeSp: Int ->
+            b.tvBubbleTextSizeValue.text = getString(R.string.settings_sp_format, sizeSp)
+            b.btnResetBubbleTextSize.visibility =
+                if (sizeSp != ChatBubbleStyleManager.DEFAULT_TEXT_SIZE_SP) View.VISIBLE else View.GONE
+        }
+        b.sliderBubbleTextSize.value = initialConfig.textSizeSp.toFloat()
+        updateTextSizeUi(initialConfig.textSizeSp)
+
+        b.btnResetBubbleTextSize.setOnClickListener {
+            val def = ChatBubbleStyleManager.DEFAULT_TEXT_SIZE_SP
+            ChatBubbleStyleManager.setTextSizeSp(this, def)
+            b.sliderBubbleTextSize.value = def.toFloat()
+            updateTextSizeUi(def)
+            refreshResetAllButton()
+            updateThemeChatPreview()
+            broadcastBubbleStyleChanged()
+        }
+        b.sliderBubbleTextSize.addOnChangeListener { _, value, fromUser ->
+            val sizeSp = value.toInt()
+            updateTextSizeUi(sizeSp)
+            if (fromUser) {
+                ChatBubbleStyleManager.setTextSizeSp(this, sizeSp)
+                refreshResetAllButton()
+                updateThemeChatPreview(animate = false)
+                broadcastBubbleStyleChanged()
+            }
+        }
+
+        // 7. Density segmented pill
+        val updateDensityUi = { densityMode: ChatBubbleStyleManager.BubbleDensity ->
+            applySegmentedSelection(
+                listOf(
+                    b.btnDensityCompact to (densityMode == ChatBubbleStyleManager.BubbleDensity.COMPACT),
+                    b.btnDensityNormal to (densityMode == ChatBubbleStyleManager.BubbleDensity.NORMAL),
+                    b.btnDensitySpacious to (densityMode == ChatBubbleStyleManager.BubbleDensity.SPACIOUS)
+                ),
+                accentColor, onAccent, unselectedColor
+            )
+        }
+        updateDensityUi(initialConfig.density)
+        listOf(
+            b.btnDensityCompact to ChatBubbleStyleManager.BubbleDensity.COMPACT,
+            b.btnDensityNormal to ChatBubbleStyleManager.BubbleDensity.NORMAL,
+            b.btnDensitySpacious to ChatBubbleStyleManager.BubbleDensity.SPACIOUS
+        ).forEach { (btn, densityMode) ->
+            btn.setOnClickListener {
+                if (ChatBubbleStyleManager.getConfig(this).density != densityMode) {
+                    ChatBubbleStyleManager.setDensity(this, densityMode)
+                    updateDensityUi(densityMode)
+                    refreshResetAllButton()
+                    updateThemeChatPreview()
+                    broadcastBubbleStyleChanged()
+                }
+            }
+        }
+
+        // 8. Outgoing color swatches
+        renderOutgoingSwatches(initialConfig.outgoingColorOverride)
+
+        // 9. Incoming tint segmented pill
+        val updateIncomingTintUi = { tintMode: ChatBubbleStyleManager.IncomingBubbleTint ->
+            applySegmentedSelection(
+                listOf(
+                    b.btnIncomingTintNeutral to (tintMode == ChatBubbleStyleManager.IncomingBubbleTint.NEUTRAL),
+                    b.btnIncomingTintTinted to (tintMode == ChatBubbleStyleManager.IncomingBubbleTint.TINTED),
+                    b.btnIncomingTintTranslucent to (tintMode == ChatBubbleStyleManager.IncomingBubbleTint.TRANSLUCENT)
+                ),
+                accentColor, onAccent, unselectedColor
+            )
+        }
+        updateIncomingTintUi(initialConfig.incomingTint)
+        listOf(
+            b.btnIncomingTintNeutral to ChatBubbleStyleManager.IncomingBubbleTint.NEUTRAL,
+            b.btnIncomingTintTinted to ChatBubbleStyleManager.IncomingBubbleTint.TINTED,
+            b.btnIncomingTintTranslucent to ChatBubbleStyleManager.IncomingBubbleTint.TRANSLUCENT
+        ).forEach { (btn, tintMode) ->
+            btn.setOnClickListener {
+                if (ChatBubbleStyleManager.getConfig(this).incomingTint != tintMode) {
+                    ChatBubbleStyleManager.setIncomingTint(this, tintMode)
+                    updateIncomingTintUi(tintMode)
+                    refreshGlassVisibility(ChatBubbleStyleManager.getConfig(this))
+                    refreshResetAllButton()
+                    updateThemeChatPreview()
+                    broadcastBubbleStyleChanged()
+                }
+            }
+        }
+
+        // 10. Reset all
+        refreshResetAllButton()
+        b.btnResetAllBubbleStyles.setOnClickListener {
+            ChatBubbleStyleManager.resetAll(this)
+            val def = ChatBubbleStyleManager.getConfig(this)
+
+            for (i in 0 until b.chipGroupBubbleStyle.childCount) {
+                val c = b.chipGroupBubbleStyle.getChildAt(i) as? Chip ?: continue
+                val matches = (c.tag as? String) == def.style.key
+                if (matches) b.chipGroupBubbleStyle.check(c.id)
+                styleBubbleControlChip(c, matches, accentColor, isDark)
+            }
+            b.sliderGlassOpacity.value = def.glassOpacityPercent.toFloat()
+            updateGlassOpacityUi(def.glassOpacityPercent)
+            refreshGlassVisibility(def)
+
+            b.sliderBubbleRadius.value = def.radiusPercent.toFloat()
+            updateBubbleRadiusUi(def.radiusPercent)
+
+            updateTailModeUi(def.tailMode)
+            b.switchBubbleGrouping.isChecked = def.groupingEnabled
+            b.switchBubbleBorder.isChecked = def.borderEnabled
+
+            b.sliderBubbleTextSize.value = def.textSizeSp.toFloat()
+            updateTextSizeUi(def.textSizeSp)
+
+            updateDensityUi(def.density)
+            renderOutgoingSwatches(0)
+            updateIncomingTintUi(def.incomingTint)
+
+            refreshResetAllButton()
+            updateThemeChatPreview()
+            broadcastBubbleStyleChanged()
+        }
+
+        updateThemeChatPreview(animate = false)
+    }
+
+    private fun showCustomOutgoingColorPicker(onColorSelected: (Int) -> Unit) {
+        val dialogBinding = DialogColorPickerBinding.inflate(layoutInflater)
+        dialogBinding.root.setViewTreeLifecycleOwner(this)
+        dialogBinding.root.setViewTreeSavedStateRegistryOwner(this)
+        dialogBinding.btnPipette.visibility = View.GONE
+
+        val blurCard = dialogBinding.root.findViewById<BlurView>(R.id.blurDialogCard)
+        if (blurCard != null) {
+            val rootView = window.decorView.findViewById<ViewGroup>(android.R.id.content)
+                ?: window.decorView as ViewGroup
+            val overlayColor = getDefaultBlurOverlayColor(this)
+            blurCard.setupBlur(rootView, 16f, overlayColor, window.decorView.background)
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this, R.style.Theme_Prime_AlertDialog)
+            .setView(dialogBinding.root)
+            .create()
+
+        dialog.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            win.setDimAmount(0.35f)
+        }
+
+        dialog.setOnShowListener {
+            if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(this)) {
+                val density = resources.displayMetrics.density
+                blurCard.alpha = 0f
+                blurCard.scaleX = 0.94f
+                blurCard.scaleY = 0.94f
+                blurCard.translationY = 16f * density
+                blurCard.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .setDuration(200L)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
+            }
+        }
+
+        val initialOverride = ChatBubbleStyleManager.getConfig(this).outgoingColorOverride
+        var selectedColorInt = if (initialOverride != 0) {
+            initialOverride
+        } else {
+            ColorAccentManager.getCurrentAccentColor(this)
+        }
+        var isInternalChange = false
+
+        fun updateDialogColors(color: Int) {
+            if (isInternalChange) return
+            isInternalChange = true
+            try {
+                dialogBinding.viewColorPreview.backgroundTintList = ColorStateList.valueOf(color)
+                val hexStr = String.format("#%06X", 0xFFFFFF and color)
+                if (dialogBinding.etHex.text?.toString() != hexStr) dialogBinding.etHex.setText(hexStr)
+                val rStr = Color.red(color).toString()
+                if (dialogBinding.etR.text?.toString() != rStr) dialogBinding.etR.setText(rStr)
+                val gStr = Color.green(color).toString()
+                if (dialogBinding.etG.text?.toString() != gStr) dialogBinding.etG.setText(gStr)
+                val bStr = Color.blue(color).toString()
+                if (dialogBinding.etB.text?.toString() != bStr) dialogBinding.etB.setText(bStr)
+            } catch (_: Exception) {
+            } finally {
+                isInternalChange = false
+            }
+        }
+
+        updateDialogColors(selectedColorInt)
+
+        dialogBinding.spectrumView.setOnColorChangedListener { color ->
+            selectedColorInt = color
+            updateDialogColors(color)
+        }
+
+        val rgbWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (isInternalChange) return
+                try {
+                    val r = dialogBinding.etR.text.toString().toInt().coerceIn(0, 255)
+                    val g = dialogBinding.etG.text.toString().toInt().coerceIn(0, 255)
+                    val bVal = dialogBinding.etB.text.toString().toInt().coerceIn(0, 255)
+                    val color = Color.rgb(r, g, bVal)
+                    selectedColorInt = color
+                    isInternalChange = true
+                    dialogBinding.etHex.setText(String.format("#%06X", 0xFFFFFF and color))
+                    dialogBinding.viewColorPreview.backgroundTintList = ColorStateList.valueOf(color)
+                } catch (_: Exception) {
+                } finally {
+                    isInternalChange = false
+                }
+            }
+        }
+
+        val hexWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (isInternalChange) return
+                try {
+                    val color = Color.parseColor(s.toString())
+                    selectedColorInt = color
+                    isInternalChange = true
+                    dialogBinding.etR.setText(Color.red(color).toString())
+                    dialogBinding.etG.setText(Color.green(color).toString())
+                    dialogBinding.etB.setText(Color.blue(color).toString())
+                    dialogBinding.viewColorPreview.backgroundTintList = ColorStateList.valueOf(color)
+                } catch (_: Exception) {
+                } finally {
+                    isInternalChange = false
+                }
+            }
+        }
+
+        dialogBinding.etHex.addTextChangedListener(hexWatcher)
+        dialogBinding.etR.addTextChangedListener(rgbWatcher)
+        dialogBinding.etG.addTextChangedListener(rgbWatcher)
+        dialogBinding.etB.addTextChangedListener(rgbWatcher)
+
+        dialogBinding.btnApplyColor.setOnClickListener {
+            try {
+                var hex = dialogBinding.etHex.text.toString().trim()
+                if (!hex.startsWith("#")) hex = "#$hex"
+                selectedColorInt = Color.parseColor(hex)
+            } catch (_: Exception) {}
+
+            onColorSelected(selectedColorInt)
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 
     private fun setupAvatarRadiusSection() {

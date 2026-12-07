@@ -98,6 +98,22 @@
                 android:textSize="14sp"
                 tools:text="Исполнитель" />
 
+            <!-- M3E Platform Badge (shown for external music links) -->
+            <TextView
+                android:id="@+id/tvPlayerPlatformBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.02"
+                android:paddingStart="10dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="3dp"
+                android:textSize="11sp"
+                android:visibility="gone"
+                tools:text="Deezer · Превью" />
+
             <!-- M3E Wavy Seekbar Progress -->
             <LinearLayout
                 android:layout_width="match_parent"

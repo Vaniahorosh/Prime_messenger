@@ -31,6 +31,15 @@ public class LinkPreviewManager {
         public String title;
         public String description;
         public String imageUrl;
+
+        // Music platform link fields
+        public boolean isMusic;
+        public String musicPlatform;
+        public String musicTitle;
+        public String musicArtist;
+        public String musicStreamUrl;
+        public long musicDurationMs;
+        public boolean isMusicPreview;
     }
 
     public interface Callback {
@@ -116,6 +125,15 @@ public class LinkPreviewManager {
                 return data;
             }
 
+            // Music platform links (Spotify, Apple Music, Deezer, SoundCloud, Bandcamp, Yandex, VK, YouTube Music, Direct Audio)
+            ExternalMusicSupport.ParsedMusicLink parsedMusic = ExternalMusicSupport.parseMusicUrl(urlString);
+            if (parsedMusic != null) {
+                ExternalMusicSupport.ResolvedMusicTrack resolved = ExternalMusicSupport.resolveMusicLink(urlString);
+                if (resolved != null) {
+                    return toMusicPreviewData(urlString, host, resolved);
+                }
+            }
+
             // YouTube special oEmbed handler
             if (host.contains("youtube.com") || host.contains("youtu.be")) {
                 return parseYouTubePreview(urlString);
@@ -139,6 +157,21 @@ public class LinkPreviewManager {
                     data.title = extractFilenameFromUrl(urlString);
                     data.description = "Изображение";
                     data.imageUrl = urlString;
+                    return data;
+                }
+                if (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("audio/")) {
+                    LinkPreviewData data = new LinkPreviewData();
+                    data.url = urlString;
+                    data.domain = host;
+                    String fileTitle = extractFilenameFromUrl(urlString);
+                    data.title = fileTitle;
+                    data.description = host;
+                    data.isMusic = true;
+                    data.musicPlatform = ExternalMusicSupport.MusicPlatform.DIRECT_AUDIO.getDisplayName();
+                    data.musicTitle = fileTitle;
+                    data.musicArtist = host;
+                    data.musicStreamUrl = urlString;
+                    data.isMusicPreview = false;
                     return data;
                 }
 
@@ -241,6 +274,29 @@ public class LinkPreviewManager {
         return fallback;
     }
 
+    private LinkPreviewData toMusicPreviewData(String originalUrl, String fallbackHost, ExternalMusicSupport.ResolvedMusicTrack resolved) {
+        LinkPreviewData data = new LinkPreviewData();
+        data.url = resolved.getOriginalUrl() != null && !resolved.getOriginalUrl().isEmpty()
+                ? resolved.getOriginalUrl()
+                : originalUrl;
+        try {
+            data.domain = new URL(data.url).getHost();
+        } catch (Exception e) {
+            data.domain = fallbackHost;
+        }
+        data.isMusic = true;
+        data.musicPlatform = resolved.getPlatform().getDisplayName();
+        data.musicTitle = resolved.getTitle();
+        data.musicArtist = resolved.getArtist();
+        data.musicStreamUrl = resolved.getStreamUrl();
+        data.musicDurationMs = resolved.getDurationMs();
+        data.isMusicPreview = resolved.isPreview();
+        data.title = resolved.getTitle();
+        data.description = resolved.getArtist();
+        data.imageUrl = resolved.getCoverUrl();
+        return data;
+    }
+
     private LinkPreviewData createFallbackData(String urlString) {
         LinkPreviewData data = new LinkPreviewData();
         data.url = urlString;
@@ -249,7 +305,22 @@ public class LinkPreviewManager {
         } catch (Exception e) {
             data.domain = urlString;
         }
-        data.title = data.domain;
+        ExternalMusicSupport.ParsedMusicLink parsedMusic = ExternalMusicSupport.parseMusicUrl(urlString);
+        if (parsedMusic != null) {
+            data.isMusic = true;
+            data.musicPlatform = parsedMusic.getPlatform().getDisplayName();
+            data.musicTitle = data.musicPlatform;
+            data.musicArtist = data.domain;
+            if (parsedMusic.getPlatform() == ExternalMusicSupport.MusicPlatform.DIRECT_AUDIO) {
+                String fn = extractFilenameFromUrl(urlString);
+                data.musicTitle = fn;
+                data.musicStreamUrl = urlString;
+            }
+            data.title = data.musicTitle;
+            data.description = data.domain;
+        } else {
+            data.title = data.domain;
+        }
         return data;
     }
 

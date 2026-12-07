@@ -304,6 +304,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private TextView tvChatName;
     private View blurFloatingDate;
     private TextView tvFloatingDate;
+    private long lastFloatingDateDayKey = -1L;
     private RecyclerView rvMessages;
     private EditText etMessage;
     private ChatAdapter chatAdapter;
@@ -390,14 +391,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private String currentSendingTitle = "Отправка файла";
 
     // Attachment Panel Modes UI
-    private LinearLayout layoutModeCamera, layoutModePhoto, layoutModeFiles, layoutModeMusic, layoutModeChecklist;
-    private FrameLayout vModeCameraBg, vModePhotoBg, vModeFilesBg, vModeMusicBg, vModeChecklistBg;
-    private ImageView ivModeCameraIcon, ivModePhotoIcon, ivModeFilesIcon, ivModeMusicIcon, ivModeChecklistIcon;
-    private TextView tvModeCameraLabel, tvModePhotoLabel, tvModeFilesLabel, tvModeMusicLabel, tvModeChecklistLabel;
+    private LinearLayout layoutModePhoto, layoutModeFiles, layoutModeMusic, layoutModeChecklist;
+    private FrameLayout vModePhotoBg, vModeFilesBg, vModeMusicBg, vModeChecklistBg;
+    private ImageView ivModePhotoIcon, ivModeFilesIcon, ivModeMusicIcon, ivModeChecklistIcon;
+    private TextView tvModePhotoLabel, tvModeFilesLabel, tvModeMusicLabel, tvModeChecklistLabel;
 
     // Attachment Panel Content Sections UI
     private FrameLayout layoutSectionsContainer;
-    private View layoutSectionCamera, layoutSectionPhoto, layoutSectionFiles, layoutSectionMusic, layoutSectionChecklist;
+    private View layoutSectionPhoto, layoutSectionFiles, layoutSectionMusic, layoutSectionChecklist;
     
     private RecyclerView rvMusicGrid;
     private TextView tvMusicEmpty;
@@ -561,7 +562,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             return kotlin.Unit.INSTANCE;
                         }
                 );
-        sheet.show(getSupportFragmentManager(), "StickerPackBottomSheet");
+        if (!isFinishing() && !isDestroyed() && !getSupportFragmentManager().isStateSaved()) {
+            sheet.show(getSupportFragmentManager(), "StickerPackBottomSheet");
+        }
     }
 
     private int predictiveBackTarget = 0; // 0: none, 1: emoji, 2: search, 3: edit, 4: multiSelection
@@ -590,12 +593,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private com.messenger.prime.VideoNoteIslandManager videoNoteIslandManager;
     private com.messenger.prime.FloatingPipManager floatingPipManager;
     private com.messenger.prime.VideoNoteMediaSessionManager videoNoteMediaSessionManager;
-    private int currentAttachmentMode = 0; // 0: Photo, 1: Files, 2: GIF, 3: Music, 4: Checklist
+    private int currentAttachmentMode = 0; // 0: Photo, 1: Files, 2: Music, 3: Checklist
     private PendingAttachment currentPendingAttachment = null;
     private GalleryGridAdapter galleryAdapter;
     private FileGridAdapter filesAdapter;
     private ChecklistComposerController checklistComposerController;
-    private int gifFetchGeneration = 0;
     private DragSelectRecyclerTouchHelper galleryDragSelectHelper;
     private DragSelectRecyclerTouchHelper filesDragSelectHelper;
     private DragSelectRecyclerTouchHelper musicDragSelectHelper;
@@ -875,9 +877,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (pendingAttachmentModeToOpen != -1 && attachmentDialog != null && attachmentDialog.isShowing()) {
                     int mode = pendingAttachmentModeToOpen;
                     pendingAttachmentModeToOpen = -1;
-                    if (mode == 2 || mode == 4
+                    if (mode == 3
                             || (mode == 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                            || (mode == 3 && hasAudioReadAccess())
+                            || (mode == 2 && hasAudioReadAccess())
                             || ((mode == 0 || mode == 1) && hasGalleryReadAccess())) {
                         switchAttachmentMode(mode);
                     }
@@ -908,13 +910,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     }
 
     private boolean ensureAttachmentTabPermission(int mode) {
-        if (mode == 2 || mode == 4) return true;
+        if (mode == 3) return true;
         if (mode == 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return true;
         }
-        if (mode == 3) {
+        if (mode == 2) {
             if (hasAudioReadAccess()) return true;
-            pendingAttachmentModeToOpen = 3;
+            pendingAttachmentModeToOpen = 2;
             String perm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     ? Manifest.permission.READ_MEDIA_AUDIO
                     : Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -1853,7 +1855,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             btnFormat.setOnLongClickListener(v -> {
                 if (isNotesChat()) {
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    openAttachmentPanelForMode(4);
+                    openAttachmentPanelForMode(3);
                     return true;
                 }
                 return false;
@@ -2169,6 +2171,22 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageAndVideo.INSTANCE)
                                         .build()
                         );
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    gifItem -> {
+                        sendGifFromUrl(gifItem);
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    () -> {
+                        if (!isConnectionActive()) {
+                            PrimeNotification.show(ChatPersonActivity.this, "Действие недоступно: нет подключения к собеседнику");
+                            return kotlin.Unit.INSTANCE;
+                        }
+                        hideSoftKeyboard();
+                        if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                            emojiPanelHelper.closePanel(false);
+                        }
+                        pickSystemFileLauncher.launch("image/gif");
                         return kotlin.Unit.INSTANCE;
                     }
             );
@@ -2864,9 +2882,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         if (firstPos != RecyclerView.NO_POSITION && firstPos < chatAdapter.getItemCount()) {
                             long ts = chatAdapter.getMessageTimestamp(firstPos);
                             if (ts > 0) {
-                                String dateStr = ChatAdapter.getDateHeaderString(ts);
-                                if (!dateStr.equals(tvFloatingDate.getText().toString())) {
-                                    tvFloatingDate.setText(dateStr);
+                                long dayKey = (ts + java.util.TimeZone.getDefault().getOffset(ts)) / 86_400_000L;
+                                if (dayKey != lastFloatingDateDayKey || tvFloatingDate.getText().length() == 0) {
+                                    lastFloatingDateDayKey = dayKey;
+                                    String dateStr = ChatAdapter.getDateHeaderString(ts);
+                                    if (!dateStr.equals(tvFloatingDate.getText().toString())) {
+                                        tvFloatingDate.setText(dateStr);
+                                    }
                                 }
                                 if (blurFloatingDate.getVisibility() != View.VISIBLE) {
                                     blurFloatingDate.animate().cancel();
@@ -4177,7 +4199,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             } else if ("com.messenger.prime.DISCONNECT_REQUESTED".equals(action)) {
                 isManuallyDisconnected = true;
                 disconnectCurrentChat();
-            } else if ("com.messenger.prime.AVATAR_CHANGED".equals(action) || AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED.equals(action) || "com.messenger.prime.ANIMATIONS_TOGGLED".equals(action) || "com.messenger.prime.NAME_CHANGED".equals(action) || "com.messenger.prime.ACCENT_CHANGED".equals(action) || "com.messenger.prime.THEME_CHANGED".equals(action) || "com.messenger.prime.BUBBLE_RADIUS_CHANGED".equals(action) || "com.messenger.prime.AVATAR_RADIUS_CHANGED".equals(action) || "com.messenger.prime.WALLPAPER_CHANGED".equals(action) || "com.messenger.prime.CHAT_UI_RADIUS_CHANGED".equals(action) || "com.messenger.prime.NAV_STYLE_CHANGED".equals(action)) {
+            } else if ("com.messenger.prime.AVATAR_CHANGED".equals(action) || AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED.equals(action) || "com.messenger.prime.ANIMATIONS_TOGGLED".equals(action) || "com.messenger.prime.NAME_CHANGED".equals(action) || "com.messenger.prime.ACCENT_CHANGED".equals(action) || "com.messenger.prime.THEME_CHANGED".equals(action) || ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED.equals(action) || ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED.equals(action) || "com.messenger.prime.AVATAR_RADIUS_CHANGED".equals(action) || "com.messenger.prime.WALLPAPER_CHANGED".equals(action) || "com.messenger.prime.CHAT_UI_RADIUS_CHANGED".equals(action) || "com.messenger.prime.NAV_STYLE_CHANGED".equals(action)) {
                 applyChatUiCornerRadius();
                 reloadLocalProfileFromSettings();
         if (isNotesChat()) {
@@ -4210,8 +4232,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (chatAdapter != null) {
                     boolean isAvatarChange = "com.messenger.prime.AVATAR_CHANGED".equals(action);
                     chatAdapter.invalidateAppearanceCache(isAvatarChange);
-                    if (!isAvatarChange && !"com.messenger.prime.NAME_CHANGED".equals(action)) {
-                        chatAdapter.notifyDataSetChanged();
+                    if (!isAvatarChange && !"com.messenger.prime.NAME_CHANGED".equals(action) && chatAdapter.getItemCount() > 0) {
+                        chatAdapter.notifyItemRangeChanged(0, chatAdapter.getItemCount(), "APPEARANCE_UPDATE");
                     }
                 }
             } else if (BluetoothDevice.ACTION_FOUND.equals(action) || BluetoothDevice.ACTION_UUID.equals(action)) {
@@ -4729,7 +4751,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             filter.addAction("com.messenger.prime.NAME_CHANGED");
             filter.addAction("com.messenger.prime.ACCENT_CHANGED");
             filter.addAction("com.messenger.prime.THEME_CHANGED");
-            filter.addAction("com.messenger.prime.BUBBLE_RADIUS_CHANGED");
+            filter.addAction(ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED);
+            filter.addAction(ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED);
             filter.addAction("com.messenger.prime.AVATAR_RADIUS_CHANGED");
             filter.addAction("com.messenger.prime.WALLPAPER_CHANGED");
             ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
@@ -4905,10 +4928,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         return 3;
     }
 
-    private int getGifGridSpanCount() {
-        return getResources().getConfiguration().screenWidthDp >= 560 ? 3 : 2;
-    }
-
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -4922,11 +4941,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (rvFilesGrid != null && rvFilesGrid.getLayoutManager() instanceof GridLayoutManager) {
             GridLayoutManager gm = (GridLayoutManager) rvFilesGrid.getLayoutManager();
             if (gm.getSpanCount() != photoSpan) gm.setSpanCount(photoSpan);
-        }
-        int gifSpan = getGifGridSpanCount();
-        if (rvTenorGifs != null && rvTenorGifs.getLayoutManager() instanceof GridLayoutManager) {
-            GridLayoutManager gm = (GridLayoutManager) rvTenorGifs.getLayoutManager();
-            if (gm.getSpanCount() != gifSpan) gm.setSpanCount(gifSpan);
         }
         if (attachmentDialog != null && attachmentDialog.isShowing()) {
             applyAttachmentPanelAppearance();
@@ -6442,11 +6456,36 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private void saveSelectedMediaToGallery(List<ChatMessage> targets) {
         if (targets == null || targets.isEmpty()) return;
         final List<ChatMessage> snapshot = new ArrayList<>(targets);
+        for (ChatMessage m : snapshot) {
+            if (m != null && m.isFile() && ChatFileHelper.isFileLocallyAvailable(this, m.getImagePath())) {
+                ChatFileHelper.saveFileToPublicDownloads(
+                        this,
+                        m.getImagePath(),
+                        m.getFileName(),
+                        savedName -> {
+                            PrimeNotification.INSTANCE.show(ChatPersonActivity.this, "Сохранено в Загрузки/Prime: " + savedName, null);
+                            if (chatAdapter != null && chatAdapter.getItemCount() > 0) {
+                                chatAdapter.notifyItemRangeChanged(0, chatAdapter.getItemCount(), "APPEARANCE_UPDATE");
+                            }
+                            return kotlin.Unit.INSTANCE;
+                        },
+                        errMsg -> {
+                            PrimeNotification.INSTANCE.show(ChatPersonActivity.this, errMsg, null);
+                            return kotlin.Unit.INSTANCE;
+                        }
+                );
+            }
+        }
         runOnIoThread(() -> {
             int total = 0;
             int saved = 0;
+            boolean hadFileOnly = false;
             for (ChatMessage m : snapshot) {
                 if (m == null || m.isSticker()) continue;
+                if (m.isFile()) {
+                    hadFileOnly = true;
+                    continue;
+                }
                 if (m.isMultiMedia() && m.getMediaItems() != null) {
                     for (ChatMessage.MediaItem mi : m.getMediaItems()) {
                         if (mi == null || mi.path == null || mi.path.isEmpty()) continue;
@@ -6472,6 +6511,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     }
                 }
             }
+            if (total == 0 && hadFileOnly) return;
             final int finalTotal = total;
             final int finalSaved = saved;
             runOnUiThread(() -> {
@@ -7844,7 +7884,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         PrimePopupMenu menu = PrimePopupMenu.create(this, anchor);
 
         menu.addItem("Новый список", R.drawable.ic_format_list_bulleted, false, () -> {
-            openAttachmentPanelForMode(4);
+            openAttachmentPanelForMode(3);
             return kotlin.Unit.INSTANCE;
         });
 
@@ -13328,98 +13368,17 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
     }
 
-    private View btnPickGifFromGallery;
-    private EditText etGifSearch;
-    private ProgressBar pbGifLoading;
-    private TextView tvGifEmpty;
-    private RecyclerView rvTenorGifs;
-    private TenorGifAdapter tenorAdapter;
-
-    private class TenorGifAdapter extends RecyclerView.Adapter<TenorGifAdapter.GifViewHolder> {
-        private List<PrimeGifHelper.GifItem> items = new ArrayList<>();
-
-        TenorGifAdapter() {
-            setHasStableIds(true);
-        }
-
-        @Override
-        public long getItemId(int position) {
-            if (position < 0 || position >= items.size()) return RecyclerView.NO_ID;
-            PrimeGifHelper.GifItem item = items.get(position);
-            String key = item.id + "|" + item.fullUrl;
-            long h = 0xcbf29ce484222325L;
-            for (int i = 0; i < key.length(); i++) {
-                h ^= key.charAt(i);
-                h *= 0x100000001b3L;
-            }
-            return h == RecyclerView.NO_ID ? 1L : h;
-        }
-
-        public void setItems(List<PrimeGifHelper.GifItem> newItems) {
-            this.items = newItems != null ? newItems : new ArrayList<>();
-            notifyDataSetChanged();
-        }
-
-        @NonNull
-        @Override
-        public GifViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_tenor_gif, parent, false);
-            return new GifViewHolder(view);
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull GifViewHolder holder, int position) {
-            if (position < 0 || position >= items.size()) return;
-            PrimeGifHelper.GifItem item = items.get(position);
-            PrimeGifHelper.loadGifThumbnail(holder.ivThumbnail, item, holder.ivErrorIcon);
-            holder.itemView.setOnClickListener(v -> sendGifFromUrl(item));
-        }
-
-        @Override
-        public int getItemCount() {
-            return items.size();
-        }
-
-        class GifViewHolder extends RecyclerView.ViewHolder {
-            ImageView ivThumbnail;
-            View ivErrorIcon;
-
-            GifViewHolder(@NonNull View itemView) {
-                super(itemView);
-                ivThumbnail = itemView.findViewById(R.id.ivGifThumbnail);
-                ivErrorIcon = itemView.findViewById(R.id.ivGifErrorIcon);
-            }
-        }
-    }
-
-    private void fetchTenorGifs(String query) {
-        final int generation = ++gifFetchGeneration;
-        if (pbGifLoading != null) pbGifLoading.setVisibility(View.VISIBLE);
-        if (tvGifEmpty != null) tvGifEmpty.setVisibility(View.GONE);
-        runOnIoThread(() -> {
-            List<PrimeGifHelper.GifItem> gifList = PrimeGifHelper.fetchGifs(ChatPersonActivity.this, query);
-            runOnUiThread(() -> {
-                if (generation != gifFetchGeneration) return;
-                if (pbGifLoading != null) pbGifLoading.setVisibility(View.GONE);
-                if (tenorAdapter != null) {
-                    tenorAdapter.setItems(gifList);
-                }
-                if (tvGifEmpty != null) {
-                    if (gifList.isEmpty()) {
-                        tvGifEmpty.setText("GIF не найдены. Нажмите для повтора");
-                        tvGifEmpty.setVisibility(View.VISIBLE);
-                    } else {
-                        tvGifEmpty.setVisibility(View.GONE);
-                    }
-                }
-            });
-        });
-    }
-
     private void sendGifFromUrl(PrimeGifHelper.GifItem item) {
         if (item == null || item.fullUrl == null) return;
+        if (!isConnectionActive()) {
+            PrimeNotification.show(this, "Действие недоступно: нет подключения к собеседнику");
+            return;
+        }
         if (item.fullUrl.startsWith("file://") || item.fullUrl.startsWith("content://")) {
             sendPhoto(Uri.parse(item.fullUrl), null);
+            if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                emojiPanelHelper.closePanel(false);
+            }
             closeAttachmentPanel();
             return;
         }
@@ -13437,6 +13396,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         Uri gifUri = Uri.fromFile(gifFile);
                         runOnUiThread(() -> {
                             sendPhoto(gifUri, null);
+                            if (emojiPanelHelper != null && emojiPanelHelper.isPanelOpen()) {
+                                emojiPanelHelper.closePanel(false);
+                            }
                             closeAttachmentPanel();
                         });
                         return;
@@ -13489,11 +13451,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             isAttachmentPanelOpen = false;
             updateBackCallbackState();
             sendActivityState("IDLE");
-            if (etGifSearch != null && etGifSearch.hasFocus()) {
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.hideSoftInputFromWindow(etGifSearch.getWindowToken(), 0);
-                etGifSearch.clearFocus();
-            }
             if (btnAttach != null) {
                 btnAttach.setImageResource(ColorAccentManager.getAttachIconRes(this));
             }
@@ -13529,99 +13486,34 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 BlurViewKt.setupBlur(blurView, rootView, 20f, BlurViewKt.getDefaultBlurOverlayColor(this), bg);
             }
         }
-        btnPickGifFromGallery = dialogView.findViewById(R.id.btnPickGifFromGallery);
-        if (btnPickGifFromGallery != null) {
-            btnPickGifFromGallery.setOnClickListener(v -> {
-                if (!isConnectionActive()) {
-                    PrimeNotification.show(ChatPersonActivity.this, "Действие недоступно: нет подключения к собеседнику");
-                    closeAttachmentPanel();
-                    return;
-                }
-                hideSoftKeyboard();
-                pickSystemFileLauncher.launch("image/gif");
-            });
-        }
-
-        etGifSearch = dialogView.findViewById(R.id.etGifSearch);
-        pbGifLoading = dialogView.findViewById(R.id.pbGifLoading);
-        tvGifEmpty = dialogView.findViewById(R.id.tvGifEmpty);
-        rvTenorGifs = dialogView.findViewById(R.id.rvTenorGifs);
-
-        if (tvGifEmpty != null) {
-            tvGifEmpty.setOnClickListener(v -> {
-                String q = etGifSearch != null ? etGifSearch.getText().toString() : "";
-                fetchTenorGifs(q);
-            });
-        }
-
-        if (rvTenorGifs != null) {
-            rvTenorGifs.setLayoutManager(new GridLayoutManager(this, 2));
-            tenorAdapter = new TenorGifAdapter();
-            rvTenorGifs.setAdapter(tenorAdapter);
-        }
-
-        if (etGifSearch != null) {
-            etGifSearch.setOnEditorActionListener((v, actionId, event) -> {
-                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                    hideSoftKeyboard();
-                    fetchTenorGifs(etGifSearch.getText().toString());
-                    return true;
-                }
-                return false;
-            });
-
-            etGifSearch.addTextChangedListener(new TextWatcher() {
-                private final Handler searchHandler = new Handler(Looper.getMainLooper());
-                private Runnable searchRunnable;
-
-                @Override
-                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-                @Override
-                public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    if (searchRunnable != null) searchHandler.removeCallbacks(searchRunnable);
-                    searchRunnable = () -> fetchTenorGifs(s.toString());
-                    searchHandler.postDelayed(searchRunnable, 500);
-                }
-
-                @Override
-                public void afterTextChanged(Editable s) {}
-            });
-        }
-
-        layoutModeCamera = dialogView.findViewById(R.id.layoutModeCamera);
         layoutModePhoto = dialogView.findViewById(R.id.layoutModePhoto);
         layoutModeFiles = dialogView.findViewById(R.id.layoutModeFiles);
         layoutModeMusic = dialogView.findViewById(R.id.layoutModeMusic);
         layoutModeChecklist = dialogView.findViewById(R.id.layoutModeChecklist);
 
-        vModeCameraBg = dialogView.findViewById(R.id.vModeCameraBg);
         vModePhotoBg = dialogView.findViewById(R.id.vModePhotoBg);
         vModeFilesBg = dialogView.findViewById(R.id.vModeFilesBg);
         vModeMusicBg = dialogView.findViewById(R.id.vModeMusicBg);
         vModeChecklistBg = dialogView.findViewById(R.id.vModeChecklistBg);
 
-        ivModeCameraIcon = dialogView.findViewById(R.id.ivModeCameraIcon);
         ivModePhotoIcon = dialogView.findViewById(R.id.ivModePhotoIcon);
         ivModeFilesIcon = dialogView.findViewById(R.id.ivModeFilesIcon);
         ivModeMusicIcon = dialogView.findViewById(R.id.ivModeMusicIcon);
         ivModeChecklistIcon = dialogView.findViewById(R.id.ivModeChecklistIcon);
 
-        tvModeCameraLabel = dialogView.findViewById(R.id.tvModeCameraLabel);
         tvModePhotoLabel = dialogView.findViewById(R.id.tvModePhotoLabel);
         tvModeFilesLabel = dialogView.findViewById(R.id.tvModeFilesLabel);
         tvModeMusicLabel = dialogView.findViewById(R.id.tvModeMusicLabel);
         tvModeChecklistLabel = dialogView.findViewById(R.id.tvModeChecklistLabel);
 
         layoutSectionsContainer = dialogView.findViewById(R.id.layoutSectionsContainer);
-        layoutSectionCamera = dialogView.findViewById(R.id.layoutSectionCamera);
         layoutSectionPhoto = dialogView.findViewById(R.id.layoutSectionPhoto);
         layoutSectionFiles = dialogView.findViewById(R.id.layoutSectionFiles);
         layoutSectionMusic = dialogView.findViewById(R.id.layoutSectionMusic);
         layoutSectionChecklist = dialogView.findViewById(R.id.layoutSectionChecklist);
 
         checklistComposerController = new ChecklistComposerController(this, dialogView, count -> {
-            if (currentAttachmentMode == 4) {
+            if (currentAttachmentMode == 3) {
                 updateConfirmAttachmentButton();
             }
             return kotlin.Unit.INSTANCE;
@@ -13641,7 +13533,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     float diffY = e2.getY() - e1.getY();
                     if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 80 && Math.abs(velocityX) > 150) {
                         if (diffX < 0) {
-                            if (currentAttachmentMode < 4) {
+                            if (currentAttachmentMode < 3) {
                                 int nextMode = currentAttachmentMode + 1;
                                 if (ensureAttachmentTabPermission(nextMode)) {
                                     switchAttachmentMode(nextMode);
@@ -13680,17 +13572,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         tvFilesEmpty = dialogView.findViewById(R.id.tvFilesEmpty);
 
         int photoSpanCount = getPhotoGridSpanCount();
-        int gifSpanCount = getGifGridSpanCount();
-
-        if (rvTenorGifs != null) {
-            rvTenorGifs.setLayoutManager(new GridLayoutManager(this, gifSpanCount));
-            RecyclerView.ItemAnimator gifAnim = rvTenorGifs.getItemAnimator();
-            if (gifAnim instanceof SimpleItemAnimator) {
-                ((SimpleItemAnimator) gifAnim).setSupportsChangeAnimations(false);
-            }
-            tenorAdapter = new TenorGifAdapter();
-            rvTenorGifs.setAdapter(tenorAdapter);
-        }
 
         if (rvGalleryGrid != null) {
             rvGalleryGrid.setLayoutManager(new GridLayoutManager(this, photoSpanCount));
@@ -13803,9 +13684,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     }
                 } else if (currentAttachmentMode == 1 && filesAdapter != null && filesAdapter.getSelectedCount() > 0) {
                     setPendingAttachmentFromFileItems(filesAdapter.getSelectedItems(), true);
-                } else if (currentAttachmentMode == 3 && musicAdapter != null && musicAdapter.getSelectedItems().size() > 0) {
+                } else if (currentAttachmentMode == 2 && musicAdapter != null && musicAdapter.getSelectedItems().size() > 0) {
                     setPendingAttachmentFromMusic(musicAdapter.getSelectedItems(), true);
-                } else if (currentAttachmentMode == 4 && checklistComposerController != null) {
+                } else if (currentAttachmentMode == 3 && checklistComposerController != null) {
                     String checklistText = checklistComposerController.buildChecklistText();
                     if (checklistText == null || checklistText.trim().isEmpty()) {
                         PrimeNotification.show(ChatPersonActivity.this, "Добавьте хотя бы один пункт");
@@ -13860,32 +13741,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             });
         }
 
-        if (btnPickGifFromGallery instanceof com.google.android.material.button.MaterialButton) {
-            com.google.android.material.button.MaterialButton mb = (com.google.android.material.button.MaterialButton) btnPickGifFromGallery;
-            mb.setTextColor(currentAccent);
-        }
-
-        View btnOpenSystemAudioPicker = dialogView.findViewById(R.id.btnOpenSystemAudioPicker);
-        if (btnOpenSystemAudioPicker instanceof com.google.android.material.button.MaterialButton) {
-            com.google.android.material.button.MaterialButton mb = (com.google.android.material.button.MaterialButton) btnOpenSystemAudioPicker;
-            mb.setTextColor(currentAccent);
-            mb.setIconTint(ColorStateList.valueOf(currentAccent));
-        }
-        if (btnOpenSystemAudioPicker != null) {
-            btnOpenSystemAudioPicker.setOnClickListener(v -> {
-                if (!isConnectionActive()) {
-                    PrimeNotification.show(ChatPersonActivity.this, "Действие недоступно: нет подключения к собеседнику");
-                    closeAttachmentPanel();
-                    return;
-                }
-                hideSoftKeyboard();
-                pickSystemFileLauncher.launch("audio/*");
-            });
-        }
-
-        if (btnMusicTabDevice != null || btnMusicTabSaved != null) {
-            updateMusicSubTabButtons();
-        }
         applyAttachmentPanelAppearance();
 
         if (layoutModePhoto != null) layoutModePhoto.setOnClickListener(v -> {
@@ -13908,16 +13763,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             hideSoftKeyboard();
             if (ensureAttachmentTabPermission(1)) switchAttachmentMode(1);
         });
-        if (layoutModeCamera != null) layoutModeCamera.setOnClickListener(v -> {
-            if (!isConnectionActive()) {
-                PrimeNotification.show(ChatPersonActivity.this, "Действие недоступно: нет подключения к собеседнику");
-                closeAttachmentPanel();
-                return;
-            }
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            hideSoftKeyboard();
-            switchAttachmentMode(2);
-        });
         if (layoutModeMusic != null) layoutModeMusic.setOnClickListener(v -> {
             if (!isConnectionActive()) {
                 PrimeNotification.show(ChatPersonActivity.this, "Действие недоступно: нет подключения к собеседнику");
@@ -13926,7 +13771,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             hideSoftKeyboard();
-            if (ensureAttachmentTabPermission(3)) switchAttachmentMode(3);
+            if (ensureAttachmentTabPermission(2)) switchAttachmentMode(2);
         });
         if (layoutModeChecklist != null) layoutModeChecklist.setOnClickListener(v -> {
             if (!isConnectionActive()) {
@@ -13936,7 +13781,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             hideSoftKeyboard();
-            switchAttachmentMode(4);
+            switchAttachmentMode(3);
         });
     }
 
@@ -13945,7 +13790,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (track != null && PrimeMusicManager.INSTANCE.isPlaying()) {
             stopAllVideoNotePlayback();
         }
-        runOnUiThread(() -> updateMusicIslandUI(track));
+        runOnUiThread(() -> {
+            updateMusicIslandUI(track);
+            if (chatAdapter != null) {
+                chatAdapter.notifyMusicStateChanged();
+            }
+        });
     }
 
     @Override
@@ -13961,6 +13811,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 com.messenger.prime.TrackItem current = PrimeMusicManager.INSTANCE.getCurrentTrack();
                 musicAdapter.setActiveTrack(current != null ? current.getId() : null, isPlaying);
             }
+            if (chatAdapter != null) {
+                chatAdapter.notifyMusicStateChanged();
+            }
         });
     }
 
@@ -13973,6 +13826,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             if (pbMusicIslandProgress != null && duration > 0) {
                 int percent = (int) ((progress * 100) / duration);
                 pbMusicIslandProgress.setProgress(Math.max(0, Math.min(100, percent)));
+            }
+            if (chatAdapter != null) {
+                chatAdapter.notifyMusicStateChanged();
             }
         });
     }
@@ -14409,11 +14265,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (filesAdapter != null) filesAdapter.clearSelection();
                 if (musicAdapter != null) musicAdapter.clearSelection();
 
-                int targetMode = Math.max(0, Math.min(4, requestedMode));
+                int targetMode = Math.max(0, Math.min(3, requestedMode));
                 if (ensureAttachmentTabPermission(targetMode)) {
                     switchAttachmentMode(targetMode);
                 } else {
-                    switchAttachmentMode(2);
+                    switchAttachmentMode(3);
                 }
                 updateConfirmAttachmentButton();
                 if (!attachmentDialog.isShowing()) {
@@ -14437,11 +14293,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         isAttachmentPanelOpen = false;
         updateBackCallbackState();
         sendActivityState("IDLE");
-        if (etGifSearch != null && etGifSearch.hasFocus()) {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(etGifSearch.getWindowToken(), 0);
-            etGifSearch.clearFocus();
-        }
         if (btnAttach != null) {
             btnAttach.setImageResource(ColorAccentManager.getAttachIconRes(this));
         }
@@ -14468,8 +14319,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         int totalCount = 0;
         if (currentAttachmentMode == 0) totalCount = galleryCount;
         else if (currentAttachmentMode == 1) totalCount = filesCount;
-        else if (currentAttachmentMode == 3) totalCount = musicCount;
-        else if (currentAttachmentMode == 4) totalCount = checklistCount;
+        else if (currentAttachmentMode == 2) totalCount = musicCount;
+        else if (currentAttachmentMode == 3) totalCount = checklistCount;
 
         if (totalCount > 0) {
             String newCountStr = String.valueOf(totalCount);
@@ -14574,9 +14425,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private View getSectionViewForMode(int mode) {
         if (mode == 0) return layoutSectionPhoto;
         if (mode == 1) return layoutSectionFiles;
-        if (mode == 2) return layoutSectionCamera;
-        if (mode == 3) return layoutSectionMusic;
-        if (mode == 4) return layoutSectionChecklist;
+        if (mode == 2) return layoutSectionMusic;
+        if (mode == 3) return layoutSectionChecklist;
         return null;
     }
 
@@ -14598,10 +14448,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             vModeFilesBg.setBackgroundResource(R.drawable.bg_circular_mode_idle);
             vModeFilesBg.setBackgroundTintList(null);
         }
-        if (vModeCameraBg != null) {
-            vModeCameraBg.setBackgroundResource(R.drawable.bg_circular_mode_idle);
-            vModeCameraBg.setBackgroundTintList(null);
-        }
         if (vModeMusicBg != null) {
             vModeMusicBg.setBackgroundResource(R.drawable.bg_circular_mode_idle);
             vModeMusicBg.setBackgroundTintList(null);
@@ -14613,13 +14459,11 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         if (ivModePhotoIcon != null) ImageViewCompat.setImageTintList(ivModePhotoIcon, ColorStateList.valueOf(idleSecondary));
         if (ivModeFilesIcon != null) ImageViewCompat.setImageTintList(ivModeFilesIcon, ColorStateList.valueOf(idleSecondary));
-        if (ivModeCameraIcon != null) ImageViewCompat.setImageTintList(ivModeCameraIcon, ColorStateList.valueOf(idleSecondary));
         if (ivModeMusicIcon != null) ImageViewCompat.setImageTintList(ivModeMusicIcon, ColorStateList.valueOf(idleSecondary));
         if (ivModeChecklistIcon != null) ImageViewCompat.setImageTintList(ivModeChecklistIcon, ColorStateList.valueOf(idleSecondary));
 
         if (tvModePhotoLabel != null) tvModePhotoLabel.setTextColor(idleSecondary);
         if (tvModeFilesLabel != null) tvModeFilesLabel.setTextColor(idleSecondary);
-        if (tvModeCameraLabel != null) tvModeCameraLabel.setTextColor(idleSecondary);
         if (tvModeMusicLabel != null) tvModeMusicLabel.setTextColor(idleSecondary);
         if (tvModeChecklistLabel != null) tvModeChecklistLabel.setTextColor(idleSecondary);
 
@@ -14640,22 +14484,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             activeLabel = tvModeFilesLabel;
             activeTabContainer = layoutModeFiles;
             loadFilesAsync();
-        } else if (newMode == 2) { // GIF
-            activeBg = vModeCameraBg;
-            activeIcon = ivModeCameraIcon;
-            activeLabel = tvModeCameraLabel;
-            activeTabContainer = layoutModeCamera;
-            if (tenorAdapter == null || tenorAdapter.getItemCount() == 0) {
-                fetchTenorGifs(etGifSearch != null ? etGifSearch.getText().toString() : "");
-            }
-        } else if (newMode == 3) { // Музыка
+        } else if (newMode == 2) { // Музыка
             activeBg = vModeMusicBg;
             activeIcon = ivModeMusicIcon;
             activeLabel = tvModeMusicLabel;
             activeTabContainer = layoutModeMusic;
             initMusicSection();
             loadMusicTracksAsync();
-        } else if (newMode == 4) { // Список
+        } else if (newMode == 3) { // Список
             activeBg = vModeChecklistBg;
             activeIcon = ivModeChecklistIcon;
             activeLabel = tvModeChecklistLabel;
@@ -14688,9 +14524,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (oldView == null || newView == null || oldView == newView) {
             if (layoutSectionPhoto != null) layoutSectionPhoto.setVisibility(newMode == 0 ? View.VISIBLE : View.GONE);
             if (layoutSectionFiles != null) layoutSectionFiles.setVisibility(newMode == 1 ? View.VISIBLE : View.GONE);
-            if (layoutSectionCamera != null) layoutSectionCamera.setVisibility(newMode == 2 ? View.VISIBLE : View.GONE);
-            if (layoutSectionMusic != null) layoutSectionMusic.setVisibility(newMode == 3 ? View.VISIBLE : View.GONE);
-            if (layoutSectionChecklist != null) layoutSectionChecklist.setVisibility(newMode == 4 ? View.VISIBLE : View.GONE);
+            if (layoutSectionMusic != null) layoutSectionMusic.setVisibility(newMode == 2 ? View.VISIBLE : View.GONE);
+            if (layoutSectionChecklist != null) layoutSectionChecklist.setVisibility(newMode == 3 ? View.VISIBLE : View.GONE);
             return;
         }
 
@@ -18129,7 +17964,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         View btnChecklist = findViewById(R.id.btnNotesEmptyChecklist);
         if (btnChecklist != null) {
             UIExtensionsKt.addBounceTouchEffect(btnChecklist);
-            btnChecklist.setOnClickListener(v -> openAttachmentPanelForMode(4));
+            btnChecklist.setOnClickListener(v -> openAttachmentPanelForMode(3));
         }
         View btnRich = findViewById(R.id.btnNotesEmptyRich);
         if (btnRich != null) {
@@ -18236,7 +18071,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     }
 
     private void showChecklistCreatorDialog() {
-        openAttachmentPanelForMode(4);
+        openAttachmentPanelForMode(3);
     }
 
     private void exportNotes() {

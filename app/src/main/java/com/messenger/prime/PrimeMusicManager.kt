@@ -35,7 +35,10 @@ data class TrackItem(
     val durationStr: String = "00:00",
     val coverPath: String? = null,
     val isSaved: Boolean = false,
-    val fileSize: Long = 0L
+    val fileSize: Long = 0L,
+    val sourceUrl: String? = null,
+    val platformName: String? = null,
+    val isPreview: Boolean = false
 )
 
 object PrimeMusicManager {
@@ -528,18 +531,51 @@ object PrimeMusicManager {
         val key = "$coverPath#$maxDim"
         coverCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
 
-        val f = File(coverPath)
-        if (!f.exists()) return null
+        val targetFile: File = if (coverPath.startsWith("http://", ignoreCase = true) ||
+            coverPath.startsWith("https://", ignoreCase = true)
+        ) {
+            val cacheRoot = appContextRef?.cacheDir ?: PrimeApplication.appContext?.cacheDir ?: return null
+            val coversDir = File(cacheRoot, "music_covers")
+            if (!coversDir.exists()) coversDir.mkdirs()
+            val cachedFile = File(coversDir, "remote_cover_${coverPath.hashCode()}.jpg")
+            if (!cachedFile.exists() || cachedFile.length() == 0L) {
+                try {
+                    val conn = (java.net.URL(coverPath).openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 5000
+                        readTimeout = 7000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Mozilla/5.0")
+                    }
+                    conn.connect()
+                    if (conn.responseCode in 200..299) {
+                        conn.inputStream.use { input ->
+                            FileOutputStream(cachedFile).use { output ->
+                                input.copyTo(output)
+                                output.flush()
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                } catch (_: Exception) {
+                    if (cachedFile.exists() && cachedFile.length() == 0L) cachedFile.delete()
+                }
+            }
+            cachedFile
+        } else {
+            File(coverPath)
+        }
+
+        if (!targetFile.exists() || targetFile.length() == 0L) return null
         return try {
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(f.absolutePath, boundsOpts)
+            BitmapFactory.decodeFile(targetFile.absolutePath, boundsOpts)
             if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
             var sampleSize = 1
             while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
                 sampleSize *= 2
             }
             val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            BitmapFactory.decodeFile(f.absolutePath, decodeOpts)?.also { bmp ->
+            BitmapFactory.decodeFile(targetFile.absolutePath, decodeOpts)?.also { bmp ->
                 coverCache.put(key, bmp)
             }
         } catch (_: Exception) {
@@ -743,13 +779,85 @@ object PrimeMusicManager {
         return list
     }
 
-    fun isTrackInCollection(context: Context, path: String): Boolean {
+    private fun buildRemoteSavedFileName(trackPath: String, title: String?): String {
+        val cleanTitle = (title ?: "").trim()
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .take(40)
+            .ifEmpty { "track" }
+        val ext = trackPath.substringBefore('?').substringAfterLast('.', "").lowercase(Locale.US)
+            .takeIf { it in setOf("mp3", "m4a", "aac", "ogg", "flac", "wav") } ?: "mp3"
+        val hash = Integer.toHexString(trackPath.hashCode())
+        return "${cleanTitle}_$hash.$ext"
+    }
+
+    fun isTrackInCollection(context: Context, path: String, title: String? = null): Boolean {
         if (path.isEmpty()) return false
         val savedDir = File(context.filesDir, "saved_music")
         if (!savedDir.exists()) return false
+        if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
+            val hashSuffix = "_" + Integer.toHexString(path.hashCode()) + "."
+            val exactName = buildRemoteSavedFileName(path, title)
+            return savedDir.listFiles()?.any { it.name == exactName || it.name.contains(hashSuffix) } == true
+        }
         val fileName = File(path.replace("file://", "").trim()).name
         if (fileName.isEmpty()) return false
         return savedDir.listFiles()?.any { it.name == fileName } == true
+    }
+
+    fun saveTrackToCollectionAsync(context: Context, track: TrackItem, onComplete: (TrackItem?) -> Unit) {
+        val appCtx = context.applicationContext
+        val cleanPath = track.path.replace("file://", "").trim()
+        if (cleanPath.startsWith("http://", ignoreCase = true) || cleanPath.startsWith("https://", ignoreCase = true)) {
+            ioExecutor.execute {
+                val saved = try {
+                    val savedDir = File(appCtx.filesDir, "saved_music")
+                    if (!savedDir.exists()) savedDir.mkdirs()
+                    val targetFile = File(savedDir, buildRemoteSavedFileName(cleanPath, track.title))
+                    if (targetFile.exists() && targetFile.length() > 0L) {
+                        null
+                    } else {
+                        val conn = (java.net.URL(cleanPath).openConnection() as java.net.HttpURLConnection).apply {
+                            connectTimeout = 8000
+                            readTimeout = 15000
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "Mozilla/5.0")
+                        }
+                        conn.connect()
+                        if (conn.responseCode in 200..299) {
+                            conn.inputStream.use { input ->
+                                FileOutputStream(targetFile).use { output ->
+                                    input.copyTo(output)
+                                    output.flush()
+                                }
+                            }
+                            val meta = extractMetadata(appCtx, targetFile.absolutePath)
+                            meta.copy(
+                                title = track.title.ifBlank { meta.title },
+                                artist = track.artist.ifBlank { meta.artist },
+                                coverPath = meta.coverPath ?: track.coverPath,
+                                isSaved = true,
+                                sourceUrl = track.sourceUrl,
+                                platformName = track.platformName,
+                                isPreview = track.isPreview
+                            )
+                        } else {
+                            if (targetFile.exists()) targetFile.delete()
+                            null
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("PrimeMusic", "Error saving remote track to collection", e)
+                    null
+                }
+                handler.post { onComplete(saved) }
+            }
+            return
+        }
+
+        ioExecutor.execute {
+            val saved = saveTrackToCollection(appCtx, cleanPath, track.title, track.artist)
+            handler.post { onComplete(saved) }
+        }
     }
 
     fun saveTrackToCollection(context: Context, sourcePath: String, title: String, artist: String): TrackItem? {

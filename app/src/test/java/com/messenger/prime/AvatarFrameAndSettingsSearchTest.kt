@@ -29,6 +29,10 @@ class AvatarFrameAndSettingsSearchTest {
             "appearance_disable_animations" to Triple("Оформление", "Отключение анимаций", "Упрощение эффектов"),
             "chat_wallpaper" to Triple("Чаты", "Обои в чате", "Фон переписок"),
             "chat_bubble_radius" to Triple("Чаты", "Скругление сообщений", "Углы пузырьков"),
+            "chat_bubble_style" to Triple("Чаты", "Стиль пузырей", "Классика, стекло, градиент или контур"),
+            "chat_bubble_tails_grouping" to Triple("Чаты", "Хвостики и группировка", "Режим хвостиков, склейка подряд и обводка"),
+            "chat_bubble_text_size" to Triple("Чаты", "Размер текста сообщений", "Кегль текста и плотность отступов в пузырях"),
+            "chat_bubble_colors" to Triple("Чаты", "Цвет исходящих и входящих пузырей", "Оттенок исходящих и тон входящих сообщений"),
             "chat_avatar_radius" to Triple("Чаты", "Скругление аватарки", "Форма миниатюр"),
             "chat_header_style" to Triple("Чаты", "Стиль верхней панели чата", "Островок шапки"),
             "chat_partner_info_gesture" to Triple("Чаты", "Профиль собеседника", "Жест перехода"),
@@ -137,6 +141,12 @@ class AvatarFrameAndSettingsSearchTest {
 
         val pipResults = SettingsSearchRegistry.filterEntries(resolved, "мини-плеер")
         assertEquals("chat_media_pip", pipResults.first().entry.id)
+
+        val bubbleGlass = SettingsSearchRegistry.filterEntries(resolved, "стекло")
+        assertTrue(bubbleGlass.any { it.entry.id == "chat_bubble_style" })
+
+        val bubbleTails = SettingsSearchRegistry.filterEntries(resolved, "хвостики")
+        assertEquals("chat_bubble_tails_grouping", bubbleTails.first().entry.id)
 
         assertTrue(SettingsSearchRegistry.filterEntries(resolved, "   ").isEmpty())
         assertTrue(SettingsSearchRegistry.filterEntries(resolved, "несуществующий_запрос_xyz").isEmpty())

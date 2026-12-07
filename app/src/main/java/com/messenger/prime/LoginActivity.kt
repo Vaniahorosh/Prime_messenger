@@ -22,18 +22,14 @@ import android.view.animation.AnimationUtils
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -137,254 +133,265 @@ class LoginActivity : AppCompatActivity() {
         }
         onBackPressedDispatcher.addCallback(this, loginBackCallback)
 
-        setContent {
-            val darkTheme = isSystemInDarkTheme()
-            isDarkThemeActive = darkTheme
-            PrimeTheme(darkTheme = darkTheme) {
-                Box(modifier = Modifier.fillMaxSize()) {
+        val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        isDarkThemeActive = darkTheme
+
+        val rootContainer = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val composeBackground = ComposeView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val composeDark = isSystemInDarkTheme()
+                PrimeTheme(darkTheme = composeDark) {
                     LavaBackgroundState.onActivityResumed()
-                    AnimatedBackground(darkTheme = darkTheme)
-
-                    AndroidView(
-                        factory = { _ ->
-                            val view = layoutInflater.inflate(R.layout.activity_login_content, null)
-                            val b = ActivityLoginContentBinding.bind(view)
-                            binding = b
-
-                            val baseLeftPad = b.rootConstraint.paddingLeft
-                            val baseRightPad = b.rootConstraint.paddingRight
-                            ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
-                                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-                                val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
-                                val density = resources.displayMetrics.density
-                                b.rootConstraint.setPadding(
-                                    baseLeftPad + cutout.left,
-                                    b.rootConstraint.paddingTop,
-                                    baseRightPad + cutout.right,
-                                    maxOf(insets.bottom, cutout.bottom) + (24 * density).toInt()
-                                )
-                                windowInsets
-                            }
-
-                            b.tsTitle.setFactory {
-                                TextView(this@LoginActivity).apply {
-                                    textSize = 22f
-                                    val titleColor = if (darkTheme) {
-                                        AndroidColor.parseColor("#F1F5F9")
-                                    } else {
-                                        AndroidColor.parseColor("#0F172A")
-                                    }
-                                    setTextColor(titleColor)
-                                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                                    textAlignment = View.TEXT_ALIGNMENT_CENTER
-                                }
-                            }
-                            b.tsTitle.inAnimation = AnimationUtils.loadAnimation(this@LoginActivity, android.R.anim.slide_in_left)
-                            b.tsTitle.outAnimation = AnimationUtils.loadAnimation(this@LoginActivity, android.R.anim.slide_out_right)
-                            b.tsTitle.setText(getDefaultLoginTitle())
-
-                            val targetRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content)
-                                ?: (window.decorView as? ViewGroup)
-                                ?: b.rootConstraint
-                            b.loginBlurCard.setupBlur(
-                                rootView = targetRoot,
-                                blurRadius = 20f,
-                                tintColor = getDefaultBlurOverlayColor(this@LoginActivity),
-                                frameClearDrawable = window.decorView.background
-                            )
-                            b.btnBack.setOnClickListener {
-                                if (isRegistrationMode) {
-                                    onBackPressedDispatcher.onBackPressed()
-                                } else {
-                                    PrimeTransitions.finishWithSwipeBack(this@LoginActivity)
-                                }
-                            }
-
-                            val animatableViews = listOf(b.btnBack, b.tsTitle, b.flLoginAvatar, b.loginBlurCard)
-                            animatableViews.forEach {
-                                it.alpha = 0f
-                                if (it != b.btnBack) {
-                                    it.translationY = 36f
-                                }
-                            }
-                            b.btnBack.animate().alpha(1f).setDuration(240L).start()
-                            b.tsTitle.animate().alpha(1f).translationY(0f).setDuration(280L).setStartDelay(60L)
-                                .setInterpolator(FastOutSlowInInterpolator()).start()
-                            b.flLoginAvatar.animate().alpha(1f).translationY(0f).setDuration(280L).setStartDelay(90L)
-                                .setInterpolator(FastOutSlowInInterpolator()).start()
-                            b.loginBlurCard.animate().alpha(1f).translationY(0f).setDuration(280L).setStartDelay(120L)
-                                .setInterpolator(FastOutSlowInInterpolator()).start()
-
-                            setupContrastColors(b, darkTheme)
-                            updateToggleModeButtonStyle(b, darkTheme, isSecondary = false)
-                            b.llSavedProfilesSection.visibility = View.GONE
-
-                            b.etEmail.addTextChangedListener(object : TextWatcher {
-                                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                                    hideError(b)
-                                    b.inputLayoutEmail.error = null
-                                    if (!isRegistrationMode) {
-                                        updateLoginMatchState(b, sharedPreferences, s?.toString()?.trim().orEmpty())
-                                    }
-                                }
-                                override fun afterTextChanged(s: Editable?) {}
-                            })
-
-                            val textHideErrorWatcher = object : TextWatcher {
-                                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                                    hideError(b)
-                                }
-                                override fun afterTextChanged(s: Editable?) {}
-                            }
-                            b.etUsername.addTextChangedListener(textHideErrorWatcher)
-                            b.etName.addTextChangedListener(textHideErrorWatcher)
-                            b.etPassword.addTextChangedListener(textHideErrorWatcher)
-
-                            b.etEmail.setOnEditorActionListener { _, actionId, _ ->
-                                if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_DONE) {
-                                    if (isRegistrationMode) {
-                                        b.etUsername.requestFocus()
-                                        showKeyboard(b.etUsername)
-                                    } else {
-                                        val query = b.etEmail.text?.toString()?.trim().orEmpty()
-                                        if (query.isEmpty()) {
-                                            showError(b, getString(R.string.login_error_enter_email_or_username))
-                                        } else {
-                                            val account = findMatchingAccount(sharedPreferences, query)
-                                            if (account != null) {
-                                                b.etPassword.requestFocus()
-                                                showKeyboard(b.etPassword)
-                                            } else {
-                                                showError(b, getString(R.string.login_error_account_not_found))
-                                            }
-                                        }
-                                    }
-                                    true
-                                } else false
-                            }
-
-                            b.etUsername.setOnEditorActionListener { _, actionId, _ ->
-                                if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_DONE) {
-                                    b.etName.requestFocus()
-                                    showKeyboard(b.etName)
-                                    true
-                                } else false
-                            }
-
-                            b.etName.setOnEditorActionListener { _, actionId, _ ->
-                                if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_DONE) {
-                                    b.etPassword.requestFocus()
-                                    showKeyboard(b.etPassword)
-                                    true
-                                } else false
-                            }
-
-                            b.etPassword.setOnEditorActionListener { _, actionId, _ ->
-                                if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
-                                    if (isRegistrationMode) {
-                                        b.btnRegisterSubmit.performClick()
-                                    } else if (isPasswordState) {
-                                        submitLogin(b, sharedPreferences)
-                                    }
-                                    true
-                                } else false
-                            }
-
-                            b.btnSubmitArrow.setOnClickListener {
-                                if (!isRegistrationMode) submitLogin(b, sharedPreferences)
-                            }
-
-                            b.btnToggleMode.setOnClickListener {
-                                toggleMode(b)
-                            }
-
-                            b.btnRegisterSubmit.setOnClickListener {
-                                submitRegistration(b, sharedPreferences)
-                            }
-
-                            b.flRegisterAvatar.setOnClickListener {
-                                if (isRegistrationMode) {
-                                    val sheet = PhotoPickerBottomSheet(
-                                        activity = this@LoginActivity,
-                                        title = getString(R.string.login_avatar_sheet_title),
-                                        allowGif = true,
-                                        showPresets = true,
-                                        onMediaSelected = { uri, _ ->
-                                            activePhotoPickerSheet = null
-                                            handlePickedAvatarUri(uri)
-                                        },
-                                        onPresetSelected = { presetUri ->
-                                            activePhotoPickerSheet = null
-                                            avatarUri = presetUri
-                                            Glide.with(this@LoginActivity)
-                                                .load(presetUri)
-                                                .centerCrop()
-                                                .into(b.ivRegisterAvatar)
-                                            b.tvSelectPhoto.visibility = View.GONE
-                                            clearPresetAvatarSelection()
-                                        },
-                                        onOpenSystemPicker = {
-                                            activePhotoPickerSheet = null
-                                            photoPickerLauncher.launch("image/*")
-                                        },
-                                        onRequestPermission = {
-                                            galleryPermissionLauncher.launch(PhotoPickerBottomSheet.getRequiredImagePermissions())
-                                        },
-                                        onDismissWithoutSelection = {
-                                            activePhotoPickerSheet = null
-                                        }
-                                    )
-                                    activePhotoPickerSheet = sheet
-                                    sheet.show()
-                                }
-                            }
-
-                            presetAvatarViews = listOf(
-                                b.ivAvatar1 to "android.resource://$packageName/drawable/avatar_1",
-                                b.ivAvatar2 to "android.resource://$packageName/drawable/avatar_2",
-                                b.ivAvatar3 to "android.resource://$packageName/drawable/avatar_3",
-                                b.ivAvatar4 to "android.resource://$packageName/drawable/avatar_4",
-                                b.ivAvatar5 to "android.resource://$packageName/drawable/avatar_5"
-                            )
-
-                            val selectedStrokePx = 2.5f * resources.displayMetrics.density
-                            presetAvatarViews.forEach { (imageView, uriString) ->
-                                imageView.setOnClickListener {
-                                    if (isRegistrationMode) {
-                                        avatarUri = Uri.parse(uriString)
-                                        Glide.with(this@LoginActivity)
-                                            .load(avatarUri)
-                                            .centerCrop()
-                                            .into(b.ivRegisterAvatar)
-                                        b.tvSelectPhoto.visibility = View.GONE
-
-                                        presetAvatarViews.forEach { (iv, _) -> iv.strokeWidth = 0f }
-                                        imageView.strokeWidth = selectedStrokePx
-                                    }
-                                }
-                            }
-
-                            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                                override fun onViewAttachedToWindow(v: View) {
-                                    v.removeOnAttachStateChangeListener(this)
-                                    v.post {
-                                        if (!isFinishing && !isDestroyed) {
-                                            WinterThemeManager.attachOrUpdateOverlay(this@LoginActivity)
-                                        }
-                                    }
-                                }
-
-                                override fun onViewDetachedFromWindow(v: View) = Unit
-                            })
-                            view
-                        },
-                        modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding()
-                    )
+                    AnimatedBackground(darkTheme = composeDark)
                 }
             }
         }
+        rootContainer.addView(composeBackground)
+
+        val view = layoutInflater.inflate(R.layout.activity_login_content, rootContainer, false)
+        val b = ActivityLoginContentBinding.bind(view)
+        binding = b
+        rootContainer.addView(view)
+        setContentView(rootContainer)
+
+        val baseLeftPad = b.rootConstraint.paddingLeft
+        val baseTopPad = b.rootConstraint.paddingTop
+        val baseRightPad = b.rootConstraint.paddingRight
+        ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val density = resources.displayMetrics.density
+            b.rootConstraint.setPadding(
+                baseLeftPad + cutout.left,
+                baseTopPad + maxOf(insets.top, cutout.top),
+                baseRightPad + cutout.right,
+                maxOf(insets.bottom, cutout.bottom, ime.bottom) + (24 * density).toInt()
+            )
+            windowInsets
+        }
+
+        b.tsTitle.setFactory {
+            TextView(this@LoginActivity).apply {
+                textSize = 22f
+                val titleColor = if (darkTheme) {
+                    AndroidColor.parseColor("#F1F5F9")
+                } else {
+                    AndroidColor.parseColor("#0F172A")
+                }
+                setTextColor(titleColor)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+            }
+        }
+        b.tsTitle.inAnimation = AnimationUtils.loadAnimation(this@LoginActivity, android.R.anim.slide_in_left)
+        b.tsTitle.outAnimation = AnimationUtils.loadAnimation(this@LoginActivity, android.R.anim.slide_out_right)
+        b.tsTitle.setText(getDefaultLoginTitle())
+
+        b.loginBlurCard.setupBlur(
+            rootView = rootContainer,
+            blurRadius = 20f,
+            tintColor = getDefaultBlurOverlayColor(this@LoginActivity),
+            frameClearDrawable = window.decorView.background
+        )
+        b.btnBack.setOnClickListener {
+            if (isRegistrationMode) {
+                onBackPressedDispatcher.onBackPressed()
+            } else {
+                PrimeTransitions.finishWithSwipeBack(this@LoginActivity)
+            }
+        }
+
+        val animatableViews = listOf(b.btnBack, b.tsTitle, b.flLoginAvatar, b.loginBlurCard)
+        animatableViews.forEach {
+            it.alpha = 0f
+            if (it != b.btnBack) {
+                it.translationY = 36f
+            }
+        }
+        b.btnBack.animate().alpha(1f).setDuration(240L).start()
+        b.tsTitle.animate().alpha(1f).translationY(0f).setDuration(280L).setStartDelay(60L)
+            .setInterpolator(FastOutSlowInInterpolator()).start()
+        b.flLoginAvatar.animate().alpha(1f).translationY(0f).setDuration(280L).setStartDelay(90L)
+            .setInterpolator(FastOutSlowInInterpolator()).start()
+        b.loginBlurCard.animate().alpha(1f).translationY(0f).setDuration(280L).setStartDelay(120L)
+            .setInterpolator(FastOutSlowInInterpolator()).start()
+
+        setupContrastColors(b, darkTheme)
+        updateToggleModeButtonStyle(b, darkTheme, isSecondary = false)
+        b.llSavedProfilesSection.visibility = View.GONE
+
+        b.etEmail.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                hideError(b)
+                b.inputLayoutEmail.error = null
+                if (!isRegistrationMode) {
+                    updateLoginMatchState(b, sharedPreferences, s?.toString()?.trim().orEmpty())
+                }
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        val textHideErrorWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                hideError(b)
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        }
+        b.etUsername.addTextChangedListener(textHideErrorWatcher)
+        b.etName.addTextChangedListener(textHideErrorWatcher)
+        b.etPassword.addTextChangedListener(textHideErrorWatcher)
+
+        b.etEmail.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_DONE) {
+                if (isRegistrationMode) {
+                    b.etUsername.requestFocus()
+                    showKeyboard(b.etUsername)
+                } else {
+                    val query = b.etEmail.text?.toString()?.trim().orEmpty()
+                    if (query.isEmpty()) {
+                        showError(b, getString(R.string.login_error_enter_email_or_username))
+                    } else {
+                        val account = findMatchingAccount(sharedPreferences, query)
+                        if (account != null) {
+                            b.etPassword.requestFocus()
+                            showKeyboard(b.etPassword)
+                        } else {
+                            showError(b, getString(R.string.login_error_account_not_found))
+                        }
+                    }
+                }
+                true
+            } else false
+        }
+
+        b.etUsername.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_DONE) {
+                b.etName.requestFocus()
+                showKeyboard(b.etName)
+                true
+            } else false
+        }
+
+        b.etName.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_DONE) {
+                b.etPassword.requestFocus()
+                showKeyboard(b.etPassword)
+                true
+            } else false
+        }
+
+        b.etPassword.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
+                if (isRegistrationMode) {
+                    b.btnRegisterSubmit.performClick()
+                } else if (isPasswordState) {
+                    submitLogin(b, sharedPreferences)
+                }
+                true
+            } else false
+        }
+
+        b.btnSubmitArrow.setOnClickListener {
+            if (!isRegistrationMode) submitLogin(b, sharedPreferences)
+        }
+
+        b.btnToggleMode.setOnClickListener {
+            toggleMode(b)
+        }
+
+        b.btnRegisterSubmit.setOnClickListener {
+            submitRegistration(b, sharedPreferences)
+        }
+
+        b.flRegisterAvatar.setOnClickListener {
+            if (isRegistrationMode) {
+                val sheet = PhotoPickerBottomSheet(
+                    activity = this@LoginActivity,
+                    title = getString(R.string.login_avatar_sheet_title),
+                    allowGif = true,
+                    showPresets = true,
+                    onMediaSelected = { uri, _ ->
+                        activePhotoPickerSheet = null
+                        handlePickedAvatarUri(uri)
+                    },
+                    onPresetSelected = { presetUri ->
+                        activePhotoPickerSheet = null
+                        avatarUri = presetUri
+                        Glide.with(this@LoginActivity)
+                            .load(presetUri)
+                            .centerCrop()
+                            .into(b.ivRegisterAvatar)
+                        b.tvSelectPhoto.visibility = View.GONE
+                        clearPresetAvatarSelection()
+                    },
+                    onOpenSystemPicker = {
+                        activePhotoPickerSheet = null
+                        photoPickerLauncher.launch("image/*")
+                    },
+                    onRequestPermission = {
+                        galleryPermissionLauncher.launch(PhotoPickerBottomSheet.getRequiredImagePermissions())
+                    },
+                    onDismissWithoutSelection = {
+                        activePhotoPickerSheet = null
+                    }
+                )
+                activePhotoPickerSheet = sheet
+                sheet.show()
+            }
+        }
+
+        presetAvatarViews = listOf(
+            b.ivAvatar1 to "android.resource://$packageName/drawable/avatar_1",
+            b.ivAvatar2 to "android.resource://$packageName/drawable/avatar_2",
+            b.ivAvatar3 to "android.resource://$packageName/drawable/avatar_3",
+            b.ivAvatar4 to "android.resource://$packageName/drawable/avatar_4",
+            b.ivAvatar5 to "android.resource://$packageName/drawable/avatar_5"
+        )
+
+        val selectedStrokePx = 2.5f * resources.displayMetrics.density
+        presetAvatarViews.forEach { (imageView, uriString) ->
+            imageView.setOnClickListener {
+                if (isRegistrationMode) {
+                    avatarUri = Uri.parse(uriString)
+                    Glide.with(this@LoginActivity)
+                        .load(avatarUri)
+                        .centerCrop()
+                        .into(b.ivRegisterAvatar)
+                    b.tvSelectPhoto.visibility = View.GONE
+
+                    presetAvatarViews.forEach { (iv, _) -> iv.strokeWidth = 0f }
+                    imageView.strokeWidth = selectedStrokePx
+                }
+            }
+        }
+
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                v.removeOnAttachStateChangeListener(this)
+                ViewCompat.requestApplyInsets(v)
+                v.post {
+                    if (!isFinishing && !isDestroyed) {
+                        WinterThemeManager.attachOrUpdateOverlay(this@LoginActivity)
+                    }
+                }
+            }
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        })
     }
 
     private fun getDefaultLoginTitle(): String =
@@ -807,8 +814,14 @@ class LoginActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        isDarkThemeActive = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
-        binding?.root?.let { ViewCompat.requestApplyInsets(it) }
+        binding?.let { b ->
+            setupContrastColors(b, isDarkThemeActive)
+            updateToggleModeButtonStyle(b, isDarkThemeActive, isSecondary = isRegistrationMode || isPasswordState)
+            applyBlurIntensity(b.loginBlurCard, 20f)
+            ViewCompat.requestApplyInsets(b.root)
+        }
     }
 
     override fun onResume() {

@@ -379,14 +379,18 @@ fun BlurView(
         // 1. Подложка реального размытия через eightbitlab.com.blurview.BlurView
         AndroidView(
             factory = { ctx ->
-                EightBitBlurView(ctx).apply {
+                ComposeSafeBlurView(ctx).apply {
                     val layoutListener = object : View.OnLayoutChangeListener {
                         override fun onLayoutChange(
                             v: View?, left: Int, top: Int, right: Int, bottom: Int,
                             oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
                         ) {
                             if (v is EightBitBlurView && v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
-                                syncOrInitComposeBlur(v)
+                                v.post {
+                                    if (v.isAttachedToWindow && v.width > 0 && v.height > 0) {
+                                        syncOrInitComposeBlur(v)
+                                    }
+                                }
                             }
                         }
                     }
@@ -395,7 +399,11 @@ fun BlurView(
                     addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                         override fun onViewAttachedToWindow(v: View) {
                             if (v is EightBitBlurView) {
-                                syncOrInitComposeBlur(v)
+                                v.post {
+                                    if (v.isAttachedToWindow && v.width > 0 && v.height > 0) {
+                                        syncOrInitComposeBlur(v)
+                                    }
+                                }
                             }
                         }
 
@@ -405,12 +413,22 @@ fun BlurView(
                             }
                         }
                     })
-                    syncOrInitComposeBlur(this)
+                    setBackgroundColor(latestOverlayColorInt)
                 }
             },
             update = { blurView ->
                 try {
-                    syncOrInitComposeBlur(blurView)
+                    if (blurView.getTag(R.id.tag_blur_setup_sig) != null) {
+                        syncOrInitComposeBlur(blurView)
+                    } else if (blurView.width > 0 && blurView.height > 0 && blurView.isAttachedToWindow) {
+                        blurView.post {
+                            if (blurView.isAttachedToWindow && blurView.width > 0 && blurView.height > 0) {
+                                try {
+                                    syncOrInitComposeBlur(blurView)
+                                } catch (_: Throwable) {}
+                            }
+                        }
+                    }
                 } catch (_: Throwable) {}
             },
             modifier = Modifier.matchParentSize()
@@ -423,6 +441,43 @@ fun BlurView(
             }
         }
     }
+}
+
+/**
+ * EightBitBlurView wrapper for Compose AndroidView: defers updateBlurViewSize()
+ * out of View.onSizeChanged so PreDrawBlurController never calls rootView.draw()
+ * while AndroidComposeView is inside onLayout (duringMeasureLayout == true).
+ */
+private class ComposeSafeBlurView(context: Context) : EightBitBlurView(context) {
+    private var pendingSizeSync = false
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (w <= 0 || h <= 0 || getTag(R.id.tag_blur_setup_sig) == null) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            return
+        }
+        if (!pendingSizeSync) {
+            pendingSizeSync = true
+            post {
+                pendingSizeSync = false
+                if (isAttachedToWindow && width > 0 && height > 0) {
+                    super.onSizeChanged(width, height, oldw, oldh)
+                }
+            }
+        }
+    }
+}
+
+private fun isInsideComposeHierarchy(view: View): Boolean {
+    var cur: View? = view.parent as? View
+    while (cur != null) {
+        val name = cur.javaClass.name
+        if (name.contains("AndroidComposeView") || name.contains("AndroidViewHolder")) {
+            return true
+        }
+        cur = cur.parent as? View
+    }
+    return false
 }
 
 /**
@@ -578,7 +633,15 @@ fun EightBitBlurView.setupBlur(
     }
 
     if (width > 0 && height > 0 && isAttachedToWindow) {
-        initBlur(this)
+        if (isInsideComposeHierarchy(this)) {
+            post {
+                if (isAttachedToWindow && width > 0 && height > 0) {
+                    initBlur(this)
+                }
+            }
+        } else {
+            initBlur(this)
+        }
     } else {
         val listener = object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
@@ -588,7 +651,15 @@ fun EightBitBlurView.setupBlur(
                 if (v != null && v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
                     v.removeOnLayoutChangeListener(this)
                     v.setTag(R.id.tag_blur_layout_listener, null)
-                    initBlur(v)
+                    if (isInsideComposeHierarchy(v)) {
+                        v.post {
+                            if (v.isAttachedToWindow && v.width > 0 && v.height > 0) {
+                                initBlur(v)
+                            }
+                        }
+                    } else {
+                        initBlur(v)
+                    }
                 }
             }
         }

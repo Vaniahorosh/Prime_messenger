@@ -86,6 +86,9 @@ class ChatDiffCallback(
         if (oldItem.isMuted != newItem.isMuted) {
             diffBundle.putBoolean("isMuted", newItem.isMuted)
         }
+        if (oldItem.isPinned != newItem.isPinned) {
+            diffBundle.putBoolean("isPinned", newItem.isPinned)
+        }
 
         return if (!diffBundle.isEmpty) diffBundle else null
     }
@@ -513,7 +516,7 @@ class ChatListAdapter(
             }
         }
 
-        if (diffBundle.containsKey("isMuted")) {
+        if (diffBundle.containsKey("isMuted") || diffBundle.containsKey("isPinned")) {
             binding.ivMuteStatus.visibility = if (chat.isMuted) View.VISIBLE else View.GONE
             binding.ivPinStatus.visibility = if (chat.isPinned) View.VISIBLE else View.GONE
         }

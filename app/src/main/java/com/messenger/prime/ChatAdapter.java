@@ -78,7 +78,6 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
-import android.webkit.MimeTypeMap;
 import android.webkit.WebView;
 import android.graphics.drawable.ColorDrawable;
 import android.widget.GridLayout;
@@ -544,12 +543,146 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private int cachedOnAccentColor = Color.WHITE;
     private int cachedOnAccentSecondary = 0xB8FFFFFF;
     private int cachedOnAccentOverlay = 0x26FFFFFF;
-    private int cachedIncomingBgColor = Color.WHITE;
     private int cachedIncomingTextPrimary = 0xFF1E293B;
     private int cachedIncomingTextSecondary = 0xFF64748B;
     private int cachedIncomingCardBg = 0xFFF1F5F9;
+    private int cachedOutgoingBtnBg = Color.WHITE;
+    private int cachedOutgoingBtnIcon = 0xFF0F172A;
+    private int cachedOutgoingCardStroke = 0x38FFFFFF;
+    private int cachedIncomingCardStroke = 0x2A3B82F6;
     private int cachedVideoNoteSizeDp = 180;
+    private String cachedCurrentUser = "";
+    private ChatBubbleStyleManager.BubbleStyleConfig cachedBubbleConfig = new ChatBubbleStyleManager.BubbleStyleConfig();
+    private ChatBubbleStyleManager.BubblePalette cachedOutgoingPalette = null;
+    private ChatBubbleStyleManager.BubblePalette cachedIncomingPalette = null;
     private String cachedAppearanceKey = null;
+
+    static final class BubbleViewRefs {
+        final View layoutDateHeader;
+        final FrameLayout layoutVideoNoteContainer;
+        final ImageView ivVideoNoteImage;
+        final com.messenger.prime.TextureVideoView vvVideoNotePlayer;
+        final com.messenger.prime.PrimeWaterLoadingView pbVideoNoteFrameProgress;
+        final ImageView ivVideoNotePlayIcon;
+        final TextView tvVideoNoteTimeBadge;
+        final ImageView ivVideoNoteStatusBadge;
+        final View layoutMediaContainer;
+        final View layoutSingleMedia;
+        final View layoutGridMedia;
+        final View layoutSliderMedia;
+        final View layoutFileContainer;
+        final View flFileIconContainer;
+        final TextView tvFileExtBadge;
+        final View layoutMusicContainer;
+        final ImageView ivMusicCover;
+        final ImageView btnMusicPlayPause;
+        final TextView tvMusicTitle;
+        final TextView tvMusicArtist;
+        final TextView tvMusicDuration;
+        final ImageView btnMusicDownload;
+        final ProgressBar pbMusicProgress;
+        final View layoutVoiceContainer;
+        final ImageButton btnVoicePlayPause;
+        final VoiceMessageItemView voiceWaveform;
+        final TextView tvVoiceDuration;
+        final View layoutLinkPreview;
+        final View layoutLinkPreviewMediaContainer;
+        final ImageView ivLinkPreviewImage;
+        final ImageView ivLinkPreviewPlayBadge;
+        final View layoutLinkPreviewStandardRow;
+        final View layoutLinkPreviewMusicCard;
+        final View vLinkPreviewAccentBar;
+        final TextView tvLinkPreviewTitle;
+        final TextView tvLinkPreviewDescription;
+        final TextView tvLinkPreviewUrl;
+        final View flMusicLinkCoverContainer;
+        final ImageView ivMusicLinkFallback;
+        final ImageView ivMusicLinkCover;
+        final TextView tvMusicLinkPlatform;
+        final TextView tvMusicLinkTitle;
+        final TextView tvMusicLinkArtist;
+        final ProgressBar pbMusicLinkProgress;
+        final ImageButton btnMusicLinkPlay;
+        final View layoutQuotedReply;
+        final View layoutMessageTimeContainer;
+        final View ivRichBadgeIn;
+        final View ivRichBadgeOut;
+        final View layoutStickerPackTag;
+        final View layoutMessageProgress;
+        final com.messenger.prime.PrimeWaterLoadingView pbMessageProgress;
+        final TextView tvMessageProgressPercent;
+        final ImageButton btnCancelMessageSending;
+        final View layoutBubble;
+        final View layoutBlock;
+
+        BubbleViewRefs(@NonNull View itemView) {
+            layoutDateHeader = itemView.findViewById(R.id.layoutDateHeader);
+            View vn = itemView.findViewById(R.id.layoutVideoNoteContainer);
+            layoutVideoNoteContainer = (vn instanceof FrameLayout) ? (FrameLayout) vn : null;
+            ivVideoNoteImage = itemView.findViewById(R.id.ivVideoNoteImage);
+            vvVideoNotePlayer = itemView.findViewById(R.id.vvVideoNotePlayer);
+            pbVideoNoteFrameProgress = itemView.findViewById(R.id.pbVideoNoteFrameProgress);
+            ivVideoNotePlayIcon = itemView.findViewById(R.id.ivVideoNotePlayIcon);
+            tvVideoNoteTimeBadge = itemView.findViewById(R.id.tvVideoNoteTimeBadge);
+            ivVideoNoteStatusBadge = itemView.findViewById(R.id.ivVideoNoteStatusBadge);
+            layoutMediaContainer = itemView.findViewById(R.id.layoutMediaContainer);
+            layoutSingleMedia = itemView.findViewById(R.id.layoutSingleMedia);
+            layoutGridMedia = itemView.findViewById(R.id.layoutGridMedia);
+            layoutSliderMedia = itemView.findViewById(R.id.layoutSliderMedia);
+            layoutFileContainer = itemView.findViewById(R.id.layoutFileContainer);
+            flFileIconContainer = itemView.findViewById(R.id.flFileIconContainer);
+            tvFileExtBadge = itemView.findViewById(R.id.tvFileExtBadge);
+            layoutMusicContainer = itemView.findViewById(R.id.layoutMusicContainer);
+            ivMusicCover = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.ivMusicCover) : null;
+            btnMusicPlayPause = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.btnMusicPlayPause) : null;
+            tvMusicTitle = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.tvMusicTitle) : null;
+            tvMusicArtist = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.tvMusicArtist) : null;
+            tvMusicDuration = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.tvMusicDuration) : null;
+            btnMusicDownload = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.btnMusicDownload) : null;
+            pbMusicProgress = layoutMusicContainer != null ? layoutMusicContainer.findViewById(R.id.pbMusicProgress) : null;
+            layoutVoiceContainer = itemView.findViewById(R.id.layoutVoiceContainer);
+            btnVoicePlayPause = layoutVoiceContainer != null ? layoutVoiceContainer.findViewById(R.id.btnVoicePlayPause) : null;
+            voiceWaveform = layoutVoiceContainer != null ? layoutVoiceContainer.findViewById(R.id.voiceWaveform) : null;
+            tvVoiceDuration = layoutVoiceContainer != null ? layoutVoiceContainer.findViewById(R.id.tvVoiceDuration) : null;
+            layoutLinkPreview = itemView.findViewById(R.id.layoutLinkPreview);
+            layoutLinkPreviewMediaContainer = itemView.findViewById(R.id.layoutLinkPreviewMediaContainer);
+            ivLinkPreviewImage = itemView.findViewById(R.id.ivLinkPreviewImage);
+            ivLinkPreviewPlayBadge = itemView.findViewById(R.id.ivLinkPreviewPlayBadge);
+            layoutLinkPreviewStandardRow = itemView.findViewById(R.id.layoutLinkPreviewStandardRow);
+            layoutLinkPreviewMusicCard = itemView.findViewById(R.id.layoutLinkPreviewMusicCard);
+            vLinkPreviewAccentBar = itemView.findViewById(R.id.vLinkPreviewAccentBar);
+            tvLinkPreviewTitle = itemView.findViewById(R.id.tvLinkPreviewTitle);
+            tvLinkPreviewDescription = itemView.findViewById(R.id.tvLinkPreviewDescription);
+            tvLinkPreviewUrl = itemView.findViewById(R.id.tvLinkPreviewUrl);
+            flMusicLinkCoverContainer = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.flMusicLinkCoverContainer) : null;
+            ivMusicLinkFallback = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.ivMusicLinkFallback) : null;
+            ivMusicLinkCover = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.ivMusicLinkCover) : null;
+            tvMusicLinkPlatform = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.tvMusicLinkPlatform) : null;
+            tvMusicLinkTitle = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.tvMusicLinkTitle) : null;
+            tvMusicLinkArtist = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.tvMusicLinkArtist) : null;
+            pbMusicLinkProgress = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.pbMusicLinkProgress) : null;
+            btnMusicLinkPlay = layoutLinkPreviewMusicCard != null ? layoutLinkPreviewMusicCard.findViewById(R.id.btnMusicLinkPlay) : null;
+            layoutQuotedReply = itemView.findViewById(R.id.layoutQuotedReply);
+            layoutMessageTimeContainer = itemView.findViewById(R.id.layoutMessageTimeContainer);
+            ivRichBadgeIn = itemView.findViewById(R.id.ivRichBadgeIn);
+            ivRichBadgeOut = itemView.findViewById(R.id.ivRichBadgeOut);
+            layoutStickerPackTag = itemView.findViewById(R.id.layoutStickerPackTag);
+            layoutMessageProgress = itemView.findViewById(R.id.layoutMessageProgress);
+            pbMessageProgress = itemView.findViewById(R.id.pbMessageProgress);
+            tvMessageProgressPercent = itemView.findViewById(R.id.tvMessageProgressPercent);
+            btnCancelMessageSending = itemView.findViewById(R.id.btnCancelMessageSending);
+            View outBubble = itemView.findViewById(R.id.layoutOutgoingBubble);
+            layoutBubble = outBubble != null ? outBubble : itemView.findViewById(R.id.layoutIncomingBubble);
+            View outBlock = itemView.findViewById(R.id.layoutOutgoingMessageBlock);
+            layoutBlock = outBlock != null ? outBlock : itemView.findViewById(R.id.layoutIncomingMessageBlock);
+        }
+    }
+
+    private static BubbleViewRefs getBubbleViewRefs(RecyclerView.ViewHolder holder) {
+        if (holder instanceof IncomingViewHolder) return ((IncomingViewHolder) holder).refs;
+        if (holder instanceof OutgoingViewHolder) return ((OutgoingViewHolder) holder).refs;
+        return holder != null ? new BubbleViewRefs(holder.itemView) : null;
+    }
 
     private final Map<String, ShapeAppearanceModel> shapeModelCache = new HashMap<>();
     private ShapeAppearanceModel cachedReactionAvatarShape = null;
@@ -571,6 +704,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public void invalidateAppearanceCache(boolean clearAvatarCache) {
         cachedAppearanceKey = null;
+        ChatBubbleStyleManager.clearCache();
         ColorAccentManager.clearCache();
         if (clearAvatarCache) {
             reactionAvatarCache.evictAll();
@@ -587,20 +721,154 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         SharedPreferences sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
         cachedDensity = density;
         cachedIsDark = isDark;
-        cachedBubblePercent = sp.getInt("settings_bubble_radius_percent", 50);
+        ChatBubbleStyleManager.BubbleStyleConfig config = ChatBubbleStyleManager.getConfig(context);
+        cachedBubbleConfig = config;
+        cachedBubblePercent = config.getRadiusPercent();
         cachedVideoNoteSizeDp = sp.getInt("video_message_size_dp", 180);
         cachedBubbleRadiusPx = ColorAccentManager.getBubbleRadiusPx(context, cachedBubblePercent);
         cachedTailRadiusPx = ColorAccentManager.getBubbleTailRadiusPx(context, cachedBubbleRadiusPx);
         cachedAccentColor = ColorAccentManager.getCurrentAccentColor(context);
-        cachedOnAccentColor = ColorAccentManager.getOnAccentColor(cachedAccentColor);
-        cachedOnAccentSecondary = ColorUtils.setAlphaComponent(cachedOnAccentColor, 185);
-        cachedOnAccentOverlay = ColorUtils.setAlphaComponent(cachedOnAccentColor, 38);
-        cachedIncomingBgColor = isDark ? Color.parseColor("#1E293B") : Color.WHITE;
-        cachedIncomingTextPrimary = isDark ? Color.parseColor("#F1F5F9") : Color.parseColor("#1E293B");
-        cachedIncomingTextSecondary = isDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
-        cachedIncomingCardBg = isDark ? Color.parseColor("#1AFFFFFF") : Color.parseColor("#F1F5F9");
-        cachedAppearanceKey = isDark + ":" + cachedBubblePercent + ":" + cachedAccentColor + ":" + cachedVideoNoteSizeDp + ":" + density;
+
+        cachedOutgoingPalette = ChatBubbleStyleManager.resolveBubblePalette(config, cachedAccentColor, isDark, density, true);
+        cachedIncomingPalette = ChatBubbleStyleManager.resolveBubblePalette(config, cachedAccentColor, isDark, density, false);
+
+        cachedOnAccentColor = cachedOutgoingPalette.getTextPrimary();
+        cachedOnAccentSecondary = cachedOutgoingPalette.getTextSecondary();
+        cachedOnAccentOverlay = cachedOutgoingPalette.getCardOverlayBg();
+        cachedOutgoingCardStroke = cachedOutgoingPalette.getCardStrokeColor();
+
+        int effectiveAccent = config.getOutgoingColorOverride() != 0 ? config.getOutgoingColorOverride() : cachedAccentColor;
+        if (config.getStyle() == ChatBubbleStyleManager.BubbleStyle.OUTLINED) {
+            cachedOutgoingBtnBg = cachedOutgoingPalette.getAccentHighlight();
+            cachedOutgoingBtnIcon = ChatBubbleStyleManager.isLightColor(cachedOutgoingBtnBg)
+                    ? Color.parseColor("#0F172A")
+                    : Color.WHITE;
+        } else {
+            cachedOutgoingBtnBg = cachedOutgoingPalette.getTextPrimary();
+            if (ColorUtils.calculateContrast(effectiveAccent, cachedOutgoingBtnBg) >= 2.5) {
+                cachedOutgoingBtnIcon = effectiveAccent;
+            } else {
+                cachedOutgoingBtnIcon = ChatBubbleStyleManager.isLightColor(cachedOutgoingBtnBg)
+                        ? Color.parseColor("#0F172A")
+                        : Color.WHITE;
+            }
+        }
+
+        cachedIncomingTextPrimary = cachedIncomingPalette.getTextPrimary();
+        cachedIncomingTextSecondary = cachedIncomingPalette.getTextSecondary();
+        cachedIncomingCardBg = cachedIncomingPalette.getCardOverlayBg();
+        cachedIncomingCardStroke = cachedIncomingPalette.getCardStrokeColor();
+        cachedCurrentUser = sp.getString("current_user", "");
+
+        cachedAppearanceKey = isDark + ":" + config.cacheSignature() + ":" + cachedAccentColor + ":" + cachedVideoNoteSizeDp + ":" + density;
         preloadMediaDimsCacheAsync(context);
+    }
+
+    private static boolean isGroupableMessage(ChatMessage m) {
+        return m != null && !m.isSticker() && !m.isVideoNote();
+    }
+
+    private ChatBubbleStyleManager.GroupPosition getGroupPosition(int position, boolean showDateHeader) {
+        if (messages == null || position < 0 || position >= messages.size()) {
+            return ChatBubbleStyleManager.GroupPosition.SINGLE;
+        }
+        ChatMessage current = messages.get(position);
+        if (current == null) return ChatBubbleStyleManager.GroupPosition.SINGLE;
+        boolean selfGroupable = isGroupableMessage(current);
+
+        boolean samePrevSender = false;
+        boolean prevSameDay = false;
+        long prevGapMs = Long.MAX_VALUE;
+        boolean prevGroupable = false;
+        if (!showDateHeader && !current.isFirstUnread() && position > 0) {
+            ChatMessage prev = messages.get(position - 1);
+            if (prev != null) {
+                samePrevSender = prev.isOutgoing() == current.isOutgoing();
+                prevSameDay = prev.getTimestamp() > 0 && current.getTimestamp() > 0
+                        && !isDifferentDay(prev.getTimestamp(), current.getTimestamp());
+                prevGapMs = current.getTimestamp() - prev.getTimestamp();
+                prevGroupable = isGroupableMessage(prev);
+            }
+        }
+
+        boolean sameNextSender = false;
+        boolean nextSameDay = false;
+        long nextGapMs = Long.MAX_VALUE;
+        boolean nextGroupable = false;
+        if (position + 1 < messages.size()) {
+            ChatMessage next = messages.get(position + 1);
+            if (next != null && !next.isFirstUnread()) {
+                sameNextSender = next.isOutgoing() == current.isOutgoing();
+                nextSameDay = current.getTimestamp() > 0 && next.getTimestamp() > 0
+                        && !isDifferentDay(current.getTimestamp(), next.getTimestamp());
+                nextGapMs = next.getTimestamp() - current.getTimestamp();
+                nextGroupable = isGroupableMessage(next);
+            }
+        }
+
+        return ChatBubbleStyleManager.computeGroupPosition(
+                cachedBubbleConfig.getGroupingEnabled(),
+                selfGroupable,
+                samePrevSender,
+                prevSameDay,
+                prevGapMs,
+                prevGroupable,
+                sameNextSender,
+                nextSameDay,
+                nextGapMs,
+                nextGroupable
+        );
+    }
+
+    private void applyRowGroupingPadding(View itemView, ChatBubbleStyleManager.GroupPosition groupPos) {
+        if (itemView == null) return;
+        int sidePadPx = Math.round(4f * cachedDensity);
+        int[] rowPadDp = ChatBubbleStyleManager.computeRowVerticalPaddingDp(cachedBubbleConfig.getDensity(), groupPos);
+        int topPadPx = Math.round(rowPadDp[0] * cachedDensity);
+        int bottomPadPx = Math.round(rowPadDp[1] * cachedDensity);
+        if (itemView.getPaddingLeft() != sidePadPx
+                || itemView.getPaddingTop() != topPadPx
+                || itemView.getPaddingRight() != sidePadPx
+                || itemView.getPaddingBottom() != bottomPadPx) {
+            itemView.setPadding(sidePadPx, topPadPx, sidePadPx, bottomPadPx);
+        }
+    }
+
+    private void dispatchBubbleDiffUpdates(DiffUtil.DiffResult diffResult) {
+        diffResult.dispatchUpdatesTo(new androidx.recyclerview.widget.ListUpdateCallback() {
+            @Override
+            public void onInserted(int position, int count) {
+                notifyItemRangeInserted(position, count);
+                if (position > 0 && position - 1 < messages.size()) {
+                    notifyItemChanged(position - 1, "GROUPING_CHANGE");
+                }
+                int after = position + count;
+                if (after >= 0 && after < messages.size()) {
+                    notifyItemChanged(after, "GROUPING_CHANGE");
+                }
+            }
+
+            @Override
+            public void onRemoved(int position, int count) {
+                notifyItemRangeRemoved(position, count);
+                if (position > 0 && position - 1 < messages.size()) {
+                    notifyItemChanged(position - 1, "GROUPING_CHANGE");
+                }
+                if (position >= 0 && position < messages.size()) {
+                    notifyItemChanged(position, "GROUPING_CHANGE");
+                }
+            }
+
+            @Override
+            public void onMoved(int fromPosition, int toPosition) {
+                notifyItemMoved(fromPosition, toPosition);
+            }
+
+            @Override
+            public void onChanged(int position, int count, Object payload) {
+                notifyItemRangeChanged(position, count, payload);
+            }
+        });
     }
 
     private static boolean updateLayoutParamsIfChanged(View v, int width, int height, int gravity) {
@@ -700,9 +968,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private void applyCardSurface(View card, int bgColor, float radiusPx) {
+        applyCardSurfaceWithStroke(card, bgColor, Color.TRANSPARENT, 0f, radiusPx);
+    }
+
+    private void applyCardSurfaceWithStroke(View card, int bgColor, int strokeColor, float strokeWidthPx, float radiusPx) {
         if (card == null) return;
         int qr = Math.round(radiusPx * 2f);
-        String key = bgColor + ":" + qr;
+        int sw = Math.max(0, Math.round(strokeWidthPx));
+        String key = bgColor + ":" + strokeColor + ":" + sw + ":" + qr;
         if (key.equals(card.getTag(R.id.tag_bubble_style_key)) && card.getBackground() instanceof GradientDrawable) {
             return;
         }
@@ -716,6 +989,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         gd.setColor(bgColor);
         gd.setCornerRadius(qr / 2f);
+        gd.setStroke(sw, strokeColor);
         card.setTag(R.id.tag_bubble_style_key, key);
     }
 
@@ -900,7 +1174,11 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
         messages.add(message);
-        notifyItemInserted(messages.size() - 1);
+        int insertedPos = messages.size() - 1;
+        notifyItemInserted(insertedPos);
+        if (insertedPos > 0) {
+            notifyItemChanged(insertedPos - 1, "GROUPING_CHANGE");
+        }
     }
 
     public void addMessageAnimated(ChatMessage message) {
@@ -915,7 +1193,11 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         messages.add(message);
         newlyAnimatedMessageId = message.getMessageId();
-        notifyItemInserted(messages.size() - 1);
+        int insertedPos = messages.size() - 1;
+        notifyItemInserted(insertedPos);
+        if (insertedPos > 0) {
+            notifyItemChanged(insertedPos - 1, "GROUPING_CHANGE");
+        }
     }
 
     public void restoreMessageAt(int position, ChatMessage message) {
@@ -923,6 +1205,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         int targetPos = Math.max(0, Math.min(position, messages.size()));
         messages.add(targetPos, message);
         notifyItemInserted(targetPos);
+        if (targetPos > 0) {
+            notifyItemChanged(targetPos - 1, "GROUPING_CHANGE");
+        }
+        if (targetPos + 1 < messages.size()) {
+            notifyItemChanged(targetPos + 1, "GROUPING_CHANGE");
+        }
     }
 
     public void updateMessageSendingProgress(String messageId, int progress) {
@@ -989,10 +1277,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ChatMessage newPrev = incomingMessages.get(oldSize - 1);
             if (Objects.equals(lastOld.getMessageId(), newPrev.getMessageId()) &&
                 Objects.equals(lastOld.getText(), newPrev.getText()) &&
-                lastOld.getMessageStatus() == newPrev.getMessageStatus()) {
+                lastOld.getMessageStatus() == newPrev.getMessageStatus() &&
+                lastOld.isFirstUnread() == newPrev.isFirstUnread()) {
                 ChatMessage appended = incomingMessages.get(newSize - 1);
                 this.messages.add(appended);
                 notifyItemInserted(newSize - 1);
+                notifyItemChanged(newSize - 2, "GROUPING_CHANGE");
                 return;
             }
         }
@@ -1025,6 +1315,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                        oldItem.getMessageStatus() == newItem.getMessageStatus() &&
                        Objects.equals(oldItem.getReaction(), newItem.getReaction()) &&
                        oldItem.isEdited() == newItem.isEdited() &&
+                       oldItem.isFirstUnread() == newItem.isFirstUnread() &&
                        Objects.equals(oldItem.getImagePath(), newItem.getImagePath()) &&
                        oldMediaSize == newMediaSize &&
                        Objects.equals(oldItem.getMultiMediaStyle(), newItem.getMultiMediaStyle()) &&
@@ -1035,7 +1326,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         
         this.messages.clear();
         this.messages.addAll(incomingMessages);
-        diffResult.dispatchUpdatesTo(this);
+        dispatchBubbleDiffUpdates(diffResult);
     }
 
     public ChatMessage getLastMessage() {
@@ -1146,6 +1437,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (finished[0]) return;
             finished[0] = true;
 
+            final List<ChatMessage> oldSnapshot = new ArrayList<>(messages);
             messages.removeAll(itemsToDelete);
             for (ChatMessage m : itemsToDelete) {
                 if (m.getMessageId() != null) {
@@ -1164,8 +1456,30 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 actionListener.onSelectionChanged(remainingSel);
             }
 
+            final DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                @Override
+                public int getOldListSize() {
+                    return oldSnapshot.size();
+                }
+
+                @Override
+                public int getNewListSize() {
+                    return messages.size();
+                }
+
+                @Override
+                public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                    return oldSnapshot.get(oldItemPosition) == messages.get(newItemPosition);
+                }
+
+                @Override
+                public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                    return oldSnapshot.get(oldItemPosition) == messages.get(newItemPosition);
+                }
+            });
+
             Runnable uiUpdate = () -> {
-                notifyDataSetChanged();
+                dispatchBubbleDiffUpdates(diffResult);
                 if (onComplete != null) onComplete.run();
             };
 
@@ -1431,13 +1745,17 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             showDateHeader = true;
         }
 
+        ensureAppearanceCache(holder.itemView.getContext());
+        ChatBubbleStyleManager.GroupPosition groupPos = getGroupPosition(position, showDateHeader);
+
         View v = holder.itemView;
         v.animate().cancel();
+        applyRowGroupingPadding(v, groupPos);
 
         if (holder.getItemViewType() == VIEW_TYPE_OUTGOING) {
-            ((OutgoingViewHolder) holder).bind(message, showDateHeader, longClickListener, position);
+            ((OutgoingViewHolder) holder).bind(message, showDateHeader, groupPos, longClickListener, position);
         } else {
-            ((IncomingViewHolder) holder).bind(message, showDateHeader, longClickListener, position);
+            ((IncomingViewHolder) holder).bind(message, showDateHeader, groupPos, longClickListener, position);
         }
 
         if (message.getMessageId() != null && message.getMessageId().equals(newlyAnimatedMessageId)) {
@@ -1699,18 +2017,254 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                                 bindGridMediaItems(items, layoutGridMedia, message, position);
                             }
                         }
-                        View layoutMedia = holder.itemView.findViewById(R.id.layoutMediaContainer);
+                        BubbleViewRefs mediaRefs = getBubbleViewRefs(holder);
+                        View layoutMedia = mediaRefs != null ? mediaRefs.layoutMediaContainer : holder.itemView.findViewById(R.id.layoutMediaContainer);
                         TextView tvMsg = (holder instanceof IncomingViewHolder) ?
                                 ((IncomingViewHolder) holder).tvMessageText :
                                 ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).tvMessageText : holder.itemView.findViewById(R.id.tvMessageText));
                         int attW = getActiveAttachmentWidthPx(holder.itemView.getContext(), layoutMedia, null, null, null);
-                        applyAttachmentWidthConstraints(holder.itemView, tvMsg, holder.itemView.getContext(), attW);
+                        applyAttachmentWidthConstraints(holder.itemView, mediaRefs, tvMsg, holder.itemView.getContext(), attW);
+                    }
+                }
+                return;
+            } else if (payloads.contains("GROUPING_CHANGE")) {
+                if (position >= 0 && position < messages.size()) {
+                    ChatMessage msg = messages.get(position);
+                    ensureAppearanceCache(holder.itemView.getContext());
+                    boolean showDateHeader = (position == 0) || isDifferentDay(messages.get(position - 1).getTimestamp(), msg.getTimestamp());
+                    ChatBubbleStyleManager.GroupPosition groupPos = getGroupPosition(position, showDateHeader);
+                    applyRowGroupingPadding(holder.itemView, groupPos);
+                    if (msg != null && !msg.isSticker() && !msg.isVideoNote()) {
+                        BubbleViewRefs refs = getBubbleViewRefs(holder);
+                        boolean isOutgoing = (holder instanceof OutgoingViewHolder);
+                        if (refs != null && refs.layoutBubble != null) {
+                            applyBubbleCornerRadius(refs.layoutBubble, isOutgoing, groupPos);
+                        }
+                    }
+                }
+                return;
+            } else if (payloads.contains("APPEARANCE_UPDATE")) {
+                if (position >= 0 && position < messages.size()) {
+                    ChatMessage msg = messages.get(position);
+                    Context ctx = holder.itemView.getContext();
+                    ensureAppearanceCache(ctx);
+                    boolean showDateHeader = (position == 0) || isDifferentDay(messages.get(position - 1).getTimestamp(), msg.getTimestamp());
+                    ChatBubbleStyleManager.GroupPosition groupPos = getGroupPosition(position, showDateHeader);
+                    applyRowGroupingPadding(holder.itemView, groupPos);
+
+                    BubbleViewRefs refs = getBubbleViewRefs(holder);
+                    boolean isOutgoing = (holder instanceof OutgoingViewHolder);
+                    boolean isSticker = msg.isSticker();
+                    boolean isVideoNote = msg.isVideoNote();
+
+                    if (!isSticker && !isVideoNote && refs != null && refs.layoutBubble != null) {
+                        applyBubbleCornerRadius(refs.layoutBubble, isOutgoing, groupPos);
+                        boolean hasMediaVis = refs.layoutMediaContainer != null && refs.layoutMediaContainer.getVisibility() == View.VISIBLE;
+                        if (!hasMediaVis) {
+                            int[] bubblePadDp = ChatBubbleStyleManager.computeBubblePaddingDp(cachedBubbleConfig.getDensity());
+                            int padH = Math.round(bubblePadDp[0] * cachedDensity);
+                            int padV = Math.round(bubblePadDp[1] * cachedDensity);
+                            if (refs.layoutBubble.getPaddingLeft() != padH
+                                    || refs.layoutBubble.getPaddingTop() != padV
+                                    || refs.layoutBubble.getPaddingRight() != padH
+                                    || refs.layoutBubble.getPaddingBottom() != padV) {
+                                refs.layoutBubble.setPadding(padH, padV, padH, padV);
+                            }
+                        }
+                    }
+
+                    TextView tvText = (holder instanceof IncomingViewHolder)
+                            ? ((IncomingViewHolder) holder).tvMessageText
+                            : ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).tvMessageText : null);
+                    TextView tvTime = (holder instanceof IncomingViewHolder)
+                            ? ((IncomingViewHolder) holder).tvMessageTime
+                            : ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).tvMessageTime : null);
+                    if (tvText != null && tvText.getVisibility() == View.VISIBLE) {
+                        tvText.setTextSize(TypedValue.COMPLEX_UNIT_SP, cachedBubbleConfig.getTextSizeSp());
+                        tvText.setTextColor(isOutgoing ? cachedOnAccentColor : cachedIncomingTextPrimary);
+                    }
+                    if (tvTime != null && !isSticker && !isVideoNote) {
+                        tvTime.setTextColor(isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary);
+                    }
+                    if (holder instanceof OutgoingViewHolder) {
+                        OutgoingViewHolder ovh = (OutgoingViewHolder) holder;
+                        if (ovh.ivMessageStatus != null && !isSticker && !isVideoNote) {
+                            bindMessageStatusIcon(ovh.ivMessageStatus, msg, position, true, false);
+                        }
+                    }
+
+                    if (refs != null && refs.layoutQuotedReply != null && refs.layoutQuotedReply.getVisibility() == View.VISIBLE) {
+                        float quoteR = Math.max(8f * cachedDensity, Math.min(14f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                        int quoteBg = isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg;
+                        int quoteAccent = (isOutgoing && cachedOutgoingPalette != null)
+                                ? cachedOutgoingPalette.getAccentHighlight()
+                                : cachedAccentColor;
+                        applyCardSurfaceWithStroke(
+                                refs.layoutQuotedReply,
+                                quoteBg,
+                                isOutgoing ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                                cachedDensity,
+                                quoteR
+                        );
+                        if (refs.layoutQuotedReply instanceof ViewGroup && ((ViewGroup) refs.layoutQuotedReply).getChildCount() > 0) {
+                            ((ViewGroup) refs.layoutQuotedReply).getChildAt(0).setBackgroundColor(quoteAccent);
+                        }
+                        TextView tvQuotedSender = (holder instanceof IncomingViewHolder)
+                                ? ((IncomingViewHolder) holder).tvQuotedSender
+                                : ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).tvQuotedSender : null);
+                        TextView tvQuotedText = (holder instanceof IncomingViewHolder)
+                                ? ((IncomingViewHolder) holder).tvQuotedText
+                                : ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).tvQuotedText : null);
+                        if (tvQuotedSender != null) tvQuotedSender.setTextColor(quoteAccent);
+                        if (tvQuotedText != null) tvQuotedText.setTextColor(isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary);
+                    }
+
+                    if (refs != null && refs.layoutVoiceContainer != null && refs.layoutVoiceContainer.getVisibility() == View.VISIBLE) {
+                        float voiceRadius = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                        applyCardSurfaceWithStroke(
+                                refs.layoutVoiceContainer,
+                                isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                                isOutgoing ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                                cachedDensity,
+                                voiceRadius
+                        );
+                        if (refs.btnVoicePlayPause != null) {
+                            applyCardSurface(refs.btnVoicePlayPause, isOutgoing ? cachedOutgoingBtnBg : cachedAccentColor, 22f * cachedDensity);
+                            refs.btnVoicePlayPause.setImageTintList(ColorStateList.valueOf(isOutgoing ? cachedOutgoingBtnIcon : cachedOnAccentColor));
+                        }
+                        if (refs.tvVoiceDuration != null) {
+                            refs.tvVoiceDuration.setTextColor(isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary);
+                        }
+                        if (refs.voiceWaveform != null) {
+                            refs.voiceWaveform.setBubbleTheme(isOutgoing, cachedIsDark, cachedAccentColor, cachedOutgoingBtnBg);
+                        }
+                    }
+
+                    if (refs != null && refs.layoutFileContainer != null && refs.layoutFileContainer.getVisibility() == View.VISIBLE) {
+                        float fileCardR = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                        applyCardSurfaceWithStroke(
+                                refs.layoutFileContainer,
+                                isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                                isOutgoing ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                                cachedDensity,
+                                fileCardR
+                        );
+                    }
+
+                    if (refs != null && refs.layoutMusicContainer != null && refs.layoutMusicContainer.getVisibility() == View.VISIBLE) {
+                        float musicCardR = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                        applyCardSurfaceWithStroke(
+                                refs.layoutMusicContainer,
+                                isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                                isOutgoing ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                                cachedDensity,
+                                musicCardR
+                        );
+                    }
+
+                    if (refs != null && refs.layoutLinkPreview != null && refs.layoutLinkPreview.getVisibility() == View.VISIBLE) {
+                        float linkR = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                        applyCardSurfaceWithStroke(
+                                refs.layoutLinkPreview,
+                                isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                                isOutgoing ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                                cachedDensity,
+                                linkR
+                        );
+                    }
+
+                    LinearLayout checklistContainer = (holder instanceof IncomingViewHolder)
+                            ? ((IncomingViewHolder) holder).layoutChecklistContainer
+                            : ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).layoutChecklistContainer : null);
+                    if (checklistContainer != null && checklistContainer.getVisibility() == View.VISIBLE) {
+                        NotesHelper.ParsedChecklist parsed = NotesHelper.parseChecklist(msg.getCleanText());
+                        if (parsed != null) {
+                            float[] touchRaw = (holder instanceof IncomingViewHolder)
+                                    ? ((IncomingViewHolder) holder).lastTouchRaw
+                                    : ((OutgoingViewHolder) holder).lastTouchRaw;
+                            bindChecklistView(checklistContainer, msg, parsed, position, isOutgoing, holder.itemView, touchRaw);
+                        }
+                    }
+                }
+                return;
+            } else if (payloads.contains("MUSIC_STATE")) {
+                if (position >= 0 && position < messages.size()) {
+                    ChatMessage msg = messages.get(position);
+                    Context mCtx = holder.itemView.getContext();
+                    ensureAppearanceCache(mCtx);
+                    BubbleViewRefs refs = getBubbleViewRefs(holder);
+                    TrackItem currentTrack = PrimeMusicManager.INSTANCE.getCurrentTrack();
+                    boolean managerPlaying = PrimeMusicManager.INSTANCE.isPlaying();
+                    long curPos = PrimeMusicManager.INSTANCE.getCurrentPosition();
+                    long curDur = Math.max(1L, PrimeMusicManager.INSTANCE.getCurrentDuration());
+
+                    View layoutMusicContainer = refs != null ? refs.layoutMusicContainer : holder.itemView.findViewById(R.id.layoutMusicContainer);
+                    if (layoutMusicContainer != null && layoutMusicContainer.getVisibility() == View.VISIBLE && msg.isMusic()) {
+                        String path = msg.getImagePath() != null ? msg.getImagePath() : "";
+                        boolean isThisTrack = currentTrack != null && path.equals(currentTrack.getPath());
+                        boolean isPlayingThis = managerPlaying && isThisTrack;
+                        ImageView btnPlay = refs != null ? refs.btnMusicPlayPause : layoutMusicContainer.findViewById(R.id.btnMusicPlayPause);
+                        ProgressBar pb = refs != null ? refs.pbMusicProgress : layoutMusicContainer.findViewById(R.id.pbMusicProgress);
+                        if (btnPlay != null) {
+                            btnPlay.setImageResource(isPlayingThis ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+                        }
+                        if (pb != null) {
+                            if (isThisTrack) {
+                                pb.setProgress((int) Math.max(0L, Math.min(100L, (curPos * 100L) / curDur)));
+                            } else {
+                                pb.setProgress(0);
+                            }
+                        }
+                    }
+
+                    View layoutLinkPreviewMusicCard = refs != null ? refs.layoutLinkPreviewMusicCard : holder.itemView.findViewById(R.id.layoutLinkPreviewMusicCard);
+                    View layoutLinkPreview = refs != null ? refs.layoutLinkPreview : holder.itemView.findViewById(R.id.layoutLinkPreview);
+                    if (layoutLinkPreviewMusicCard != null && layoutLinkPreviewMusicCard.getVisibility() == View.VISIBLE && layoutLinkPreview != null) {
+                        Object streamObj = layoutLinkPreviewMusicCard.getTag(R.id.tag_media_path_key);
+                        String streamUrl = (streamObj instanceof String) ? (String) streamObj : null;
+                        Object urlObj = layoutLinkPreview.getTag(R.id.photoRootContainer);
+                        String sourceUrl = (urlObj instanceof String) ? (String) urlObj : null;
+                        if (streamUrl != null && !streamUrl.isEmpty()) {
+                            boolean isThisTrack = currentTrack != null &&
+                                    (streamUrl.equals(currentTrack.getPath()) || (sourceUrl != null && sourceUrl.equals(currentTrack.getSourceUrl())));
+                            boolean isPlayingThis = managerPlaying && isThisTrack;
+                            ImageButton btnMusicLinkPlay = refs != null ? refs.btnMusicLinkPlay : layoutLinkPreviewMusicCard.findViewById(R.id.btnMusicLinkPlay);
+                            ProgressBar pbMusicLinkProgress = refs != null ? refs.pbMusicLinkProgress : layoutLinkPreviewMusicCard.findViewById(R.id.pbMusicLinkProgress);
+                            if (btnMusicLinkPlay != null) {
+                                btnMusicLinkPlay.setImageResource(isPlayingThis ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+                            }
+                            if (pbMusicLinkProgress != null) {
+                                if (isThisTrack) {
+                                    pbMusicLinkProgress.setVisibility(View.VISIBLE);
+                                    pbMusicLinkProgress.setProgress((int) Math.max(0L, Math.min(100L, (curPos * 100L) / curDur)));
+                                } else {
+                                    pbMusicLinkProgress.setVisibility(View.GONE);
+                                    pbMusicLinkProgress.setProgress(0);
+                                }
+                            }
+                        }
                     }
                 }
                 return;
             }
         }
         super.onBindViewHolder(holder, position, payloads);
+    }
+
+    public void notifyMusicStateChanged() {
+        if (messages == null || messages.isEmpty()) return;
+        for (int i = 0; i < messages.size(); i++) {
+            ChatMessage msg = messages.get(i);
+            if (msg == null) continue;
+            if (msg.isMusic()) {
+                notifyItemChanged(i, "MUSIC_STATE");
+                continue;
+            }
+            String url = extractUrl(msg.getText());
+            if (url != null && ExternalMusicSupport.isMusicUrl(url)) {
+                notifyItemChanged(i, "MUSIC_STATE");
+            }
+        }
     }
 
     public int findPositionByMessageId(String messageId) {
@@ -1951,10 +2505,19 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return (t1 + offset1) / 86400000L != (t2 + offset2) / 86400000L;
     }
 
+    private static final ThreadLocal<Calendar> nowCalendarThreadLocal =
+            ThreadLocal.withInitial(Calendar::getInstance);
+    private static final ThreadLocal<Calendar> msgCalendarThreadLocal =
+            ThreadLocal.withInitial(Calendar::getInstance);
+
     public static String getDateHeaderString(long timestamp) {
         if (timestamp <= 0) return "";
-        Calendar now = Calendar.getInstance();
-        Calendar msgCal = Calendar.getInstance();
+        Calendar now = nowCalendarThreadLocal.get();
+        Calendar msgCal = msgCalendarThreadLocal.get();
+        if (now == null || msgCal == null) {
+            return dateHeaderFormatter.get().format(new Date(timestamp));
+        }
+        now.setTimeInMillis(System.currentTimeMillis());
         msgCal.setTimeInMillis(timestamp);
 
         if (now.get(Calendar.YEAR) == msgCal.get(Calendar.YEAR) &&
@@ -1962,10 +2525,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             return "Сегодня";
         }
 
-        Calendar yesterday = Calendar.getInstance();
-        yesterday.add(Calendar.DAY_OF_YEAR, -1);
-        if (yesterday.get(Calendar.YEAR) == msgCal.get(Calendar.YEAR) &&
-            yesterday.get(Calendar.DAY_OF_YEAR) == msgCal.get(Calendar.DAY_OF_YEAR)) {
+        now.add(Calendar.DAY_OF_YEAR, -1);
+        if (now.get(Calendar.YEAR) == msgCal.get(Calendar.YEAR) &&
+            now.get(Calendar.DAY_OF_YEAR) == msgCal.get(Calendar.DAY_OF_YEAR)) {
             return "Вчера";
         }
 
@@ -2092,11 +2654,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public static String formatFileSize(long bytes) {
-        if (bytes <= 0) return "0 B";
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1024 * 1024) return String.format(Locale.getDefault(), "%.1f KB", bytes / 1024.0);
-        if (bytes < 1024 * 1024 * 1024) return String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0));
-        return String.format(Locale.getDefault(), "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
+        return ChatFileHelper.formatFileSizeTabular(bytes);
     }
 
     private int resolveLinkPreviewHeroWidthPx(Context context, int attachmentWidthPx) {
@@ -2104,6 +2662,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         ensureAppearanceCache(context);
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
         int maxAvailable = Math.max((int) (210 * cachedDensity), dm.widthPixels - (int) (106 * cachedDensity));
+        return Math.min((int) (276 * cachedDensity), maxAvailable);
+    }
+
+    private int resolveMusicLinkCardWidthPx(Context context, int attachmentWidthPx) {
+        if (attachmentWidthPx > 0) return attachmentWidthPx;
+        ensureAppearanceCache(context);
+        android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int maxAvailable = Math.max((int) (224 * cachedDensity), dm.widthPixels - (int) (106 * cachedDensity));
         return Math.min((int) (276 * cachedDensity), maxAvailable);
     }
 
@@ -2116,15 +2682,17 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
-    private void bindLinkPreview(View itemView, String messageText, ChatMessage message, int attachmentWidthPx) {
-        View layoutLinkPreview = itemView.findViewById(R.id.layoutLinkPreview);
-        View layoutLinkPreviewMediaContainer = itemView.findViewById(R.id.layoutLinkPreviewMediaContainer);
-        ImageView ivLinkPreviewImage = itemView.findViewById(R.id.ivLinkPreviewImage);
-        ImageView ivLinkPreviewPlayBadge = itemView.findViewById(R.id.ivLinkPreviewPlayBadge);
-        View vLinkPreviewAccentBar = itemView.findViewById(R.id.vLinkPreviewAccentBar);
-        TextView tvLinkPreviewTitle = itemView.findViewById(R.id.tvLinkPreviewTitle);
-        TextView tvLinkPreviewDescription = itemView.findViewById(R.id.tvLinkPreviewDescription);
-        TextView tvLinkPreviewUrl = itemView.findViewById(R.id.tvLinkPreviewUrl);
+    private void bindLinkPreview(View itemView, BubbleViewRefs refs, String messageText, ChatMessage message, int attachmentWidthPx) {
+        View layoutLinkPreview = refs != null ? refs.layoutLinkPreview : itemView.findViewById(R.id.layoutLinkPreview);
+        View layoutLinkPreviewMediaContainer = refs != null ? refs.layoutLinkPreviewMediaContainer : itemView.findViewById(R.id.layoutLinkPreviewMediaContainer);
+        ImageView ivLinkPreviewImage = refs != null ? refs.ivLinkPreviewImage : itemView.findViewById(R.id.ivLinkPreviewImage);
+        ImageView ivLinkPreviewPlayBadge = refs != null ? refs.ivLinkPreviewPlayBadge : itemView.findViewById(R.id.ivLinkPreviewPlayBadge);
+        View layoutLinkPreviewStandardRow = refs != null ? refs.layoutLinkPreviewStandardRow : itemView.findViewById(R.id.layoutLinkPreviewStandardRow);
+        View layoutLinkPreviewMusicCard = refs != null ? refs.layoutLinkPreviewMusicCard : itemView.findViewById(R.id.layoutLinkPreviewMusicCard);
+        View vLinkPreviewAccentBar = refs != null ? refs.vLinkPreviewAccentBar : itemView.findViewById(R.id.vLinkPreviewAccentBar);
+        TextView tvLinkPreviewTitle = refs != null ? refs.tvLinkPreviewTitle : itemView.findViewById(R.id.tvLinkPreviewTitle);
+        TextView tvLinkPreviewDescription = refs != null ? refs.tvLinkPreviewDescription : itemView.findViewById(R.id.tvLinkPreviewDescription);
+        TextView tvLinkPreviewUrl = refs != null ? refs.tvLinkPreviewUrl : itemView.findViewById(R.id.tvLinkPreviewUrl);
 
         if (layoutLinkPreview != null) {
             String url = extractUrl(messageText);
@@ -2132,8 +2700,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 Context ctx = itemView.getContext();
                 ensureAppearanceCache(ctx);
                 boolean isOutgoing = message != null && message.isOutgoing();
-                float cardRadius = Math.max(8f * cachedDensity, Math.min(16f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
-                applyCardSurface(layoutLinkPreview, isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg, cardRadius);
+                float cardRadius = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                int strokeColor = isOutgoing ? cachedOutgoingCardStroke : cachedIncomingCardStroke;
+                applyCardSurfaceWithStroke(
+                        layoutLinkPreview,
+                        isOutgoing ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                        strokeColor,
+                        cachedDensity,
+                        cardRadius
+                );
 
                 layoutLinkPreview.setTag(R.id.photoRootContainer, url);
                 layoutLinkPreview.setVisibility(View.VISIBLE);
@@ -2146,6 +2721,13 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 if (ivLinkPreviewPlayBadge != null) {
                     ivLinkPreviewPlayBadge.setVisibility(View.GONE);
                 }
+                if (layoutLinkPreviewMusicCard != null) {
+                    layoutLinkPreviewMusicCard.setVisibility(View.GONE);
+                    layoutLinkPreviewMusicCard.setTag(R.id.tag_media_path_key, null);
+                }
+                if (layoutLinkPreviewStandardRow != null) {
+                    layoutLinkPreviewStandardRow.setVisibility(View.VISIBLE);
+                }
 
                 String domain = url;
                 try {
@@ -2153,7 +2735,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     if (uri.getHost() != null) domain = uri.getHost();
                 } catch (Exception ignored) {}
 
-                final int titleColor = isOutgoing ? cachedOnAccentColor : cachedAccentColor;
+                final int titleColor = (isOutgoing && cachedOutgoingPalette != null)
+                        ? cachedOutgoingPalette.getAccentHighlight()
+                        : cachedAccentColor;
                 final int descColor = isOutgoing ? cachedOnAccentColor : cachedIncomingTextPrimary;
                 final int urlColor = isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary;
                 if (vLinkPreviewAccentBar != null) {
@@ -2191,6 +2775,29 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     if (data != null && itemView.isAttachedToWindow()) {
                         if (!url.equals(layoutLinkPreview.getTag(R.id.photoRootContainer))) {
                             return; // View was recycled for another URL
+                        }
+                        if (data.isMusic && layoutLinkPreviewMusicCard != null) {
+                            bindMusicLinkCard(
+                                    itemView,
+                                    refs,
+                                    layoutLinkPreview,
+                                    layoutLinkPreviewMediaContainer,
+                                    layoutLinkPreviewStandardRow,
+                                    layoutLinkPreviewMusicCard,
+                                    message,
+                                    data,
+                                    attachmentWidthPx,
+                                    isOutgoing,
+                                    cardRadius
+                            );
+                            return;
+                        }
+
+                        if (layoutLinkPreviewMusicCard != null) {
+                            layoutLinkPreviewMusicCard.setVisibility(View.GONE);
+                        }
+                        if (layoutLinkPreviewStandardRow != null) {
+                            layoutLinkPreviewStandardRow.setVisibility(View.VISIBLE);
                         }
                         if (tvLinkPreviewTitle != null && data.title != null && !data.title.isEmpty()) {
                             tvLinkPreviewTitle.setText(data.title);
@@ -2276,11 +2883,234 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 if (ivLinkPreviewPlayBadge != null) {
                     ivLinkPreviewPlayBadge.setVisibility(View.GONE);
                 }
+                if (layoutLinkPreviewMusicCard != null) {
+                    layoutLinkPreviewMusicCard.setVisibility(View.GONE);
+                    layoutLinkPreviewMusicCard.setTag(R.id.tag_media_path_key, null);
+                }
                 if (ivLinkPreviewImage != null && isActivityValid(itemView.getContext())) {
                     Glide.with(itemView.getContext()).clear(ivLinkPreviewImage);
                 }
             }
         }
+    }
+
+    private void bindMusicLinkCard(
+            View itemView,
+            BubbleViewRefs refs,
+            View layoutLinkPreview,
+            View layoutLinkPreviewMediaContainer,
+            View layoutLinkPreviewStandardRow,
+            View layoutLinkPreviewMusicCard,
+            ChatMessage message,
+            LinkPreviewManager.LinkPreviewData data,
+            int attachmentWidthPx,
+            boolean isOutgoing,
+            float cardRadius
+    ) {
+        Context ctx = itemView.getContext();
+        ensureAppearanceCache(ctx);
+
+        if (layoutLinkPreviewMediaContainer != null) layoutLinkPreviewMediaContainer.setVisibility(View.GONE);
+        if (layoutLinkPreviewStandardRow != null) layoutLinkPreviewStandardRow.setVisibility(View.GONE);
+        layoutLinkPreviewMusicCard.setVisibility(View.VISIBLE);
+
+        int musicCardW = resolveMusicLinkCardWidthPx(ctx, attachmentWidthPx);
+        setViewWidthIfChanged(layoutLinkPreview, musicCardW);
+
+        View flCoverContainer = refs != null ? refs.flMusicLinkCoverContainer : layoutLinkPreviewMusicCard.findViewById(R.id.flMusicLinkCoverContainer);
+        ImageView ivFallback = refs != null ? refs.ivMusicLinkFallback : layoutLinkPreviewMusicCard.findViewById(R.id.ivMusicLinkFallback);
+        ImageView ivCover = refs != null ? refs.ivMusicLinkCover : layoutLinkPreviewMusicCard.findViewById(R.id.ivMusicLinkCover);
+        TextView tvPlatform = refs != null ? refs.tvMusicLinkPlatform : layoutLinkPreviewMusicCard.findViewById(R.id.tvMusicLinkPlatform);
+        TextView tvTitle = refs != null ? refs.tvMusicLinkTitle : layoutLinkPreviewMusicCard.findViewById(R.id.tvMusicLinkTitle);
+        TextView tvArtist = refs != null ? refs.tvMusicLinkArtist : layoutLinkPreviewMusicCard.findViewById(R.id.tvMusicLinkArtist);
+        ProgressBar pbProgress = refs != null ? refs.pbMusicLinkProgress : layoutLinkPreviewMusicCard.findViewById(R.id.pbMusicLinkProgress);
+        ImageButton btnPlay = refs != null ? refs.btnMusicLinkPlay : layoutLinkPreviewMusicCard.findViewById(R.id.btnMusicLinkPlay);
+
+        final String streamUrl = data.musicStreamUrl;
+        final String sourceUrl = data.url;
+        final String platform = (data.musicPlatform != null && !data.musicPlatform.isEmpty())
+                ? data.musicPlatform
+                : "Музыка";
+        final String trackTitle = (data.musicTitle != null && !data.musicTitle.isEmpty())
+                ? data.musicTitle
+                : (data.title != null && !data.title.isEmpty() ? data.title : platform);
+        final String trackArtist = (data.musicArtist != null && !data.musicArtist.isEmpty())
+                ? data.musicArtist
+                : (data.domain != null ? data.domain : "");
+        final boolean hasDirectStream = streamUrl != null && !streamUrl.isEmpty();
+        final boolean isYouTubeMusic = "YouTube Music".equals(platform);
+
+        layoutLinkPreviewMusicCard.setTag(R.id.tag_media_path_key, hasDirectStream ? streamUrl : null);
+
+        int primaryText = isOutgoing ? cachedOnAccentColor : cachedIncomingTextPrimary;
+        int secondaryText = isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary;
+        int outgoingAccentHighlight = cachedOutgoingPalette != null ? cachedOutgoingPalette.getAccentHighlight() : cachedOnAccentColor;
+        int chipText = isOutgoing ? outgoingAccentHighlight : cachedAccentColor;
+        int tonalBg = ColorUtils.setAlphaComponent(chipText, isOutgoing ? 42 : 28);
+        int tonalStroke = ColorUtils.setAlphaComponent(chipText, isOutgoing ? 68 : 56);
+
+        if (flCoverContainer != null) {
+            float coverR = Math.max(8f * cachedDensity, Math.min(14f * cachedDensity, cardRadius - 2f * cachedDensity));
+            applyCardSurfaceWithStroke(flCoverContainer, tonalBg, tonalStroke, 1f * cachedDensity, coverR);
+        }
+        if (ivFallback != null) {
+            ivFallback.setImageTintList(ColorStateList.valueOf(chipText));
+            ivFallback.setVisibility(View.VISIBLE);
+        }
+        if (ivCover != null) {
+            if (ivCover instanceof ShapeableImageView) {
+                float coverR = Math.max(8f * cachedDensity, Math.min(14f * cachedDensity, cardRadius - 2f * cachedDensity));
+                applyShapeAppearanceIfChanged((ShapeableImageView) ivCover, coverR, coverR, coverR, coverR);
+            }
+            if (data.imageUrl != null && !data.imageUrl.isEmpty() && isActivityValid(ctx)) {
+                ivCover.setVisibility(View.VISIBLE);
+                Glide.with(ctx)
+                        .load(data.imageUrl)
+                        .centerCrop()
+                        .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                        .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                            @Override
+                            public boolean onLoadFailed(com.bumptech.glide.load.engine.GlideException e, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, boolean isFirstResource) {
+                                if (sourceUrl != null && sourceUrl.equals(layoutLinkPreview.getTag(R.id.photoRootContainer))) {
+                                    ivCover.setVisibility(View.GONE);
+                                    if (ivFallback != null) ivFallback.setVisibility(View.VISIBLE);
+                                }
+                                return false;
+                            }
+
+                            @Override
+                            public boolean onResourceReady(android.graphics.drawable.Drawable resource, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
+                                if (sourceUrl != null && sourceUrl.equals(layoutLinkPreview.getTag(R.id.photoRootContainer))) {
+                                    ivCover.setVisibility(View.VISIBLE);
+                                    if (ivFallback != null) ivFallback.setVisibility(View.GONE);
+                                }
+                                return false;
+                            }
+                        })
+                        .into(ivCover);
+            } else {
+                if (isActivityValid(ctx)) Glide.with(ctx).clear(ivCover);
+                ivCover.setVisibility(View.GONE);
+            }
+        }
+
+        if (tvPlatform != null) {
+            String badgeLabel = data.isMusicPreview ? (platform + " · Превью") : platform;
+            tvPlatform.setText(badgeLabel);
+            tvPlatform.setTextColor(chipText);
+            applyCardSurfaceWithStroke(tvPlatform, tonalBg, tonalStroke, 1f * cachedDensity, 8f * cachedDensity);
+        }
+        if (tvTitle != null) {
+            tvTitle.setText(trackTitle);
+            tvTitle.setTextColor(primaryText);
+        }
+        if (tvArtist != null) {
+            tvArtist.setText(trackArtist);
+            tvArtist.setTextColor(secondaryText);
+        }
+
+        TrackItem currentPlaying = PrimeMusicManager.INSTANCE.getCurrentTrack();
+        boolean isThisTrack = hasDirectStream && currentPlaying != null &&
+                (streamUrl.equals(currentPlaying.getPath()) || (sourceUrl != null && sourceUrl.equals(currentPlaying.getSourceUrl())));
+        boolean isPlayingThis = isThisTrack && PrimeMusicManager.INSTANCE.isPlaying();
+
+        if (pbProgress != null) {
+            pbProgress.setProgressTintList(ColorStateList.valueOf(chipText));
+            long dur = Math.max(1L, PrimeMusicManager.INSTANCE.getCurrentDuration());
+            if (isThisTrack) {
+                pbProgress.setVisibility(View.VISIBLE);
+                long pos = PrimeMusicManager.INSTANCE.getCurrentPosition();
+                pbProgress.setProgress((int) Math.max(0L, Math.min(100L, (pos * 100L) / dur)));
+            } else {
+                pbProgress.setVisibility(View.GONE);
+                pbProgress.setProgress(0);
+            }
+        }
+
+        final TrackItem linkTrackItem = hasDirectStream ? new TrackItem(
+                sourceUrl != null ? sourceUrl : streamUrl,
+                trackTitle,
+                trackArtist,
+                streamUrl,
+                Math.max(0L, data.musicDurationMs),
+                PrimeMusicManager.INSTANCE.formatDuration(Math.max(0L, data.musicDurationMs)),
+                data.imageUrl,
+                false,
+                0L,
+                sourceUrl,
+                platform,
+                data.isMusicPreview
+        ) : null;
+
+        if (btnPlay != null) {
+            int btnBg = isOutgoing ? cachedOutgoingBtnBg : cachedAccentColor;
+            int btnIcon = isOutgoing ? cachedOutgoingBtnIcon : cachedOnAccentColor;
+            float btnRadius = (hasDirectStream && isPlayingThis) ? 14f * cachedDensity : 22f * cachedDensity;
+            applyCardSurface(btnPlay, btnBg, btnRadius);
+            btnPlay.setImageTintList(ColorStateList.valueOf(btnIcon));
+
+            if (hasDirectStream) {
+                btnPlay.setImageResource(isPlayingThis ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+                btnPlay.setContentDescription("Воспроизвести");
+            } else if (isYouTubeMusic) {
+                btnPlay.setImageResource(R.drawable.ic_media_play);
+                btnPlay.setContentDescription("Открыть в плеере");
+            } else {
+                btnPlay.setImageResource(R.drawable.ic_open_in_new);
+                btnPlay.setContentDescription("Открыть ссылку");
+            }
+
+            btnPlay.setOnClickListener(v -> {
+                if (isMultiSelectionMode) {
+                    toggleMessageSelection(message);
+                    return;
+                }
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if (hasDirectStream) {
+                    TrackItem cur = PrimeMusicManager.INSTANCE.getCurrentTrack();
+                    boolean alreadyLoaded = cur != null && streamUrl.equals(cur.getPath());
+                    if (alreadyLoaded) {
+                        PrimeMusicManager.INSTANCE.togglePlayPause(v.getContext());
+                    } else {
+                        String msgId = message != null ? message.getMessageId() : null;
+                        PrimeMusicManager.INSTANCE.playTrack(
+                                v.getContext(),
+                                linkTrackItem,
+                                java.util.Collections.singletonList(linkTrackItem),
+                                buildMediaSource(msgId)
+                        );
+                    }
+                    notifyMusicStateChanged();
+                } else if (isYouTubeMusic) {
+                    MediaPlayerActivity.openExternalVideo(v.getContext(), sourceUrl);
+                } else {
+                    com.messenger.prime.browser.AppBrowserManager.openUrl(v.getContext(), sourceUrl, true);
+                }
+            });
+        }
+
+        layoutLinkPreview.setOnClickListener(v -> {
+            if (isMultiSelectionMode) {
+                toggleMessageSelection(message);
+                return;
+            }
+            if (hasDirectStream) {
+                PrimeMusicPlayerDialog playerDialog = new PrimeMusicPlayerDialog(v.getContext());
+                String msgId = message != null ? message.getMessageId() : null;
+                com.messenger.prime.ActiveMediaSource src = buildMediaSource(msgId);
+                TrackItem cur = PrimeMusicManager.INSTANCE.getCurrentTrack();
+                boolean sameTrackLoaded = cur != null && streamUrl.equals(cur.getPath());
+                if (sameTrackLoaded) {
+                    playerDialog.show(null, java.util.Collections.singletonList(linkTrackItem), src);
+                } else {
+                    playerDialog.show(linkTrackItem, java.util.Collections.singletonList(linkTrackItem), src);
+                }
+            } else if (isYouTubeMusic) {
+                MediaPlayerActivity.openExternalVideo(v.getContext(), sourceUrl);
+            } else {
+                com.messenger.prime.browser.AppBrowserManager.openUrl(v.getContext(), sourceUrl, true);
+            }
+        });
     }
 
     public static String extractUrl(String text) {
@@ -2293,6 +3123,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private void bindMessageAttachments(
+            BubbleViewRefs refs,
             ChatMessage message,
             int position,
             View layoutMediaContainer,
@@ -2310,10 +3141,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             TextView tvDownloadPercent,
             ImageButton btnCancelDownload
     ) {
-        View layoutMusicContainer = layoutFileContainer != null && layoutFileContainer.getParent() != null ?
-                ((View) layoutFileContainer.getParent()).findViewById(R.id.layoutMusicContainer) : null;
-        View layoutVoiceContainer = layoutFileContainer != null && layoutFileContainer.getParent() != null ?
-                ((View) layoutFileContainer.getParent()).findViewById(R.id.layoutVoiceContainer) : null;
+        View layoutMusicContainer = refs != null ? refs.layoutMusicContainer
+                : (layoutFileContainer != null && layoutFileContainer.getParent() != null
+                    ? ((View) layoutFileContainer.getParent()).findViewById(R.id.layoutMusicContainer) : null);
+        View layoutVoiceContainer = refs != null ? refs.layoutVoiceContainer
+                : (layoutFileContainer != null && layoutFileContainer.getParent() != null
+                    ? ((View) layoutFileContainer.getParent()).findViewById(R.id.layoutVoiceContainer) : null);
 
         if (message.getMessageType() == ChatMessage.MessageType.VOICE) {
             if (layoutMediaContainer != null) layoutMediaContainer.setVisibility(View.GONE);
@@ -2326,21 +3159,27 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 ensureAppearanceCache(ctx);
                 float voiceRadius = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
                 boolean isOutgoingVoice = message.isOutgoing();
-                applyCardSurface(layoutVoiceContainer, isOutgoingVoice ? cachedOnAccentOverlay : cachedIncomingCardBg, voiceRadius);
+                applyCardSurfaceWithStroke(
+                        layoutVoiceContainer,
+                        isOutgoingVoice ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                        isOutgoingVoice ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                        cachedDensity,
+                        voiceRadius
+                );
 
-                ImageButton btnPlay = layoutVoiceContainer.findViewById(R.id.btnVoicePlayPause);
-                VoiceMessageItemView waveformView = layoutVoiceContainer.findViewById(R.id.voiceWaveform);
-                TextView tvDuration = layoutVoiceContainer.findViewById(R.id.tvVoiceDuration);
+                ImageButton btnPlay = refs != null ? refs.btnVoicePlayPause : layoutVoiceContainer.findViewById(R.id.btnVoicePlayPause);
+                VoiceMessageItemView waveformView = refs != null ? refs.voiceWaveform : layoutVoiceContainer.findViewById(R.id.voiceWaveform);
+                TextView tvDuration = refs != null ? refs.tvVoiceDuration : layoutVoiceContainer.findViewById(R.id.tvVoiceDuration);
 
                 if (btnPlay != null) {
-                    applyCardSurface(btnPlay, isOutgoingVoice ? cachedOnAccentColor : cachedAccentColor, 22f * cachedDensity);
-                    btnPlay.setImageTintList(ColorStateList.valueOf(isOutgoingVoice ? cachedAccentColor : cachedOnAccentColor));
+                    applyCardSurface(btnPlay, isOutgoingVoice ? cachedOutgoingBtnBg : cachedAccentColor, 22f * cachedDensity);
+                    btnPlay.setImageTintList(ColorStateList.valueOf(isOutgoingVoice ? cachedOutgoingBtnIcon : cachedOnAccentColor));
                 }
                 if (tvDuration != null) {
                     tvDuration.setTextColor(isOutgoingVoice ? cachedOnAccentSecondary : cachedIncomingTextSecondary);
                 }
                 if (waveformView != null) {
-                    waveformView.setBubbleTheme(isOutgoingVoice, cachedIsDark, cachedAccentColor, cachedOnAccentColor);
+                    waveformView.setBubbleTheme(isOutgoingVoice, cachedIsDark, cachedAccentColor, cachedOutgoingBtnBg);
                     if (message.getWaveformChunks() != null) {
                         waveformView.setWaveform(message.getWaveformChunks());
                     }
@@ -2499,15 +3338,25 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 ensureAppearanceCache(mCtx);
                 boolean isOutgoingMusic = message.isOutgoing();
                 float musicCardR = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
-                applyCardSurface(layoutMusicContainer, isOutgoingMusic ? cachedOnAccentOverlay : cachedIncomingCardBg, musicCardR);
+                applyCardSurfaceWithStroke(
+                        layoutMusicContainer,
+                        isOutgoingMusic ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                        isOutgoingMusic ? cachedOutgoingCardStroke : cachedIncomingCardStroke,
+                        cachedDensity,
+                        musicCardR
+                );
 
-                ImageView ivMusicCover = layoutMusicContainer.findViewById(R.id.ivMusicCover);
-                ImageView btnMusicPlayPause = layoutMusicContainer.findViewById(R.id.btnMusicPlayPause);
-                TextView tvMusicTitle = layoutMusicContainer.findViewById(R.id.tvMusicTitle);
-                TextView tvMusicArtist = layoutMusicContainer.findViewById(R.id.tvMusicArtist);
-                TextView tvMusicDuration = layoutMusicContainer.findViewById(R.id.tvMusicDuration);
-                ImageView btnMusicDownload = layoutMusicContainer.findViewById(R.id.btnMusicDownload);
-                ProgressBar pbMusicProgress = layoutMusicContainer.findViewById(R.id.pbMusicProgress);
+                ImageView ivMusicCover = refs != null ? refs.ivMusicCover : layoutMusicContainer.findViewById(R.id.ivMusicCover);
+                ImageView btnMusicPlayPause = refs != null ? refs.btnMusicPlayPause : layoutMusicContainer.findViewById(R.id.btnMusicPlayPause);
+                TextView tvMusicTitle = refs != null ? refs.tvMusicTitle : layoutMusicContainer.findViewById(R.id.tvMusicTitle);
+                TextView tvMusicArtist = refs != null ? refs.tvMusicArtist : layoutMusicContainer.findViewById(R.id.tvMusicArtist);
+                TextView tvMusicDuration = refs != null ? refs.tvMusicDuration : layoutMusicContainer.findViewById(R.id.tvMusicDuration);
+                ImageView btnMusicDownload = refs != null ? refs.btnMusicDownload : layoutMusicContainer.findViewById(R.id.btnMusicDownload);
+                ProgressBar pbMusicProgress = refs != null ? refs.pbMusicProgress : layoutMusicContainer.findViewById(R.id.pbMusicProgress);
+
+                int musicAccent = (isOutgoingMusic && cachedOutgoingPalette != null)
+                        ? cachedOutgoingPalette.getAccentHighlight()
+                        : cachedAccentColor;
 
                 String path = message.getImagePath() != null ? message.getImagePath() : "";
                 TrackItem trackItem = PrimeMusicManager.INSTANCE.extractMetadata(mCtx, path);
@@ -2529,7 +3378,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
                 if (tvMusicDuration != null) {
                     tvMusicDuration.setText(duration);
-                    tvMusicDuration.setTextColor(isOutgoingMusic ? cachedOnAccentColor : cachedAccentColor);
+                    tvMusicDuration.setTextColor(musicAccent);
                 }
 
                 if (ivMusicCover != null) {
@@ -2553,7 +3402,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         path.equals(PrimeMusicManager.INSTANCE.getCurrentTrack().getPath());
 
                 if (pbMusicProgress != null) {
-                    pbMusicProgress.setProgressTintList(ColorStateList.valueOf(isOutgoingMusic ? cachedOnAccentColor : cachedAccentColor));
+                    pbMusicProgress.setProgressTintList(ColorStateList.valueOf(musicAccent));
                     if (isPlayingThis && trackItem.getDurationMs() > 0) {
                         pbMusicProgress.setVisibility(View.VISIBLE);
                         long currentPos = PrimeMusicManager.INSTANCE.getCurrentPosition();
@@ -2565,8 +3414,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
 
                 if (btnMusicPlayPause != null) {
-                    applyCardSurface(btnMusicPlayPause, isOutgoingMusic ? cachedOnAccentColor : cachedAccentColor, 16f * cachedDensity);
-                    btnMusicPlayPause.setImageTintList(ColorStateList.valueOf(isOutgoingMusic ? cachedAccentColor : cachedOnAccentColor));
+                    applyCardSurface(btnMusicPlayPause, isOutgoingMusic ? cachedOutgoingBtnBg : cachedAccentColor, 16f * cachedDensity);
+                    btnMusicPlayPause.setImageTintList(ColorStateList.valueOf(isOutgoingMusic ? cachedOutgoingBtnIcon : cachedOnAccentColor));
                     btnMusicPlayPause.setImageResource(isPlayingThis ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
                     btnMusicPlayPause.setOnClickListener(v -> {
                         if (isMultiSelectionMode) {
@@ -2588,21 +3437,23 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
 
                 if (btnMusicDownload != null) {
-                    btnMusicDownload.setImageTintList(ColorStateList.valueOf(isOutgoingMusic ? cachedOnAccentColor : cachedAccentColor));
-                    boolean isSaved = PrimeMusicManager.INSTANCE.isTrackInCollection(mCtx, path);
+                    btnMusicDownload.setImageTintList(ColorStateList.valueOf(musicAccent));
+                    boolean isSaved = PrimeMusicManager.INSTANCE.isTrackInCollection(mCtx, path, title);
                     btnMusicDownload.setImageResource(isSaved ? R.drawable.ic_done : R.drawable.ic_download);
                     btnMusicDownload.setOnClickListener(v -> {
                         if (isMultiSelectionMode) {
                             toggleMessageSelection(message);
                             return;
                         }
-                        TrackItem saved = PrimeMusicManager.INSTANCE.saveTrackToCollection(v.getContext(), path, title, artist);
-                        if (saved != null) {
-                            PrimeNotification.show(v.getContext(), "Сохранено в коллекцию");
-                        } else {
-                            PrimeNotification.show(v.getContext(), "Трек уже в коллекции");
-                        }
-                        btnMusicDownload.setImageResource(R.drawable.ic_done);
+                        PrimeMusicManager.INSTANCE.saveTrackToCollectionAsync(v.getContext(), trackItem, saved -> {
+                            if (saved != null) {
+                                PrimeNotification.show(v.getContext(), "Сохранено в коллекцию");
+                            } else {
+                                PrimeNotification.show(v.getContext(), "Трек уже в коллекции");
+                            }
+                            btnMusicDownload.setImageResource(R.drawable.ic_done);
+                            return kotlin.Unit.INSTANCE;
+                        });
                     });
                 }
 
@@ -2633,25 +3484,108 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 Context fCtx = layoutFileContainer.getContext();
                 ensureAppearanceCache(fCtx);
                 boolean isOutgoingFile = message.isOutgoing();
-                float fileCardR = Math.max(8f * cachedDensity, Math.min(16f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
-                applyCardSurface(layoutFileContainer, isOutgoingFile ? cachedOnAccentOverlay : cachedIncomingCardBg, fileCardR);
+                float fileCardR = Math.max(10f * cachedDensity, Math.min(18f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
+                int cardStrokeColor = isOutgoingFile ? cachedOutgoingCardStroke : cachedIncomingCardStroke;
+                applyCardSurfaceWithStroke(
+                        layoutFileContainer,
+                        isOutgoingFile ? cachedOnAccentOverlay : cachedIncomingCardBg,
+                        cardStrokeColor,
+                        1f * cachedDensity,
+                        fileCardR
+                );
+
+                final String displayFileName = message.getFileName() != null && !message.getFileName().isEmpty()
+                        ? message.getFileName()
+                        : "Файл";
+                final String filePath = message.getImagePath();
+                final ChatFileHelper.FileDescriptor fileDesc = ChatFileHelper.describeFile(displayFileName, filePath);
+                final boolean isApk = fileDesc.getCategory() == ChatFileHelper.FileCategory.APK;
+                final boolean isLocal = ChatFileHelper.isFileLocallyAvailable(fCtx, filePath);
+                final boolean isRemote = ChatFileHelper.isRemoteUrl(filePath);
+                final boolean isSavedInPublic = isLocal && ChatFileHelper.isSavedInPublicDownloads(fCtx, filePath, displayFileName);
+
+                int primaryTextColor = isOutgoingFile ? cachedOnAccentColor : cachedIncomingTextPrimary;
+                int secondaryTextColor = isOutgoingFile ? cachedOnAccentSecondary : cachedIncomingTextSecondary;
+                int badgeTintColor = (isOutgoingFile && cachedOutgoingPalette != null)
+                        ? cachedOutgoingPalette.getAccentHighlight()
+                        : cachedAccentColor;
+                int iconBadgeBg = ColorUtils.setAlphaComponent(badgeTintColor, isOutgoingFile ? 44 : 30);
+                int iconBadgeStroke = ColorUtils.setAlphaComponent(badgeTintColor, isOutgoingFile ? 68 : 58);
+
+                View flFileIconContainer = refs != null ? refs.flFileIconContainer : layoutFileContainer.findViewById(R.id.flFileIconContainer);
+                if (flFileIconContainer != null) {
+                    applyCardSurfaceWithStroke(flFileIconContainer, iconBadgeBg, iconBadgeStroke, 1f * cachedDensity, 14f * cachedDensity);
+                }
 
                 if (ivFileIcon != null) {
-                    ivFileIcon.setImageTintList(ColorStateList.valueOf(isOutgoingFile ? cachedOnAccentColor : cachedAccentColor));
+                    int iconRes;
+                    switch (fileDesc.getCategory()) {
+                        case APK:
+                            iconRes = R.drawable.ic_apk;
+                            break;
+                        case ARCHIVE:
+                            iconRes = R.drawable.ic_archive;
+                            break;
+                        case AUDIO:
+                            iconRes = R.drawable.ic_music;
+                            break;
+                        case VIDEO:
+                            iconRes = R.drawable.ic_video;
+                            break;
+                        case IMAGE:
+                            iconRes = R.drawable.ic_photo;
+                            break;
+                        default:
+                            iconRes = R.drawable.ic_file;
+                            break;
+                    }
+                    ivFileIcon.setImageResource(iconRes);
+                    ivFileIcon.setImageTintList(ColorStateList.valueOf(badgeTintColor));
                 }
+
                 if (tvFileName != null) {
-                    tvFileName.setText(message.getFileName() != null && !message.getFileName().isEmpty() ? message.getFileName() : "Документ");
-                    tvFileName.setTextColor(isOutgoingFile ? cachedOnAccentColor : cachedIncomingTextPrimary);
+                    tvFileName.setText(displayFileName);
+                    tvFileName.setTextColor(primaryTextColor);
                 }
+
+                TextView tvFileExtBadge = refs != null ? refs.tvFileExtBadge : layoutFileContainer.findViewById(R.id.tvFileExtBadge);
+                if (tvFileExtBadge != null) {
+                    tvFileExtBadge.setText(fileDesc.getExtensionBadge());
+                    tvFileExtBadge.setTextColor(badgeTintColor);
+                    applyCardSurfaceWithStroke(tvFileExtBadge, iconBadgeBg, iconBadgeStroke, 1f * cachedDensity, 6f * cachedDensity);
+                }
+
                 if (tvFileSize != null) {
-                    tvFileSize.setText(formatFileSize(message.getFileSize()));
-                    tvFileSize.setTextColor(isOutgoingFile ? cachedOnAccentSecondary : cachedIncomingTextSecondary);
+                    String sizePart = ChatFileHelper.formatFileSizeTabular(message.getFileSize());
+                    String statusPart;
+                    if (message.isDownloading()) {
+                        statusPart = "Загрузка " + message.getDownloadProgress() + "%";
+                    } else if (!isLocal && isRemote) {
+                        statusPart = "Скачать";
+                    } else if (isApk) {
+                        statusPart = "Установить APK";
+                    } else if (isSavedInPublic) {
+                        statusPart = "В Загрузках";
+                    } else {
+                        statusPart = fileDesc.getRoleLabel();
+                    }
+                    tvFileSize.setText(sizePart + " · " + statusPart);
+                    tvFileSize.setTextColor(secondaryTextColor);
                 }
+
                 if (btnFileDownload != null) {
-                    btnFileDownload.setImageTintList(ColorStateList.valueOf(isOutgoingFile ? cachedOnAccentColor : cachedAccentColor));
+                    applyCardSurfaceWithStroke(btnFileDownload, iconBadgeBg, iconBadgeStroke, 1f * cachedDensity, 20f * cachedDensity);
+                    btnFileDownload.setImageTintList(ColorStateList.valueOf(badgeTintColor));
+                    if (isLocal && isSavedInPublic) {
+                        btnFileDownload.setImageResource(R.drawable.ic_done);
+                        btnFileDownload.setContentDescription("Сохранено в Загрузки");
+                    } else {
+                        btnFileDownload.setImageResource(R.drawable.ic_download);
+                        btnFileDownload.setContentDescription("Скачать в Загрузки");
+                    }
                 }
                 if (tvDownloadPercent != null) {
-                    tvDownloadPercent.setTextColor(isOutgoingFile ? cachedOnAccentColor : cachedAccentColor);
+                    tvDownloadPercent.setTextColor(badgeTintColor);
                 }
                 if (btnCancelDownload != null) {
                     btnCancelDownload.setImageTintList(ColorStateList.valueOf(isOutgoingFile ? cachedOnAccentColor : Color.parseColor("#EF4444")));
@@ -2664,15 +3598,10 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     if (pbDownloadProgress != null) pbDownloadProgress.setProgress(message.getDownloadProgress());
                     if (tvDownloadPercent != null) tvDownloadPercent.setText(message.getDownloadProgress() + "%");
                 } else {
-                    boolean isDownloaded = message.isOutgoing() || isFileLocallyAvailable(layoutFileContainer.getContext(), message.getImagePath());
-                    if (isDownloaded) {
-                        if (btnFileDownload != null) btnFileDownload.setVisibility(View.GONE);
-                        if (layoutDownloadProgress != null) layoutDownloadProgress.setVisibility(View.GONE);
-                        if (btnCancelDownload != null) btnCancelDownload.setVisibility(View.GONE);
-                    } else {
-                        if (btnFileDownload != null) btnFileDownload.setVisibility(View.VISIBLE);
-                        if (layoutDownloadProgress != null) layoutDownloadProgress.setVisibility(View.GONE);
-                        if (btnCancelDownload != null) btnCancelDownload.setVisibility(View.GONE);
+                    if (layoutDownloadProgress != null) layoutDownloadProgress.setVisibility(View.GONE);
+                    if (btnCancelDownload != null) btnCancelDownload.setVisibility(View.GONE);
+                    if (btnFileDownload != null) {
+                        btnFileDownload.setVisibility((isLocal || isRemote) ? View.VISIBLE : View.GONE);
                     }
                 }
 
@@ -2682,11 +3611,37 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             toggleMessageSelection(message);
                             return;
                         }
+                        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         String path = message.getImagePath();
-                        if (isFileLocallyAvailable(v.getContext(), path)) {
-                            openFile(v.getContext(), path, message.getFileName());
+                        if (ChatFileHelper.isFileLocallyAvailable(v.getContext(), path)) {
+                            ChatFileHelper.saveFileToPublicDownloads(
+                                    v.getContext(),
+                                    path,
+                                    displayFileName,
+                                    savedName -> {
+                                        Activity act = getActivityFromContext(v.getContext());
+                                        if (act != null) {
+                                            PrimeNotification.INSTANCE.show(act, "Сохранено в Загрузки/Prime: " + savedName, null);
+                                        }
+                                        int idx = messages.indexOf(message);
+                                        if (idx != -1) notifyItemChanged(idx);
+                                        return kotlin.Unit.INSTANCE;
+                                    },
+                                    errMsg -> {
+                                        Activity act = getActivityFromContext(v.getContext());
+                                        if (act != null) {
+                                            PrimeNotification.INSTANCE.show(act, errMsg, null);
+                                        }
+                                        return kotlin.Unit.INSTANCE;
+                                    }
+                            );
+                        } else if (ChatFileHelper.isRemoteUrl(path)) {
+                            startRealFileDownload(v.getContext(), message, position);
                         } else {
-                            startDownloadSimulation(message, position);
+                            Activity act = getActivityFromContext(v.getContext());
+                            if (act != null) {
+                                PrimeNotification.INSTANCE.show(act, "Файл не найден на устройстве", null);
+                            }
                         }
                     });
                 }
@@ -2696,7 +3651,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             toggleMessageSelection(message);
                             return;
                         }
-                        cancelDownloadSimulation(message, position);
+                        cancelRealFileDownload(message, position);
                     });
                 }
 
@@ -2708,15 +3663,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         return;
                     }
                     String path = message.getImagePath();
-                    if (isFileLocallyAvailable(v.getContext(), path)) {
-                        openFile(v.getContext(), path, message.getFileName());
-                    } else if (message.isOutgoing()) {
+                    if (ChatFileHelper.isFileLocallyAvailable(v.getContext(), path)) {
+                        ChatFileHelper.openOrInstallChatFile(v.getContext(), path, message.getFileName());
+                    } else if (ChatFileHelper.isRemoteUrl(path) && !message.isDownloading()) {
+                        startRealFileDownload(v.getContext(), message, position);
+                    } else {
                         Activity act = getActivityFromContext(v.getContext());
                         if (act != null) {
                             PrimeNotification.INSTANCE.show(act, "Файл не найден на устройстве", null);
                         }
-                    } else if (!message.isDownloading()) {
-                        startDownloadSimulation(message, position);
                     }
                 });
                 layoutFileContainer.setOnLongClickListener(v -> {
@@ -2757,9 +3712,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
                 applyMediaBubblePadding(layoutMediaContainer, message);
 
-                View layoutSingleMedia = layoutMediaContainer != null ? layoutMediaContainer.findViewById(R.id.layoutSingleMedia) : null;
-                View layoutGridMedia = layoutMediaContainer != null ? layoutMediaContainer.findViewById(R.id.layoutGridMedia) : null;
-                View layoutSliderMedia = layoutMediaContainer != null ? layoutMediaContainer.findViewById(R.id.layoutSliderMedia) : null;
+                View layoutSingleMedia = refs != null ? refs.layoutSingleMedia
+                        : (layoutMediaContainer != null ? layoutMediaContainer.findViewById(R.id.layoutSingleMedia) : null);
+                View layoutGridMedia = refs != null ? refs.layoutGridMedia
+                        : (layoutMediaContainer != null ? layoutMediaContainer.findViewById(R.id.layoutGridMedia) : null);
+                View layoutSliderMedia = refs != null ? refs.layoutSliderMedia
+                        : (layoutMediaContainer != null ? layoutMediaContainer.findViewById(R.id.layoutSliderMedia) : null);
 
                 int count = mediaItems.size();
 
@@ -3177,48 +4135,43 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return -1;
     }
 
-    private void applyBubbleCornerRadius(View layoutBubble, boolean isOutgoing) {
+    private void applyBubbleCornerRadius(
+            View layoutBubble,
+            boolean isOutgoing,
+            ChatBubbleStyleManager.GroupPosition groupPos
+    ) {
         if (layoutBubble == null) return;
         Context ctx = layoutBubble.getContext();
         ensureAppearanceCache(ctx);
+        ChatBubbleStyleManager.GroupPosition safeGroup =
+                groupPos != null ? groupPos : ChatBubbleStyleManager.GroupPosition.SINGLE;
 
-        String styleKey = cachedAppearanceKey + ":" + isOutgoing;
+        String styleKey = cachedAppearanceKey + ":" + isOutgoing + ":" + safeGroup.name();
         if (styleKey.equals(layoutBubble.getTag(R.id.tag_bubble_style_key))
                 && layoutBubble.getBackground() instanceof GradientDrawable) {
             return;
         }
 
-        float radiusPx = cachedBubbleRadiusPx;
-        float tailRadiusPx = cachedTailRadiusPx;
-        int bgColor = isOutgoing ? cachedAccentColor : cachedIncomingBgColor;
+        float innerRadiusPx = ChatBubbleStyleManager.computeInnerRadiusPx(cachedBubbleRadiusPx, cachedTailRadiusPx, cachedDensity);
+        float[] radii = ChatBubbleStyleManager.computeCornerRadiiPx(
+                cachedBubbleRadiusPx,
+                cachedTailRadiusPx,
+                innerRadiusPx,
+                isOutgoing,
+                safeGroup,
+                cachedBubbleConfig.getTailMode()
+        );
+        ChatBubbleStyleManager.BubblePalette palette = isOutgoing ? cachedOutgoingPalette : cachedIncomingPalette;
 
-        GradientDrawable drawable;
-        android.graphics.drawable.Drawable existing = layoutBubble.getBackground();
-        if (existing instanceof GradientDrawable) {
-            drawable = (GradientDrawable) existing;
-        } else {
-            drawable = new GradientDrawable();
-            drawable.setShape(GradientDrawable.RECTANGLE);
+        GradientDrawable existing = (layoutBubble.getBackground() instanceof GradientDrawable)
+                ? (GradientDrawable) layoutBubble.getBackground()
+                : null;
+        GradientDrawable drawable = ChatBubbleStyleManager.applyPaletteToDrawable(existing, palette, radii);
+        if (drawable != existing) {
             layoutBubble.setBackground(drawable);
         }
-
-        drawable.setColor(bgColor);
-        if (isOutgoing) {
-            drawable.setCornerRadii(new float[]{
-                radiusPx, radiusPx,
-                radiusPx, radiusPx,
-                tailRadiusPx, tailRadiusPx,
-                radiusPx, radiusPx
-            });
-        } else {
-            drawable.setCornerRadii(new float[]{
-                radiusPx, radiusPx,
-                radiusPx, radiusPx,
-                radiusPx, radiusPx,
-                tailRadiusPx, tailRadiusPx
-            });
-        }
         layoutBubble.setTag(R.id.tag_bubble_style_key, styleKey);
+        layoutBubble.setTag(R.id.tag_bubble_group_key, safeGroup.name());
     }
 
     private void applyResponsiveTextMaxWidth(TextView tvMessageText, Context context) {
@@ -3259,7 +4212,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         if (layoutFileContainer != null && layoutFileContainer.getVisibility() == View.VISIBLE) {
             ViewGroup.LayoutParams lp = layoutFileContainer.getLayoutParams();
-            return (lp != null && lp.width > 0) ? lp.width : (int) (220 * cachedDensity);
+            return (lp != null && lp.width > 0) ? lp.width : (int) (248 * cachedDensity);
         }
         if (layoutMusicContainer != null && layoutMusicContainer.getVisibility() == View.VISIBLE) {
             ViewGroup.LayoutParams lp = layoutMusicContainer.getLayoutParams();
@@ -3272,10 +4225,16 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return -1;
     }
 
-    private void applyAttachmentWidthConstraints(View itemView, TextView tvMessageText, Context context, int attachmentWidthPx) {
+    private void applyAttachmentWidthConstraints(
+            View itemView,
+            BubbleViewRefs refs,
+            TextView tvMessageText,
+            Context context,
+            int attachmentWidthPx
+    ) {
         applyResponsiveTextMaxWidth(tvMessageText, context, attachmentWidthPx);
         if (itemView == null) return;
-        View layoutQuoted = itemView.findViewById(R.id.layoutQuotedReply);
+        View layoutQuoted = refs != null ? refs.layoutQuotedReply : itemView.findViewById(R.id.layoutQuotedReply);
         if (layoutQuoted != null) {
             int targetW = attachmentWidthPx > 0 ? attachmentWidthPx : ViewGroup.LayoutParams.MATCH_PARENT;
             ViewGroup.LayoutParams lp = layoutQuoted.getLayoutParams();
@@ -3284,7 +4243,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 layoutQuoted.setLayoutParams(lp);
             }
         }
-        View layoutLink = itemView.findViewById(R.id.layoutLinkPreview);
+        View layoutLink = refs != null ? refs.layoutLinkPreview : itemView.findViewById(R.id.layoutLinkPreview);
         if (layoutLink != null) {
             int targetW = attachmentWidthPx > 0 ? attachmentWidthPx : ViewGroup.LayoutParams.MATCH_PARENT;
             ViewGroup.LayoutParams lp = layoutLink.getLayoutParams();
@@ -3295,11 +4254,19 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
-    private void resetBubbleForNormalMessage(View itemView, boolean isOutgoing) {
+    private void resetBubbleForNormalMessage(
+            View itemView,
+            BubbleViewRefs refs,
+            ImageView img,
+            com.messenger.prime.TextureVideoView vv,
+            boolean isOutgoing,
+            ChatBubbleStyleManager.GroupPosition groupPos
+    ) {
         Context ctx = itemView.getContext();
         ensureAppearanceCache(ctx);
 
-        View layoutBubble = itemView.findViewById(isOutgoing ? R.id.layoutOutgoingBubble : R.id.layoutIncomingBubble);
+        View layoutBubble = refs != null ? refs.layoutBubble
+                : itemView.findViewById(isOutgoing ? R.id.layoutOutgoingBubble : R.id.layoutIncomingBubble);
         if (layoutBubble != null) {
             updateLayoutParamsIfChanged(
                     layoutBubble,
@@ -3307,17 +4274,20 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     isOutgoing ? Gravity.END : Gravity.START
             );
-            applyBubbleCornerRadius(layoutBubble, isOutgoing);
-            int paddingPx = (int) (12 * cachedDensity);
-            if (layoutBubble.getPaddingLeft() != paddingPx
-                    || layoutBubble.getPaddingTop() != paddingPx
-                    || layoutBubble.getPaddingRight() != paddingPx
-                    || layoutBubble.getPaddingBottom() != paddingPx) {
-                layoutBubble.setPadding(paddingPx, paddingPx, paddingPx, paddingPx);
+            applyBubbleCornerRadius(layoutBubble, isOutgoing, groupPos);
+            int[] padDp = ChatBubbleStyleManager.computeBubblePaddingDp(cachedBubbleConfig.getDensity());
+            int padH = Math.round(padDp[0] * cachedDensity);
+            int padV = Math.round(padDp[1] * cachedDensity);
+            if (layoutBubble.getPaddingLeft() != padH
+                    || layoutBubble.getPaddingTop() != padV
+                    || layoutBubble.getPaddingRight() != padH
+                    || layoutBubble.getPaddingBottom() != padV) {
+                layoutBubble.setPadding(padH, padV, padH, padV);
             }
         }
 
-        View layoutBlock = itemView.findViewById(isOutgoing ? R.id.layoutOutgoingMessageBlock : R.id.layoutIncomingMessageBlock);
+        View layoutBlock = refs != null ? refs.layoutBlock
+                : itemView.findViewById(isOutgoing ? R.id.layoutOutgoingMessageBlock : R.id.layoutIncomingMessageBlock);
         if (layoutBlock != null) {
             updateLayoutParamsIfChanged(
                     layoutBlock,
@@ -3330,23 +4300,23 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
 
-        View vnContainer = itemView.findViewById(R.id.layoutVideoNoteContainer);
+        View vnContainer = refs != null ? refs.layoutVideoNoteContainer : itemView.findViewById(R.id.layoutVideoNoteContainer);
         if (vnContainer != null) {
             vnContainer.setVisibility(View.GONE);
         }
 
-        View badgeIn = itemView.findViewById(R.id.ivRichBadgeIn);
+        View badgeIn = refs != null ? refs.ivRichBadgeIn : itemView.findViewById(R.id.ivRichBadgeIn);
         if (badgeIn != null) badgeIn.setVisibility(View.GONE);
 
-        View badgeOut = itemView.findViewById(R.id.ivRichBadgeOut);
+        View badgeOut = refs != null ? refs.ivRichBadgeOut : itemView.findViewById(R.id.ivRichBadgeOut);
         if (badgeOut != null) badgeOut.setVisibility(View.GONE);
 
-        View stickerTag = itemView.findViewById(R.id.layoutStickerPackTag);
+        View stickerTag = refs != null ? refs.layoutStickerPackTag : itemView.findViewById(R.id.layoutStickerPackTag);
         if (stickerTag != null) {
             stickerTag.setVisibility(View.GONE);
         }
 
-        View timeContainer = itemView.findViewById(R.id.layoutMessageTimeContainer);
+        View timeContainer = refs != null ? refs.layoutMessageTimeContainer : itemView.findViewById(R.id.layoutMessageTimeContainer);
         if (timeContainer != null) {
             if (timeContainer.getBackground() != null) {
                 timeContainer.setBackground(null);
@@ -3357,7 +4327,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
 
-        View layoutMediaContainer = itemView.findViewById(R.id.layoutMediaContainer);
+        View layoutMediaContainer = refs != null ? refs.layoutMediaContainer : itemView.findViewById(R.id.layoutMediaContainer);
         if (layoutMediaContainer != null) {
             updateLayoutParamsIfChanged(
                     layoutMediaContainer,
@@ -3368,7 +4338,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             clearRoundedOutline(layoutMediaContainer);
         }
 
-        View layoutSingleMedia = itemView.findViewById(R.id.layoutSingleMedia);
+        View layoutSingleMedia = refs != null ? refs.layoutSingleMedia : itemView.findViewById(R.id.layoutSingleMedia);
         if (layoutSingleMedia != null) {
             updateLayoutParamsIfChanged(
                     layoutSingleMedia,
@@ -3379,7 +4349,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             clearRoundedOutline(layoutSingleMedia);
         }
 
-        ImageView img = itemView.findViewById(R.id.ivMessageImage);
+        if (img == null) img = itemView.findViewById(R.id.ivMessageImage);
         if (img != null) {
             clearRoundedOutline(img);
             if (img.getScaleType() != ImageView.ScaleType.CENTER_CROP) {
@@ -3391,7 +4361,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
 
-        com.messenger.prime.TextureVideoView vv = itemView.findViewById(R.id.videoMessagePreview);
+        if (vv == null) vv = itemView.findViewById(R.id.videoMessagePreview);
         if (vv != null) {
             clearRoundedOutline(vv);
             vv.setScaleX(1.0f);
@@ -3517,19 +4487,29 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         });
     }
 
-    private void bindVideoNoteMessage(View itemView, ChatMessage message, boolean isOutgoing, int position) {
-        FrameLayout vnContainer = itemView.findViewById(R.id.layoutVideoNoteContainer);
+    private void bindVideoNoteMessage(
+            View itemView,
+            BubbleViewRefs refs,
+            View layoutSelectionCircle,
+            ImageView ivSelectionCheck,
+            ImageView ivMessageStatus,
+            ChatMessage message,
+            boolean isOutgoing,
+            int position
+    ) {
+        FrameLayout vnContainer = refs != null ? refs.layoutVideoNoteContainer : itemView.findViewById(R.id.layoutVideoNoteContainer);
         if (vnContainer == null) return;
 
-        ImageView ivImg = itemView.findViewById(R.id.ivVideoNoteImage);
-        com.messenger.prime.TextureVideoView vvPlayer = itemView.findViewById(R.id.vvVideoNotePlayer);
-        com.messenger.prime.PrimeWaterLoadingView pbFrame = itemView.findViewById(R.id.pbVideoNoteFrameProgress);
-        ImageView ivPlayIcon = itemView.findViewById(R.id.ivVideoNotePlayIcon);
-        TextView tvTime = itemView.findViewById(R.id.tvVideoNoteTimeBadge);
+        ImageView ivImg = refs != null ? refs.ivVideoNoteImage : itemView.findViewById(R.id.ivVideoNoteImage);
+        com.messenger.prime.TextureVideoView vvPlayer = refs != null ? refs.vvVideoNotePlayer : itemView.findViewById(R.id.vvVideoNotePlayer);
+        com.messenger.prime.PrimeWaterLoadingView pbFrame = refs != null ? refs.pbVideoNoteFrameProgress : itemView.findViewById(R.id.pbVideoNoteFrameProgress);
+        ImageView ivPlayIcon = refs != null ? refs.ivVideoNotePlayIcon : itemView.findViewById(R.id.ivVideoNotePlayIcon);
+        TextView tvTime = refs != null ? refs.tvVideoNoteTimeBadge : itemView.findViewById(R.id.tvVideoNoteTimeBadge);
 
         ensureAppearanceCache(itemView.getContext());
 
-        View layoutBubble = itemView.findViewById(isOutgoing ? R.id.layoutOutgoingBubble : R.id.layoutIncomingBubble);
+        View layoutBubble = refs != null ? refs.layoutBubble
+                : itemView.findViewById(isOutgoing ? R.id.layoutOutgoingBubble : R.id.layoutIncomingBubble);
         if (layoutBubble != null) {
             layoutBubble.setTag(R.id.tag_bubble_style_key, null);
             layoutBubble.setBackground(null);
@@ -3545,7 +4525,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ((ViewGroup) itemView).setClipToPadding(false);
         }
 
-        View layoutMediaContainer = itemView.findViewById(R.id.layoutMediaContainer);
+        View layoutMediaContainer = refs != null ? refs.layoutMediaContainer : itemView.findViewById(R.id.layoutMediaContainer);
         if (layoutMediaContainer != null) {
             layoutMediaContainer.setVisibility(View.GONE);
         }
@@ -3559,7 +4539,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 isOutgoing ? (Gravity.END | Gravity.RIGHT) : (Gravity.START | Gravity.LEFT)
         );
 
-        View block = itemView.findViewById(isOutgoing ? R.id.layoutOutgoingMessageBlock : R.id.layoutIncomingMessageBlock);
+        View block = refs != null ? refs.layoutBlock
+                : itemView.findViewById(isOutgoing ? R.id.layoutOutgoingMessageBlock : R.id.layoutIncomingMessageBlock);
         if (block instanceof LinearLayout) {
             ((LinearLayout) block).setGravity(isOutgoing ? (Gravity.END | Gravity.RIGHT) : (Gravity.START | Gravity.LEFT));
         }
@@ -3879,8 +4860,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (pbFrame != null) pbFrame.setOnLongClickListener(longClickListener);
         itemView.setOnLongClickListener(longClickListener);
 
-        View layoutSelectionCircle = itemView.findViewById(R.id.layoutSelectionCircle);
-        ImageView ivSelectionCheck = itemView.findViewById(R.id.ivSelectionCheck);
+        if (layoutSelectionCircle == null) layoutSelectionCircle = itemView.findViewById(R.id.layoutSelectionCircle);
+        if (ivSelectionCheck == null) ivSelectionCheck = itemView.findViewById(R.id.ivSelectionCheck);
         boolean isSelected = isSelectedInMultiMode(message);
 
         if (layoutSelectionCircle != null) {
@@ -3902,20 +4883,20 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
 
-        ImageView ivVideoNoteStatusBadge = itemView.findViewById(R.id.ivVideoNoteStatusBadge);
+        ImageView ivVideoNoteStatusBadge = refs != null ? refs.ivVideoNoteStatusBadge : itemView.findViewById(R.id.ivVideoNoteStatusBadge);
         if (ivVideoNoteStatusBadge != null) {
             bindMessageStatusIcon(ivVideoNoteStatusBadge, message, position, isOutgoing, true);
         }
 
-        ImageView ivMessageStatus = itemView.findViewById(R.id.ivMessageStatus);
+        if (ivMessageStatus == null) ivMessageStatus = itemView.findViewById(R.id.ivMessageStatus);
         if (ivMessageStatus != null) {
             bindMessageStatusIcon(ivMessageStatus, message, position, isOutgoing, false);
         }
 
-        View layoutMessageProgress = itemView.findViewById(R.id.layoutMessageProgress);
-        com.messenger.prime.PrimeWaterLoadingView pbMessageProgress = itemView.findViewById(R.id.pbMessageProgress);
-        TextView tvMessageProgressPercent = itemView.findViewById(R.id.tvMessageProgressPercent);
-        ImageButton btnCancelMessageSending = itemView.findViewById(R.id.btnCancelMessageSending);
+        View layoutMessageProgress = refs != null ? refs.layoutMessageProgress : itemView.findViewById(R.id.layoutMessageProgress);
+        com.messenger.prime.PrimeWaterLoadingView pbMessageProgress = refs != null ? refs.pbMessageProgress : itemView.findViewById(R.id.pbMessageProgress);
+        TextView tvMessageProgressPercent = refs != null ? refs.tvMessageProgressPercent : itemView.findViewById(R.id.tvMessageProgressPercent);
+        ImageButton btnCancelMessageSending = refs != null ? refs.btnCancelMessageSending : itemView.findViewById(R.id.btnCancelMessageSending);
 
         if (layoutMessageProgress != null) {
             if (message.getMessageStatus() == MessageStatus.SENDING && message.getSendingProgress() > 0 && message.getSendingProgress() < 100) {
@@ -3969,9 +4950,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (isOverlayBadge || !isOutgoing) {
                 readTint = readGreen;
             } else {
-                int dr = Math.abs(Color.red(cachedAccentColor) - Color.red(readGreen));
-                int dg = Math.abs(Color.green(cachedAccentColor) - Color.green(readGreen));
-                int db = Math.abs(Color.blue(cachedAccentColor) - Color.blue(readGreen));
+                int outgoingRefColor = (cachedOutgoingPalette != null)
+                        ? cachedOutgoingPalette.getBackgroundStart()
+                        : cachedAccentColor;
+                int dr = Math.abs(Color.red(outgoingRefColor) - Color.red(readGreen));
+                int dg = Math.abs(Color.green(outgoingRefColor) - Color.green(readGreen));
+                int db = Math.abs(Color.blue(outgoingRefColor) - Color.blue(readGreen));
                 readTint = (dr + dg + db < 150) ? cachedOnAccentColor : readGreen;
             }
             ivStatus.setImageTintList(ColorStateList.valueOf(readTint));
@@ -4098,6 +5082,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         int primaryTextColor = isOutgoing ? cachedOnAccentColor : cachedIncomingTextPrimary;
         int secondaryTextColor = isOutgoing ? cachedOnAccentSecondary : cachedIncomingTextSecondary;
+        int outgoingAccentHighlight = (cachedOutgoingPalette != null)
+                ? cachedOutgoingPalette.getAccentHighlight()
+                : cachedOnAccentColor;
         int effectiveAccent = customAccent != null ? customAccent : cachedAccentColor;
 
         int checkedFillColor;
@@ -4105,13 +5092,18 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         int progressTintColor;
         int uncheckedAccentColor;
         if (isOutgoing) {
+            int outgoingBgRef = (cachedOutgoingPalette != null)
+                    ? cachedOutgoingPalette.getBackgroundStart()
+                    : cachedAccentColor;
             boolean highContrast = customAccent != null
-                    && ColorUtils.calculateContrast(customAccent, cachedAccentColor) >= 2.4;
-            checkedFillColor = highContrast ? customAccent : cachedOnAccentColor;
+                    && ColorUtils.calculateContrast(customAccent, outgoingBgRef) >= 2.4;
+            checkedFillColor = highContrast ? customAccent : outgoingAccentHighlight;
             checkedIconTint = highContrast
                     ? ColorAccentManager.getOnAccentColor(customAccent)
-                    : (customAccent != null ? customAccent : cachedAccentColor);
-            progressTintColor = highContrast ? customAccent : cachedOnAccentColor;
+                    : (customAccent != null
+                        ? customAccent
+                        : (cachedOutgoingBtnIcon));
+            progressTintColor = highContrast ? customAccent : outgoingAccentHighlight;
             uncheckedAccentColor = highContrast
                     ? ColorUtils.setAlphaComponent(customAccent, 210)
                     : secondaryTextColor;
@@ -4129,7 +5121,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             TextView tvTitle = new TextView(ctx);
             tvTitle.setText(checklist.getTitle());
             tvTitle.setTextColor(primaryTextColor);
-            tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+            tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(13f, cachedBubbleConfig.getTextSizeSp() - 0.5f));
             tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             tvTitle.setMaxWidth(maxWidthPx);
             LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
@@ -4307,7 +5299,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             row.addView(box);
 
             TextView tvItem = new TextView(ctx);
-            tvItem.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            tvItem.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(12f, cachedBubbleConfig.getTextSizeSp() - 1f));
             tvItem.setMaxWidth(maxWidthPx - (int) (36 * cachedDensity));
             if (line.getChecked()) {
                 tvItem.setTextColor(secondaryTextColor);
@@ -4341,7 +5333,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     }
                     NotesHelper.ParsedChecklist nextParsed = NotesHelper.parseChecklist(updated);
                     if (nextParsed != null) {
-                        bindChecklistView(container, message, nextParsed, adapterPos, isOutgoing, itemView, lastTouchRaw);
+                        bindChecklistView(container, message, nextParsed, adapterPos, isOutgoing, itemView, lastTouchRaw, attachmentMaxWidthPx);
                     }
                 }
             });
@@ -6207,8 +7199,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return inSampleSize;
     }
 
-    private void startDownloadSimulation(ChatMessage message, int position) {
-        if (message.isDownloading()) return;
+    private final Set<String> cancelledFileDownloads = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    private void startRealFileDownload(Context context, ChatMessage message, int position) {
+        if (context == null || message == null || message.isDownloading()) return;
+        String url = message.getImagePath();
+        if (!ChatFileHelper.isRemoteUrl(url)) return;
+
+        final String msgKey = message.getMessageId() != null ? message.getMessageId() : url;
+        cancelledFileDownloads.remove(msgKey);
         message.setDownloading(true);
         message.setDownloadProgress(0);
         int idx = messages.indexOf(message);
@@ -6218,32 +7217,51 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             notifyItemChanged(position);
         }
 
-        Handler handler = new Handler(Looper.getMainLooper());
-        Runnable runnable = new Runnable() {
-            @Override
-            public void run() {
-                if (!message.isDownloading()) return;
-                int cur = message.getDownloadProgress() + 15;
-                int currentIdx = messages.indexOf(message);
-                if (cur >= 100) {
-                    message.setDownloadProgress(100);
+        final Context appCtx = context.getApplicationContext();
+        ChatFileHelper.downloadRemoteFileToLocal(
+                appCtx,
+                url,
+                message.getFileName(),
+                pct -> {
+                    if (cancelledFileDownloads.contains(msgKey)) return kotlin.Unit.INSTANCE;
+                    message.setDownloadProgress(pct);
+                    int curIdx = messages.indexOf(message);
+                    if (curIdx != -1) notifyItemChanged(curIdx);
+                    return kotlin.Unit.INSTANCE;
+                },
+                localFile -> {
+                    cancelledFileDownloads.remove(msgKey);
                     message.setDownloading(false);
-                    if (currentIdx != -1) {
-                        notifyItemChanged(currentIdx);
+                    message.setDownloadProgress(100);
+                    message.setImagePath(localFile.getAbsolutePath());
+                    if (message.getFileSize() <= 0L) {
+                        message.setFileSize(localFile.length());
                     }
-                } else {
-                    message.setDownloadProgress(cur);
-                    if (currentIdx != -1) {
-                        notifyItemChanged(currentIdx);
+                    int curIdx = messages.indexOf(message);
+                    if (curIdx != -1) notifyItemChanged(curIdx);
+                    return kotlin.Unit.INSTANCE;
+                },
+                errMsg -> {
+                    boolean wasCancelled = cancelledFileDownloads.remove(msgKey);
+                    message.setDownloading(false);
+                    message.setDownloadProgress(0);
+                    int curIdx = messages.indexOf(message);
+                    if (curIdx != -1) notifyItemChanged(curIdx);
+                    if (!wasCancelled) {
+                        PrimeNotification.INSTANCE.show(appCtx, errMsg, null);
                     }
-                    handler.postDelayed(this, 150);
-                }
-            }
-        };
-        handler.postDelayed(runnable, 150);
+                    return kotlin.Unit.INSTANCE;
+                },
+                () -> cancelledFileDownloads.contains(msgKey) || !message.isDownloading()
+        );
     }
 
-    private void cancelDownloadSimulation(ChatMessage message, int position) {
+    private void cancelRealFileDownload(ChatMessage message, int position) {
+        if (message == null) return;
+        String msgKey = message.getMessageId() != null ? message.getMessageId() : message.getImagePath();
+        if (msgKey != null) {
+            cancelledFileDownloads.add(msgKey);
+        }
         message.setDownloading(false);
         message.setDownloadProgress(0);
         int idx = messages.indexOf(message);
@@ -6255,46 +7273,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public static File resolveLocalFile(Context context, String path) {
-        if (path == null || path.trim().isEmpty()) return null;
-        String clean = path.trim();
-        if (clean.startsWith("file://")) {
-            String p = Uri.parse(clean).getPath();
-            clean = p != null ? p : clean;
-        }
-        File f = new File(clean);
-        if (f.exists() && f.isFile()) return f;
-        if (context != null) {
-            File inFiles = new File(context.getFilesDir(), clean);
-            if (inFiles.exists() && inFiles.isFile()) return inFiles;
-            File inCache = new File(context.getCacheDir(), clean);
-            if (inCache.exists() && inCache.isFile()) return inCache;
-            File inExtFiles = context.getExternalFilesDir(null);
-            if (inExtFiles != null) {
-                File fExt = new File(inExtFiles, clean);
-                if (fExt.exists() && fExt.isFile()) return fExt;
-            }
-        }
-        return null;
-    }
-
-    private static boolean isFileLocallyAvailable(Context context, String path) {
-        if (path == null || path.trim().isEmpty()) return false;
-        String clean = path.trim();
-        if (clean.startsWith("content://")) {
-            if (context != null) {
-                try (java.io.InputStream is = context.getContentResolver().openInputStream(Uri.parse(clean))) {
-                    return is != null;
-                } catch (Exception e) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return resolveLocalFile(context, clean) != null;
-    }
-
-    private static boolean isFileLocallyAvailable(String path) {
-        return isFileLocallyAvailable(null, path);
+        return ChatFileHelper.resolveLocalFile(context, path);
     }
 
     public static void openFile(Context context, String filePath) {
@@ -6302,155 +7281,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public static void openFile(Context context, String filePath, String fallbackFileName) {
-        if (context == null || filePath == null || filePath.trim().isEmpty()) return;
-        Activity act = getActivityFromContext(context);
-        try {
-            if (act instanceof ChatPersonActivity) {
-                ((ChatPersonActivity) act).setOpeningSubActivity(true);
-            }
-
-            String cleanPath = filePath.trim();
-            Uri uri;
-            String mime = null;
-
-            if (cleanPath.startsWith("content://")) {
-                uri = Uri.parse(cleanPath);
-                try {
-                    mime = context.getContentResolver().getType(uri);
-                } catch (Exception ignored) {}
-                if (mime == null || mime.isEmpty() || "*/*".equals(mime)) {
-                    mime = getMimeType(fallbackFileName != null && !fallbackFileName.isEmpty() ? fallbackFileName : cleanPath);
-                }
-            } else {
-                File file = resolveLocalFile(context, cleanPath);
-                if (file == null || !file.exists()) {
-                    if (act != null) {
-                        PrimeNotification.INSTANCE.show(act, "Файл не найден на устройстве", null);
-                    }
-                    return;
-                }
-
-                try {
-                    uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
-                } catch (IllegalArgumentException rootErr) {
-                    String safeName = (fallbackFileName != null && !fallbackFileName.trim().isEmpty()
-                            ? fallbackFileName.trim()
-                            : file.getName()).replaceAll("[\\\\/:*?\"<>|]", "_");
-                    File cacheCopy = new File(context.getCacheDir(), "open_" + System.currentTimeMillis() + "_" + safeName);
-                    try (java.io.InputStream is = new java.io.FileInputStream(file);
-                         java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheCopy)) {
-                        byte[] buf = new byte[8192];
-                        int len;
-                        while ((len = is.read(buf)) > 0) {
-                            fos.write(buf, 0, len);
-                        }
-                        fos.flush();
-                    }
-                    uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", cacheCopy);
-                }
-
-                mime = getMimeType(file.getName());
-                if ("*/*".equals(mime) && fallbackFileName != null && !fallbackFileName.isEmpty()) {
-                    mime = getMimeType(fallbackFileName);
-                }
-            }
-
-            if (mime == null || mime.isEmpty()) {
-                mime = "*/*";
-            }
-
-            final String candidateFileName = (fallbackFileName != null && !fallbackFileName.trim().isEmpty())
-                    ? fallbackFileName.trim()
-                    : (uri.getLastPathSegment() != null ? uri.getLastPathSegment() : "");
-            PluginRuntime.dispatchFileOpen(context, candidateFileName, filePath, mime);
-            if (act != null && PluginManager.INSTANCE.isPluginFileName(candidateFileName)) {
-                final Uri pluginUri = uri;
-                final String finalMime = mime;
-                PrimeBlurDialog.show(
-                        act,
-                        "Файл плагина",
-                        "Установить «" + candidateFileName + "» в систему плагинов Prime?",
-                        "Установить",
-                        "Открыть файл",
-                        R.drawable.ic_extension,
-                        false,
-                        null,
-                        () -> {
-                            PluginItem imported = PluginManager.INSTANCE.importPluginFile(act, pluginUri, candidateFileName);
-                            if (imported != null) {
-                                PrimeNotification.INSTANCE.show(act, "Плагин «" + imported.effectiveTitle() + "» установлен", null);
-                            } else {
-                                PrimeNotification.INSTANCE.show(act, "Не удалось установить файл плагина", null);
-                            }
-                            return kotlin.Unit.INSTANCE;
-                        },
-                        () -> {
-                            launchExternalFileViewer(context, act, pluginUri, finalMime, candidateFileName);
-                            return kotlin.Unit.INSTANCE;
-                        }
-                );
-                return;
-            }
-
-            launchExternalFileViewer(context, act, uri, mime, candidateFileName);
-        } catch (Exception e) {
-            if (act != null) {
-                PrimeNotification.INSTANCE.show(act, "Ошибка при открытии файла: " + e.getMessage(), null);
-            }
-        }
-    }
-
-    private static void launchExternalFileViewer(Context context, Activity act, Uri uri, String mime, String fileLabel) {
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(uri, mime);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            intent.setClipData(android.content.ClipData.newRawUri("", uri));
-            if (!(context instanceof Activity)) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            }
-
-            try {
-                context.startActivity(intent);
-            } catch (android.content.ActivityNotFoundException noAppEx) {
-                Intent chooserIntent = new Intent(Intent.ACTION_VIEW);
-                chooserIntent.setDataAndType(uri, "*/*");
-                chooserIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                chooserIntent.setClipData(android.content.ClipData.newRawUri("", uri));
-                Intent chooser = Intent.createChooser(chooserIntent, "Открыть файл");
-                if (!(context instanceof Activity)) {
-                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                }
-                try {
-                    context.startActivity(chooser);
-                } catch (Exception innerEx) {
-                    if (act != null) {
-                        PrimeNotification.INSTANCE.show(act, "Нет приложения для открытия файла", null);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            Log.e("ChatAdapter", "Failed to open file: " + fileLabel, e);
-            if (act != null) {
-                PrimeNotification.INSTANCE.show(act, "Не удалось открыть файл", null);
-            }
-        }
-    }
-
-    private static String getMimeType(String filePath) {
-        if (filePath == null) return "*/*";
-        String ext = "";
-        int lastDot = filePath.lastIndexOf('.');
-        if (lastDot != -1 && lastDot < filePath.length() - 1) {
-            ext = filePath.substring(lastDot + 1).toLowerCase(Locale.US);
-        }
-        if (!ext.isEmpty()) {
-            String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-            if (type != null && !type.isEmpty()) {
-                return type;
-            }
-        }
-        return "*/*";
+        ChatFileHelper.openOrInstallChatFile(context, filePath, fallbackFileName);
     }
 
     class IncomingViewHolder extends RecyclerView.ViewHolder {
@@ -6510,6 +7341,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         ImageView ivSelectionCheck;
         View layoutStickerPackTag;
         TextView tvStickerPackTag;
+        final BubbleViewRefs refs;
         final float[] lastTouchRaw = new float[2];
         int lastTouchedAttachmentIndex = -1;
         ChatMessage boundMessage;
@@ -6518,6 +7350,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         IncomingViewHolder(@NonNull View itemView) {
             super(itemView);
+            this.refs = new BubbleViewRefs(itemView);
             layoutSelectionCircle = itemView.findViewById(R.id.layoutSelectionCircle);
             ivSelectionCheck = itemView.findViewById(R.id.ivSelectionCheck);
             tvDateHeader = itemView.findViewById(R.id.tvDateHeader);
@@ -6605,7 +7438,13 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
 
-        void bind(ChatMessage message, boolean showDateHeader, OnMessageLongClickListener listener, int position) {
+        void bind(
+                ChatMessage message,
+                boolean showDateHeader,
+                ChatBubbleStyleManager.GroupPosition groupPos,
+                OnMessageLongClickListener listener,
+                int position
+        ) {
             this.boundMessage = message;
             this.boundPosition = position;
             Context ctx = itemView.getContext();
@@ -6615,13 +7454,19 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 layoutUnreadHeader.setVisibility(message.isFirstUnread() ? View.VISIBLE : View.GONE);
             }
 
-            bindDateHeader(itemView, tvDateHeader, showDateHeader, message.getTimestamp());
+            bindDateHeader(itemView, refs, tvDateHeader, showDateHeader, message.getTimestamp());
 
             if (layoutQuotedReply != null) {
                 if (message.isReply()) {
                     layoutQuotedReply.setVisibility(View.VISIBLE);
                     float quoteR = Math.max(8f * cachedDensity, Math.min(14f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
-                    applyCardSurface(layoutQuotedReply, cachedIncomingCardBg, quoteR);
+                    applyCardSurfaceWithStroke(
+                            layoutQuotedReply,
+                            cachedIncomingCardBg,
+                            cachedIncomingCardStroke,
+                            cachedDensity,
+                            quoteR
+                    );
                     if (layoutQuotedReply instanceof ViewGroup && ((ViewGroup) layoutQuotedReply).getChildCount() > 0) {
                         ((ViewGroup) layoutQuotedReply).getChildAt(0).setBackgroundColor(cachedAccentColor);
                     }
@@ -6661,9 +7506,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             boolean isVideoNote = message.isVideoNote();
             boolean isSticker = message.isSticker();
             if (isVideoNote) {
-                bindVideoNoteMessage(itemView, message, false, position);
+                bindVideoNoteMessage(itemView, refs, layoutSelectionCircle, ivSelectionCheck, null, message, false, position);
             } else if (!isSticker) {
-                resetBubbleForNormalMessage(itemView, false);
+                resetBubbleForNormalMessage(itemView, refs, ivMessageImage, videoMessagePreview, false, groupPos);
                 if (layoutIncomingBubble != null) {
                     layoutIncomingBubble.setElevation(0f);
                 }
@@ -6675,7 +7520,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
 
             bindMessageAttachments(
-                message, position,
+                refs, message, position,
                 layoutMediaContainer, ivMessageImage, videoMessagePreview, ivVideoPlayBadge, tvVideoDuration,
                 layoutFileContainer, ivFileIcon, tvFileName, tvFileSize,
                 btnFileDownload, layoutDownloadProgress, pbDownloadProgress, tvDownloadPercent, btnCancelDownload
@@ -6720,8 +7565,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
 
             View layoutFileContainerForWidth = layoutFileContainer;
-            View layoutMusicContainerForWidth = itemView.findViewById(R.id.layoutMusicContainer);
-            View layoutVoiceContainerForWidth = itemView.findViewById(R.id.layoutVoiceContainer);
+            View layoutMusicContainerForWidth = refs.layoutMusicContainer;
+            View layoutVoiceContainerForWidth = refs.layoutVoiceContainer;
             int attachmentConstraintWidthPx = (isSticker || isVideoNote)
                     ? -1
                     : getActiveAttachmentWidthPx(ctx, layoutMediaContainer, layoutFileContainerForWidth, layoutMusicContainerForWidth, layoutVoiceContainerForWidth);
@@ -6768,7 +7613,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         String thBg = cachedIsDark ? "rgba(51, 65, 85, 0.8)" : "rgba(226, 232, 240, 0.9)";
                         String borderColor = cachedIsDark ? "rgba(71, 85, 105, 0.6)" : "rgba(203, 213, 225, 0.8)";
 
-                        String css = "<style>body { margin: 0; padding: 0; font-family: sans-serif; font-size: 16px; color: " + textColor + "; background-color: transparent; line-height: 1.45; word-wrap: break-word; }" +
+                        String css = "<style>body { margin: 0; padding: 0; font-family: sans-serif; font-size: " + cachedBubbleConfig.getTextSizeSp() + "px; color: " + textColor + "; background-color: transparent; line-height: 1.45; word-wrap: break-word; }" +
                             "h1, h2, h3, h4 { margin: 4px 0; font-weight: 600; line-height: 1.3; } " +
                             "h1 { font-size: 1.35em; } h2 { font-size: 1.2em; } h3 { font-size: 1.1em; } h4 { font-size: 1.0em; } " +
                             "p, div { margin: 2px 0; } " +
@@ -6785,7 +7630,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         wvRichMessage.setBackgroundColor(0x00000000);
                     }
                 } else {
-                    if (wvRichMessage != null) {
+                    if (wvRichMessage != null && wvRichMessage.getVisibility() == View.VISIBLE) {
                         wvRichMessage.setVisibility(View.GONE);
                         wvRichMessage.loadUrl("about:blank");
                     }
@@ -6798,14 +7643,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     } else {
                         if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
                         tvMessageText.setVisibility(View.VISIBLE);
+                        tvMessageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, cachedBubbleConfig.getTextSizeSp());
                         tvMessageText.setTextColor(cachedIncomingTextPrimary);
-                        applyAttachmentWidthConstraints(itemView, tvMessageText, ctx, attachmentConstraintWidthPx);
+                        applyAttachmentWidthConstraints(itemView, refs, tvMessageText, ctx, attachmentConstraintWidthPx);
                         bindTextWithHashtags(tvMessageText, cleanText, false);
                         tvMessageText.setPadding((int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity), (int) (2 * cachedDensity));
                         tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
                         tvMessageText.setTextIsSelectable(!isMultiSelectionMode);
                         setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
-                        bindLinkPreview(itemView, text, message, attachmentConstraintWidthPx);
+                        bindLinkPreview(itemView, refs, text, message, attachmentConstraintWidthPx);
                         tvMessageText.setOnClickListener(v -> {
                             if (SystemClock.uptimeMillis() - lastHashtagClickMs < 350L) {
                                 return;
@@ -6827,9 +7673,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
             } else {
                 tvMessageText.setVisibility(View.GONE);
-                applyAttachmentWidthConstraints(itemView, tvMessageText, ctx, attachmentConstraintWidthPx);
+                applyAttachmentWidthConstraints(itemView, refs, tvMessageText, ctx, attachmentConstraintWidthPx);
                 if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
-                if (wvRichMessage != null) {
+                if (wvRichMessage != null && wvRichMessage.getVisibility() == View.VISIBLE) {
                     wvRichMessage.setVisibility(View.GONE);
                     wvRichMessage.loadUrl("about:blank");
                 }
@@ -6979,6 +7825,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         ImageView ivSelectionCheck;
         View layoutStickerPackTag;
         TextView tvStickerPackTag;
+        final BubbleViewRefs refs;
         final float[] lastTouchRaw = new float[2];
         int lastTouchedAttachmentIndex = -1;
         ChatMessage boundMessage;
@@ -6987,6 +7834,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         OutgoingViewHolder(@NonNull View itemView) {
             super(itemView);
+            this.refs = new BubbleViewRefs(itemView);
             layoutSelectionCircle = itemView.findViewById(R.id.layoutSelectionCircle);
             ivSelectionCheck = itemView.findViewById(R.id.ivSelectionCheck);
             tvDateHeader = itemView.findViewById(R.id.tvDateHeader);
@@ -7077,26 +7925,41 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
 
-        void bind(ChatMessage message, boolean showDateHeader, OnMessageLongClickListener listener, int position) {
+        void bind(
+                ChatMessage message,
+                boolean showDateHeader,
+                ChatBubbleStyleManager.GroupPosition groupPos,
+                OnMessageLongClickListener listener,
+                int position
+        ) {
             this.boundMessage = message;
             this.boundPosition = position;
             Context ctx = itemView.getContext();
             ensureAppearanceCache(ctx);
 
-            bindDateHeader(itemView, tvDateHeader, showDateHeader, message.getTimestamp());
+            bindDateHeader(itemView, refs, tvDateHeader, showDateHeader, message.getTimestamp());
 
             if (layoutQuotedReply != null) {
                 if (message.isReply()) {
                     layoutQuotedReply.setVisibility(View.VISIBLE);
                     float quoteR = Math.max(8f * cachedDensity, Math.min(14f * cachedDensity, cachedBubbleRadiusPx - 4f * cachedDensity));
-                    applyCardSurface(layoutQuotedReply, cachedOnAccentOverlay, quoteR);
+                    int quoteAccent = (cachedOutgoingPalette != null)
+                            ? cachedOutgoingPalette.getAccentHighlight()
+                            : cachedOnAccentColor;
+                    applyCardSurfaceWithStroke(
+                            layoutQuotedReply,
+                            cachedOnAccentOverlay,
+                            cachedOutgoingCardStroke,
+                            cachedDensity,
+                            quoteR
+                    );
                     if (layoutQuotedReply instanceof ViewGroup && ((ViewGroup) layoutQuotedReply).getChildCount() > 0) {
-                        ((ViewGroup) layoutQuotedReply).getChildAt(0).setBackgroundColor(cachedOnAccentColor);
+                        ((ViewGroup) layoutQuotedReply).getChildAt(0).setBackgroundColor(quoteAccent);
                     }
                     bindQuotedAttachmentThumb(ctx, ivQuotedThumb, message);
                     if (tvQuotedSender != null) {
                         tvQuotedSender.setText(message.getReplyToSender());
-                        tvQuotedSender.setTextColor(cachedOnAccentColor);
+                        tvQuotedSender.setTextColor(quoteAccent);
                     }
                     if (tvQuotedText != null) {
                         String qText = message.getReplyToText();
@@ -7129,9 +7992,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             boolean isVideoNoteOutgoing = message.isVideoNote();
             boolean isSticker = message.isSticker();
             if (isVideoNoteOutgoing) {
-                bindVideoNoteMessage(itemView, message, true, position);
+                bindVideoNoteMessage(itemView, refs, layoutSelectionCircle, ivSelectionCheck, ivMessageStatus, message, true, position);
             } else if (!isSticker) {
-                resetBubbleForNormalMessage(itemView, true);
+                resetBubbleForNormalMessage(itemView, refs, ivMessageImage, videoMessagePreview, true, groupPos);
                 if (layoutOutgoingBubble != null) {
                     layoutOutgoingBubble.setElevation(0f);
                 }
@@ -7143,7 +8006,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
 
             bindMessageAttachments(
-                message, position,
+                refs, message, position,
                 layoutMediaContainer, ivMessageImage, videoMessagePreview, ivVideoPlayBadge, tvVideoDuration,
                 layoutFileContainer, ivFileIcon, tvFileName, tvFileSize,
                 btnFileDownload, layoutDownloadProgress, pbDownloadProgress, tvDownloadPercent, btnCancelDownload
@@ -7188,8 +8051,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
 
             View layoutFileContainerForWidth = layoutFileContainer;
-            View layoutMusicContainerForWidth = itemView.findViewById(R.id.layoutMusicContainer);
-            View layoutVoiceContainerForWidth = itemView.findViewById(R.id.layoutVoiceContainer);
+            View layoutMusicContainerForWidth = refs.layoutMusicContainer;
+            View layoutVoiceContainerForWidth = refs.layoutVoiceContainer;
             int attachmentConstraintWidthPx = (isSticker || isVideoNoteOutgoing)
                     ? -1
                     : getActiveAttachmentWidthPx(ctx, layoutMediaContainer, layoutFileContainerForWidth, layoutMusicContainerForWidth, layoutVoiceContainerForWidth);
@@ -7237,7 +8100,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         String thBg = darkOnAccent ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.25)";
                         String borderColor = darkOnAccent ? "rgba(15, 23, 42, 0.24)" : "rgba(255, 255, 255, 0.35)";
 
-                        String css = "<style>body { margin: 0; padding: 0; font-family: sans-serif; font-size: 16px; color: " + textColor + "; background-color: transparent; line-height: 1.45; word-wrap: break-word; }" +
+                        String css = "<style>body { margin: 0; padding: 0; font-family: sans-serif; font-size: " + cachedBubbleConfig.getTextSizeSp() + "px; color: " + textColor + "; background-color: transparent; line-height: 1.45; word-wrap: break-word; }" +
                             "h1, h2, h3, h4 { margin: 4px 0; font-weight: 600; line-height: 1.3; } " +
                             "h1 { font-size: 1.35em; } h2 { font-size: 1.2em; } h3 { font-size: 1.1em; } h4 { font-size: 1.0em; } " +
                             "p, div { margin: 2px 0; } " +
@@ -7254,7 +8117,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         wvRichMessage.setBackgroundColor(0x00000000);
                     }
                 } else {
-                    if (wvRichMessage != null) {
+                    if (wvRichMessage != null && wvRichMessage.getVisibility() == View.VISIBLE) {
                         wvRichMessage.setVisibility(View.GONE);
                         wvRichMessage.loadUrl("about:blank");
                     }
@@ -7267,14 +8130,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     } else {
                         if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
                         tvMessageText.setVisibility(View.VISIBLE);
+                        tvMessageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, cachedBubbleConfig.getTextSizeSp());
                         tvMessageText.setTextColor(cachedOnAccentColor);
-                        applyAttachmentWidthConstraints(itemView, tvMessageText, ctx, attachmentConstraintWidthPx);
+                        applyAttachmentWidthConstraints(itemView, refs, tvMessageText, ctx, attachmentConstraintWidthPx);
                         bindTextWithHashtags(tvMessageText, cleanText, true);
                         tvMessageText.setPadding((int) (6 * cachedDensity), (int) (4 * cachedDensity), (int) (6 * cachedDensity), (int) (2 * cachedDensity));
                         tvMessageText.setMovementMethod(com.messenger.prime.browser.AppBrowserMovementMethod.getInstance());
                         tvMessageText.setTextIsSelectable(!isMultiSelectionMode);
                         setupCustomTextSelectionActionMode(itemView, tvMessageText, message, position);
-                        bindLinkPreview(itemView, text, message, attachmentConstraintWidthPx);
+                        bindLinkPreview(itemView, refs, text, message, attachmentConstraintWidthPx);
                         tvMessageText.setOnClickListener(v -> {
                             if (SystemClock.uptimeMillis() - lastHashtagClickMs < 350L) {
                                 return;
@@ -7296,9 +8160,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 }
             } else {
                 tvMessageText.setVisibility(View.GONE);
-                applyAttachmentWidthConstraints(itemView, tvMessageText, ctx, attachmentConstraintWidthPx);
+                applyAttachmentWidthConstraints(itemView, refs, tvMessageText, ctx, attachmentConstraintWidthPx);
                 if (layoutChecklistContainer != null) layoutChecklistContainer.setVisibility(View.GONE);
-                if (wvRichMessage != null) {
+                if (wvRichMessage != null && wvRichMessage.getVisibility() == View.VISIBLE) {
                     wvRichMessage.setVisibility(View.GONE);
                     wvRichMessage.loadUrl("about:blank");
                 }
@@ -8416,8 +9280,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         animator.start();
     }
 
-    private void bindDateHeader(View itemView, TextView tvDateHeader, boolean showDateHeader, long timestamp) {
-        View layoutDateHeader = itemView.findViewById(R.id.layoutDateHeader);
+    private void bindDateHeader(
+            View itemView,
+            BubbleViewRefs refs,
+            TextView tvDateHeader,
+            boolean showDateHeader,
+            long timestamp
+    ) {
+        View layoutDateHeader = refs != null ? refs.layoutDateHeader : itemView.findViewById(R.id.layoutDateHeader);
 
         if (showDateHeader && timestamp > 0) {
             if (layoutDateHeader != null) layoutDateHeader.setVisibility(View.VISIBLE);
@@ -8541,6 +9411,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (layoutMessageReaction == null) return;
 
         if (isNotesChat()) {
+            layoutMessageReaction.setTag(R.id.tag_reactions_key, null);
             layoutMessageReaction.setVisibility(View.GONE);
             layoutMessageReaction.removeAllViews();
             return;
@@ -8548,16 +9419,32 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         Map<String, String> reactions = message.getReactionsMap();
         if (reactions == null || reactions.isEmpty()) {
+            layoutMessageReaction.setTag(R.id.tag_reactions_key, null);
             layoutMessageReaction.setVisibility(View.GONE);
             layoutMessageReaction.removeAllViews();
             return;
         }
 
+        Context context = layoutMessageReaction.getContext();
+        ensureAppearanceCache(context);
+
+        StringBuilder keyBuilder = new StringBuilder();
+        keyBuilder.append(cachedDensity).append('|').append(cachedCurrentUser).append('|');
+        for (Map.Entry<String, String> entry : reactions.entrySet()) {
+            if (entry.getValue() != null && !entry.getValue().trim().isEmpty()) {
+                keyBuilder.append(entry.getKey()).append('=').append(entry.getValue()).append(';');
+            }
+        }
+        String reactionsKey = keyBuilder.toString();
+        if (layoutMessageReaction.getVisibility() == View.VISIBLE
+                && reactionsKey.equals(layoutMessageReaction.getTag(R.id.tag_reactions_key))) {
+            return;
+        }
+        layoutMessageReaction.setTag(R.id.tag_reactions_key, reactionsKey);
+
         layoutMessageReaction.setVisibility(View.VISIBLE);
         layoutMessageReaction.removeAllViews();
 
-        Context context = layoutMessageReaction.getContext();
-        ensureAppearanceCache(context);
         float density = cachedDensity;
         int chipPaddingH = (int) (6 * density);
         int chipPaddingV = (int) (3 * density);
@@ -8597,12 +9484,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             ivAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
             ivAvatar.setShapeAppearanceModel(cachedReactionAvatarShape);
 
-            Bitmap rxBmp = getAvatarBitmapForUser(context, author);
-            if (rxBmp != null) {
-                ivAvatar.setImageBitmap(rxBmp);
-            } else {
-                ivAvatar.setImageResource(R.drawable.ic_person);
-            }
+            bindReactionAvatarAsync(context, ivAvatar, author);
 
             TextView tvEmoji = new TextView(context);
             tvEmoji.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -8612,8 +9494,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             chip.addView(tvEmoji);
             ChatAnimationHelper.animateReactionChip(chip);
 
-            SharedPreferences sp = context.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE);
-            String currentUser = sp.getString("current_user", "");
+            String currentUser = cachedCurrentUser != null ? cachedCurrentUser : "";
             boolean isLocalAuthor = author == null || author.isEmpty() ||
                     author.equalsIgnoreCase("my") || author.equalsIgnoreCase("me") ||
                     (localUsername != null && author.equalsIgnoreCase(localUsername)) ||
@@ -8644,39 +9525,59 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
-    private Bitmap getAvatarBitmapForUser(Context context, String author) {
-        if (context == null) return null;
-
+    private void bindReactionAvatarAsync(Context context, ImageView ivAvatar, String author) {
+        if (context == null || ivAvatar == null) return;
         boolean isLocal = author == null || author.isEmpty() ||
                 AvatarManager.isLocalUserIdentity(context, author);
-
         String avatarUri = isLocal
                 ? AvatarManager.getMyAvatarUri(context)
                 : AvatarManager.getContactAvatarUriOrFile(context, author, author, null);
         if (avatarUri == null || avatarUri.isEmpty()) {
-            return null;
+            ivAvatar.setTag(R.id.tag_avatar_load_key, null);
+            ivAvatar.setImageResource(R.drawable.ic_person);
+            return;
         }
 
-        long lastModified = 0L;
-        if (!avatarUri.startsWith("content://") && !avatarUri.startsWith("http")) {
-            String path = avatarUri.startsWith("file://") ? Uri.parse(avatarUri).getPath() : avatarUri;
-            if (path != null) {
-                File f = new File(path);
-                if (f.exists()) lastModified = f.lastModified();
+        String requestKey = (author != null ? author : "") + ":" + avatarUri;
+        Bitmap quickCached = reactionAvatarCache.get(requestKey);
+        if (quickCached != null && !quickCached.isRecycled()) {
+            ivAvatar.setTag(R.id.tag_avatar_load_key, requestKey);
+            ivAvatar.setImageBitmap(quickCached);
+            return;
+        }
+
+        ivAvatar.setTag(R.id.tag_avatar_load_key, requestKey);
+        ivAvatar.setImageResource(R.drawable.ic_person);
+        final Context appCtx = context.getApplicationContext();
+        ioExecutor.execute(() -> {
+            long lastModified = 0L;
+            if (!avatarUri.startsWith("content://") && !avatarUri.startsWith("http")) {
+                String path = avatarUri.startsWith("file://") ? Uri.parse(avatarUri).getPath() : avatarUri;
+                if (path != null) {
+                    File f = new File(path);
+                    if (f.exists()) lastModified = f.lastModified();
+                }
             }
-        }
-
-        String cacheKey = (author != null ? author : "") + ":" + avatarUri + ":" + lastModified;
-        Bitmap cached = reactionAvatarCache.get(cacheKey);
-        if (cached != null && !cached.isRecycled()) {
-            return cached;
-        }
-
-        Bitmap bmp = loadBitmapFromUriString(context, avatarUri);
-        if (bmp != null) {
-            reactionAvatarCache.put(cacheKey, bmp);
-        }
-        return bmp;
+            String fullKey = requestKey + ":" + lastModified;
+            Bitmap bmp = reactionAvatarCache.get(fullKey);
+            if (bmp == null || bmp.isRecycled()) {
+                bmp = loadBitmapFromUriString(appCtx, avatarUri);
+                if (bmp != null) {
+                    reactionAvatarCache.put(fullKey, bmp);
+                    reactionAvatarCache.put(requestKey, bmp);
+                }
+            } else {
+                reactionAvatarCache.put(requestKey, bmp);
+            }
+            if (bmp != null) {
+                final Bitmap loadedBmp = bmp;
+                mainDimensionHandler.post(() -> {
+                    if (requestKey.equals(ivAvatar.getTag(R.id.tag_avatar_load_key))) {
+                        ivAvatar.setImageBitmap(loadedBmp);
+                    }
+                });
+            }
+        });
     }
 
     private Bitmap loadBitmapFromUriString(Context context, String uriStr) {

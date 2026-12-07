@@ -153,96 +153,7 @@
                     app:strokeWidth="1dp" />
             </LinearLayout>
 
-            <!-- Раздел 2: GIF -->
-            <LinearLayout
-                android:id="@+id/layoutSectionCamera"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/rvTenorGifs"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:clipToPadding="false"
-                        android:paddingBottom="8dp"
-                        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                        app:spanCount="2" />
-
-                    <com.messenger.prime.PrimeWaterLoadingView
-                        android:id="@+id/pbGifLoading"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:layout_gravity="center"
-                        android:indeterminate="true"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tvGifEmpty"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:fontFamily="sans-serif"
-                        android:gravity="center"
-                        android:paddingHorizontal="16dp"
-                        android:text="GIF не найдены"
-                        android:textColor="@color/prime_text_secondary"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
-                </FrameLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPickGifFromGallery"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="Из галереи"
-                        android:textAllCaps="false"
-                        android:textColor="@color/prime_brand"
-                        android:textSize="13sp"
-                        app:backgroundTint="@color/prime_search_bg"
-                        app:cornerRadius="16dp"
-                        app:strokeColor="@color/chat_island_stroke"
-                        app:strokeWidth="1dp" />
-
-                    <EditText
-                        android:id="@+id/etGifSearch"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_search_input"
-                        android:fontFamily="sans-serif"
-                        android:hint="Поиск GIF"
-                        android:imeOptions="actionSearch"
-                        android:inputType="text"
-                        android:maxLines="1"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="@color/prime_text_primary"
-                        android:textColorHint="@color/prime_text_secondary"
-                        android:textSize="13sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- Раздел 3: Музыка -->
+            <!-- Раздел 2: Музыка -->
             <LinearLayout
                 android:id="@+id/layoutSectionMusic"
                 android:layout_width="match_parent"
@@ -632,47 +543,7 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- Раздел 2: GIF -->
-                    <LinearLayout
-                        android:id="@+id/layoutModeCamera"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:layout_marginHorizontal="2dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="8dp">
-
-                        <FrameLayout
-                            android:id="@+id/vModeCameraBg"
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:background="@drawable/bg_circular_mode_idle">
-
-                            <ImageView
-                                android:id="@+id/ivModeCameraIcon"
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="GIF"
-                                android:src="@drawable/ic_gif"
-                                app:tint="@color/prime_text_secondary" />
-                        </FrameLayout>
-
-                        <TextView
-                            android:id="@+id/tvModeCameraLabel"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:fontFamily="sans-serif-medium"
-                            android:text="GIF"
-                            android:textColor="@color/prime_text_secondary"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <!-- Раздел 3: Музыка -->
+                    <!-- Раздел 2: Музыка -->
                     <LinearLayout
                         android:id="@+id/layoutModeMusic"
                         android:layout_width="wrap_content"
