@@ -2424,65 +2424,12 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:orientation="vertical"
-                                    android:padding="12dp">
-
-                                    <LinearLayout
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:gravity="center_vertical"
-                                        android:orientation="horizontal">
-
-                                        <ImageView
-                                            android:id="@+id/ivArchivePreviewIcon"
-                                            android:layout_width="20dp"
-                                            android:layout_height="20dp"
-                                            android:contentDescription="Иконка архива"
-                                            android:src="@drawable/ic_archive"
-                                            app:tint="@color/prime_text_primary" />
-
-                                        <LinearLayout
-                                            android:layout_width="0dp"
-                                            android:layout_height="wrap_content"
-                                            android:layout_marginStart="8dp"
-                                            android:layout_weight="1"
-                                            android:orientation="vertical">
-
-                                            <TextView
-                                                android:id="@+id/tvArchivePreviewTitle"
-                                                android:layout_width="wrap_content"
-                                                android:layout_height="wrap_content"
-                                                android:fontFamily="sans-serif-medium"
-                                                android:text="Архив"
-                                                android:textColor="@color/prime_text_primary"
-                                                android:textSize="14sp" />
-
-                                            <TextView
-                                                android:id="@+id/tvArchivePreviewSubtitle"
-                                                android:layout_width="wrap_content"
-                                                android:layout_height="wrap_content"
-                                                android:text="Удерживайте «Prime» или панель навигации"
-                                                android:textColor="@color/prime_text_secondary"
-                                                android:textSize="11.5sp" />
-                                        </LinearLayout>
-
-                                        <TextView
-                                            android:id="@+id/btnOpenArchiveFromSettings"
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:background="?attr/selectableItemBackground"
-                                            android:fontFamily="sans-serif-medium"
-                                            android:paddingHorizontal="10dp"
-                                            android:paddingVertical="6dp"
-                                            android:text="Открыть"
-                                            android:textColor="@color/prime_text_primary"
-                                            android:textSize="12.5sp" />
-                                    </LinearLayout>
+                                    android:padding="10dp">
 
                                     <FrameLayout
                                         android:id="@+id/flArchiveHowToStage"
                                         android:layout_width="match_parent"
                                         android:layout_height="116dp"
-                                        android:layout_marginTop="10dp"
                                         android:background="@color/prime_surface"
                                         android:clipChildren="true"
                                         android:padding="10dp">
@@ -2663,15 +2610,6 @@
                                     android:text="Свайп влево по контакту"
                                     android:textColor="@color/prime_text_primary"
                                     android:textSize="14sp" />
-
-                                <TextView
-                                    android:id="@+id/tvLeftSwipeActionValue"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:text="Удалить чат (по умолчанию)"
-                                    android:textColor="@color/prime_text_secondary"
-                                    android:textSize="12sp" />
 
                                 <FrameLayout
                                     android:id="@+id/flLeftSwipeWheel"

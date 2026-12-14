@@ -681,7 +681,6 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             PrimeTransitions.startActivityWithTransition(this, Intent(this, ArchiveActivity::class.java))
         }
         b.cardArchiveSettingsPreview.setOnClickListener(openArchiveClick)
-        b.btnOpenArchiveFromSettings.setOnClickListener(openArchiveClick)
 
         setupInlineLeftSwipeWheel()
         updateArchivePreviewAndSwipeUi()
@@ -836,7 +835,6 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         if (!::b.isInitialized) return
         val enabled = ArchiveManager.isArchiveEnabled(this)
         b.cardArchiveSettingsPreview.visibility = if (enabled) View.VISIBLE else View.GONE
-        updateLeftSwipeSelectionText(ArchiveManager.getChatLeftSwipeAction(this))
         if (!enabled) {
             stopArchiveOpenPreviewAnimation()
             return
@@ -849,31 +847,11 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
 
-        b.ivArchivePreviewIcon.visibility = if (ArchiveManager.isShowHeaderIcon(this)) View.VISIBLE else View.GONE
-        b.ivArchivePreviewIcon.setImageResource(iconRes)
-        b.ivArchivePreviewIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
-        b.btnOpenArchiveFromSettings.setTextColor(accent)
         b.ivArchiveMockOpenIcon.setImageResource(iconRes)
         b.ivArchiveMockOpenIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
         b.tvArchiveMockOpenTitle.text = "$customTitle открыт"
 
-        b.tvArchivePreviewTitle.text = "Как открыть $customTitle"
-        b.tvArchivePreviewSubtitle.text = if (navStyle == "island") {
-            "Зажмите надпись «Prime» в островке"
-        } else {
-            "Зажмите иконку «Чаты» в панели"
-        }
-
         startArchiveOpenPreviewAnimation(navStyle, accent)
-    }
-
-    private fun updateLeftSwipeSelectionText(action: String) {
-        if (!::b.isInitialized) return
-        b.tvLeftSwipeActionValue.text = if (action == ArchiveManager.DEFAULT_CHAT_LEFT_SWIPE_ACTION) {
-            ArchiveManager.getChatLeftSwipeDisplayLabel(action)
-        } else {
-            "${ArchiveManager.getChatLeftSwipeLabel(action)} • по умолчанию: ${ArchiveManager.getChatLeftSwipeLabel(ArchiveManager.DEFAULT_CHAT_LEFT_SWIPE_ACTION)}"
-        }
     }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -947,7 +925,6 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                         selectedIndex = position
                         val chosen = options[position].first
                         ArchiveManager.setChatLeftSwipeAction(this@SettingsAppearanceActivity, chosen)
-                        updateLeftSwipeSelectionText(chosen)
                         b.rvLeftSwipeWheel.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     }
                     b.rvLeftSwipeWheel.smoothScrollToPosition(position)
@@ -981,7 +958,6 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 val changed = pos != selectedIndex
                 selectedIndex = pos
                 ArchiveManager.setChatLeftSwipeAction(this@SettingsAppearanceActivity, chosen)
-                updateLeftSwipeSelectionText(chosen)
                 if (changed && haptic) {
                     recyclerView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 }
