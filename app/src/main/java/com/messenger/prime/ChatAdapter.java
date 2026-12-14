@@ -935,6 +935,229 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    private static final class FourCornerOutlineProvider extends ViewOutlineProvider {
+        final float tl, tr, br, bl;
+        FourCornerOutlineProvider(float tl, float tr, float br, float bl) {
+            this.tl = Math.max(0f, tl);
+            this.tr = Math.max(0f, tr);
+            this.br = Math.max(0f, br);
+            this.bl = Math.max(0f, bl);
+        }
+
+        @Override
+        public void getOutline(View view, Outline outline) {
+            int w = view.getWidth();
+            int h = view.getHeight();
+            if (w <= 0 || h <= 0) return;
+            android.graphics.Path path = new android.graphics.Path();
+            float[] radii = new float[]{tl, tl, tr, tr, br, br, bl, bl};
+            path.addRoundRect(0f, 0f, (float) w, (float) h, radii, android.graphics.Path.Direction.CW);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                outline.setPath(path);
+            } else {
+                @SuppressWarnings("deprecation")
+                boolean ignored = true;
+                outline.setConvexPath(path);
+            }
+        }
+    }
+
+    private static void applyFourCornerRoundedOutline(View v, float tl, float tr, float br, float bl) {
+        if (v == null) return;
+        float maxR = Math.max(Math.max(tl, tr), Math.max(br, bl));
+        v.setTag(R.id.tag_clip_radius_key, maxR);
+        ViewOutlineProvider existing = v.getOutlineProvider();
+        boolean same = existing instanceof FourCornerOutlineProvider
+                && Math.abs(((FourCornerOutlineProvider) existing).tl - tl) < 0.25f
+                && Math.abs(((FourCornerOutlineProvider) existing).tr - tr) < 0.25f
+                && Math.abs(((FourCornerOutlineProvider) existing).br - br) < 0.25f
+                && Math.abs(((FourCornerOutlineProvider) existing).bl - bl) < 0.25f;
+        if (!same) {
+            v.setOutlineProvider(new FourCornerOutlineProvider(tl, tr, br, bl));
+        }
+        if (!v.getClipToOutline()) {
+            v.setClipToOutline(true);
+        }
+        if (!same) {
+            v.invalidateOutline();
+        }
+    }
+
+    private boolean isFramelessMediaOnly(ChatMessage message) {
+        if (message == null || message.isSticker() || message.isVideoNote()) return false;
+        if (isMediaCaptionText(message)) return false;
+        if (message.getReplyToMessageId() != null && !message.getReplyToMessageId().isEmpty()) return false;
+        if (message.isFile() || message.isMusic() || message.isVoiceMessage()) return false;
+        return true;
+    }
+
+    private float[] getBubbleCornerRadiiForMessage(Context ctx, ChatMessage message, int position) {
+        ensureAppearanceCache(ctx);
+        ChatBubbleStyleManager.GroupPosition groupPos = (position >= 0 && position < getItemCount())
+                ? getGroupPosition(position, false)
+                : ChatBubbleStyleManager.GroupPosition.SINGLE;
+        boolean isOutgoing = message != null && message.isOutgoing();
+        float innerRadiusPx = ChatBubbleStyleManager.computeInnerRadiusPx(cachedBubbleRadiusPx, cachedTailRadiusPx, cachedDensity);
+        return ChatBubbleStyleManager.computeCornerRadiiPx(
+                cachedBubbleRadiusPx,
+                cachedTailRadiusPx,
+                innerRadiusPx,
+                isOutgoing,
+                groupPos,
+                cachedBubbleConfig.getTailMode()
+        );
+    }
+
+    private static final LruCache<String, Boolean> mediaBottomRightBrightCache = new LruCache<>(128);
+    private static final java.util.concurrent.ExecutorService mediaLuminanceExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private static String getPrimaryMediaPathForOverlay(ChatMessage message) {
+        if (message == null) return null;
+        List<ChatMessage.MediaItem> items = message.getMediaItems();
+        if (items != null && !items.isEmpty()) {
+            return items.get(items.size() - 1).path;
+        }
+        return message.getImagePath();
+    }
+
+    private static boolean isPrimaryMediaVideoForOverlay(ChatMessage message) {
+        if (message == null) return false;
+        List<ChatMessage.MediaItem> items = message.getMediaItems();
+        if (items != null && !items.isEmpty()) {
+            return items.get(items.size() - 1).isVideo;
+        }
+        return message.isVideo() || message.getMessageType() == ChatMessage.MessageType.VIDEO;
+    }
+
+    private void applyTimePillColors(View timeContainer, TextView tvTime, ImageView ivStatus, ChatMessage message, boolean isBrightBg) {
+        int textColor = isBrightBg ? Color.parseColor("#0F172A") : Color.parseColor("#F8FAFC");
+        int pillBg = isBrightBg ? Color.argb(185, 255, 255, 255) : Color.argb(145, 15, 23, 42);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.RECTANGLE);
+        gd.setCornerRadius(12f * cachedDensity);
+        gd.setColor(pillBg);
+        timeContainer.setBackground(gd);
+        tvTime.setTextColor(textColor);
+        if (ivStatus != null && message != null && message.getMessageStatus() != MessageStatus.READ) {
+            ivStatus.setImageTintList(ColorStateList.valueOf(textColor));
+        }
+    }
+
+    private void bindAdaptiveMediaTimeOverlay(
+            View timeContainer,
+            TextView tvTime,
+            ImageView ivStatus,
+            ChatMessage message
+    ) {
+        if (timeContainer == null || tvTime == null) return;
+        int padH = (int) (7 * cachedDensity);
+        int padV = (int) (2 * cachedDensity);
+        timeContainer.setPadding(padH, padV, padH, padV);
+        timeContainer.setElevation(4f * cachedDensity);
+
+        ViewGroup.LayoutParams lp = timeContainer.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+            int targetTop = -(int) (26 * cachedDensity);
+            int targetBottom = (int) (6 * cachedDensity);
+            int targetEnd = (int) (8 * cachedDensity);
+            if (mlp.topMargin != targetTop || mlp.bottomMargin != targetBottom || mlp.getMarginEnd() != targetEnd) {
+                mlp.topMargin = targetTop;
+                mlp.bottomMargin = targetBottom;
+                mlp.setMarginEnd(targetEnd);
+                timeContainer.setLayoutParams(mlp);
+            }
+        }
+
+        String mediaPath = getPrimaryMediaPathForOverlay(message);
+        boolean isVideo = isPrimaryMediaVideoForOverlay(message);
+        Boolean cachedBright = (mediaPath != null) ? mediaBottomRightBrightCache.get(mediaPath) : null;
+        applyTimePillColors(timeContainer, tvTime, ivStatus, message, cachedBright != null && cachedBright);
+
+        if (cachedBright == null && mediaPath != null && !mediaPath.isEmpty()) {
+            final String targetMsgId = message != null ? message.getMessageId() : null;
+            timeContainer.setTag(R.id.tag_media_path_key, mediaPath);
+            mediaLuminanceExecutor.execute(() -> {
+                Boolean sampledBright = sampleBottomRightBrightness(mediaPath, isVideo);
+                if (sampledBright != null) {
+                    mediaBottomRightBrightCache.put(mediaPath, sampledBright);
+                    timeContainer.post(() -> {
+                        if (!mediaPath.equals(timeContainer.getTag(R.id.tag_media_path_key))) return;
+                        if (targetMsgId != null && message != null && !targetMsgId.equals(message.getMessageId())) return;
+                        applyTimePillColors(timeContainer, tvTime, ivStatus, message, sampledBright);
+                    });
+                }
+            });
+        }
+    }
+
+    private Boolean sampleBottomRightBrightness(String path, boolean isVideo) {
+        Bitmap bmp = null;
+        MediaMetadataRetriever retriever = null;
+        try {
+            if (isVideo) {
+                retriever = new MediaMetadataRetriever();
+                retriever.setDataSource(path);
+                bmp = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            } else {
+                android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                opts.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(path, opts);
+                if (opts.outWidth > 0 && opts.outHeight > 0) {
+                    int sample = 1;
+                    while (opts.outWidth / sample > 96 && opts.outHeight / sample > 96) {
+                        sample *= 2;
+                    }
+                    opts.inJustDecodeBounds = false;
+                    opts.inSampleSize = sample;
+                    bmp = android.graphics.BitmapFactory.decodeFile(path, opts);
+                }
+            }
+            if (bmp == null || bmp.getWidth() < 4 || bmp.getHeight() < 4) return null;
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            int startX = (int) (w * 0.68f);
+            int startY = (int) (h * 0.72f);
+            double totalLum = 0.0;
+            int count = 0;
+            for (int y = startY; y < h; y += Math.max(1, (h - startY) / 4)) {
+                for (int x = startX; x < w; x += Math.max(1, (w - startX) / 4)) {
+                    totalLum += ColorUtils.calculateLuminance(bmp.getPixel(x, y));
+                    count++;
+                }
+            }
+            if (count == 0) return null;
+            return (totalLum / count) > 0.56;
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            if (retriever != null) {
+                try { retriever.release(); } catch (Exception ignored) {}
+            }
+            if (bmp != null && !bmp.isRecycled()) {
+                bmp.recycle();
+            }
+        }
+    }
+
+    private void resetTimeContainerLayout(View timeContainer) {
+        if (timeContainer == null) return;
+        timeContainer.setTag(R.id.tag_media_path_key, null);
+        timeContainer.setElevation(0f);
+        ViewGroup.LayoutParams lp = timeContainer.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+            int targetTop = (int) (4 * cachedDensity);
+            if (mlp.topMargin != targetTop || mlp.bottomMargin != 0 || mlp.getMarginEnd() != 0) {
+                mlp.topMargin = targetTop;
+                mlp.bottomMargin = 0;
+                mlp.setMarginEnd(0);
+                timeContainer.setLayoutParams(mlp);
+            }
+        }
+    }
+
     private ShapeAppearanceModel getCachedShapeModel(float tl, float tr, float br, float bl) {
         int qTl = Math.round(tl * 2f);
         int qTr = Math.round(tr * 2f);
@@ -2007,7 +2230,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                                     ((IncomingViewHolder) holder).tvVideoDuration :
                                     ((holder instanceof OutgoingViewHolder) ? ((OutgoingViewHolder) holder).tvVideoDuration : holder.itemView.findViewById(R.id.tvVideoDuration));
                             if (layoutSingleMedia != null && layoutSingleMedia.getVisibility() == View.VISIBLE) {
-                                bindSingleMediaItem(items.get(0), layoutSingleMedia, message, ivImage, vv, ivPlay, tvDur);
+                                bindSingleMediaItem(items.get(0), layoutSingleMedia, message, ivImage, vv, ivPlay, tvDur, holder.getBindingAdapterPosition());
                             }
                         } else if (items.size() > 1 && message.isGridMediaLayout()) {
                             View layoutGridMedia = (holder instanceof IncomingViewHolder) ?
@@ -3727,7 +3950,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     if (layoutSliderMedia != null) layoutSliderMedia.setVisibility(View.GONE);
 
                     ChatMessage.MediaItem single = mediaItems.get(0);
-                    bindSingleMediaItem(single, layoutSingleMedia != null ? layoutSingleMedia : layoutMediaContainer, message, ivMessageImage, videoMessagePreview, ivVideoPlayBadge, tvVideoDuration);
+                    bindSingleMediaItem(single, layoutSingleMedia != null ? layoutSingleMedia : layoutMediaContainer, message, ivMessageImage, videoMessagePreview, ivVideoPlayBadge, tvVideoDuration, position);
                 } else if (message.isGridMediaLayout()) {
                     if (layoutSingleMedia != null) layoutSingleMedia.setVisibility(View.GONE);
                     if (layoutGridMedia != null) layoutGridMedia.setVisibility(View.VISIBLE);
@@ -5656,7 +5879,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
         if (bubble != null) {
-            if (message != null && message.isSticker()) {
+            if (message != null && (message.isSticker() || isFramelessMediaOnly(message))) {
                 bubble.setTag(R.id.tag_bubble_style_key, null);
                 bubble.setPadding(0, 0, 0, 0);
                 bubble.setBackgroundColor(Color.TRANSPARENT);
@@ -5676,7 +5899,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
-    private void bindSingleMediaItem(ChatMessage.MediaItem item, View container, ChatMessage message, ImageView ivImage, com.messenger.prime.TextureVideoView vvPreview, ImageView ivPlay, TextView tvDur) {
+    private void bindSingleMediaItem(ChatMessage.MediaItem item, View container, ChatMessage message, ImageView ivImage, com.messenger.prime.TextureVideoView vvPreview, ImageView ivPlay, TextView tvDur, int position) {
         if (container == null) return;
         Context ctx = container.getContext();
         ensureAppearanceCache(ctx);
@@ -5759,6 +5982,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (img instanceof ShapeableImageView) {
                 applyShapeAppearanceIfChanged((ShapeableImageView) img, 0f, 0f, 0f, 0f);
             }
+        } else if (isFramelessMediaOnly(message)) {
+            float[] radii = getBubbleCornerRadiiForMessage(ctx, message, position);
+            if (img instanceof ShapeableImageView) {
+                applyShapeAppearanceIfChanged((ShapeableImageView) img, radii[0], radii[1], radii[2], radii[3]);
+            }
+            applyFourCornerRoundedOutline(container, radii[0], radii[1], radii[2], radii[3]);
         } else {
             float outerR = getInnerMediaRadius(ctx, 3f * density);
             float bottomR = hasCaption ? Math.min(outerR, 10f * density) : outerR;
@@ -6137,6 +6366,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         updateLayoutParamsIfChanged(grid, ViewGroup.LayoutParams.MATCH_PARENT, computedH > 0 ? computedH : ViewGroup.LayoutParams.WRAP_CONTENT, -1);
 
         grid.setGridSpec(count, itemAspects, innerR, bottomR, seamR, gapPx);
+        if (isFramelessMediaOnly(message)) {
+            float[] radii = getBubbleCornerRadiiForMessage(ctx, message, adapterPosition);
+            applyFourCornerRoundedOutline(grid, radii[0], radii[1], radii[2], radii[3]);
+        } else {
+            clearRoundedOutline(grid);
+        }
 
         for (int i = 0; i < count; i++) {
             AdaptiveMediaGridView.TileSlot slot = grid.getSlot(i);
@@ -6321,9 +6556,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         updateLayoutParamsIfChanged(container, ViewGroup.LayoutParams.MATCH_PARENT, targetH, -1);
 
-        float innerR = getInnerMediaRadius(ctx, 3f * cachedDensity);
-        float clipR = isMediaCaptionText(message) ? Math.min(innerR, 10f * cachedDensity) : innerR;
-        applyRoundedOutline(container, clipR);
+        if (isFramelessMediaOnly(message)) {
+            float[] radii = getBubbleCornerRadiiForMessage(ctx, message, adapterPosition);
+            applyFourCornerRoundedOutline(container, radii[0], radii[1], radii[2], radii[3]);
+        } else {
+            float innerR = getInnerMediaRadius(ctx, 3f * cachedDensity);
+            float clipR = isMediaCaptionText(message) ? Math.min(innerR, 10f * cachedDensity) : innerR;
+            applyRoundedOutline(container, clipR);
+        }
 
         ViewPager2 vp = container.findViewById(R.id.vpMediaSlider);
         TextView tvIndicator = container.findViewById(R.id.tvSliderIndicator);
@@ -7682,23 +7922,27 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 if (layoutLinkPreview != null) layoutLinkPreview.setVisibility(View.GONE);
             }
 
+            boolean hasMediaOnly = layoutMediaContainer != null
+                    && layoutMediaContainer.getVisibility() == View.VISIBLE
+                    && isFramelessMediaOnly(message);
             tvMessageTime.setText(formatTime(message));
             if (layoutMessageTimeContainer != null) {
                 layoutMessageTimeContainer.setVisibility(isVideoNote ? View.GONE : View.VISIBLE);
                 if (isSticker) {
+                    resetTimeContainerLayout(layoutMessageTimeContainer);
                     layoutMessageTimeContainer.setBackgroundResource(R.drawable.bg_date_bubble);
                     int padH = (int) (7 * cachedDensity);
                     int padV = (int) (2 * cachedDensity);
                     layoutMessageTimeContainer.setPadding(padH, padV, padH, padV);
                     tvMessageTime.setTextColor(Color.parseColor("#F8FAFC"));
+                } else if (hasMediaOnly) {
+                    bindAdaptiveMediaTimeOverlay(layoutMessageTimeContainer, tvMessageTime, null, message);
                 } else {
+                    resetTimeContainerLayout(layoutMessageTimeContainer);
                     if (layoutMessageTimeContainer.getBackground() != null) {
                         layoutMessageTimeContainer.setBackground(null);
                     }
-                    boolean hasMediaOnly = layoutMediaContainer != null
-                            && layoutMediaContainer.getVisibility() == View.VISIBLE
-                            && !isMediaCaptionText(message);
-                    layoutMessageTimeContainer.setPadding(0, 0, hasMediaOnly ? (int) (7 * cachedDensity) : 0, 0);
+                    layoutMessageTimeContainer.setPadding(0, 0, 0, 0);
                     tvMessageTime.setTextColor(cachedIncomingTextSecondary);
                 }
             } else {
@@ -8169,23 +8413,27 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 if (layoutLinkPreview != null) layoutLinkPreview.setVisibility(View.GONE);
             }
 
+            boolean hasMediaOnly = layoutMediaContainer != null
+                    && layoutMediaContainer.getVisibility() == View.VISIBLE
+                    && isFramelessMediaOnly(message);
             tvMessageTime.setText(formatTime(message));
             if (layoutMessageTimeContainer != null) {
                 layoutMessageTimeContainer.setVisibility(isVideoNoteOutgoing ? View.GONE : View.VISIBLE);
                 if (isSticker) {
+                    resetTimeContainerLayout(layoutMessageTimeContainer);
                     layoutMessageTimeContainer.setBackgroundResource(R.drawable.bg_date_bubble);
                     int padH = (int) (7 * cachedDensity);
                     int padV = (int) (2 * cachedDensity);
                     layoutMessageTimeContainer.setPadding(padH, padV, padH, padV);
                     tvMessageTime.setTextColor(Color.parseColor("#F8FAFC"));
+                } else if (hasMediaOnly) {
+                    bindAdaptiveMediaTimeOverlay(layoutMessageTimeContainer, tvMessageTime, ivMessageStatus, message);
                 } else {
+                    resetTimeContainerLayout(layoutMessageTimeContainer);
                     if (layoutMessageTimeContainer.getBackground() != null) {
                         layoutMessageTimeContainer.setBackground(null);
                     }
-                    boolean hasMediaOnly = layoutMediaContainer != null
-                            && layoutMediaContainer.getVisibility() == View.VISIBLE
-                            && !isMediaCaptionText(message);
-                    layoutMessageTimeContainer.setPadding(0, 0, hasMediaOnly ? (int) (7 * cachedDensity) : 0, 0);
+                    layoutMessageTimeContainer.setPadding(0, 0, 0, 0);
                     tvMessageTime.setTextColor(cachedOnAccentSecondary);
                 }
             } else {
@@ -8198,7 +8446,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
 
             if (ivMessageStatus != null) {
-                bindMessageStatusIcon(ivMessageStatus, message, position, true, isSticker);
+                bindMessageStatusIcon(ivMessageStatus, message, position, true, isSticker || hasMediaOnly);
+                if (hasMediaOnly) {
+                    String mediaPath = getPrimaryMediaPathForOverlay(message);
+                    Boolean cachedBright = (mediaPath != null) ? mediaBottomRightBrightCache.get(mediaPath) : null;
+                    if (cachedBright != null && cachedBright && message.getMessageStatus() != MessageStatus.READ) {
+                        ivMessageStatus.setImageTintList(ColorStateList.valueOf(Color.parseColor("#0F172A")));
+                    }
+                }
             }
 
             if (layoutMessageProgress != null) {

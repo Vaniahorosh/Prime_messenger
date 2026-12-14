@@ -186,13 +186,14 @@ class PrimeVideoMessageRecorder(
             insets
         }
 
-        ProcessCameraProvider.getInstance(activity).addListener({
+        val appCtx = activity.applicationContext
+        ProcessCameraProvider.getInstance(appCtx).addListener({
             try {
-                cameraProvider = ProcessCameraProvider.getInstance(activity).get()
+                cameraProvider = ProcessCameraProvider.getInstance(appCtx).get()
             } catch (e: Exception) {
                 Log.e("PrimeVideo", "Failed to cache camera provider", e)
             }
-        }, ContextCompat.getMainExecutor(activity))
+        }, ContextCompat.getMainExecutor(appCtx))
 
         previewView = PreviewView(activity).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -1101,7 +1102,7 @@ class PrimeVideoMessageRecorder(
         if (provider != null) {
             bindCameraUseCases(provider, onCameraReady)
         } else {
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(activity)
+            val cameraProviderFuture = ProcessCameraProvider.getInstance(activity.applicationContext)
             cameraProviderFuture.addListener({
                 try {
                     val p = cameraProviderFuture.get()
@@ -1188,7 +1189,14 @@ class PrimeVideoMessageRecorder(
     }
 
     fun destroy() {
-        cameraExecutor.shutdown()
+        handler.removeCallbacksAndMessages(null)
+        voiceTimerJob?.cancel()
+        voiceTimerJob = null
+        try { recording?.stop() } catch (_: Exception) {}
+        recording = null
+        try { videoPlaybackView?.stopPlayback() } catch (_: Exception) {}
+        try { cameraProvider?.unbindAll() } catch (_: Exception) {}
+        cameraExecutor.shutdownNow()
     }
 
     companion object {

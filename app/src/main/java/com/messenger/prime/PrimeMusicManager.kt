@@ -497,6 +497,8 @@ object PrimeMusicManager {
                         .build()
                 )
                 mediaSession?.isActive = false
+                mediaSession?.release()
+                mediaSession = null
             } catch (_: Exception) {}
             notifyPlaybackState(false)
             notifyTrackChanged(null)
@@ -539,8 +541,9 @@ object PrimeMusicManager {
             if (!coversDir.exists()) coversDir.mkdirs()
             val cachedFile = File(coversDir, "remote_cover_${coverPath.hashCode()}.jpg")
             if (!cachedFile.exists() || cachedFile.length() == 0L) {
+                var conn: java.net.HttpURLConnection? = null
                 try {
-                    val conn = (java.net.URL(coverPath).openConnection() as java.net.HttpURLConnection).apply {
+                    conn = (java.net.URL(coverPath).openConnection() as java.net.HttpURLConnection).apply {
                         connectTimeout = 5000
                         readTimeout = 7000
                         instanceFollowRedirects = true
@@ -555,9 +558,10 @@ object PrimeMusicManager {
                             }
                         }
                     }
-                    conn.disconnect()
                 } catch (_: Exception) {
                     if (cachedFile.exists() && cachedFile.length() == 0L) cachedFile.delete()
+                } finally {
+                    try { conn?.disconnect() } catch (_: Exception) {}
                 }
             }
             cachedFile

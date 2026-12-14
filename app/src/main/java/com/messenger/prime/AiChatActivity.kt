@@ -930,7 +930,7 @@ $systemPrompt
 
                 val isSearchRequest = responseText.contains("```action:open_search```") || pLower.contains("поиск")
                 if (isSearchRequest) {
-                    startActivity(Intent(this, SearchHubActivity::class.java))
+                    SearchHubActivity.openWithPermissionCheck(this)
                     PrimeNotification.show(this, "AI открыл Поиск и Загрузки")
                 }
 
@@ -1532,7 +1532,7 @@ $systemPrompt
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
             action == "action:open_search" -> {
-                startActivity(Intent(this, SearchHubActivity::class.java))
+                SearchHubActivity.openWithPermissionCheck(this)
             }
             action == "action:open_media_player" -> {
                 startActivity(Intent(this, MediaPlayerActivity::class.java))

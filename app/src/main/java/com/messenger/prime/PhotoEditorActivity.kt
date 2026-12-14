@@ -223,6 +223,8 @@ class PhotoEditorActivity : AppCompatActivity() {
     private var videoDurationMs = 0L
     private var trimStartMs = 0L
     private var trimEndMs = 0L
+    private var wasPlayingBeforeTimelineDrag = false
+    private var isTrimDragging = false
     private var videoSpeed = 1.0f
     private var isVideoMuted = false
     private var videoDisplayWidth = 0
@@ -346,13 +348,15 @@ class PhotoEditorActivity : AppCompatActivity() {
     private var lastVideoBlurRefreshMs = 0L
 
     private val playheadPollRunnable = object : Runnable {
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun run() {
             val b = binding
             val player = exoPlayer
             if (isVideoMode && player != null && b != null) {
                 val pos = player.currentPosition
-                if (!isScrubbingTimeline) {
+                if (!isScrubbingTimeline && !isTrimDragging) {
                     if (trimEndMs > trimStartMs && pos >= trimEndMs) {
+                        player.setSeekParameters(SeekParameters.EXACT)
                         player.seekTo(trimStartMs)
                         b.videoTimelineTrimmer.setPlayheadPosition(trimStartMs)
                         b.tvTrimPlayheadTime.text = formatVideoTime(trimStartMs)
@@ -2222,8 +2226,11 @@ class PhotoEditorActivity : AppCompatActivity() {
                 trimEndMs = endMs
                 val player = exoPlayer
                 if (fromUser && player != null) {
+                    if (!isTrimDragging) {
+                        isTrimDragging = true
+                        wasPlayingBeforeTimelineDrag = player.isPlaying || player.playWhenReady
+                    }
                     val seekTarget = if (isStartHandle) startMs else (endMs - 80L).coerceAtLeast(startMs)
-                    if (player.isPlaying) player.pause()
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastScrubSeekElapsedMs >= 45L) {
                         lastScrubSeekElapsedMs = now
@@ -2238,11 +2245,18 @@ class PhotoEditorActivity : AppCompatActivity() {
             }
 
             override fun onTrimFinished(startMs: Long, endMs: Long) {
+                isTrimDragging = false
                 trimStartMs = startMs
                 trimEndMs = endMs
                 exoPlayer?.let { player ->
-                    player.setSeekParameters(SeekParameters.DEFAULT)
+                    player.setSeekParameters(SeekParameters.EXACT)
                     player.seekTo(startMs)
+                    b.videoTimelineTrimmer.setPlayheadPosition(startMs)
+                    b.tvTrimPlayheadTime.text = formatVideoTime(startMs)
+                    if (wasPlayingBeforeTimelineDrag) {
+                        player.playWhenReady = true
+                        player.play()
+                    }
                 }
                 updateTrimLabels(b)
                 updateTopActionVisibility(b)
@@ -2253,8 +2267,9 @@ class PhotoEditorActivity : AppCompatActivity() {
 
             override fun onScrubStart() {
                 isScrubbingTimeline = true
-                exoPlayer?.pause()
-                exoPlayer?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                val player = exoPlayer
+                wasPlayingBeforeTimelineDrag = player?.let { it.isPlaying || it.playWhenReady } == true
+                player?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
             }
 
             override fun onScrubTo(positionMs: Long) {
@@ -2269,8 +2284,13 @@ class PhotoEditorActivity : AppCompatActivity() {
             override fun onScrubEnd(positionMs: Long) {
                 isScrubbingTimeline = false
                 exoPlayer?.let { player ->
-                    player.setSeekParameters(SeekParameters.DEFAULT)
+                    player.setSeekParameters(SeekParameters.EXACT)
                     player.seekTo(positionMs)
+                    b.videoTimelineTrimmer.setPlayheadPosition(positionMs)
+                    if (wasPlayingBeforeTimelineDrag) {
+                        player.playWhenReady = true
+                        player.play()
+                    }
                 }
                 b.tvTrimPlayheadTime.text = formatVideoTime(positionMs)
                 b.videoPreviewView.postDelayed({

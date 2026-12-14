@@ -78,6 +78,17 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private var isLoadingPage: Boolean = false
     private var lastScrollProgressUpdateMs: Long = 0L
     private var lastScrollProgressPercent: Int = -1
+    private var lastBarToggleMs: Long = 0L
+    private var lastPopupCreateMs: Long = 0L
+    private var isActivelyScrolling: Boolean = false
+    private val scrollSettleRunnable = Runnable {
+        isActivelyScrolling = false
+        if (isAdded && ::layoutBottomBarContainer.isInitialized && !isLowEndBrowserMode()) {
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, true)
+            layoutBottomBarContainer.invalidate()
+        }
+    }
+    private var pendingFindRunnable: Runnable? = null
 
     private lateinit var layoutBottomBarContainer: View
     private lateinit var layoutControlsRow: LinearLayout
@@ -323,7 +334,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         if (::webView.isInitialized) {
             webView.onResume()
         }
-        if (::layoutBottomBarContainer.isInitialized) {
+        if (::layoutBottomBarContainer.isInitialized && !isLowEndBrowserMode()) {
             com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, true)
             com.messenger.prime.setBlurAutoUpdateSafe(btnRestorePanel, true)
             com.messenger.prime.setBlurAutoUpdateSafe(layoutFindInPage, true)
@@ -331,6 +342,8 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
     override fun onPause() {
+        inactivityHandler.removeCallbacks(scrollSettleRunnable)
+        isActivelyScrolling = false
         if (::layoutBottomBarContainer.isInitialized) {
             com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, false)
             com.messenger.prime.setBlurAutoUpdateSafe(btnRestorePanel, false)
@@ -445,17 +458,22 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.javaScriptCanOpenWindowsAutomatically = true
+        val lowEnd = isLowEndBrowserMode()
+        settings.mediaPlaybackRequiresUserGesture = lowEnd
+        settings.javaScriptCanOpenWindowsAutomatically = false
         settings.setSupportMultipleWindows(true)
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            settings.offscreenPreRaster = true
+            settings.offscreenPreRaster = !lowEnd
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             settings.safeBrowsingEnabled = true
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
         }
+        webView.isVerticalScrollBarEnabled = true
+        webView.isHorizontalScrollBarEnabled = false
+        webView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             try {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(
@@ -512,12 +530,23 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         webView.setOnObservableScrollChangeListener { _, scrollY, _, oldScrollY ->
+            val now = SystemClock.elapsedRealtime()
+
+            // Pause live BlurView capture during active WebView scroll to keep 60/120fps smooth
+            if (!isActivelyScrolling) {
+                isActivelyScrolling = true
+                if (::layoutBottomBarContainer.isInitialized) {
+                    com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, false)
+                }
+            }
+            inactivityHandler.removeCallbacks(scrollSettleRunnable)
+            inactivityHandler.postDelayed(scrollSettleRunnable, 140L)
+
             if (!isLoadingPage) {
-                val now = SystemClock.elapsedRealtime()
-                if (scrollY <= 15 || now - lastScrollProgressUpdateMs >= 80L) {
+                if (scrollY <= 15 || now - lastScrollProgressUpdateMs >= 150L) {
                     lastScrollProgressUpdateMs = now
                     val scrollProgress = webView.getScrollPercentage()
-                    if (scrollProgress != lastScrollProgressPercent) {
+                    if (scrollY <= 15 || kotlin.math.abs(scrollProgress - lastScrollProgressPercent) >= 2) {
                         lastScrollProgressPercent = scrollProgress
                         updateProgressBar(scrollProgress, animate = false)
                     }
@@ -529,10 +558,14 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             val dy = scrollY - oldScrollY
             if (scrollY <= 15) {
                 expandBottomBar()
-            } else if (dy > 14) {
-                collapseBottomBar()
-            } else if (dy < -14) {
-                expandBottomBar()
+            } else if (now - lastBarToggleMs >= 280L) {
+                if (dy > 28) {
+                    lastBarToggleMs = now
+                    collapseBottomBar()
+                } else if (dy < -28) {
+                    lastBarToggleMs = now
+                    expandBottomBar()
+                }
             }
         }
 
@@ -639,6 +672,11 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
+                if (!isUserGesture) return false
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastPopupCreateMs < 1500L) return false
+                lastPopupCreateMs = now
+
                 val result = view?.hitTestResult
                 val data = result?.extra
                 if (!data.isNullOrEmpty()) {
@@ -814,6 +852,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         btnBackClose.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (customVideoView != null) {
                 exitCustomFullscreenView()
             } else if (webView.canGoBack()) {
@@ -824,14 +863,20 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         btnForward.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (webView.canGoForward()) {
                 webView.goForward()
             }
         }
 
         btnGoOrRefresh.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (etAddressInput.hasFocus()) {
                 performSearchFromInput()
+            } else if (isLoadingPage) {
+                webView.stopLoading()
+                isLoadingPage = false
+                updateNavigationState(webView.url)
             } else {
                 webView.reload()
             }
@@ -884,6 +929,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         btnMenu.setOnClickListener { v ->
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             showBrowserOptionsMenu(v)
         }
 
@@ -908,24 +954,56 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         etFindQuery.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                pendingFindRunnable?.let { inactivityHandler.removeCallbacks(it) }
                 val query = s?.toString().orEmpty()
-                if (query.isNotEmpty()) {
-                    webView.findAllAsync(query)
-                } else {
+                if (query.isEmpty()) {
                     webView.clearMatches()
                     tvFindMatches.text = "0/0"
+                } else {
+                    val r = Runnable {
+                        if (isAdded && ::webView.isInitialized) {
+                            webView.findAllAsync(query)
+                        }
+                    }
+                    pendingFindRunnable = r
+                    inactivityHandler.postDelayed(r, 180L)
                 }
             }
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        btnFindPrev.setOnClickListener { webView.findNext(false) }
-        btnFindNext.setOnClickListener { webView.findNext(true) }
+        btnFindPrev.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            webView.findNext(false)
+        }
+        btnFindNext.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            webView.findNext(true)
+        }
         btnFindClose.setOnClickListener {
-            layoutFindInPage.visibility = View.GONE
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            setFindInPageVisible(false)
             webView.clearMatches()
             hideKeyboard(etFindQuery)
         }
+    }
+
+    private fun setFindInPageVisible(visible: Boolean) {
+        if (!::layoutFindInPage.isInitialized) return
+        val targetVis = if (visible) View.VISIBLE else View.GONE
+        if (layoutFindInPage.visibility == targetVis) return
+        val rootContainer = view as? ViewGroup
+        val animDisabled = context?.let { com.messenger.prime.PrimeTransitions.areAnimationsDisabled(it) } == true
+        if (rootContainer != null && !animDisabled) {
+            val transition = androidx.transition.TransitionSet().apply {
+                addTransition(androidx.transition.Fade())
+                addTransition(androidx.transition.ChangeBounds())
+                duration = 180
+                interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
+            }
+            androidx.transition.TransitionManager.beginDelayedTransition(rootContainer, transition)
+        }
+        layoutFindInPage.visibility = targetVis
     }
 
     private fun performSearchFromInput() {
@@ -941,7 +1019,8 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
     private fun updateProgressBar(progress: Int, animate: Boolean = true) {
         if (::progressBar.isInitialized) {
             val targetProgress = progress.coerceIn(0, 100)
-            if (animate) {
+            val allowAnim = animate && context?.let { !com.messenger.prime.PrimeTransitions.areAnimationsDisabled(it) } == true
+            if (allowAnim) {
                 progressBar.setProgress(targetProgress, true)
             } else {
                 progressBar.progress = targetProgress
@@ -985,6 +1064,15 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         layoutControlsRow.visibility = View.VISIBLE
     }
 
+    private fun isLowEndBrowserMode(): Boolean {
+        val ctx = context ?: return false
+        if (com.messenger.prime.PrimeTransitions.areAnimationsDisabled(ctx)) return true
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        if (am?.isLowRamDevice == true) return true
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        return pm?.isPowerSaveMode == true
+    }
+
     private fun setupBlurView(view: View) {
         try {
             val dialog = dialog as? BottomSheetDialog ?: return
@@ -993,23 +1081,25 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 ?: (view as? ViewGroup)
 
             if (targetRootView != null) {
-                val overlayColor = com.messenger.prime.getDefaultBlurOverlayColor(requireContext())
+                val ctx = requireContext()
+                val overlayColor = com.messenger.prime.getDefaultBlurOverlayColor(ctx)
+                val radius = if (isLowEndBrowserMode()) 0f else 12f
 
                 (layoutBottomBarContainer as? eightbitlab.com.blurview.BlurView)?.setupBlur(
                     rootView = targetRootView,
-                    blurRadius = 18f,
+                    blurRadius = radius,
                     tintColor = overlayColor
                 )
 
                 (btnRestorePanel as? eightbitlab.com.blurview.BlurView)?.setupBlur(
                     rootView = targetRootView,
-                    blurRadius = 18f,
+                    blurRadius = radius,
                     tintColor = overlayColor
                 )
 
                 (layoutFindInPage as? eightbitlab.com.blurview.BlurView)?.setupBlur(
                     rootView = targetRootView,
-                    blurRadius = 18f,
+                    blurRadius = radius,
                     tintColor = overlayColor
                 )
             }
@@ -1122,8 +1212,11 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
             btnForward.alpha = 0.4f
         }
 
-        if (!etAddressInput.hasFocus() && !currentUrl.isNullOrEmpty()) {
-            etAddressInput.setText(currentUrl)
+        if (!etAddressInput.hasFocus()) {
+            if (!currentUrl.isNullOrEmpty()) {
+                etAddressInput.setText(currentUrl)
+            }
+            btnGoOrRefresh.setImageResource(if (isLoadingPage) R.drawable.ic_close else R.drawable.ic_refresh)
         }
 
         val host = if (!currentUrl.isNullOrEmpty()) Uri.parse(currentUrl).host ?: currentUrl else ""
@@ -1154,7 +1247,7 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
         val desktopTitle = if (isDesktopUserAgent) "Мобильная версия" else "Версия для ПК"
         PrimePopupMenu.create(requireContext(), anchorView)
             .addItem(1, "Поиск на странице", R.drawable.ic_search) {
-                layoutFindInPage.visibility = View.VISIBLE
+                setFindInPageVisible(true)
                 etFindQuery.requestFocus()
                 showKeyboard(etFindQuery)
             }
@@ -1177,7 +1270,11 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
                 shareCurrentUrl()
             }
             .addItem(10, "Загрузки", R.drawable.ic_download) {
-                SearchHubActivity.openWithPermissionCheck(requireActivity(), initialTab = "files")
+                val hostActivity = activity
+                dismissAllowingStateLoss()
+                if (hostActivity != null && !hostActivity.isFinishing && !hostActivity.isDestroyed) {
+                    SearchHubActivity.openWithPermissionCheck(hostActivity, initialTab = "files")
+                }
             }
             .addItem(6, "Открыть в браузере", R.drawable.ic_globe) {
                 openExternalBrowser()

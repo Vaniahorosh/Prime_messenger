@@ -37,6 +37,8 @@ object DownloadsManager {
     private const val PREFS_NAME = "PrimeDownloadsDB"
     private const val KEY_DOWNLOADS = "downloads_list_v2"
     const val SYSTEM_UPDATE_USER = "__prime_update__"
+    private const val MAX_CONCURRENT_BROWSER_DOWNLOADS = 3
+    private val activeBrowserDownloadUrls = java.util.Collections.synchronizedSet(HashSet<String>())
 
     @JvmStatic
     fun getCurrentUser(context: Context): String {
@@ -53,6 +55,16 @@ object DownloadsManager {
         mimetype: String?,
         contentLength: Long
     ) {
+        if (activeBrowserDownloadUrls.contains(downloadUrl)) {
+            PrimeNotification.show(context, "Этот файл уже скачивается")
+            return
+        }
+        if (activeBrowserDownloadUrls.size >= MAX_CONCURRENT_BROWSER_DOWNLOADS) {
+            PrimeNotification.show(context, "Достигнут лимит одновременных загрузок ($MAX_CONCURRENT_BROWSER_DOWNLOADS)")
+            return
+        }
+        activeBrowserDownloadUrls.add(downloadUrl)
+
         val currentUser = getCurrentUser(context)
         val fileName = try {
             android.webkit.URLUtil.guessFileName(downloadUrl, contentDisposition, mimetype)
@@ -69,6 +81,7 @@ object DownloadsManager {
 
         val cancelAction = Runnable {
             isCancelled = true
+            activeBrowserDownloadUrls.remove(downloadUrl)
             try {
                 httpConn?.disconnect()
             } catch (_: Exception) {}
@@ -119,6 +132,8 @@ object DownloadsManager {
                         val buffer = ByteArray(8192)
                         var bytesRead: Int
                         var downloadedBytes: Long = 0
+                        var lastProgress = -1
+                        var lastNotifyTimeMs = 0L
 
                         while (input.read(buffer).also { bytesRead = it } != -1) {
                             if (isCancelled) return@thread
@@ -126,14 +141,33 @@ object DownloadsManager {
                             output.write(buffer, 0, bytesRead)
                             downloadedBytes += bytesRead
 
+                            val now = android.os.SystemClock.elapsedRealtime()
                             if (totalSize > 0) {
                                 val progress = (downloadedBytes * 100 / totalSize).toInt().coerceIn(0, 99)
+                                if (progress != lastProgress && (now - lastNotifyTimeMs >= 100L || progress == 99)) {
+                                    lastProgress = progress
+                                    lastNotifyTimeMs = now
+                                    TransferManager.updateTransferProgress(
+                                        id = transferId,
+                                        fileName = fileName,
+                                        filePath = destFile.absolutePath,
+                                        fileSize = totalSize,
+                                        progress = progress,
+                                        isSending = false,
+                                        sourceName = "Из браузера",
+                                        sourceType = DownloadSourceType.BROWSER,
+                                        userLogin = currentUser,
+                                        cancelAction = cancelAction
+                                    )
+                                }
+                            } else if (now - lastNotifyTimeMs >= 200L) {
+                                lastNotifyTimeMs = now
                                 TransferManager.updateTransferProgress(
                                     id = transferId,
                                     fileName = fileName,
                                     filePath = destFile.absolutePath,
-                                    fileSize = totalSize,
-                                    progress = progress,
+                                    fileSize = downloadedBytes,
+                                    progress = 0,
                                     isSending = false,
                                     sourceName = "Из браузера",
                                     sourceType = DownloadSourceType.BROWSER,
@@ -172,6 +206,8 @@ object DownloadsManager {
                         PrimeNotification.show(context, "Ошибка скачивания из браузера: ${e.localizedMessage}")
                     }
                 }
+            } finally {
+                activeBrowserDownloadUrls.remove(downloadUrl)
             }
         }
     }

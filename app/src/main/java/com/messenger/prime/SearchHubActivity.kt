@@ -372,35 +372,23 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
                 val animationsDisabled = PrimeTransitions.areAnimationsDisabled(this)
-                val options = if (animationsDisabled) {
-                    android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
-                } else {
-                    android.app.ActivityOptions.makeCustomAnimation(
-                        this,
-                        R.anim.prime_close_enter,
-                        R.anim.prime_close_exit
-                    ).toBundle()
+                val isNavSlide = PrimeTransitions.isNavBarSlideActivity(this)
+                val homeForward = intent?.getBooleanExtra(PrimeTransitions.EXTRA_NAV_BAR_HOME_FORWARD, true) ?: true
+                val closeEnter = when {
+                    animationsDisabled -> 0
+                    isNavSlide -> if (homeForward) R.anim.nav_slide_in_left else R.anim.nav_slide_in_right
+                    else -> R.anim.prime_close_enter
                 }
-                if (animationsDisabled) {
-                    PrimeTransitions.applyExplicitCloseXmlTransition(this, 0, 0)
-                } else {
-                    PrimeTransitions.applyExplicitCloseXmlTransition(
-                        this,
-                        R.anim.prime_close_enter,
-                        R.anim.prime_close_exit
-                    )
+                val closeExit = when {
+                    animationsDisabled -> 0
+                    isNavSlide -> if (homeForward) R.anim.nav_slide_out_right else R.anim.nav_slide_out_left
+                    else -> R.anim.prime_close_exit
                 }
+                val options = android.app.ActivityOptions.makeCustomAnimation(this, closeEnter, closeExit).toBundle()
+                PrimeTransitions.applyExplicitCloseXmlTransition(this, closeEnter, closeExit)
                 startActivity(homeIntent, options)
                 finish()
-                if (animationsDisabled) {
-                    PrimeTransitions.applyExplicitCloseXmlTransition(this, 0, 0)
-                } else {
-                    PrimeTransitions.applyExplicitCloseXmlTransition(
-                        this,
-                        R.anim.prime_close_enter,
-                        R.anim.prime_close_exit
-                    )
-                }
+                PrimeTransitions.applyExplicitCloseXmlTransition(this, closeEnter, closeExit)
             } else {
                 PrimeTransitions.finishWithSwipeBack(this)
             }
@@ -2003,17 +1991,23 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                 ivTransferIcon.imageTintList = ColorStateList.valueOf(accentColor)
 
                 tvTransferFileName.text = item.fileName
-                val statusText = if (item.isSending) {
-                    context.getString(R.string.hub_transfer_sending, progress)
-                } else {
-                    context.getString(R.string.hub_transfer_downloading, progress)
+                val isUnknownTotal = !item.isSending && progress == 0
+                val statusText = when {
+                    item.isSending -> context.getString(R.string.hub_transfer_sending, progress)
+                    isUnknownTotal && item.fileSize > 0L -> "Загрузка"
+                    else -> context.getString(R.string.hub_transfer_downloading, progress)
                 }
                 val sizeSuffix = if (item.fileSize > 0L) " • ${DownloadsManager.formatFileSize(item.fileSize)}" else ""
                 tvTransferPercent.text = "$statusText$sizeSuffix"
                 tvTransferSource.text = item.sourceName
 
-                pbTransferProgress.isIndeterminate = !item.isSending && progress == 0 && item.fileSize == 0L
-                pbTransferProgress.progress = progress
+                pbTransferProgress.isIndeterminate = isUnknownTotal
+                val allowAnim = !PrimeTransitions.areAnimationsDisabled(context)
+                if (allowAnim) {
+                    pbTransferProgress.setProgress(progress, true)
+                } else {
+                    pbTransferProgress.progress = progress
+                }
                 pbTransferProgress.progressTintList = ColorStateList.valueOf(accentColor)
                 pbTransferProgress.indeterminateTintList = ColorStateList.valueOf(accentColor)
 
@@ -2210,21 +2204,32 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     UpdateChecker.UpdatePhase.DOWNLOADING -> {
                         ivIcon.setImageResource(R.drawable.ic_download)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
-                        tvStatus.text = if (state.totalBytes > 0L) {
-                            context.getString(
-                                R.string.update_hub_status_downloading_format,
-                                state.progress,
-                                state.activeMirrorLabel
-                            )
-                        } else {
-                            context.getString(
-                                R.string.update_hub_status_connecting_format,
-                                state.activeMirrorLabel
-                            )
+                        tvStatus.text = when {
+                            state.totalBytes > 0L -> {
+                                val pct = state.progress.coerceIn(0, 100)
+                                val dlText = DownloadsManager.formatFileSize(state.downloadedBytes)
+                                val totText = DownloadsManager.formatFileSize(state.totalBytes)
+                                "Загрузка $pct% ($dlText / $totText) · ${state.activeMirrorLabel}"
+                            }
+                            state.downloadedBytes > 0L -> {
+                                val dlText = DownloadsManager.formatFileSize(state.downloadedBytes)
+                                "Загрузка ($dlText) · ${state.activeMirrorLabel}"
+                            }
+                            else -> {
+                                context.getString(
+                                    R.string.update_hub_status_connecting_format,
+                                    state.activeMirrorLabel
+                                )
+                            }
                         }
                         pbProgress.visibility = View.VISIBLE
                         pbProgress.isIndeterminate = state.totalBytes <= 0L
-                        pbProgress.progress = state.progress.coerceIn(0, 100)
+                        val targetProg = state.progress.coerceIn(0, 100)
+                        if (!PrimeTransitions.areAnimationsDisabled(context)) {
+                            pbProgress.setProgress(targetProg, true)
+                        } else {
+                            pbProgress.progress = targetProg
+                        }
                         pbProgress.progressTintList = ColorStateList.valueOf(accentColor)
                         pbProgress.indeterminateTintList = ColorStateList.valueOf(accentColor)
 
@@ -2258,7 +2263,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                         ivIcon.setImageResource(R.drawable.ic_done)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
                         val sizeText = DownloadsManager.formatFileSize(state.totalBytes)
-                        tvStatus.text = context.getString(R.string.update_hub_status_ready_format, sizeText)
+                        tvStatus.text = "Загружено 100% ($sizeText) · готово к установке"
                         pbProgress.visibility = View.GONE
                         btnDismiss.visibility = View.VISIBLE
 

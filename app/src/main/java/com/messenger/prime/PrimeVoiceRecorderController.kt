@@ -37,6 +37,7 @@ class PrimeVoiceRecorderController(
 
     private var isRecording = false
     private var timerJob: Job? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     init {
         setupButtons()
@@ -184,8 +185,11 @@ class PrimeVoiceRecorderController(
         liveWaveform.setWaveform(emptyList())
         tvTimer.text = "0:00"
 
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            startRecordingProcess()
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                startRecordingProcess()
+            }
         }, 80)
     }
 
@@ -273,5 +277,11 @@ class PrimeVoiceRecorderController(
         }.start()
         
         liveWaveform.setWaveform(emptyList())
+    }
+
+    fun destroy() {
+        handler.removeCallbacksAndMessages(null)
+        timerJob?.cancel()
+        timerJob = null
     }
 }

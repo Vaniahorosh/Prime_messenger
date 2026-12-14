@@ -11557,6 +11557,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (galleryThumbnailExecutor != null) {
             try { galleryThumbnailExecutor.shutdownNow(); } catch (Exception ignored) {}
         }
+        if (videoMessageRecorder != null) {
+            try { videoMessageRecorder.destroy(); } catch (Exception ignored) {}
+            videoMessageRecorder = null;
+        }
 
         if (bluetoothAdapter != null) {
             try {

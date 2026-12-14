@@ -37,6 +37,10 @@ class PrimeOverlayService : Service() {
     private var cardParams: WindowManager.LayoutParams? = null
 
     private var isExpanded = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val isServiceDestroyed = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile
+    private var activeHttpConn: java.net.HttpURLConnection? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -302,14 +306,18 @@ class PrimeOverlayService : Service() {
 
     private fun callAiApiOverlay(prompt: String, apiKey: String, systemPrompt: String, config: AiModelConfig, callback: (String) -> Unit) {
         Thread {
+            var conn: java.net.HttpURLConnection? = null
             try {
                 val urlStr = "https://generativelanguage.googleapis.com/v1beta/models/${config.model}:generateContent?key=$apiKey"
                 val url = java.net.URL(urlStr)
-                val conn = url.openConnection() as java.net.HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.connectTimeout = 15000
-                conn.doOutput = true
+                conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    doOutput = true
+                }
+                activeHttpConn = conn
 
                 val json = org.json.JSONObject().apply {
                     put("contents", org.json.JSONArray().put(org.json.JSONObject().put("parts", org.json.JSONArray().put(org.json.JSONObject().put("text", prompt)))))
@@ -325,9 +333,16 @@ class PrimeOverlayService : Service() {
                 } else {
                     "Ошибка API (${conn.responseCode})"
                 }
-                Handler(Looper.getMainLooper()).post { callback(text) }
+                if (!isServiceDestroyed.get()) {
+                    mainHandler.post { if (!isServiceDestroyed.get()) callback(text) }
+                }
             } catch (e: Exception) {
-                Handler(Looper.getMainLooper()).post { callback("Ошибка: ${e.localizedMessage}") }
+                if (!isServiceDestroyed.get()) {
+                    mainHandler.post { if (!isServiceDestroyed.get()) callback("Ошибка: ${e.localizedMessage}") }
+                }
+            } finally {
+                if (activeHttpConn === conn) activeHttpConn = null
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
         }.start()
     }
@@ -358,11 +373,18 @@ class PrimeOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        isServiceDestroyed.set(true)
+        try { activeHttpConn?.disconnect() } catch (_: Exception) {}
+        activeHttpConn = null
+        mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
         try {
-            floatingBubbleView?.let { windowManager?.removeView(it) }
+            floatingBubbleView?.let { if (it.parent != null) windowManager?.removeView(it) }
             floatingCardView?.let { if (it.parent != null) windowManager?.removeView(it) }
         } catch (_: Exception) {}
+        floatingBubbleView = null
+        floatingCardView = null
+        windowManager = null
     }
 
     companion object {

@@ -411,7 +411,7 @@ object PrimeTransitions {
             }
             return
         }
-        if (isNavBarSlideActivity(activity) && activity !is SearchHubActivity) {
+        if (isNavBarSlideActivity(activity)) {
             val homeForward = activity.intent?.getBooleanExtra(EXTRA_NAV_BAR_HOME_FORWARD, true) ?: true
             val closeEnter = if (homeForward) R.anim.nav_slide_in_left else R.anim.nav_slide_in_right
             val closeExit = if (homeForward) R.anim.nav_slide_out_right else R.anim.nav_slide_out_left

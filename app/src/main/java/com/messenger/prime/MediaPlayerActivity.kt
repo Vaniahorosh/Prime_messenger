@@ -456,6 +456,8 @@ class MediaPlayerActivity : AppCompatActivity() {
     private val videoDimensionsMap = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
     private val probingVideoPaths = java.util.Collections.synchronizedSet(HashSet<String>())
     private var isSpeedingUp = false
+    private var fixedPlaybackSpeed = 1.0f
+    private var currentHoldSpeed = 2.0f
     private var sourceRect: Rect? = null
     private var initialMediaId: String? = null
     private var sourceCornerRadiusPx: Float = 0f
@@ -1559,10 +1561,8 @@ class MediaPlayerActivity : AppCompatActivity() {
                         if (player.playbackState == Player.STATE_IDLE) {
                             player.prepare()
                         }
-                        player.setSeekParameters(SeekParameters(50_000L, 50_000L))
-                        if (lastLiveSeekTargetMs < 0L || kotlin.math.abs(clampedTarget - lastLiveSeekTargetMs) > 60L) {
-                            player.seekTo(clampedTarget)
-                        }
+                        player.setSeekParameters(SeekParameters.EXACT)
+                        player.seekTo(clampedTarget)
                         if (wasPlayingBeforeScrub) {
                             player.playWhenReady = true
                             player.play()
@@ -1760,6 +1760,13 @@ class MediaPlayerActivity : AppCompatActivity() {
                 || item.time == "В прайме!"
 
         val popup = PrimePopupMenu.create(this, btnMoreMenu)
+
+        if (isCurrentVideo) {
+            val speedLabel = formatSpeedLabel(getFixedPlaybackSpeed())
+            popup.addItem("Скорость ($speedLabel)", R.drawable.ic_clock) {
+                showFixedSpeedMenu()
+            }
+        }
 
         if (isCurrentVideo && canUsePip()) {
             popup.addItem("Мини-проигрыватель", R.drawable.ic_video) {
@@ -2062,7 +2069,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (isSpeedingUp) {
             isSpeedingUp = false
             try {
-                currentPlayer?.playbackParameters = PlaybackParameters(1.0f)
+                currentPlayer?.playbackParameters = PlaybackParameters(getFixedPlaybackSpeed())
             } catch (_: Throwable) {}
             hideIslandBadge()
         }
@@ -2362,6 +2369,10 @@ class MediaPlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(updateProgressRunnable)
         handler.post(updateProgressRunnable)
         player.setSeekParameters(SeekParameters(50_000L, 50_000L))
+        val baseSpeed = getFixedPlaybackSpeed()
+        try {
+            player.playbackParameters = PlaybackParameters(baseSpeed)
+        } catch (_: Throwable) {}
         player.playWhenReady = true
         player.play()
         wavyProgressIndicator.isPlaying = player.isPlaying
@@ -3042,7 +3053,69 @@ class MediaPlayerActivity : AppCompatActivity() {
         fun onSingleTap()
         fun onDoubleTapSide(isRightSide: Boolean)
         fun onLongPressStart()
+        fun onLongPressDrag(deltaXPx: Float, hasDragged: Boolean)
         fun onLongPressEnd()
+    }
+
+    private fun getFixedPlaybackSpeed(): Float {
+        fixedPlaybackSpeed = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            .getFloat("media_fixed_playback_speed", 1.0f)
+            .coerceIn(0.25f, 3.0f)
+        return fixedPlaybackSpeed
+    }
+
+    private fun setFixedPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.25f, 3.0f)
+        fixedPlaybackSpeed = clamped
+        getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+            .edit()
+            .putFloat("media_fixed_playback_speed", clamped)
+            .apply()
+        if (isCurrentVideo && !isSpeedingUp) {
+            try {
+                currentPlayer?.playbackParameters = PlaybackParameters(clamped)
+            } catch (_: Throwable) {}
+        }
+        val label = formatSpeedLabel(clamped)
+        showIslandBadge(if (clamped == 1.0f) "Скорость 1x (обычная)" else "Фикс. скорость $label", 1400L)
+    }
+
+    private fun formatSpeedLabel(speed: Float): String {
+        return when {
+            kotlin.math.abs(speed - 0.25f) < 0.01f -> "0.25x"
+            kotlin.math.abs(speed - 0.5f) < 0.01f -> "0.5x"
+            kotlin.math.abs(speed - 0.75f) < 0.01f -> "0.75x"
+            kotlin.math.abs(speed - 1.0f) < 0.01f -> "1x"
+            kotlin.math.abs(speed - 1.25f) < 0.01f -> "1.25x"
+            kotlin.math.abs(speed - 1.5f) < 0.01f -> "1.5x"
+            kotlin.math.abs(speed - 1.75f) < 0.01f -> "1.75x"
+            kotlin.math.abs(speed - 2.0f) < 0.01f -> "2x"
+            kotlin.math.abs(speed - 2.5f) < 0.01f -> "2.5x"
+            kotlin.math.abs(speed - 3.0f) < 0.01f -> "3x"
+            else -> String.format(Locale.US, "%.2gx", speed)
+        }
+    }
+
+    private fun showFixedSpeedMenu() {
+        val current = getFixedPlaybackSpeed()
+        val presets = listOf(
+            0.25f to "0.25x (очень медленно)",
+            0.5f to "0.5x (медленно)",
+            0.75f to "0.75x",
+            1.0f to "1x (обычная)",
+            1.25f to "1.25x",
+            1.5f to "1.5x",
+            2.0f to "2x (быстро)",
+            2.5f to "2.5x",
+            3.0f to "3x (максимум)"
+        )
+        val menu = PrimePopupMenu.create(this, btnMoreMenu)
+        presets.forEach { (speed, title) ->
+            menu.addItem(title, isSelected = kotlin.math.abs(current - speed) < 0.02f) {
+                setFixedPlaybackSpeed(speed)
+            }
+        }
+        menu.show()
     }
 
     inner class MediaPagerAdapter(private val items: List<ChatMessage>) : RecyclerView.Adapter<MediaViewHolder>() {
@@ -3065,15 +3138,62 @@ class MediaPlayerActivity : AppCompatActivity() {
             override fun onLongPressStart() {
                 if (isCurrentVideo && currentPlayer != null) {
                     isSpeedingUp = true
-                    currentPlayer?.playbackParameters = PlaybackParameters(2.0f)
-                    showIslandBadge("Ускорение 2x", autoHideMs = 0L)
+                    val base = getFixedPlaybackSpeed()
+                    currentHoldSpeed = if (base >= 2.0f) base else 2.0f
+                    try {
+                        currentPlayer?.playbackParameters = PlaybackParameters(currentHoldSpeed)
+                    } catch (_: Throwable) {}
+                    val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                    val hintShown = sp.getBoolean("media_speed_drag_hint_shown", false)
+                    val speedLabel = formatSpeedLabel(currentHoldSpeed)
+                    val badgeText = if (!hintShown) {
+                        sp.edit().putBoolean("media_speed_drag_hint_shown", true).apply()
+                        "$speedLabel  ⇄  влево / вправо"
+                    } else {
+                        "Ускорение $speedLabel"
+                    }
+                    showIslandBadge(badgeText, autoHideMs = 0L)
+                }
+            }
+
+            override fun onLongPressDrag(deltaXPx: Float, hasDragged: Boolean) {
+                if (!isSpeedingUp || !isCurrentVideo || currentPlayer == null) return
+                val dxDp = deltaXPx / resources.displayMetrics.density
+                val targetSpeed = when {
+                    dxDp <= -110f -> 0.25f
+                    dxDp <= -65f -> 0.5f
+                    dxDp <= -20f -> 0.75f
+                    dxDp < 20f -> if (hasDragged) 1.0f else 2.0f
+                    dxDp < 48f -> 1.25f
+                    dxDp < 78f -> 1.5f
+                    dxDp < 108f -> 1.75f
+                    dxDp < 140f -> 2.0f
+                    dxDp < 175f -> 2.5f
+                    else -> 3.0f
+                }
+                if (kotlin.math.abs(targetSpeed - currentHoldSpeed) > 0.01f) {
+                    currentHoldSpeed = targetSpeed
+                    try {
+                        currentPlayer?.playbackParameters = PlaybackParameters(targetSpeed)
+                    } catch (_: Throwable) {}
+                    window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    val label = formatSpeedLabel(targetSpeed)
+                    val prefix = when {
+                        targetSpeed < 1.0f -> "Замедление $label"
+                        targetSpeed > 1.0f -> "Ускорение $label"
+                        else -> "Обычная $label"
+                    }
+                    showIslandBadge(prefix, autoHideMs = 0L)
                 }
             }
 
             override fun onLongPressEnd() {
                 if (isSpeedingUp) {
                     isSpeedingUp = false
-                    currentPlayer?.playbackParameters = PlaybackParameters(1.0f)
+                    val restoreSpeed = getFixedPlaybackSpeed()
+                    try {
+                        currentPlayer?.playbackParameters = PlaybackParameters(restoreSpeed)
+                    } catch (_: Throwable) {}
                     hideIslandBadge()
                 }
             }
@@ -3187,10 +3307,17 @@ class MediaPlayerActivity : AppCompatActivity() {
             var isHolding = false
             var startX = 0f
             var startY = 0f
+            var startRawX = 0f
+            var startRawY = 0f
+            var holdStartRawX = 0f
+            var hasDraggedSpeed = false
 
             val holdRunnable = Runnable {
                 if (scaleFactor <= 1.05f) {
                     isHolding = true
+                    hasDraggedSpeed = false
+                    holdStartRawX = startRawX
+                    viewPager.isUserInputEnabled = false
                     listener.onLongPressStart()
                 }
             }
@@ -3254,9 +3381,6 @@ class MediaPlayerActivity : AppCompatActivity() {
                 }
             })
 
-            var startRawX = 0f
-            var startRawY = 0f
-
             itemView.setOnTouchListener { v, event ->
                 val target: View = if (playerView.visibility == View.VISIBLE) playerView else imageView
 
@@ -3304,6 +3428,8 @@ class MediaPlayerActivity : AppCompatActivity() {
                         startY = event.y
                         startRawX = event.rawX
                         startRawY = event.rawY
+                        holdStartRawX = event.rawX
+                        hasDraggedSpeed = false
                         isDraggingToDismiss = false
                         isHolding = false
                         handler.removeCallbacks(holdRunnable)
@@ -3315,10 +3441,17 @@ class MediaPlayerActivity : AppCompatActivity() {
                         val rawDragX = event.rawX - startRawX
                         val rawDragY = event.rawY - startRawY
 
-                        if (dx > 20 || dy > 20) {
-                            if (!isHolding) {
-                                handler.removeCallbacks(holdRunnable)
+                        if (isHolding) {
+                            val speedDeltaX = event.rawX - holdStartRawX
+                            if (kotlin.math.abs(speedDeltaX) >= 20f * resources.displayMetrics.density) {
+                                hasDraggedSpeed = true
                             }
+                            listener.onLongPressDrag(speedDeltaX, hasDraggedSpeed)
+                            return@setOnTouchListener true
+                        }
+
+                        if (dx > 20 || dy > 20) {
+                            handler.removeCallbacks(holdRunnable)
                         }
 
                         // Smooth vertical drag-to-dismiss gesture with subtle horizontal follow
