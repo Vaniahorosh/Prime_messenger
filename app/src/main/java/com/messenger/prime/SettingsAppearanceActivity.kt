@@ -149,6 +149,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
             applyBlurIntensity(b.blurPreviewInputBar, baseRadius = 20f)
             setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = true)
             syncAvatarFrameRotationRowState()
+            updateArchivePreviewAndSwipeUi()
         }
     }
 
@@ -156,6 +157,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         try {
             unregisterReceiver(frameStateReceiver)
         } catch (_: Exception) {}
+        stopArchiveOpenPreviewAnimation()
         if (::b.isInitialized) {
             setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = false)
             AvatarFrameHelper.stopFrameRotation(b.avatarFramePreview)
@@ -164,6 +166,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
     }
 
     override fun onDestroy() {
+        stopArchiveOpenPreviewAnimation()
         if (::b.isInitialized) {
             AvatarFrameHelper.stopFrameRotation(b.avatarFramePreview)
         }
@@ -670,17 +673,340 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         b.switchArchiveEnabled.setOnCheckedChangeListener { _, isChecked ->
             ArchiveManager.setArchiveEnabled(this, isChecked)
             sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
+            updateArchivePreviewAndSwipeUi()
         }
         b.rowArchiveEnabled.setOnClickListener { b.switchArchiveEnabled.toggle() }
 
+        val openArchiveClick = View.OnClickListener {
+            PrimeTransitions.startActivityWithTransition(this, Intent(this, ArchiveActivity::class.java))
+        }
+        b.cardArchiveSettingsPreview.setOnClickListener(openArchiveClick)
+        b.btnOpenArchiveFromSettings.setOnClickListener(openArchiveClick)
+
+        setupInlineLeftSwipeWheel()
+        updateArchivePreviewAndSwipeUi()
         updateNavStyleUi(false)
 
-        b.cardStyleIsland.setOnClickListener { setStyle("island") }
-        b.rbStyleIsland.setOnClickListener { setStyle("island") }
-        b.cardStyleBottomBar.setOnClickListener { setStyle("bottom_bar") }
-        b.rbStyleBottomBar.setOnClickListener { setStyle("bottom_bar") }
+        b.cardStyleIsland.setOnClickListener { setStyle("island"); updateArchivePreviewAndSwipeUi() }
+        b.rbStyleIsland.setOnClickListener { setStyle("island"); updateArchivePreviewAndSwipeUi() }
+        b.cardStyleBottomBar.setOnClickListener { setStyle("bottom_bar"); updateArchivePreviewAndSwipeUi() }
+        b.rbStyleBottomBar.setOnClickListener { setStyle("bottom_bar"); updateArchivePreviewAndSwipeUi() }
 
         setupNavOrderSection()
+    }
+
+    private var archivePreviewAnimator: android.animation.AnimatorSet? = null
+    private var isArchivePreviewRunning = false
+
+    private fun stopArchiveOpenPreviewAnimation() {
+        isArchivePreviewRunning = false
+        archivePreviewAnimator?.cancel()
+        archivePreviewAnimator = null
+    }
+
+    private fun startArchiveOpenPreviewAnimation(navStyle: String, accent: Int) {
+        if (!::b.isInitialized || isFinishing || isDestroyed) return
+        stopArchiveOpenPreviewAnimation()
+        isArchivePreviewRunning = true
+
+        val density = resources.displayMetrics.density
+        val isIsland = navStyle == "island"
+        val textPrimary = ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_text_primary)
+        b.mockArchiveIslandPill.visibility = if (isIsland) View.VISIBLE else View.GONE
+        b.mockArchiveBottomPill.visibility = if (isIsland) View.GONE else View.VISIBLE
+
+        b.flArchiveHowToStage.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 14f * density
+            setColor(ContextCompat.getColor(this@SettingsAppearanceActivity, R.color.prime_surface))
+        }
+        b.viewArchiveTouchIndicator.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 96))
+            setStroke((2f * density).toInt().coerceAtLeast(1), accent)
+        }
+        b.viewArchiveTouchIndicator.translationX = if (isIsland) (-28f * density) else (-45f * density)
+        b.viewArchiveTouchIndicator.translationY = if (isIsland) (-26f * density) else (28f * density)
+        b.layoutArchiveMockScreen.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 16f * density
+            setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 34))
+            setStroke((1f * density).toInt().coerceAtLeast(1), accent)
+        }
+
+        fun runCycle() {
+            if (!isArchivePreviewRunning || !::b.isInitialized || isFinishing || isDestroyed) return
+
+            val activePill = if (isIsland) b.mockArchiveIslandPill else b.mockArchiveBottomPill
+            b.layoutArchiveMockNav.alpha = 1f
+            b.layoutArchiveMockNav.scaleX = 1f
+            b.layoutArchiveMockNav.scaleY = 1f
+            activePill.scaleX = 1f
+            activePill.scaleY = 1f
+            activePill.translationY = 0f
+            b.tvMockPrimeWord.setTextColor(textPrimary)
+            b.ivMockBottomChats.imageTintList = android.content.res.ColorStateList.valueOf(textPrimary)
+            b.ivMockBottomChats.scaleX = 1f
+            b.ivMockBottomChats.scaleY = 1f
+
+            b.layoutArchiveMockScreen.alpha = 0f
+            b.layoutArchiveMockScreen.scaleX = if (isIsland) 0.88f else 0.96f
+            b.layoutArchiveMockScreen.scaleY = if (isIsland) 0.88f else 0.96f
+            b.layoutArchiveMockScreen.translationY = if (isIsland) (-14f * density) else (22f * density)
+
+            b.viewArchiveTouchIndicator.alpha = 0f
+            b.viewArchiveTouchIndicator.scaleX = 0.6f
+            b.viewArchiveTouchIndicator.scaleY = 0.6f
+
+            val touchFadeIn = android.animation.ObjectAnimator.ofFloat(b.viewArchiveTouchIndicator, View.ALPHA, 0f, 1f).setDuration(200L)
+            val touchScaleInX = android.animation.ObjectAnimator.ofFloat(b.viewArchiveTouchIndicator, View.SCALE_X, 0.6f, 1.0f).setDuration(200L)
+            val touchScaleInY = android.animation.ObjectAnimator.ofFloat(b.viewArchiveTouchIndicator, View.SCALE_Y, 0.6f, 1.0f).setDuration(200L)
+            val pillPressX = android.animation.ObjectAnimator.ofFloat(activePill, View.SCALE_X, 1f, 0.95f).setDuration(200L)
+            val pillPressY = android.animation.ObjectAnimator.ofFloat(activePill, View.SCALE_Y, 1f, 0.95f).setDuration(200L)
+            val chatsIconPressX = android.animation.ObjectAnimator.ofFloat(b.ivMockBottomChats, View.SCALE_X, 1f, 0.82f).setDuration(200L)
+            val chatsIconPressY = android.animation.ObjectAnimator.ofFloat(b.ivMockBottomChats, View.SCALE_Y, 1f, 0.82f).setDuration(200L)
+            val pillPressShift = android.animation.ObjectAnimator.ofFloat(
+                activePill,
+                View.TRANSLATION_Y,
+                0f,
+                if (isIsland) (-1.5f * density) else (2f * density)
+            ).setDuration(200L)
+
+            val pressSet = android.animation.AnimatorSet().apply {
+                if (isIsland) {
+                    playTogether(touchFadeIn, touchScaleInX, touchScaleInY, pillPressX, pillPressY, pillPressShift)
+                } else {
+                    playTogether(touchFadeIn, touchScaleInX, touchScaleInY, pillPressX, pillPressY, pillPressShift, chatsIconPressX, chatsIconPressY)
+                }
+                startDelay = 340L
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationStart(animation: android.animation.Animator) {
+                        if (!::b.isInitialized) return
+                        if (isIsland) {
+                            b.tvMockPrimeWord.setTextColor(accent)
+                        } else {
+                            b.ivMockBottomChats.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                        }
+                    }
+                })
+            }
+
+            val holdPulseX = android.animation.ObjectAnimator.ofFloat(b.viewArchiveTouchIndicator, View.SCALE_X, 1.0f, 1.3f, 1.05f).setDuration(600L)
+            val holdPulseY = android.animation.ObjectAnimator.ofFloat(b.viewArchiveTouchIndicator, View.SCALE_Y, 1.0f, 1.3f, 1.05f).setDuration(600L)
+            val holdSet = android.animation.AnimatorSet().apply {
+                playTogether(holdPulseX, holdPulseY)
+            }
+
+            val navFadeOut = android.animation.ObjectAnimator.ofFloat(b.layoutArchiveMockNav, View.ALPHA, 1f, 0f).setDuration(240L)
+            val touchFadeOut = android.animation.ObjectAnimator.ofFloat(b.viewArchiveTouchIndicator, View.ALPHA, 1f, 0f).setDuration(180L)
+            val screenFadeIn = android.animation.ObjectAnimator.ofFloat(b.layoutArchiveMockScreen, View.ALPHA, 0f, 1f).setDuration(280L)
+            val screenScaleX = android.animation.ObjectAnimator.ofFloat(b.layoutArchiveMockScreen, View.SCALE_X, b.layoutArchiveMockScreen.scaleX, 1f).setDuration(280L)
+            val screenScaleY = android.animation.ObjectAnimator.ofFloat(b.layoutArchiveMockScreen, View.SCALE_Y, b.layoutArchiveMockScreen.scaleY, 1f).setDuration(280L)
+            val screenSlideIn = android.animation.ObjectAnimator.ofFloat(
+                b.layoutArchiveMockScreen,
+                View.TRANSLATION_Y,
+                if (isIsland) (-14f * density) else (22f * density),
+                0f
+            ).setDuration(280L)
+            val openSet = android.animation.AnimatorSet().apply {
+                playTogether(navFadeOut, touchFadeOut, screenFadeIn, screenScaleX, screenScaleY, screenSlideIn)
+            }
+
+            val screenFadeOut = android.animation.ObjectAnimator.ofFloat(b.layoutArchiveMockScreen, View.ALPHA, 1f, 0f).apply {
+                duration = 250L
+                startDelay = 1100L
+            }
+
+            val cycle = android.animation.AnimatorSet().apply {
+                playSequentially(pressSet, holdSet, openSet, screenFadeOut)
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (isArchivePreviewRunning && ::b.isInitialized && !isFinishing && !isDestroyed) {
+                            b.flArchiveHowToStage.postDelayed({ runCycle() }, 180L)
+                        }
+                    }
+                })
+            }
+            archivePreviewAnimator = cycle
+            cycle.start()
+        }
+
+        runCycle()
+    }
+
+    private fun updateArchivePreviewAndSwipeUi() {
+        if (!::b.isInitialized) return
+        val enabled = ArchiveManager.isArchiveEnabled(this)
+        b.cardArchiveSettingsPreview.visibility = if (enabled) View.VISIBLE else View.GONE
+        updateLeftSwipeSelectionText(ArchiveManager.getChatLeftSwipeAction(this))
+        if (!enabled) {
+            stopArchiveOpenPreviewAnimation()
+            return
+        }
+
+        val accent = ArchiveManager.resolveAccentColor(this)
+        val iconRes = ArchiveManager.getCustomIconDrawableRes(ArchiveManager.getCustomIcon(this))
+        val customTitle = ArchiveManager.getCustomTitle(this)
+
+        val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+        val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+
+        b.ivArchivePreviewIcon.visibility = if (ArchiveManager.isShowHeaderIcon(this)) View.VISIBLE else View.GONE
+        b.ivArchivePreviewIcon.setImageResource(iconRes)
+        b.ivArchivePreviewIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+        b.btnOpenArchiveFromSettings.setTextColor(accent)
+        b.ivArchiveMockOpenIcon.setImageResource(iconRes)
+        b.ivArchiveMockOpenIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+        b.tvArchiveMockOpenTitle.text = "$customTitle открыт"
+
+        b.tvArchivePreviewTitle.text = "Как открыть $customTitle"
+        b.tvArchivePreviewSubtitle.text = if (navStyle == "island") {
+            "Зажмите надпись «Prime» в островке"
+        } else {
+            "Зажмите иконку «Чаты» в панели"
+        }
+
+        startArchiveOpenPreviewAnimation(navStyle, accent)
+    }
+
+    private fun updateLeftSwipeSelectionText(action: String) {
+        if (!::b.isInitialized) return
+        b.tvLeftSwipeActionValue.text = if (action == ArchiveManager.DEFAULT_CHAT_LEFT_SWIPE_ACTION) {
+            ArchiveManager.getChatLeftSwipeDisplayLabel(action)
+        } else {
+            "${ArchiveManager.getChatLeftSwipeLabel(action)} • по умолчанию: ${ArchiveManager.getChatLeftSwipeLabel(ArchiveManager.DEFAULT_CHAT_LEFT_SWIPE_ACTION)}"
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun setupInlineLeftSwipeWheel() {
+        val options = listOf(
+            "archive" to "В архив",
+            "delete" to "Удалить чат (по умолчанию)",
+            "pin" to "Закрепить / Открепить",
+            "mute" to "Отключить / Включить звук",
+            "none" to "Отключено"
+        )
+        val current = ArchiveManager.getChatLeftSwipeAction(this)
+        var selectedIndex = options.indexOfFirst { it.first == current }.takeIf { it >= 0 } ?: 1
+
+        val density = resources.displayMetrics.density
+        val itemHeightPx = (44 * density).toInt()
+        val textPrimary = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val accent = ColorAccentManager.getCurrentAccentColor(this)
+
+        b.viewLeftSwipeWheelHighlight.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 14f * density
+            setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 26))
+            setStroke((1.5f * density).toInt().coerceAtLeast(1), accent)
+        }
+
+        val layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        b.rvLeftSwipeWheel.layoutManager = layoutManager
+        b.rvLeftSwipeWheel.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE -> v.parent?.requestDisallowInterceptTouchEvent(true)
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> v.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+
+        val snapHelper = androidx.recyclerview.widget.LinearSnapHelper()
+        b.rvLeftSwipeWheel.onFlingListener = null
+        snapHelper.attachToRecyclerView(b.rvLeftSwipeWheel)
+
+        b.rvLeftSwipeWheel.adapter = object : androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>() {
+            override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): androidx.recyclerview.widget.RecyclerView.ViewHolder {
+                val tv = android.widget.TextView(parent.context).apply {
+                    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(
+                        androidx.recyclerview.widget.RecyclerView.LayoutParams.MATCH_PARENT,
+                        itemHeightPx
+                    )
+                    gravity = android.view.Gravity.CENTER
+                    textSize = 14.5f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+                return object : androidx.recyclerview.widget.RecyclerView.ViewHolder(tv) {}
+            }
+
+            override fun getItemCount(): Int = options.size
+
+            override fun onBindViewHolder(holder: androidx.recyclerview.widget.RecyclerView.ViewHolder, position: Int) {
+                val tv = holder.itemView as android.widget.TextView
+                tv.text = options[position].second
+                val isCenter = position == selectedIndex
+                tv.setTextColor(if (isCenter) textPrimary else textSecondary)
+                tv.alpha = if (isCenter) 1f else 0.42f
+                tv.scaleX = if (isCenter) 1f else 0.9f
+                tv.scaleY = if (isCenter) 1f else 0.9f
+                tv.setOnClickListener {
+                    if (position != selectedIndex) {
+                        selectedIndex = position
+                        val chosen = options[position].first
+                        ArchiveManager.setChatLeftSwipeAction(this@SettingsAppearanceActivity, chosen)
+                        updateLeftSwipeSelectionText(chosen)
+                        b.rvLeftSwipeWheel.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    b.rvLeftSwipeWheel.smoothScrollToPosition(position)
+                }
+            }
+        }
+
+        fun styleWheelChildren() {
+            val centerY = b.rvLeftSwipeWheel.height / 2f
+            if (centerY <= 0f) return
+            for (i in 0 until b.rvLeftSwipeWheel.childCount) {
+                val child = b.rvLeftSwipeWheel.getChildAt(i) ?: continue
+                val childCenter = (child.top + child.bottom) / 2f
+                val dist = kotlin.math.abs(centerY - childCenter)
+                val fraction = (1f - (dist / (itemHeightPx * 1.25f))).coerceIn(0f, 1f)
+                child.alpha = 0.4f + 0.6f * fraction
+                val scale = 0.88f + 0.12f * fraction
+                child.scaleX = scale
+                child.scaleY = scale
+                (child as? android.widget.TextView)?.setTextColor(
+                    if (fraction > 0.65f) textPrimary else textSecondary
+                )
+            }
+        }
+
+        fun commitSnappedCenter(recyclerView: androidx.recyclerview.widget.RecyclerView, haptic: Boolean) {
+            val snapView = snapHelper.findSnapView(layoutManager) ?: return
+            val pos = layoutManager.getPosition(snapView)
+            if (pos in options.indices) {
+                val chosen = options[pos].first
+                val changed = pos != selectedIndex
+                selectedIndex = pos
+                ArchiveManager.setChatLeftSwipeAction(this@SettingsAppearanceActivity, chosen)
+                updateLeftSwipeSelectionText(chosen)
+                if (changed && haptic) {
+                    recyclerView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                }
+            }
+        }
+
+        b.rvLeftSwipeWheel.clearOnScrollListeners()
+        b.rvLeftSwipeWheel.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                styleWheelChildren()
+                commitSnappedCenter(recyclerView, haptic = true)
+            }
+
+            override fun onScrollStateChanged(recyclerView: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) {
+                    styleWheelChildren()
+                    commitSnappedCenter(recyclerView, haptic = false)
+                }
+            }
+        })
+
+        b.rvLeftSwipeWheel.post {
+            layoutManager.scrollToPositionWithOffset(selectedIndex, 0)
+            b.rvLeftSwipeWheel.post { styleWheelChildren() }
+        }
     }
 
     private fun setupNavOrderSection() {

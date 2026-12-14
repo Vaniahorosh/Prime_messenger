@@ -382,6 +382,36 @@ object ArchiveManager {
         notifyArchiveChanged(context)
     }
 
+    private const val KEY_CHAT_LEFT_SWIPE_ACTION = "chat_left_swipe_action" // "archive" | "delete" | "pin" | "mute" | "none"
+    const val DEFAULT_CHAT_LEFT_SWIPE_ACTION = "delete"
+
+    @JvmStatic
+    fun getChatLeftSwipeAction(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CHAT_LEFT_SWIPE_ACTION, DEFAULT_CHAT_LEFT_SWIPE_ACTION)
+            ?: DEFAULT_CHAT_LEFT_SWIPE_ACTION
+
+    @JvmStatic
+    fun setChatLeftSwipeAction(context: Context, action: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_CHAT_LEFT_SWIPE_ACTION, action).apply()
+    }
+
+    @JvmStatic
+    fun getChatLeftSwipeLabel(action: String): String = when (action) {
+        "archive" -> "В архив"
+        "pin" -> "Закрепить / Открепить"
+        "mute" -> "Отключить / Включить звук"
+        "none" -> "Отключено"
+        else -> "Удалить чат"
+    }
+
+    @JvmStatic
+    fun getChatLeftSwipeDisplayLabel(action: String): String {
+        val base = getChatLeftSwipeLabel(action)
+        return if (action == DEFAULT_CHAT_LEFT_SWIPE_ACTION) "$base (по умолчанию)" else base
+    }
+
     private fun normalizeKey(raw: String?): String {
         return raw?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
     }

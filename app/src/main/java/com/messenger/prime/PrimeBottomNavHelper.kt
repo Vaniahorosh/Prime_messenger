@@ -425,8 +425,6 @@ object PrimeBottomNavHelper {
             true
         }
 
-        navView.setOnLongClickListener(openArchiveOnLongPress)
-
         val bindTab = { view: View?, tab: NavTab, action: () -> Unit ->
             view?.let { v ->
                 if (!disableAnims) {
@@ -442,7 +440,12 @@ object PrimeBottomNavHelper {
                         action()
                     }
                 }
-                v.setOnLongClickListener(openArchiveOnLongPress)
+                if (tab == NavTab.CHATS) {
+                    v.setOnLongClickListener(openArchiveOnLongPress)
+                } else {
+                    v.setOnLongClickListener(null)
+                    v.isLongClickable = false
+                }
             }
         }
 

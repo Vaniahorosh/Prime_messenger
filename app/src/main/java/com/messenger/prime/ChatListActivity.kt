@@ -5704,11 +5704,15 @@ class ChatListActivity : AppCompatActivity() {
             true
         }
 
-        navView.setOnLongClickListener(openArchiveOnLongPress)
+        navView.setOnLongClickListener(null)
+        navView.isLongClickable = false
         navView.findViewById<View>(R.id.btnNavChats)?.setOnLongClickListener(openArchiveOnLongPress)
-        navView.findViewById<View>(R.id.btnNavAi)?.setOnLongClickListener(openArchiveOnLongPress)
-        navView.findViewById<View>(R.id.btnNavHub)?.setOnLongClickListener(openArchiveOnLongPress)
-        navView.findViewById<View>(R.id.btnNavProfile)?.setOnLongClickListener(openArchiveOnLongPress)
+        listOf(R.id.btnNavAi, R.id.btnNavHub, R.id.btnNavProfile).forEach { id ->
+            navView.findViewById<View>(id)?.apply {
+                setOnLongClickListener(null)
+                isLongClickable = false
+            }
+        }
     }
 
     private fun openHeaderSearch() {
@@ -6505,20 +6509,25 @@ class ChatListActivity : AppCompatActivity() {
                 if (viewHolder.itemViewType != 0) return makeMovementFlags(0, 0)
                 val position = viewHolder.bindingAdapterPosition
                 val currentList = adapter.getChatList()
+                val swipeFlags = if (ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity) == "none") {
+                    0
+                } else {
+                    androidx.recyclerview.widget.ItemTouchHelper.LEFT
+                }
                 if (position in currentList.indices) {
                     val item = currentList[position]
                     if (item.id == "ai_prime_chat") return makeMovementFlags(0, 0)
                     if (item.id == NotesHelper.NOTES_DEVICE_ID || item.name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)) {
-                        return makeMovementFlags(0, androidx.recyclerview.widget.ItemTouchHelper.LEFT)
+                        return makeMovementFlags(0, swipeFlags)
                     }
                     if (item.isPinned) {
                         return makeMovementFlags(
                             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN,
-                            androidx.recyclerview.widget.ItemTouchHelper.LEFT
+                            swipeFlags
                         )
                     }
                 }
-                return makeMovementFlags(0, androidx.recyclerview.widget.ItemTouchHelper.LEFT)
+                return makeMovementFlags(0, swipeFlags)
             }
 
             override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
@@ -6572,8 +6581,9 @@ class ChatListActivity : AppCompatActivity() {
                 val currentList = adapter.getChatList()
                 if (position >= 0 && position < currentList.size) {
                     val target = currentList[position]
+                    val action = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
                     if (isSystemChat(target.id)) {
-                        if (ArchiveManager.isArchiveEnabled(this@ChatListActivity)) {
+                        if (action != "none" && ArchiveManager.isArchiveEnabled(this@ChatListActivity)) {
                             ArchiveManager.archiveItems(this@ChatListActivity, listOf(target.id, target.name))
                             PrimeNotification.show(this@ChatListActivity, "«${target.name}» отправлен в архив")
                             reloadChatsFromDb()
@@ -6581,7 +6591,60 @@ class ChatListActivity : AppCompatActivity() {
                             adapter.notifyItemChanged(position)
                         }
                     } else {
-                        deleteContact(target)
+                        when (action) {
+                            "archive" -> {
+                                if (ArchiveManager.isArchiveEnabled(this@ChatListActivity)) {
+                                    ArchiveManager.archiveItems(this@ChatListActivity, listOf(target.id, target.name))
+                                    PrimeNotification.show(this@ChatListActivity, "«${target.name}» отправлен в архив")
+                                    reloadChatsFromDb()
+                                } else {
+                                    PrimeNotification.show(this@ChatListActivity, "Архив отключён в настройках")
+                                    viewHolder.itemView.translationX = 0f
+                                    adapter.notifyItemChanged(position)
+                                }
+                            }
+                            "pin" -> {
+                                val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                                val nextPinned = !sp.getBoolean("is_pinned_${target.id}", false)
+                                sp.edit().apply {
+                                    putBoolean("is_pinned_${target.id}", nextPinned)
+                                    if (nextPinned) putInt("pinned_order_${target.id}", 0) else remove("pinned_order_${target.id}")
+                                }.apply()
+                                PrimeNotification.show(
+                                    this@ChatListActivity,
+                                    if (nextPinned) "«${target.name}» закреплён" else "«${target.name}» откреплён"
+                                )
+                                viewHolder.itemView.translationX = 0f
+                                adapter.notifyItemChanged(position)
+                                reloadChatsFromDb()
+                            }
+                            "mute" -> {
+                                val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                                val now = System.currentTimeMillis()
+                                val isMuted = sp.getLong("mute_until_${target.id}", 0L) > now ||
+                                    (!target.name.isNullOrBlank() && sp.getLong("mute_until_${target.name}", 0L) > now)
+                                val nextMute = if (isMuted) 0L else Long.MAX_VALUE
+                                sp.edit().apply {
+                                    putLong("mute_until_${target.id}", nextMute)
+                                    if (!target.name.isNullOrBlank()) putLong("mute_until_${target.name}", nextMute)
+                                }.apply()
+                                if (!isMuted) {
+                                    PrimeNotification.cancelNotificationForUser(this@ChatListActivity, target.name, target.id)
+                                }
+                                PrimeNotification.show(
+                                    this@ChatListActivity,
+                                    if (!isMuted) "Уведомления для «${target.name}» отключены" else "Уведомления включены"
+                                )
+                                viewHolder.itemView.translationX = 0f
+                                adapter.notifyItemChanged(position)
+                                reloadChatsFromDb()
+                            }
+                            "none" -> {
+                                viewHolder.itemView.translationX = 0f
+                                adapter.notifyItemChanged(position)
+                            }
+                            else -> deleteContact(target)
+                        }
                     }
                 } else {
                     adapter.notifyItemChanged(position)
@@ -6590,18 +6653,42 @@ class ChatListActivity : AppCompatActivity() {
             override fun onChildDraw(c: android.graphics.Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean) {
                 val itemView = viewHolder.itemView
                 val itemHeight = itemView.bottom - itemView.top
-                
+
                 if (dX < 0f) {
+                    val pos = viewHolder.bindingAdapterPosition
+                    val list = adapter.getChatList()
+                    val isSys = pos in list.indices && isSystemChat(list[pos].id)
+                    val rawAction = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
+                    val visualAction = if (isSys && ArchiveManager.isArchiveEnabled(this@ChatListActivity)) "archive" else rawAction
+
                     val paint = android.graphics.Paint()
                     val cornerRadius = 24.dpToPx()
-                    
-                    // При свайпе показываем только красный фон (удаление)
-                    paint.color = androidx.core.content.ContextCompat.getColor(this@ChatListActivity, R.color.prime_danger)
+                    val bgColor: Int
+                    val iconRes: Int
+                    when (visualAction) {
+                        "archive" -> {
+                            bgColor = ArchiveManager.resolveAccentColor(this@ChatListActivity)
+                            iconRes = R.drawable.ic_archive
+                        }
+                        "pin" -> {
+                            bgColor = ColorAccentManager.getCurrentAccentColor(this@ChatListActivity)
+                            iconRes = R.drawable.ic_pin
+                        }
+                        "mute" -> {
+                            bgColor = 0xFFF59E0B.toInt()
+                            iconRes = R.drawable.ic_notifications_off
+                        }
+                        else -> {
+                            bgColor = androidx.core.content.ContextCompat.getColor(this@ChatListActivity, R.color.prime_danger)
+                            iconRes = R.drawable.ic_cancel
+                        }
+                    }
+
+                    paint.color = bgColor
                     val background = android.graphics.RectF(itemView.right.toFloat() + dX, itemView.top.toFloat() + 6.dpToPx(), itemView.right.toFloat(), itemView.bottom.toFloat() - 6.dpToPx())
                     c.drawRoundRect(background, cornerRadius, cornerRadius, paint)
 
-                    // Иконка корзины (всегда справа)
-                    val icon = androidx.core.content.ContextCompat.getDrawable(this@ChatListActivity, R.drawable.ic_cancel)
+                    val icon = androidx.core.content.ContextCompat.getDrawable(this@ChatListActivity, iconRes)?.mutate()
                     icon?.let {
                         val iconMargin = (itemHeight - it.intrinsicHeight) / 2
                         val iconTop = itemView.top + iconMargin
