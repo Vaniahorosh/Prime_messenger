@@ -88,4 +88,12 @@ class ChatPlaceholderActivity : AppCompatActivity() {
         }
         super.onPause()
     }
+
+    override fun onDestroy() {
+        if (::binding.isInitialized) {
+            setBlurAutoUpdateSafe(binding.blurRightPaneEmpty, false)
+            binding.vRightPaneWallpaper.animate().cancel()
+        }
+        super.onDestroy()
+    }
 }

@@ -41,6 +41,9 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
 
     private var cachedToolbarBlurViews: List<BlurView> = emptyList()
     private var cachedRootView: ViewGroup? = null
+    private var activeHighlightAnimator: Animator? = null
+    private var activeHighlightTarget: View? = null
+    private var pendingHighlightClearRunnable: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ColorAccentManager.applyAccentToActivity(this)
@@ -442,6 +445,8 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         }
 
         (target.getTag(R.id.tag_settings_highlight_animator) as? Animator)?.cancel()
+        activeHighlightAnimator?.cancel()
+        pendingHighlightClearRunnable?.let { r -> activeHighlightTarget?.removeCallbacks(r) }
 
         val density = resources.displayMetrics.density
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
@@ -463,11 +468,16 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
         val overlay = target.overlay
         overlay.clear()
         overlay.add(highlightDrawable)
+        activeHighlightTarget = target
 
         if (PrimeTransitions.areAnimationsDisabled(this)) {
-            target.postDelayed({
-                overlay.remove(highlightDrawable)
-            }, 700L)
+            val clearRunnable = Runnable {
+                if (!isFinishing && !isDestroyed) {
+                    overlay.remove(highlightDrawable)
+                }
+            }
+            pendingHighlightClearRunnable = clearRunnable
+            target.postDelayed(clearRunnable, 700L)
             return
         }
 
@@ -557,6 +567,17 @@ abstract class BaseSettingsDetailActivity : AppCompatActivity() {
     private fun getFallbackStatusBarHeight(): Int {
         val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
         return if (resourceId > 0) resources.getDimensionPixelSize(resourceId) else (32 * resources.displayMetrics.density).toInt()
+    }
+
+    override fun onDestroy() {
+        activeHighlightAnimator?.cancel()
+        activeHighlightAnimator = null
+        pendingHighlightClearRunnable?.let { r -> activeHighlightTarget?.removeCallbacks(r) }
+        pendingHighlightClearRunnable = null
+        activeHighlightTarget = null
+        cachedToolbarBlurViews = emptyList()
+        cachedRootView = null
+        super.onDestroy()
     }
 
     override fun finish() {

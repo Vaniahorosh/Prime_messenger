@@ -45,6 +45,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private var isProgrammaticUpdate = false
     private val frameOptionCards = LinkedHashMap<String, Pair<MaterialCardView, TextView>>()
     private var lastPickerAvatarKey: String? = null
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     private val frameStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -122,6 +123,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     }
 
     override fun onDestroy() {
+        ioExecutor.shutdownNow()
         if (::b.isInitialized) {
             AvatarFrameHelper.stopFrameRotation(b.avatarFrameAccount)
         }
@@ -399,7 +401,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 AvatarFrameHelper.setSavedFrameKey(this, option.key)
                 bindHeroAvatarFrame()
                 updateAvatarFrameSelectionUi()
-                Executors.newSingleThreadExecutor().execute {
+                ioExecutor.execute {
                     BluetoothSocketHolder.notifyProfileMetadataChanged(applicationContext)
                 }
             }
@@ -412,7 +414,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             AvatarFrameHelper.setSavedFrameKey(this, AvatarFrameHelper.DEFAULT_FRAME_KEY)
             bindHeroAvatarFrame()
             updateAvatarFrameSelectionUi()
-            Executors.newSingleThreadExecutor().execute {
+            ioExecutor.execute {
                 BluetoothSocketHolder.notifyProfileMetadataChanged(applicationContext)
             }
         }
@@ -594,7 +596,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             bindHeroAccountPreview(newName, newUsername, newStatus)
             setupProfilesSection()
 
-            Executors.newSingleThreadExecutor().execute {
+            ioExecutor.execute {
                 SettingsSupport.sendProfileUpdateOverBluetooth(applicationContext)
             }
 

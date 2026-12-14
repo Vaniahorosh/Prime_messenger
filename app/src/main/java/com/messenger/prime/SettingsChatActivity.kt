@@ -1295,7 +1295,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                         .setDuration(420)
                         .setInterpolator(DecelerateInterpolator())
                         .withEndAction {
+                            if (isFinishing || isDestroyed) return@withEndAction
                             chatFg.postDelayed({
+                                if (isFinishing || isDestroyed) return@postDelayed
                                 chatFg.animate()
                                     .translationX(0f)
                                     .scaleX(1.0f)
@@ -1315,7 +1317,9 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
                         .setDuration(380)
                         .setInterpolator(DecelerateInterpolator())
                         .withEndAction {
+                            if (isFinishing || isDestroyed) return@withEndAction
                             chatHeader.postDelayed({
+                                if (isFinishing || isDestroyed) return@postDelayed
                                 chatHeader.animate()
                                     .translationY(0f)
                                     .setDuration(340)
@@ -1774,5 +1778,13 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
             }
             menu.show()
         }
+    }
+
+    override fun onDestroy() {
+        if (::b.isInitialized) {
+            b.cardPartnerInfoOpenModeSection.vPreviewChatForeground.animate().cancel()
+            b.cardPartnerInfoOpenModeSection.vPreviewChatHeader.animate().cancel()
+        }
+        super.onDestroy()
     }
 }

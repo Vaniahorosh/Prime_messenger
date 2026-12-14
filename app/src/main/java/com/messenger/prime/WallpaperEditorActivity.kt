@@ -1713,6 +1713,7 @@ class WallpaperEditorActivity : androidx.appcompat.app.AppCompatActivity() {
                 }
                 val bmp = WallpaperManager.decodeSampledBitmapWithExif(localFile.absolutePath, 2048)
                 withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed) return@withContext
                     selectedImageLocalPath = localFile.absolutePath
                     loadedBitmap = bmp
                     selectedMode = "IMAGE"
@@ -1763,6 +1764,7 @@ class WallpaperEditorActivity : androidx.appcompat.app.AppCompatActivity() {
                     lifecycleScope.launch(Dispatchers.IO) {
                         val bmp = WallpaperManager.decodeSampledBitmapWithExif(imgPath, 2048)
                         withContext(Dispatchers.Main) {
+                            if (isFinishing || isDestroyed) return@withContext
                             loadedBitmap = bmp
                             clampCurrentPhotoOffsets()
                             updatePreviewUI(animateTransition = false, updateChromeSelection = false)
@@ -1907,5 +1909,17 @@ class WallpaperEditorActivity : androidx.appcompat.app.AppCompatActivity() {
         setResult(Activity.RESULT_OK)
         finish()
         PrimeTransitions.applyCloseTransition(this)
+    }
+
+    override fun onDestroy() {
+        activePhotoPickerSheet?.dismiss()
+        activePhotoPickerSheet = null
+        if (::binding.isInitialized) {
+            binding.layoutEditorToolbarHost.animate().cancel()
+            binding.layoutPreviewChatHeader.animate().cancel()
+            binding.blurExitFullPreview.animate().cancel()
+            binding.layoutEditorSheet.animate().cancel()
+        }
+        super.onDestroy()
     }
 }

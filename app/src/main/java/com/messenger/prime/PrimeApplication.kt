@@ -95,11 +95,14 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
                 PrimeBluetoothService.startService(appCtx)
             } catch (_: Exception) {}
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            try {
-                com.messenger.prime.browser.AppBrowserManager.warmUp(appCtx)
-            } catch (_: Exception) {}
-        }, 1200L)
+        val isLowRamDevice = (getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+        if (!isLowRamDevice) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                try {
+                    com.messenger.prime.browser.AppBrowserManager.warmUp(appCtx)
+                } catch (_: Exception) {}
+            }, 1200L)
+        }
     }
 
     private fun createNotificationChannels() {
@@ -347,14 +350,19 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
         activityStack.removeAll { it.get() == null || it.get() == activity }
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_BACKGROUND) {
-            com.messenger.prime.emoji.StickerBitmapCache.clear()
-            AvatarManager.invalidateAvatarFileCache()
-            ChatHistoryManager.trimMemoryCache(4)
-        } else if (level >= TRIM_MEMORY_UI_HIDDEN) {
-            ChatHistoryManager.trimMemoryCache(8)
+        when {
+            level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL -> {
+                com.messenger.prime.emoji.StickerBitmapCache.clear()
+                AvatarManager.invalidateAvatarFileCache()
+                ChatHistoryManager.trimMemoryCache(4)
+            }
+            level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_LOW -> {
+                com.messenger.prime.emoji.StickerBitmapCache.clear()
+                ChatHistoryManager.trimMemoryCache(8)
+            }
         }
     }
 

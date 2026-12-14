@@ -671,7 +671,15 @@ fun EightBitBlurView.setupBlur(
 fun setBlurAutoUpdateSafe(view: View?, enabled: Boolean) {
     if (view is EightBitBlurView) {
         try {
-            view.setBlurAutoUpdate(enabled)
+            val effectiveEnabled = if (enabled) {
+                val ctx = view.context
+                val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                val isLowRam = am?.isLowRamDevice == true
+                !isLowRam && getBlurIntensity(ctx) > 0
+            } else {
+                false
+            }
+            view.setBlurAutoUpdate(effectiveEnabled)
         } catch (_: Throwable) {}
     }
 }

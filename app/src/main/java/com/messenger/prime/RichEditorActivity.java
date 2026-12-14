@@ -1116,6 +1116,14 @@ public class RichEditorActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (activeSheetAnimator != null) {
+            activeSheetAnimator.cancel();
+            activeSheetAnimator = null;
+        }
+        if (editorSheetContainer != null) editorSheetContainer.animate().cancel();
+        if (vBackdropScrim != null) vBackdropScrim.animate().cancel();
+        if (blurBottomIsland != null) blurBottomIsland.animate().cancel();
+        if (btnToggleToolbar != null) btnToggleToolbar.animate().cancel();
         ioExecutor.shutdownNow();
         if (webViewRich != null) {
             try {

@@ -48,6 +48,7 @@ class HiActivity : AppCompatActivity() {
     private data class DynamicContent(val slogan: String, val button: String)
 
     private var hasIntroRun = false
+    private var activePermissionsDialog: AlertDialog? = null
 
     private val contents = listOf(
         DynamicContent("Всегда будьте в", "Prime"),
@@ -351,6 +352,13 @@ class HiActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this)
             .setView(dialogView)
             .create()
+        activePermissionsDialog?.dismiss()
+        activePermissionsDialog = dialog
+        dialog.setOnDismissListener {
+            if (activePermissionsDialog === dialog) {
+                activePermissionsDialog = null
+            }
+        }
 
         dialog.window?.let { win ->
             win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -611,6 +619,8 @@ class HiActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopDynamicSequence()
         handler.removeCallbacksAndMessages(null)
+        activePermissionsDialog?.dismiss()
+        activePermissionsDialog = null
         super.onDestroy()
     }
 

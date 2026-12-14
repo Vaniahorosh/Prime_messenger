@@ -11541,6 +11541,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         } catch (Exception ignored) {}
 
         if (handler != null) handler.removeCallbacksAndMessages(null);
+        if (handoffDropAnimator != null) {
+            handoffDropAnimator.cancel();
+            handoffDropAnimator = null;
+        }
         if (connectionCheckHandler != null) connectionCheckHandler.removeCallbacksAndMessages(null);
         if (islandProgressHandler != null) islandProgressHandler.removeCallbacksAndMessages(null);
         if (senderTypingHandler != null) senderTypingHandler.removeCallbacksAndMessages(null);

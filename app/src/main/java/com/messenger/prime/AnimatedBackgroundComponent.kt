@@ -32,6 +32,9 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 
 import kotlin.math.PI
 import kotlin.math.cos
@@ -235,28 +238,106 @@ fun AnimatedBackground(
     val isLowRam = remember(context) {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
     }
+
+    val isPowerSave = remember(context) {
+        (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
+    }
     
     val bgColor = if (darkTheme) Color(0xFF1E293B) else Color(0xFFF8FAFC)
     
-    // If animations are disabled, or setting is off, or weak device -> show static background
-    if (isAnimationsDisabled || (!ignoreSettingsToggle && !isEnabled) || isLowRam) {
+    // If animations are disabled, or setting is off, or weak/power-save device -> show static background
+    if (isAnimationsDisabled || (!ignoreSettingsToggle && !isEnabled) || isLowRam || isPowerSave) {
         Box(modifier = modifier.fillMaxSize().background(bgColor))
         return
     }
     
     LavaBackgroundState.initIfNeeded(darkTheme)
     val shapes = LavaBackgroundState.shapes ?: return
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val nativePath = remember { android.graphics.Path() }
+    val boundsRect = remember { android.graphics.RectF() }
+    val composePath = remember { androidx.compose.ui.graphics.Path() }
+    val morphs = remember(shapes) {
+        Array(shapes.size) { idx -> Morph(shapes[idx].currentPolygon, shapes[idx].targetPolygon) }
+    }
+    var frameTimeNanos by remember { mutableLongStateOf(0L) }
+
+    // Single lifecycle-aware VSYNC loop for all shapes (pauses automatically when not RESUMED)
+    LaunchedEffect(lifecycleOwner, shapes) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                withFrameNanos { time ->
+                    frameTimeNanos = time
+                }
+            }
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
-            .blur(20.dp)
     ) {
-        shapes.forEach { shape ->
-            LavaShape(shape)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            @Suppress("UNUSED_VARIABLE")
+            val unusedTick = frameTimeNanos
+
+            val currentTime = SystemClock.uptimeMillis()
+            val totalElapsed = currentTime - LavaBackgroundState.startTime
+            val t = totalElapsed.toFloat()
+
+            for (i in shapes.indices) {
+                val instance = shapes[i]
+                val morphElapsed = currentTime - instance.lastMorphTime
+                if (morphElapsed >= instance.morphDuration) {
+                    instance.currentPolygon = instance.targetPolygon
+                    instance.targetPolygon = createRandomPolygon()
+                    instance.lastMorphTime = currentTime
+                    morphs[i] = Morph(instance.currentPolygon, instance.targetPolygon)
+                }
+
+                val morphProgress = ((currentTime - instance.lastMorphTime).toFloat() / instance.morphDuration)
+                    .coerceIn(0f, 1f)
+                val easedMorphProgress = FastOutSlowInEasing.transform(morphProgress)
+
+                val p = instance.lissajousParams
+                val xDrift = p.a1 * sin(p.w1 * t + p.p1) + p.a2 * cos(p.w2 * t)
+                val yDrift = p.b1 * cos(p.w3 * t + p.p2) + p.b2 * sin(p.w4 * t)
+
+                val xPos = instance.startX * size.width + xDrift
+                val yPos = instance.startY * size.height + yDrift
+                val scale = 0.85f + 0.3f * ((sin(t * 0.0005f) + 1f) / 2f)
+                val rotation = (t * instance.rotationSpeed) % 360f
+
+                translate(xPos, yPos) {
+                    rotate(rotation) {
+                        val sizePx = instance.size.toPx() * scale
+                        val path = morphs[i].toComposePath(
+                            easedMorphProgress,
+                            sizePx,
+                            nativePath,
+                            boundsRect,
+                            composePath
+                        )
+                        val c0 = instance.colorPalette.firstOrNull() ?: Color.Transparent
+                        val c1 = instance.colorPalette.getOrElse(1) { c0 }
+                        drawPath(
+                            path = path,
+                            brush = Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0.0f to c0.copy(alpha = c0.alpha * 0.85f),
+                                    0.55f to c1.copy(alpha = c1.alpha * 0.48f),
+                                    1.0f to Color.Transparent
+                                ),
+                                center = Offset.Zero,
+                                radius = sizePx / 1.35f
+                            )
+                        )
+                    }
+                }
+            }
         }
-        NoiseOverlay()
     }
 }
 
@@ -279,120 +360,6 @@ fun GlassCard(
     ) {
         Box {
             content()
-        }
-    }
-}
-
-@Composable
-private fun LavaShape(instance: LavaShapeInstance) {
-    var currentPoly by remember(instance.id) { mutableStateOf(instance.currentPolygon) }
-    var targetPoly by remember(instance.id) { mutableStateOf(instance.targetPolygon) }
-    var lastMorphTimeState by remember(instance.id) { mutableLongStateOf(instance.lastMorphTime) }
-    var frameTimeNanos by remember { mutableLongStateOf(0L) }
-
-    // Drive 60/120 FPS VSYNC Recomposition Loop
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameNanos { time ->
-                frameTimeNanos = time
-            }
-        }
-    }
-
-    LaunchedEffect(instance.id) {
-        while (true) {
-            val now = SystemClock.uptimeMillis()
-            val morphElapsed = now - lastMorphTimeState
-            if (morphElapsed >= instance.morphDuration) {
-                currentPoly = targetPoly
-                targetPoly = createRandomPolygon()
-                lastMorphTimeState = now
-                instance.currentPolygon = currentPoly
-                instance.targetPolygon = targetPoly
-                instance.lastMorphTime = lastMorphTimeState
-            }
-            kotlinx.coroutines.delay(100)
-        }
-    }
-
-    val morph = remember(currentPoly, targetPoly) {
-        Morph(currentPoly, targetPoly)
-    }
-
-    val nativePath = remember { android.graphics.Path() }
-    val boundsRect = remember { android.graphics.RectF() }
-    val composePath = remember { androidx.compose.ui.graphics.Path() }
-
-    Canvas(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        @Suppress("UNUSED_VARIABLE")
-        val unusedTick = frameTimeNanos
-
-        val currentTime = SystemClock.uptimeMillis()
-        val totalElapsed = currentTime - LavaBackgroundState.startTime
-        val morphProgress = ((currentTime - lastMorphTimeState).toFloat() / instance.morphDuration)
-            .coerceIn(0f, 1f)
-        val easedMorphProgress = FastOutSlowInEasing.transform(morphProgress)
-
-        val t = totalElapsed.toFloat()
-        val p = instance.lissajousParams
-        
-        // Lissajous Orbit Calculation
-        val xDrift = p.a1 * sin(p.w1 * t + p.p1) + p.a2 * cos(p.w2 * t)
-        val yDrift = p.b1 * cos(p.w3 * t + p.p2) + p.b2 * sin(p.w4 * t)
-        
-        val xPos = instance.startX * size.width + xDrift
-        val yPos = instance.startY * size.height + yDrift
-        
-        // Scale Pulse
-        val scale = 0.85f + 0.3f * ((sin(t * 0.0005f) + 1f) / 2f)
-        
-        // Rotation
-        val rotation = (t * instance.rotationSpeed) % 360f
-
-        translate(xPos, yPos) {
-            rotate(rotation) {
-                val sizePx = instance.size.toPx() * scale
-                val path = morph.toComposePath(easedMorphProgress, sizePx, nativePath, boundsRect, composePath)
-                
-                drawPath(
-                    path = path,
-                    brush = Brush.radialGradient(
-                        colors = instance.colorPalette,
-                        center = Offset.Zero,
-                        radius = sizePx / 1.5f
-                    )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoiseOverlay() {
-    // Generate static noise points once
-    val points = remember {
-        List(150) { Offset(Random.nextFloat(), Random.nextFloat()) }
-    }
-    
-    val infiniteTransition = rememberInfiniteTransition(label = "noise")
-    val noiseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.03f,
-        targetValue = 0.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(150, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ), label = "alpha"
-    )
-
-    Canvas(modifier = Modifier.fillMaxSize().alpha(noiseAlpha)) {
-        points.forEach { point ->
-            drawCircle(
-                color = Color.White,
-                radius = 1.5f,
-                center = Offset(point.x * size.width, point.y * size.height)
-            )
         }
     }
 }

@@ -103,6 +103,7 @@ class PersonInformationActivity : AppCompatActivity() {
     private var lastDisplayedStickyOnline: Boolean? = null
     private var currentMediaSpanCount: Int = 3
     private var isModalDismissing: Boolean = false
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     private val isFloatingModal: Boolean
         get() = ::binding.isInitialized && binding.personModalWindow != null
@@ -421,6 +422,7 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ioExecutor.shutdownNow()
         if (::binding.isInitialized) {
             AvatarFrameHelper.stopFrameRotation(binding.avatarFramePerson)
         }
@@ -435,13 +437,17 @@ class PersonInformationActivity : AppCompatActivity() {
     private val playerListener = object : PrimeMusicManager.PlayerListener {
         override fun onTrackChanged(track: TrackItem?) {
             runOnUiThread {
-                binding.rvSharedMusic.adapter?.notifyDataSetChanged()
+                if (::binding.isInitialized && !isFinishing && !isDestroyed) {
+                    binding.rvSharedMusic.adapter?.notifyDataSetChanged()
+                }
             }
         }
 
         override fun onPlaybackStateChanged(isPlaying: Boolean) {
             runOnUiThread {
-                binding.rvSharedMusic.adapter?.notifyDataSetChanged()
+                if (::binding.isInitialized && !isFinishing && !isDestroyed) {
+                    binding.rvSharedMusic.adapter?.notifyDataSetChanged()
+                }
             }
         }
 
@@ -2147,7 +2153,7 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun loadSharedMediaAndFiles() {
-        Executors.newSingleThreadExecutor().execute {
+        ioExecutor.execute {
             val lookupKey = if (!deviceAddress.isNullOrEmpty()) deviceAddress!! else targetUsername
             var resolvedKey = lookupKey
             var history = ChatHistoryManager.loadMessages(this, lookupKey)
@@ -2700,7 +2706,7 @@ class PersonInformationActivity : AppCompatActivity() {
         if (selected.isEmpty()) return
 
         val tabAtStart = currentTabIndex
-        Executors.newSingleThreadExecutor().execute {
+        ioExecutor.execute {
             var savedCount = 0
             when (tabAtStart) {
                 0, 2 -> {
@@ -2989,7 +2995,7 @@ class PersonInformationActivity : AppCompatActivity() {
             ?: if (!deviceAddress.isNullOrEmpty()) deviceAddress!! else targetUsername
         val targetAddr = deviceAddress ?: targetUsername
 
-        Executors.newSingleThreadExecutor().execute {
+        ioExecutor.execute {
             val wholeDeleteIds = LinkedHashSet<String>()
             val multiRemovals = HashMap<String, MutableSet<String>>()
             val fallbackItemsWithoutId = mutableListOf<ChatMessage>()

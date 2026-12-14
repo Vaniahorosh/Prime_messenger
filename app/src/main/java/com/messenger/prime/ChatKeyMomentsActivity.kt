@@ -667,7 +667,23 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::blurCard.isInitialized) {
+            setBlurAutoUpdateSafe(blurCard, true)
+        }
+    }
+
+    override fun onPause() {
+        if (::blurCard.isInitialized) {
+            setBlurAutoUpdateSafe(blurCard, false)
+        }
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        if (::cardWrapper.isInitialized) cardWrapper.animate().cancel()
+        if (::vScrim.isInitialized) vScrim.animate().cancel()
         super.onDestroy()
         ioExecutor.shutdownNow()
         setBlurAutoUpdateSafe(blurCard, false)
@@ -676,6 +692,7 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
             if (!it.isRecycled) it.recycle()
         }
         activeBackdropRef = null
+        pendingBackdropBitmap = null
     }
 
     private class KeyMomentsAdapter(
@@ -742,7 +759,7 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
             }
 
             val path = item.mediaPreviewPath
-            if (!path.isNullOrBlank() && File(path).exists()) {
+            if (!path.isNullOrBlank()) {
                 holder.ivThumb.visibility = View.VISIBLE
                 val prevPath = holder.ivThumb.getTag(R.id.tag_media_path_key) as? String
                 if (prevPath != path || holder.ivThumb.drawable == null) {
@@ -753,6 +770,25 @@ class ChatKeyMomentsActivity : AppCompatActivity() {
                         .centerCrop()
                         .dontAnimate()
                         .placeholder(if (samePath) holder.ivThumb.drawable else null)
+                        .listener(object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
+                            override fun onLoadFailed(
+                                e: com.bumptech.glide.load.engine.GlideException?,
+                                model: Any?,
+                                target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>,
+                                isFirstResource: Boolean
+                            ): Boolean {
+                                holder.ivThumb.visibility = View.GONE
+                                return false
+                            }
+
+                            override fun onResourceReady(
+                                resource: android.graphics.drawable.Drawable,
+                                model: Any,
+                                target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>?,
+                                dataSource: com.bumptech.glide.load.DataSource,
+                                isFirstResource: Boolean
+                            ): Boolean = false
+                        })
                         .into(holder.ivThumb)
                 }
             } else {

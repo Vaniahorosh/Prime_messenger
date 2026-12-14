@@ -119,7 +119,7 @@ class BanActivity : AppCompatActivity() {
         if (::binding.isInitialized) {
             setBlurAutoUpdateSafe(binding.blurBanCard, true)
         }
-        if (!isPermanent && (unit == "S" || unit == "M")) {
+        if (!isPermanent) {
             handler.post(timerRunnable)
         }
     }

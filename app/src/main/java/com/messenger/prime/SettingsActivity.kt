@@ -55,6 +55,7 @@ import com.messenger.prime.shapes.M3EShapes
 import eightbitlab.com.blurview.BlurView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -108,87 +109,95 @@ class SettingsActivity : AppCompatActivity() {
                     val ext = if (isGif) ".gif" else ".jpg"
                     val timestamp = System.currentTimeMillis()
 
-                    val permanentAvatar = File(filesDir, "my_profile_avatar_${timestamp}$ext")
-                    val tempAvatar = File(filesDir, "tmp_my_profile_avatar$ext")
-                    try {
-                        val srcUri = Uri.parse(uriStr)
-                        val inputStream = try {
-                            contentResolver.openInputStream(srcUri)
-                        } catch (_: Exception) {
-                            null
-                        } ?: if (srcUri.scheme == "file" && srcUri.path != null) {
-                            FileInputStream(File(srcUri.path!!))
-                        } else {
-                            FileInputStream(File(uriStr.removePrefix("file://")))
-                        }
-
-                        inputStream.use { input ->
-                            FileOutputStream(tempAvatar).use { output ->
-                                input.copyTo(output)
-                                output.flush()
-                            }
-                        }
-                        if (tempAvatar.exists() && tempAvatar.length() > 0) {
-                            if (permanentAvatar.exists()) permanentAvatar.delete()
-                            tempAvatar.renameTo(permanentAvatar)
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-
-                    val permAvatarUri = Uri.fromFile(permanentAvatar).toString()
-
-                    AvatarHistoryManager.addMyAvatar(this, permAvatarUri)
-                    currentAvatarIndex = 0
-                    currentAvatarUri = permAvatarUri
-
-                    binding?.let { updatePhotoCardImage(it) }
-                    applyAvatarState(permAvatarUri)
-                    val appCtx = applicationContext
                     lifecycleScope.launch(Dispatchers.IO) {
-                        SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
+                        val permanentAvatar = File(filesDir, "my_profile_avatar_${timestamp}$ext")
+                        val tempAvatar = File(filesDir, "tmp_my_profile_avatar$ext")
+                        try {
+                            val srcUri = Uri.parse(uriStr)
+                            val inputStream = try {
+                                contentResolver.openInputStream(srcUri)
+                            } catch (_: Exception) {
+                                null
+                            } ?: if (srcUri.scheme == "file" && srcUri.path != null) {
+                                FileInputStream(File(srcUri.path!!))
+                            } else {
+                                FileInputStream(File(uriStr.removePrefix("file://")))
+                            }
+
+                            inputStream.use { input ->
+                                FileOutputStream(tempAvatar).use { output ->
+                                    input.copyTo(output)
+                                    output.flush()
+                                }
+                            }
+                            if (tempAvatar.exists() && tempAvatar.length() > 0) {
+                                if (permanentAvatar.exists()) permanentAvatar.delete()
+                                tempAvatar.renameTo(permanentAvatar)
+                            }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+
+                        val permAvatarUri = Uri.fromFile(permanentAvatar).toString()
+                        AvatarHistoryManager.addMyAvatar(this@SettingsActivity, permAvatarUri)
+                        SettingsSupport.sendProfileUpdateOverBluetooth(applicationContext)
+
+                        withContext(Dispatchers.Main) {
+                            if (isFinishing || isDestroyed) return@withContext
+                            currentAvatarIndex = 0
+                            currentAvatarUri = permAvatarUri
+
+                            binding?.let { updatePhotoCardImage(it) }
+                            applyAvatarState(permAvatarUri)
+                            sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
+                            PrimeNotification.show(
+                                this@SettingsActivity,
+                                getString(if (isGif) R.string.settings_avatar_gif_added else R.string.settings_avatar_added)
+                            )
+                        }
                     }
-                    sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
-                    PrimeNotification.show(
-                        this,
-                        getString(if (isGif) R.string.settings_avatar_gif_added else R.string.settings_avatar_added)
-                    )
                 }
             }
         }
 
     private fun setGifAvatarDirectly(uri: Uri) {
-        val timestamp = System.currentTimeMillis()
-        val permanentAvatar = File(filesDir, "my_profile_avatar_${timestamp}.gif")
-        val tempAvatar = File(filesDir, "tmp_my_profile_avatar.gif")
-        try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(tempAvatar).use { output ->
-                    input.copyTo(output)
-                    output.flush()
-                }
-            }
-            if (tempAvatar.exists() && tempAvatar.length() > 0) {
-                if (permanentAvatar.exists()) permanentAvatar.delete()
-                tempAvatar.renameTo(permanentAvatar)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        val permAvatarUri = Uri.fromFile(permanentAvatar).toString()
-        AvatarHistoryManager.addMyAvatar(this, permAvatarUri)
-        currentAvatarIndex = 0
-        currentAvatarUri = permAvatarUri
-
-        binding?.let { updatePhotoCardImage(it) }
-        applyAvatarState(permAvatarUri)
-        val appCtx = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
-            SettingsSupport.sendProfileUpdateOverBluetooth(appCtx)
+            val timestamp = System.currentTimeMillis()
+            val permanentAvatar = File(filesDir, "my_profile_avatar_${timestamp}.gif")
+            val tempAvatar = File(filesDir, "tmp_my_profile_avatar.gif")
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(tempAvatar).use { output ->
+                        input.copyTo(output)
+                        output.flush()
+                    }
+                }
+                if (tempAvatar.exists() && tempAvatar.length() > 0) {
+                    if (permanentAvatar.exists()) permanentAvatar.delete()
+                    tempAvatar.renameTo(permanentAvatar)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+
+            val permAvatarUri = Uri.fromFile(permanentAvatar).toString()
+            AvatarHistoryManager.addMyAvatar(this@SettingsActivity, permAvatarUri)
+            SettingsSupport.sendProfileUpdateOverBluetooth(applicationContext)
+
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                currentAvatarIndex = 0
+                currentAvatarUri = permAvatarUri
+
+                binding?.let { updatePhotoCardImage(it) }
+                applyAvatarState(permAvatarUri)
+                sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
+                PrimeNotification.show(
+                    this@SettingsActivity,
+                    getString(R.string.settings_avatar_gif_added)
+                )
+            }
         }
-        sendBroadcast(Intent("com.messenger.prime.AVATAR_CHANGED").setPackage(packageName))
-        PrimeNotification.show(this, getString(R.string.settings_avatar_gif_added))
     }
 
     private val coverEditorLauncher =
@@ -1982,7 +1991,10 @@ class SettingsActivity : AppCompatActivity() {
     override fun onDestroy() {
         btSyncHandler.removeCallbacksAndMessages(null)
         stopWobbling()
+        activePhotoPickerSheet?.dismiss()
+        activePhotoPickerSheet = null
         binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }
+        binding = null
         super.onDestroy()
     }
 

@@ -232,6 +232,7 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
             .setDuration(200)
             .setInterpolator(DecelerateInterpolator())
             .withEndAction {
+                if (isFinishing || isDestroyed) return@withEndAction
                 heartView.animate()
                     .scaleX(1.0f)
                     .scaleY(1.0f)
@@ -240,10 +241,23 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
                     .setDuration(600)
                     .setInterpolator(AccelerateInterpolator())
                     .withEndAction {
-                        b.overlayHeartsContainer.removeView(heartView)
+                        if (!isFinishing && !isDestroyed) {
+                            b.overlayHeartsContainer.removeView(heartView)
+                        }
                     }
                     .start()
             }
             .start()
+    }
+
+    override fun onDestroy() {
+        if (::b.isInitialized) {
+            b.layoutHeartBadge.animate().cancel()
+            for (i in 0 until b.overlayHeartsContainer.childCount) {
+                b.overlayHeartsContainer.getChildAt(i).animate().cancel()
+            }
+            b.overlayHeartsContainer.removeAllViews()
+        }
+        super.onDestroy()
     }
 }

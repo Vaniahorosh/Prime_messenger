@@ -33,11 +33,15 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import androidx.lifecycle.lifecycleScope
 import androidx.transition.AutoTransition
 import androidx.transition.TransitionManager
 import com.bumptech.glide.Glide
 import com.google.android.material.imageview.ShapeableImageView
 import com.messenger.prime.databinding.ActivityLoginContentBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
@@ -69,23 +73,29 @@ class LoginActivity : AppCompatActivity() {
         val isGif = uriStr.endsWith(".gif") || uriStr.contains("gif") || "image/gif".equals(mime, ignoreCase = true)
 
         if (isGif) {
-            try {
-                val destFile = File(cacheDir, "temp_login_avatar_${System.currentTimeMillis()}.gif")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(destFile).use { output ->
-                        input.copyTo(output)
+            lifecycleScope.launch(Dispatchers.IO) {
+                val resolvedUri = try {
+                    val destFile = File(cacheDir, "temp_login_avatar_${System.currentTimeMillis()}.gif")
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(destFile).use { output ->
+                            input.copyTo(output)
+                        }
                     }
+                    Uri.fromFile(destFile)
+                } catch (_: Exception) {
+                    uri
                 }
-                avatarUri = Uri.fromFile(destFile)
-            } catch (_: Exception) {
-                avatarUri = uri
+                withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed) return@withContext
+                    avatarUri = resolvedUri
+                    binding?.ivRegisterAvatar?.let { iv ->
+                        Glide.with(this@LoginActivity).asGif().load(resolvedUri).centerCrop().into(iv)
+                    }
+                    binding?.tvSelectPhoto?.visibility = View.GONE
+                    clearPresetAvatarSelection()
+                    PrimeNotification.show(this@LoginActivity, getString(R.string.login_gif_selected))
+                }
             }
-            binding?.ivRegisterAvatar?.let { iv ->
-                Glide.with(this).asGif().load(avatarUri ?: uri).centerCrop().into(iv)
-            }
-            binding?.tvSelectPhoto?.visibility = View.GONE
-            clearPresetAvatarSelection()
-            PrimeNotification.show(this, getString(R.string.login_gif_selected))
         } else {
             val intent = Intent(this, PhotoEditorActivity::class.java).apply {
                 setDataAndType(uri, mime ?: "image/*")
@@ -844,6 +854,8 @@ class LoginActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        activePhotoPickerSheet?.dismiss()
+        activePhotoPickerSheet = null
         binding = null
         super.onDestroy()
     }

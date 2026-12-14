@@ -186,6 +186,11 @@ fun PrimeEmojiStickerPanel(
     var packToEdit by remember { mutableStateOf<StickerPack?>(null) }
     var packToDelete by remember { mutableStateOf<StickerPack?>(null) }
 
+    // Custom Emojis state
+    var customEmojis by remember { mutableStateOf(CustomEmojiManager.getCustomEmojis(context)) }
+    var showCreateCustomEmojiDialog by remember { mutableStateOf(false) }
+    var customEmojiToDelete by remember { mutableStateOf<CustomEmojiItem?>(null) }
+
     // Fullscreen Blur Preview state
     var previewStickerPath by remember { mutableStateOf<String?>(null) }
     var previewGifItem by remember { mutableStateOf<PrimeGifHelper.GifItem?>(null) }
@@ -369,6 +374,22 @@ fun PrimeEmojiStickerPanel(
                                 performFeedback()
                                 EmojiData.addRecentEmoji(context, emoji)
                                 onEmojiSelected(emoji)
+                            },
+                            customEmojis = customEmojis,
+                            onCreateCustomEmojiClick = {
+                                performFeedback()
+                                showCreateCustomEmojiDialog = true
+                            },
+                            onCustomEmojiClick = { item ->
+                                performFeedback()
+                                if (item.emoji.isNotBlank()) {
+                                    EmojiData.addRecentEmoji(context, item.emoji)
+                                    onEmojiSelected(item.emoji)
+                                }
+                            },
+                            onCustomEmojiLongClick = { item ->
+                                performFeedback()
+                                customEmojiToDelete = item
                             },
                             searchBg = searchBg,
                             textPrimary = textPrimary,
@@ -830,6 +851,66 @@ fun PrimeEmojiStickerPanel(
             }
         )
     }
+
+    if (showCreateCustomEmojiDialog) {
+        CustomEmojiCreatorDialog(
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            searchBg = searchBg,
+            brandAccent = brandAccent,
+            onDismiss = { showCreateCustomEmojiDialog = false },
+            onCreated = {
+                customEmojis = CustomEmojiManager.getCustomEmojis(context)
+                selectedCategory = EmojiCategory.CUSTOM
+                searchQuery = ""
+                showCreateCustomEmojiDialog = false
+            }
+        )
+    }
+
+    customEmojiToDelete?.let { item ->
+        PrimeComposeBlurDialog(
+            onDismissRequest = { customEmojiToDelete = null },
+            title = {
+                Text(
+                    text = "Удалить эмодзи?",
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                )
+            },
+            content = {
+                Text(
+                    text = "Эмодзи «${item.name}» будет удалён из вашей коллекции.",
+                    style = TextStyle(fontSize = 14.sp, color = textSecondary)
+                )
+            },
+            actions = {
+                OutlinedButton(
+                    onClick = { customEmojiToDelete = null },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = textPrimary),
+                    border = BorderStroke(1.dp, panelBorder)
+                ) {
+                    Text("Отмена", fontWeight = FontWeight.Medium)
+                }
+                Button(
+                    onClick = {
+                        CustomEmojiManager.deleteCustomEmoji(context, item.id)
+                        customEmojis = CustomEmojiManager.getCustomEmojis(context)
+                        customEmojiToDelete = null
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF4444),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Удалить", fontWeight = FontWeight.Medium)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1175,6 +1256,7 @@ private fun GifThumbnailView(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EmojiSectionContent(
     searchQuery: String,
@@ -1183,6 +1265,10 @@ private fun EmojiSectionContent(
     selectedCategory: EmojiCategory,
     onCategorySelected: (EmojiCategory) -> Unit,
     onEmojiClick: (String) -> Unit,
+    customEmojis: List<CustomEmojiItem>,
+    onCreateCustomEmojiClick: () -> Unit,
+    onCustomEmojiClick: (CustomEmojiItem) -> Unit,
+    onCustomEmojiLongClick: (CustomEmojiItem) -> Unit,
     searchBg: Color,
     textPrimary: Color,
     textSecondary: Color,
@@ -1194,56 +1280,77 @@ private fun EmojiSectionContent(
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // 1. Search Bar
+        // 1. Search Bar + Quick Create Custom Emoji Button
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .clip(RoundedCornerShape(19.dp))
-                .background(searchBg)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_search),
-                contentDescription = "Поиск",
-                tint = textSecondary,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = "Поиск эмодзи (огонь, кот, сердце...)",
-                        style = TextStyle(fontSize = 13.sp, color = textSecondary)
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    textStyle = TextStyle(fontSize = 13.sp, color = textPrimary),
-                    singleLine = true,
-                    cursorBrush = SolidColor(brandAccent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { onFocusChanged(it.isFocused) }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(searchBg)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_search),
+                    contentDescription = "Поиск",
+                    tint = textSecondary,
+                    modifier = Modifier.size(16.dp)
                 )
-            }
-            if (searchQuery.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .clickable { onSearchQueryChange("") },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_close),
-                        contentDescription = "Очистить",
-                        tint = textSecondary,
-                        modifier = Modifier.size(14.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Поиск эмодзи (огонь, кот, сердце...)",
+                            style = TextStyle(fontSize = 13.sp, color = textSecondary)
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        textStyle = TextStyle(fontSize = 13.sp, color = textPrimary),
+                        singleLine = true,
+                        cursorBrush = SolidColor(brandAccent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { onFocusChanged(it.isFocused) }
                     )
                 }
+                if (searchQuery.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .clickable { onSearchQueryChange("") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_close),
+                            contentDescription = "Очистить",
+                            tint = textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(brandAccent.copy(alpha = 0.14f))
+                    .clickable { onCreateCustomEmojiClick() }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "+ Свой",
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = brandAccent)
+                )
             }
         }
 
@@ -1289,16 +1396,57 @@ private fun EmojiSectionContent(
             }
         }
 
-        // 3. Grid of emojis
-        val emojisToDisplay = remember(searchQuery, selectedCategory) {
-            if (searchQuery.isNotBlank()) {
-                EmojiData.search(searchQuery)
-            } else {
-                EmojiData.getByCategory(selectedCategory, context)
+        // 3. Grid of emojis (including custom emojis)
+        val matchedCustomEmojis = remember(searchQuery, selectedCategory, customEmojis) {
+            when {
+                searchQuery.isNotBlank() -> CustomEmojiManager.search(context, searchQuery)
+                selectedCategory == EmojiCategory.CUSTOM -> customEmojis
+                else -> emptyList()
             }
         }
 
-        if (emojisToDisplay.isEmpty() && searchQuery.isNotBlank()) {
+        val emojisToDisplay = remember(searchQuery, selectedCategory) {
+            when {
+                searchQuery.isNotBlank() -> EmojiData.search(searchQuery)
+                selectedCategory == EmojiCategory.CUSTOM -> emptyList()
+                else -> EmojiData.getByCategory(selectedCategory, context)
+            }
+        }
+
+        if (selectedCategory == EmojiCategory.CUSTOM && searchQuery.isBlank() && matchedCustomEmojis.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "Пока нет своих эмодзи",
+                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Добавьте любимый смайлик с клавиатуры или из коллекции",
+                    style = TextStyle(fontSize = 12.sp, color = textSecondary),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(brandAccent)
+                        .clickable { onCreateCustomEmojiClick() }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "+ Добавить эмодзи",
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                    )
+                }
+            }
+        } else if (emojisToDisplay.isEmpty() && matchedCustomEmojis.isEmpty() && searchQuery.isNotBlank()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1321,6 +1469,28 @@ private fun EmojiSectionContent(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                items(
+                    items = matchedCustomEmojis,
+                    key = { "custom-${it.id}" }
+                ) { item ->
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(searchBg.copy(alpha = 0.6f))
+                            .combinedClickable(
+                                onClick = { onCustomEmojiClick(item) },
+                                onLongClick = { onCustomEmojiLongClick(item) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = item.emoji,
+                            style = TextStyle(fontSize = emojiSizeSp.sp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
                 itemsIndexed(
                     items = emojisToDisplay,
                     key = { index, item -> "$item-$index" }
@@ -2246,7 +2416,7 @@ private fun EmojiStickerSettingsDialog(
 }
 
 @Composable
-private fun PrimeComposeBlurDialog(
+internal fun PrimeComposeBlurDialog(
     onDismissRequest: () -> Unit,
     title: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,

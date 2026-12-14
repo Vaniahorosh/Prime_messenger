@@ -24,11 +24,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.messenger.prime.databinding.ActivitySettingsPluginsBinding
 import com.messenger.prime.shapes.M3EDrawable
 import com.messenger.prime.shapes.M3EShapes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsPluginsActivity : BaseSettingsDetailActivity() {
 
@@ -143,32 +147,37 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
     }
 
     private fun importSelectedUris(uris: List<Uri>) {
-        var importedCount = 0
-        var lastPlugin: PluginItem? = null
-        for (uri in uris) {
-            val fileName = resolveDisplayName(uri)
-            val imported = PluginManager.importPluginFile(this, uri, fileName)
-            if (imported != null) {
-                importedCount++
-                lastPlugin = imported
+        lifecycleScope.launch(Dispatchers.IO) {
+            var importedCount = 0
+            var lastPlugin: PluginItem? = null
+            for (uri in uris) {
+                val fileName = resolveDisplayName(uri)
+                val imported = PluginManager.importPluginFile(this@SettingsPluginsActivity, uri, fileName)
+                if (imported != null) {
+                    importedCount++
+                    lastPlugin = imported
+                }
             }
-        }
-        refreshPluginsList()
-        when {
-            importedCount == 1 && lastPlugin != null -> {
-                PrimeNotification.show(
-                    this,
-                    getString(R.string.settings_plugins_imported_format, lastPlugin.effectiveTitle())
-                )
-            }
-            importedCount > 1 -> {
-                PrimeNotification.show(
-                    this,
-                    getString(R.string.settings_plugins_imported_many_format, importedCount)
-                )
-            }
-            else -> {
-                PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                refreshPluginsList()
+                when {
+                    importedCount == 1 && lastPlugin != null -> {
+                        PrimeNotification.show(
+                            this@SettingsPluginsActivity,
+                            getString(R.string.settings_plugins_imported_format, lastPlugin.effectiveTitle())
+                        )
+                    }
+                    importedCount > 1 -> {
+                        PrimeNotification.show(
+                            this@SettingsPluginsActivity,
+                            getString(R.string.settings_plugins_imported_many_format, importedCount)
+                        )
+                    }
+                    else -> {
+                        PrimeNotification.show(this@SettingsPluginsActivity, getString(R.string.settings_plugins_import_error))
+                    }
+                }
             }
         }
     }
@@ -639,21 +648,26 @@ class SettingsPluginsActivity : BaseSettingsDetailActivity() {
     }
 
     private fun sharePluginFile(plugin: PluginItem) {
-        val file = PluginManager.exportPluginToCacheFile(this, plugin)
-        if (file == null || !file.exists()) {
-            PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
-            return
-        }
-        try {
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "*/*"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val file = PluginManager.exportPluginToCacheFile(this@SettingsPluginsActivity, plugin)
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                if (file == null || !file.exists()) {
+                    PrimeNotification.show(this@SettingsPluginsActivity, getString(R.string.settings_plugins_import_error))
+                    return@withContext
+                }
+                try {
+                    val uri = FileProvider.getUriForFile(this@SettingsPluginsActivity, "${packageName}.fileprovider", file)
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, plugin.name))
+                } catch (_: Exception) {
+                    PrimeNotification.show(this@SettingsPluginsActivity, getString(R.string.settings_plugins_import_error))
+                }
             }
-            startActivity(Intent.createChooser(intent, plugin.name))
-        } catch (_: Exception) {
-            PrimeNotification.show(this, getString(R.string.settings_plugins_import_error))
         }
     }
 

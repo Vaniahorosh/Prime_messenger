@@ -2,12 +2,12 @@
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     android:shareInterpolator="false">
     <translate
-        android:duration="350"
+        android:duration="280"
         android:fromXDelta="0%"
         android:toXDelta="100%"
         android:interpolator="@anim/emphasized" />
     <scale
-        android:duration="350"
+        android:duration="280"
         android:fromXScale="1.0"
         android:toXScale="0.95"
         android:fromYScale="1.0"
@@ -16,8 +16,8 @@
         android:pivotY="50%"
         android:interpolator="@anim/emphasized" />
     <alpha
-        android:duration="220"
-        android:startOffset="80"
+        android:duration="180"
+        android:startOffset="60"
         android:fromAlpha="1.0"
         android:toAlpha="0.0"
         android:interpolator="@anim/emphasized_decelerate" />

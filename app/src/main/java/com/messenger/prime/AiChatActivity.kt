@@ -720,6 +720,7 @@ $systemPrompt
         }
 
         callAiApi(messages.dropLast(1), promptWithDirectives, apiKey, systemPrompt, currentModelConfig) { responseText, reasoningText, isSuccess ->
+            if (isFinishing || isDestroyed) return@callAiApi
             if (loadingIndex < messages.size) {
                 // Execute AI Agent Full Access Actions & Plugins
                 processFullAccessActions(text, responseText)

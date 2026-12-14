@@ -21,6 +21,7 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
 
     private lateinit var b: ActivitySettingsStorageBinding
     private var currentStorageBreakdown: StorageBreakdown? = null
+    private val activeWeightAnimators = HashMap<View, ValueAnimator>()
 
     private data class StorageBreakdown(
         var photosSize: Long = 0L,
@@ -258,17 +259,20 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
     }
 
     private fun animateWeight(view: View, targetWeight: Float) {
+        activeWeightAnimators.remove(view)?.cancel()
         val lp = view.layoutParams as? LinearLayout.LayoutParams ?: return
         val startWeight = if (lp.weight <= 0f) 0.01f else lp.weight
-        ValueAnimator.ofFloat(startWeight, targetWeight).apply {
-            duration = 360L
+        val anim = ValueAnimator.ofFloat(startWeight, targetWeight).apply {
+            duration = 280L
             addUpdateListener {
+                if (isFinishing || isDestroyed) return@addUpdateListener
                 val p = view.layoutParams as LinearLayout.LayoutParams
                 p.weight = it.animatedValue as Float
                 view.layoutParams = p
             }
             start()
         }
+        activeWeightAnimators[view] = anim
     }
 
     private fun updateClearButtonText() {
@@ -463,5 +467,11 @@ class SettingsStorageActivity : BaseSettingsDetailActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        activeWeightAnimators.values.forEach { it.cancel() }
+        activeWeightAnimators.clear()
+        super.onDestroy()
     }
 }

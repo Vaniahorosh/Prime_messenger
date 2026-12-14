@@ -647,7 +647,7 @@ class PhotoEditorActivity : AppCompatActivity() {
         pendingVideoSetupRunnable = null
         pendingViewportRefitRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingViewportRefitRunnable = null
-        mainHandler.removeCallbacks(playheadPollRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         releaseVideoPlayer(binding, releaseEngine = true)
         binding?.videoTimelineTrimmer?.release()
         ioExecutor.shutdownNow()

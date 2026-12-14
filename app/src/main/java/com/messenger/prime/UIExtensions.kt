@@ -70,6 +70,7 @@ fun View.addM3EBounceEffect(
     }
 
     setOnTouchListener { v, event ->
+        if (PrimeTransitions.areAnimationsDisabled(v.context)) return@setOnTouchListener false
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 v.animate().cancel()

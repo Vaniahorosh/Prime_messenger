@@ -38,6 +38,8 @@ class CoverEditorActivity : AppCompatActivity() {
     private var selectedUri: Uri? = null
     private var loadedBitmap: Bitmap? = null
     private var activePhotoPickerSheet: PhotoPickerBottomSheet? = null
+    private val saveExecutor = Executors.newSingleThreadExecutor()
+    private var isSavingCover = false
 
     private val matrix = Matrix()
     private val savedMatrix = Matrix()
@@ -267,11 +269,17 @@ class CoverEditorActivity : AppCompatActivity() {
             .load(uri)
             .into(object : CustomTarget<Bitmap>() {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    if (isFinishing || isDestroyed) return
                     loadedBitmap = resource
                     binding.ivCoverPreview.setImageBitmap(resource)
                     resetMatrixForBitmap(resource)
                 }
-                override fun onLoadCleared(placeholder: android.graphics.drawable.Drawable?) {}
+                override fun onLoadCleared(placeholder: android.graphics.drawable.Drawable?) {
+                    if (::binding.isInitialized) {
+                        binding.ivCoverPreview.setImageDrawable(placeholder)
+                    }
+                    loadedBitmap = null
+                }
             })
     }
 
@@ -326,13 +334,16 @@ class CoverEditorActivity : AppCompatActivity() {
     }
 
     private fun confirmAndSave() {
+        if (isSavingCover) return
         val uri = selectedUri ?: return
+        isSavingCover = true
+        binding.btnApplyCover.isEnabled = false
         val bmp = loadedBitmap
         val viewWidth = binding.ivCoverPreview.width
         val viewHeight = binding.ivCoverPreview.height
         val matrixCopy = Matrix(matrix)
 
-        Executors.newSingleThreadExecutor().execute {
+        saveExecutor.execute {
             try {
                 val timestamp = System.currentTimeMillis()
                 val permanentCover = File(filesDir, "my_profile_cover_${timestamp}.jpg")
@@ -371,9 +382,20 @@ class CoverEditorActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 e.printStackTrace()
                 runOnUiThread {
-                    if (!isDestroyed && !isFinishing) finish()
+                    isSavingCover = false
+                    if (!isDestroyed && !isFinishing) {
+                        binding.btnApplyCover.isEnabled = true
+                        finish()
+                    }
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        saveExecutor.shutdownNow()
+        activePhotoPickerSheet?.dismiss()
+        activePhotoPickerSheet = null
+        super.onDestroy()
     }
 }
