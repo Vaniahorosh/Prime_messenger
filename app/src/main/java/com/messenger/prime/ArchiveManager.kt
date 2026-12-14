@@ -14,10 +14,6 @@ object ArchiveManager {
 
     // Archive customization keys
     private const val KEY_CUSTOM_TITLE = "archive_custom_title"
-    private const val KEY_CUSTOM_SUBTITLE = "archive_custom_subtitle"
-    private const val KEY_CUSTOM_ICON = "archive_custom_icon" // "archive" | "book" | "lock" | "star" | "hide"
-    private const val KEY_CUSTOM_ACCENT = "archive_custom_accent" // "default" | "indigo" | "emerald" | "amber" | "rose" | "mono"
-    private const val KEY_SHOW_HEADER_ICON = "archive_show_header_icon"
     private const val KEY_HIDE_PREVIEWS = "archive_hide_previews"
     private const val KEY_HIDE_AVATARS = "archive_hide_avatars"
     private const val KEY_COMPACT_MODE = "archive_compact_mode"
@@ -205,68 +201,8 @@ object ArchiveManager {
     }
 
     @JvmStatic
-    fun getCustomSubtitle(context: Context): String =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_CUSTOM_SUBTITLE, "")?.trim().orEmpty()
-
-    @JvmStatic
-    fun setCustomSubtitle(context: Context, subtitle: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CUSTOM_SUBTITLE, subtitle.trim()).apply()
-    }
-
-    @JvmStatic
-    fun getCustomIcon(context: Context): String =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_CUSTOM_ICON, "archive") ?: "archive"
-
-    @JvmStatic
-    fun setCustomIcon(context: Context, iconKey: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CUSTOM_ICON, iconKey).apply()
-    }
-
-    @JvmStatic
-    fun getCustomIconDrawableRes(iconKey: String): Int = when (iconKey) {
-        "book" -> R.drawable.ic_book
-        "lock" -> R.drawable.ic_lock_closed
-        "star" -> R.drawable.ic_star
-        "hide" -> R.drawable.ic_hide_panel
-        else -> R.drawable.ic_archive
-    }
-
-    @JvmStatic
-    fun getCustomAccent(context: Context): String =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_CUSTOM_ACCENT, "default") ?: "default"
-
-    @JvmStatic
-    fun setCustomAccent(context: Context, accentKey: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CUSTOM_ACCENT, accentKey).apply()
-    }
-
-    @JvmStatic
-    fun resolveAccentColor(context: Context): Int {
-        return when (getCustomAccent(context)) {
-            "indigo" -> 0xFF5C6BC0.toInt()
-            "emerald" -> 0xFF10B981.toInt()
-            "amber" -> 0xFFF59E0B.toInt()
-            "rose" -> 0xFFF43F5E.toInt()
-            "mono" -> androidx.core.content.ContextCompat.getColor(context, R.color.prime_text_primary)
-            else -> ColorAccentManager.getCurrentAccentColor(context)
-        }
-    }
-
-    @JvmStatic
-    fun isShowHeaderIcon(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_HEADER_ICON, true)
-
-    @JvmStatic
-    fun setShowHeaderIcon(context: Context, show: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_SHOW_HEADER_ICON, show).apply()
-    }
+    fun resolveAccentColor(context: Context): Int =
+        ColorAccentManager.getCurrentAccentColor(context)
 
     @JvmStatic
     fun isHidePreviews(context: Context): Boolean =
@@ -300,7 +236,7 @@ object ArchiveManager {
 
     @JvmStatic
     fun isShowCount(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_COUNT, true)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_COUNT, false)
 
     @JvmStatic
     fun setShowCount(context: Context, show: Boolean) {
@@ -365,10 +301,6 @@ object ArchiveManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_CUSTOM_TITLE)
-            .remove(KEY_CUSTOM_SUBTITLE)
-            .remove(KEY_CUSTOM_ICON)
-            .remove(KEY_CUSTOM_ACCENT)
-            .remove(KEY_SHOW_HEADER_ICON)
             .remove(KEY_HIDE_PREVIEWS)
             .remove(KEY_HIDE_AVATARS)
             .remove(KEY_COMPACT_MODE)

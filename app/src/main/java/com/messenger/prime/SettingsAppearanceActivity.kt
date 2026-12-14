@@ -841,13 +841,11 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
 
         val accent = ArchiveManager.resolveAccentColor(this)
-        val iconRes = ArchiveManager.getCustomIconDrawableRes(ArchiveManager.getCustomIcon(this))
         val customTitle = ArchiveManager.getCustomTitle(this)
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
 
-        b.ivArchiveMockOpenIcon.setImageResource(iconRes)
         b.ivArchiveMockOpenIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
         b.tvArchiveMockOpenTitle.text = "$customTitle открыт"
 

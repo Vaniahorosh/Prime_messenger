@@ -345,10 +345,6 @@ class ArchiveActivity : AppCompatActivity() {
 
     private fun refreshArchiveList() {
         val customTitle = ArchiveManager.getCustomTitle(this)
-        val customSubtitle = ArchiveManager.getCustomSubtitle(this)
-        val iconKey = ArchiveManager.getCustomIcon(this)
-        val iconRes = ArchiveManager.getCustomIconDrawableRes(iconKey)
-        val showHeaderIcon = ArchiveManager.isShowHeaderIcon(this)
         val accentColor = ArchiveManager.resolveAccentColor(this)
         val showCount = ArchiveManager.isShowCount(this)
         val hidePreviews = ArchiveManager.isHidePreviews(this)
@@ -360,10 +356,6 @@ class ArchiveActivity : AppCompatActivity() {
         val loaded = loadArchivedItems(hidePreviews, hideAvatars, sortOrder, pinnedFirst)
         archivedChats = loaded
 
-        binding.ivArchiveHeaderIcon.visibility = if (showHeaderIcon) View.VISIBLE else View.GONE
-        binding.ivArchiveHeaderIcon.setImageResource(iconRes)
-        binding.ivArchiveHeaderIcon.imageTintList = ColorStateList.valueOf(accentColor)
-        binding.ivArchiveEmptyIcon.setImageResource(iconRes)
         binding.ivArchiveEmptyIcon.imageTintList = ColorStateList.valueOf(accentColor)
 
         binding.tvArchiveTitle.text = if (showCount && loaded.isNotEmpty()) {
@@ -372,7 +364,6 @@ class ArchiveActivity : AppCompatActivity() {
             customTitle
         }
         binding.tvArchiveSubtitle.text = when {
-            customSubtitle.isNotEmpty() -> customSubtitle
             loaded.isEmpty() -> "Зажмите чат или заметки для выбора"
             hidePreviews -> "Превью сообщений скрыты"
             else -> "Зажмите для выбора и закрепления"
@@ -574,8 +565,7 @@ class ArchiveActivity : AppCompatActivity() {
         val textPrimary = ContextCompat.getColor(this, R.color.prime_text_primary)
         val textSecondary = ContextCompat.getColor(this, R.color.prime_text_secondary)
         val surfaceBg = ContextCompat.getColor(this, R.color.prime_search_bg)
-        var selectedIcon = ArchiveManager.getCustomIcon(this)
-        var selectedAccent = ArchiveManager.getCustomAccent(this)
+        val activeColor = ArchiveManager.resolveAccentColor(this)
         var selectedSort = ArchiveManager.getSortOrder(this)
         var selectedSwipe = ArchiveManager.getSwipeAction(this)
 
@@ -599,15 +589,6 @@ class ArchiveActivity : AppCompatActivity() {
         }
         container.addView(etTitle)
 
-        val etSubtitle = EditText(this).apply {
-            hint = "Подзаголовок (необязательно)"
-            setText(ArchiveManager.getCustomSubtitle(this@ArchiveActivity))
-            setTextColor(textPrimary)
-            setHintTextColor(textSecondary)
-            setPadding(pad, pad, pad, pad)
-        }
-        container.addView(etSubtitle)
-
         fun addChipSelector(
             items: List<Pair<String, String>>,
             currentKey: () -> String,
@@ -624,14 +605,6 @@ class ArchiveActivity : AppCompatActivity() {
 
             fun refreshChips() {
                 val active = currentKey()
-                val activeColor = when (selectedAccent) {
-                    "indigo" -> 0xFF5C6BC0.toInt()
-                    "emerald" -> 0xFF10B981.toInt()
-                    "amber" -> 0xFFF59E0B.toInt()
-                    "rose" -> 0xFFF43F5E.toInt()
-                    "mono" -> textPrimary
-                    else -> ColorAccentManager.getCurrentAccentColor(this@ArchiveActivity)
-                }
                 views.forEach { (key, tv) ->
                     val isSelected = key == active
                     val bg = GradientDrawable().apply {
@@ -669,33 +642,6 @@ class ArchiveActivity : AppCompatActivity() {
             hsv.addView(row)
             container.addView(hsv)
         }
-
-        addSectionHeader("Иконка архива")
-        addChipSelector(
-            items = listOf(
-                "archive" to "Архив",
-                "book" to "Книга",
-                "lock" to "Сейф",
-                "star" to "Избранное",
-                "hide" to "Скрыто"
-            ),
-            currentKey = { selectedIcon },
-            onSelect = { selectedIcon = it }
-        )
-
-        addSectionHeader("Акцент оформления")
-        addChipSelector(
-            items = listOf(
-                "default" to "По теме",
-                "indigo" to "Индиго",
-                "emerald" to "Изумруд",
-                "amber" to "Янтарь",
-                "rose" to "Роза",
-                "mono" to "Моно"
-            ),
-            currentKey = { selectedAccent },
-            onSelect = { selectedAccent = it }
-        )
 
         addSectionHeader("Сортировка")
         addChipSelector(
@@ -740,17 +686,15 @@ class ArchiveActivity : AppCompatActivity() {
         }
 
         addSectionHeader("Отображение и поведение")
-        val swHeaderIcon = addToggleRow("Показывать иконку в шапке", ArchiveManager.isShowHeaderIcon(this))
         val swShowCount = addToggleRow("Показывать счётчик в шапке", ArchiveManager.isShowCount(this))
         val swPinnedFirst = addToggleRow("Закреплённые всегда сверху", ArchiveManager.isPinnedFirst(this))
         val swHidePreviews = addToggleRow("Скрывать текст сообщений", ArchiveManager.isHidePreviews(this))
         val swHideAvatars = addToggleRow("Скрывать аватары", ArchiveManager.isHideAvatars(this))
         val swCompact = addToggleRow("Компактный вид списка", ArchiveManager.isCompactMode(this))
-        val swKeepArchived = addToggleRow("Не возвращать при новых сообщениях", ArchiveManager.isKeepOnNewMessage(this))
         val swAutoMute = addToggleRow("Отключить звук в архиве", ArchiveManager.isAutoMute(this))
 
         val tvReset = TextView(this).apply {
-            text = "Сбросить оформление по умолчанию"
+            text = "Сбросить настройки по умолчанию"
             textSize = 13.5f
             setTextColor(ContextCompat.getColor(this@ArchiveActivity, R.color.prime_danger))
             setPadding(0, (12 * density).toInt(), 0, (4 * density).toInt())
@@ -764,25 +708,20 @@ class ArchiveActivity : AppCompatActivity() {
 
         PrimeBlurDialog.show(
             activity = this,
-            title = "Кастомизация архива",
+            title = "Настройки архива",
             message = null,
             positiveText = "Сохранить",
             negativeText = "Отмена",
             customView = scroll,
             onPositive = {
                 ArchiveManager.setCustomTitle(this, etTitle.text?.toString().orEmpty())
-                ArchiveManager.setCustomSubtitle(this, etSubtitle.text?.toString().orEmpty())
-                ArchiveManager.setCustomIcon(this, selectedIcon)
-                ArchiveManager.setCustomAccent(this, selectedAccent)
                 ArchiveManager.setSortOrder(this, selectedSort)
                 ArchiveManager.setSwipeAction(this, selectedSwipe)
-                ArchiveManager.setShowHeaderIcon(this, swHeaderIcon.isChecked)
                 ArchiveManager.setShowCount(this, swShowCount.isChecked)
                 ArchiveManager.setPinnedFirst(this, swPinnedFirst.isChecked)
                 ArchiveManager.setHidePreviews(this, swHidePreviews.isChecked)
                 ArchiveManager.setHideAvatars(this, swHideAvatars.isChecked)
                 ArchiveManager.setCompactMode(this, swCompact.isChecked)
-                ArchiveManager.setKeepOnNewMessage(this, swKeepArchived.isChecked)
                 ArchiveManager.setAutoMute(this, swAutoMute.isChecked)
                 refreshArchiveList()
                 PrimeNotification.show(this, "Настройки архива сохранены")

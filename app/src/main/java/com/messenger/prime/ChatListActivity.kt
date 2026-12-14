@@ -6582,14 +6582,11 @@ class ChatListActivity : AppCompatActivity() {
                 if (position >= 0 && position < currentList.size) {
                     val target = currentList[position]
                     val action = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
-                    if (isSystemChat(target.id)) {
-                        if (action != "none" && ArchiveManager.isArchiveEnabled(this@ChatListActivity)) {
-                            ArchiveManager.archiveItems(this@ChatListActivity, listOf(target.id, target.name))
-                            PrimeNotification.show(this@ChatListActivity, "«${target.name}» отправлен в архив")
-                            reloadChatsFromDb()
-                        } else {
-                            adapter.notifyItemChanged(position)
-                        }
+                    val isNotes = target.id == NotesHelper.NOTES_DEVICE_ID ||
+                        target.name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)
+                    if (target.id == "ai_prime_chat") {
+                        viewHolder.itemView.translationX = 0f
+                        adapter.notifyItemChanged(position)
                     } else {
                         when (action) {
                             "archive" -> {
@@ -6604,19 +6601,25 @@ class ChatListActivity : AppCompatActivity() {
                                 }
                             }
                             "pin" -> {
-                                val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                                val nextPinned = !sp.getBoolean("is_pinned_${target.id}", false)
-                                sp.edit().apply {
-                                    putBoolean("is_pinned_${target.id}", nextPinned)
-                                    if (nextPinned) putInt("pinned_order_${target.id}", 0) else remove("pinned_order_${target.id}")
-                                }.apply()
-                                PrimeNotification.show(
-                                    this@ChatListActivity,
-                                    if (nextPinned) "«${target.name}» закреплён" else "«${target.name}» откреплён"
-                                )
-                                viewHolder.itemView.translationX = 0f
-                                adapter.notifyItemChanged(position)
-                                reloadChatsFromDb()
+                                if (isNotes) {
+                                    PrimeNotification.show(this@ChatListActivity, "Заметки закреплены вверху списка")
+                                    viewHolder.itemView.translationX = 0f
+                                    adapter.notifyItemChanged(position)
+                                } else {
+                                    val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                                    val nextPinned = !sp.getBoolean("is_pinned_${target.id}", false)
+                                    sp.edit().apply {
+                                        putBoolean("is_pinned_${target.id}", nextPinned)
+                                        if (nextPinned) putInt("pinned_order_${target.id}", 0) else remove("pinned_order_${target.id}")
+                                    }.apply()
+                                    PrimeNotification.show(
+                                        this@ChatListActivity,
+                                        if (nextPinned) "«${target.name}» закреплён" else "«${target.name}» откреплён"
+                                    )
+                                    viewHolder.itemView.translationX = 0f
+                                    adapter.notifyItemChanged(position)
+                                    reloadChatsFromDb()
+                                }
                             }
                             "mute" -> {
                                 val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
@@ -6643,7 +6646,15 @@ class ChatListActivity : AppCompatActivity() {
                                 viewHolder.itemView.translationX = 0f
                                 adapter.notifyItemChanged(position)
                             }
-                            else -> deleteContact(target)
+                            else -> {
+                                if (isNotes) {
+                                    PrimeNotification.show(this@ChatListActivity, "Заметки нельзя удалить")
+                                    viewHolder.itemView.translationX = 0f
+                                    adapter.notifyItemChanged(position)
+                                } else {
+                                    deleteContact(target)
+                                }
+                            }
                         }
                     }
                 } else {
@@ -6655,11 +6666,7 @@ class ChatListActivity : AppCompatActivity() {
                 val itemHeight = itemView.bottom - itemView.top
 
                 if (dX < 0f) {
-                    val pos = viewHolder.bindingAdapterPosition
-                    val list = adapter.getChatList()
-                    val isSys = pos in list.indices && isSystemChat(list[pos].id)
-                    val rawAction = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
-                    val visualAction = if (isSys && ArchiveManager.isArchiveEnabled(this@ChatListActivity)) "archive" else rawAction
+                    val visualAction = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
 
                     val paint = android.graphics.Paint()
                     val cornerRadius = 24.dpToPx()
@@ -7040,6 +7047,8 @@ class ChatListActivity : AppCompatActivity() {
             val formattedPreview = lastMsg?.let { NotesHelper.formatNotePreview(it) }?.takeIf { it.isNotBlank() }
             val lastMsgText = formattedPreview ?: "Ваши личные мысли, задачи и файлы"
             val lastTime = lastMsg?.time ?: ""
+            val notesMuted = sp.getLong("mute_until_${NotesHelper.NOTES_DEVICE_ID}", 0L) > System.currentTimeMillis() ||
+                sp.getLong("mute_until_${NotesHelper.NOTES_CANONICAL_NAME}", 0L) > System.currentTimeMillis()
             val notesContact = ChatModel(
                 id = NotesHelper.NOTES_DEVICE_ID,
                 name = NotesHelper.NOTES_CANONICAL_NAME,
@@ -7047,7 +7056,8 @@ class ChatListActivity : AppCompatActivity() {
                 time = lastTime,
                 avatarUri = "android.resource://${packageName}/drawable/ic_book",
                 isPinned = true,
-                pinOrder = -100
+                pinOrder = -100,
+                isMuted = notesMuted
             )
             resultList.add(0, notesContact)
         }
