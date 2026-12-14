@@ -665,6 +665,14 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
         b.rowNavShowLabels.setOnClickListener { b.switchNavShowLabels.toggle() }
 
+        b.switchArchiveEnabled.setOnCheckedChangeListener(null)
+        b.switchArchiveEnabled.isChecked = ArchiveManager.isArchiveEnabled(this)
+        b.switchArchiveEnabled.setOnCheckedChangeListener { _, isChecked ->
+            ArchiveManager.setArchiveEnabled(this, isChecked)
+            sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
+        }
+        b.rowArchiveEnabled.setOnClickListener { b.switchArchiveEnabled.toggle() }
+
         updateNavStyleUi(false)
 
         b.cardStyleIsland.setOnClickListener { setStyle("island") }

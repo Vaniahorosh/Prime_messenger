@@ -417,6 +417,16 @@ object PrimeBottomNavHelper {
             } catch (_: Exception) {}
         }
 
+        val openArchiveOnLongPress = View.OnLongClickListener { v ->
+            if (!ArchiveManager.isArchiveEnabled(activity)) return@OnLongClickListener false
+            hapticTap(v)
+            val intent = Intent(activity, ArchiveActivity::class.java)
+            PrimeTransitions.startActivityWithTransition(activity, intent)
+            true
+        }
+
+        navView.setOnLongClickListener(openArchiveOnLongPress)
+
         val bindTab = { view: View?, tab: NavTab, action: () -> Unit ->
             view?.let { v ->
                 if (!disableAnims) {
@@ -432,6 +442,7 @@ object PrimeBottomNavHelper {
                         action()
                     }
                 }
+                v.setOnLongClickListener(openArchiveOnLongPress)
             }
         }
 

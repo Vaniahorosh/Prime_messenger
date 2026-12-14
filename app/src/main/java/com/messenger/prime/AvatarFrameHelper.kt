@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.PathMeasure
@@ -15,7 +16,6 @@ import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.bumptech.glide.Glide
@@ -196,24 +196,22 @@ object AvatarFrameHelper {
 
     @JvmStatic
     @JvmOverloads
+    @Suppress("UNUSED_PARAMETER")
     fun bindFrameLayout(
         frameLayout: AvatarFrameLayout,
         context: Context,
         frameKey: String = getSavedFrameKey(context),
         accentColor: Int = ColorAccentManager.getCurrentAccentColor(context),
-        strokeWidthDp: Float = 2f
+        strokeWidthDp: Float = 0f
     ) {
         frameLayout.tag = "do_not_tint"
         frameLayout.setPassthrough(false)
-        val isDark = SettingsSupport.isDarkThemeActive(context)
         val resolvedKey = resolveOption(frameKey).key
-        val strokeColor = ColorUtils.setAlphaComponent(accentColor, if (isDark) 210 else 185)
         val fillColor = ContextCompat.getColor(context, R.color.prime_surface)
-        val strokePx = strokeWidthDp * context.resources.displayMetrics.density
         frameLayout.setFrameStyle(
             frameKey = resolvedKey,
-            strokeColor = strokeColor,
-            strokeWidthPx = strokePx,
+            strokeColor = Color.TRANSPARENT,
+            strokeWidthPx = 0f,
             fillColor = fillColor
         )
     }
@@ -224,7 +222,7 @@ object AvatarFrameHelper {
         frameLayout: AvatarFrameLayout,
         context: Context,
         frameKey: String,
-        strokeWidthDp: Float = 1.5f
+        strokeWidthDp: Float = 0f
     ) {
         val resolvedKey = resolveOption(frameKey).key
         if (resolvedKey == DEFAULT_FRAME_KEY) {

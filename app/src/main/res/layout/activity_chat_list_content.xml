@@ -410,6 +410,18 @@
                         android:contentDescription="@string/action_mute" />
 
                     <ImageButton
+                        android:id="@+id/btnBottomSelectionArchive"
+                        android:layout_width="44dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="14dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_book"
+                        app:tint="@color/prime_text_primary"
+                        android:contentDescription="В архив" />
+
+                    <ImageButton
                         android:id="@+id/btnBottomSelectionDelete"
                         android:layout_width="44dp"
                         android:layout_height="48dp"

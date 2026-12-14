@@ -356,6 +356,11 @@ fun Activity.setDynamicStatusBar(colorResId: Int, isDarkIcons: Boolean) {
 
 fun TextView.animateSlideDownText(newText: CharSequence?, duration: Long = 180L, onComplete: (() -> Unit)? = null) {
     val target = newText?.toString() ?: ""
+    if (this is RollingDigitTextView) {
+        this.setRollingText(target, animate = true)
+        onComplete?.invoke()
+        return
+    }
     if (this.text?.toString() == target) return
     if (this.visibility != View.VISIBLE || this.text.isNullOrEmpty()) {
         this.text = target

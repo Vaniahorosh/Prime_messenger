@@ -3906,6 +3906,18 @@ class ChatListActivity : AppCompatActivity() {
                     updateBackCallbackState()
                 } else {
                     applySelectionModeStyling()
+                    val hasOnlySystem = selectedIds.all { isSystemChat(it) }
+                    val archiveEnabled = ArchiveManager.isArchiveEnabled(this)
+                    val nonSystemVis = if (hasOnlySystem) View.GONE else View.VISIBLE
+                    val archiveVis = if (archiveEnabled) View.VISIBLE else View.GONE
+                    binding.layoutIslandHeader.btnHeaderSelectionPin.visibility = nonSystemVis
+                    binding.layoutIslandHeader.btnHeaderSelectionMute.visibility = nonSystemVis
+                    binding.layoutIslandHeader.btnHeaderSelectionDelete.visibility = nonSystemVis
+                    binding.layoutIslandHeader.btnHeaderSelectionArchive.visibility = archiveVis
+                    binding.btnBottomSelectionPin.visibility = nonSystemVis
+                    binding.btnBottomSelectionMute.visibility = nonSystemVis
+                    binding.btnBottomSelectionDelete.visibility = nonSystemVis
+                    binding.btnBottomSelectionArchive.visibility = archiveVis
                     if (navStyle == "island") {
                         val selView = binding.layoutIslandHeader.layoutHeaderSelectionMode
                         if (selView.visibility != View.VISIBLE) {
@@ -4961,6 +4973,9 @@ class ChatListActivity : AppCompatActivity() {
                     cachedNavBarView = null
                     runOnUiThread { updateNavigationStyleUi() }
                 }
+                ArchiveManager.ACTION_ARCHIVE_CHANGED -> {
+                    runOnUiThread { reloadChatsFromDb() }
+                }
             }
         }
     }
@@ -5005,6 +5020,7 @@ class ChatListActivity : AppCompatActivity() {
                 addAction("com.messenger.prime.NAME_CHANGED")
                 addAction("com.messenger.prime.CHAT_METADATA_UPDATED")
                 addAction("com.messenger.prime.NAV_STYLE_CHANGED")
+                addAction(ArchiveManager.ACTION_ARCHIVE_CHANGED)
                 addAction("com.messenger.prime.ACCENT_CHANGED")
                 addAction("com.messenger.prime.THEME_CHANGED")
                 addAction(ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED)
@@ -5677,53 +5693,22 @@ class ChatListActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
 
-        navView.findViewById<View>(R.id.btnNavChats)?.setOnLongClickListener { v ->
-            hapticTap(v)
-            PrimePopupMenu.create(this, v)
-                .addItem("В начало списка", R.drawable.ic_arrow_up) {
-                    binding.recyclerViewChats.smoothScrollToPosition(0)
-                }
-                .addItem("Поиск", R.drawable.ic_search) {
-                    openHeaderSearch()
-                }
-                .addItem(getString(R.string.settings_plugins_palette_title), R.drawable.ic_extension) {
-                    PluginRuntime.showGlobalCommandPalette(this)
-                }
-                .show()
-            true
-        }
-
-        navView.findViewById<View>(R.id.btnNavAi)?.setOnLongClickListener { v ->
+        val openArchiveOnLongPress = View.OnLongClickListener { v ->
+            if (!ArchiveManager.isArchiveEnabled(this)) return@OnLongClickListener false
             hapticTap(v)
             if (isContactDialogVisible.value) {
                 isContactDialogVisible.value = false
                 stopBluetoothScan()
             }
-            PrimePopupMenu.create(this, v)
-                .addItem("Открыть AI Чат", R.drawable.ic_prime_ai) {
-                    val intent = Intent(this, AiChatActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    }
-                    startActivity(intent)
-                    PrimeTransitions.applyOpenTransition(this)
-                }
-                .show()
+            PrimeTransitions.startActivityWithTransition(this, Intent(this, ArchiveActivity::class.java))
             true
         }
 
-        navView.findViewById<View>(R.id.btnNavProfile)?.setOnLongClickListener { v ->
-            hapticTap(v)
-            PrimePopupMenu.create(this, v)
-                .addItem("Настройки навигации", R.drawable.ic_settings) {
-                    val intent = Intent(this, SettingsAppearanceActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    }
-                    startActivity(intent)
-                    PrimeTransitions.applyPageFlipTransition(this, isForward = true)
-                }
-                .show()
-            true
-        }
+        navView.setOnLongClickListener(openArchiveOnLongPress)
+        navView.findViewById<View>(R.id.btnNavChats)?.setOnLongClickListener(openArchiveOnLongPress)
+        navView.findViewById<View>(R.id.btnNavAi)?.setOnLongClickListener(openArchiveOnLongPress)
+        navView.findViewById<View>(R.id.btnNavHub)?.setOnLongClickListener(openArchiveOnLongPress)
+        navView.findViewById<View>(R.id.btnNavProfile)?.setOnLongClickListener(openArchiveOnLongPress)
     }
 
     private fun openHeaderSearch() {
@@ -5823,6 +5808,12 @@ class ChatListActivity : AppCompatActivity() {
         binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
         binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener { openHeaderSearch() }
         binding.layoutIslandHeader.btnHeaderSearchClear.setOnClickListener { closeHeaderSearch() }
+        binding.layoutIslandHeader.tvHeaderTitle.setOnLongClickListener { v ->
+            if (!ArchiveManager.isArchiveEnabled(this)) return@setOnLongClickListener false
+            try { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) } catch (_: Exception) {}
+            PrimeTransitions.startActivityWithTransition(this, Intent(this, ArchiveActivity::class.java))
+            true
+        }
 
         binding.layoutIslandHeader.etHeaderSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -5998,24 +5989,45 @@ class ChatListActivity : AppCompatActivity() {
             )
         }
 
+        binding.layoutIslandHeader.btnHeaderSelectionArchive.setOnClickListener {
+            if (!ArchiveManager.isArchiveEnabled(this)) return@setOnClickListener
+            val toArchive = adapter.selectedItems.toList()
+            if (toArchive.isNotEmpty()) {
+                ArchiveManager.archiveItems(this, toArchive)
+                PrimeNotification.show(this, "Отправлено в архив: ${toArchive.size}")
+                adapter.clearSelection()
+                updateBackCallbackState()
+                reloadChatsFromDb()
+            }
+        }
+
         binding.layoutIslandHeader.btnHeaderSelectionMore.setOnClickListener { view ->
-            PrimePopupMenu.create(this, view)
-                .addItem("Прочитать всё", R.drawable.ic_done_all) {
-                    val selected = adapter.selectedItems.filter { !isSystemChat(it) }
-                    selected.forEach { id ->
+            val menu = PrimePopupMenu.create(this, view)
+            if (ArchiveManager.isArchiveEnabled(this)) {
+                menu.addItem("В архив", R.drawable.ic_book) {
+                    val toArchive = adapter.selectedItems.toList()
+                    if (toArchive.isNotEmpty()) {
+                        ArchiveManager.archiveItems(this, toArchive)
+                        PrimeNotification.show(this, "Отправлено в архив: ${toArchive.size}")
+                        adapter.clearSelection()
+                        updateBackCallbackState()
+                        reloadChatsFromDb()
+                    }
+                }
+            }
+            val nonSystemSelected = adapter.selectedItems.filter { !isSystemChat(it) }
+            if (nonSystemSelected.isNotEmpty()) {
+                menu.addItem("Прочитать всё", R.drawable.ic_done_all) {
+                    nonSystemSelected.forEach { id ->
                         ChatHistoryManager.markIncomingMessagesAsRead(this, id, id)
                     }
                     PrimeNotification.show(this, "Помечено как прочитанное")
-
-                    val initialChats = loadContacts()
-                    chatListState.clear()
-                    chatListState.addAll(initialChats)
-                    allChats = ArrayList(chatListState)
-                    adapter.updateList(allChats)
                     adapter.clearSelection()
                     updateBackCallbackState()
+                    reloadChatsFromDb()
                 }
-                .show()
+            }
+            menu.show()
         }
 
         setupBottomSelectionView()
@@ -6136,6 +6148,7 @@ class ChatListActivity : AppCompatActivity() {
         binding.layoutIslandHeader.btnHeaderSelectionCancel.imageTintList = primaryInkList
         binding.layoutIslandHeader.btnHeaderSelectionPin.imageTintList = primaryInkList
         binding.layoutIslandHeader.btnHeaderSelectionMute.imageTintList = primaryInkList
+        binding.layoutIslandHeader.btnHeaderSelectionArchive.imageTintList = primaryInkList
         binding.layoutIslandHeader.btnHeaderSelectionMore.imageTintList = primaryInkList
         binding.layoutIslandHeader.btnHeaderSelectionDelete.imageTintList = dangerList
         binding.layoutIslandHeader.btnHeaderSelectionDelete.background = makeDangerPillDrawable()
@@ -6150,6 +6163,7 @@ class ChatListActivity : AppCompatActivity() {
         binding.btnBottomSelectionCancel.imageTintList = primaryInkList
         binding.btnBottomSelectionPin.imageTintList = primaryInkList
         binding.btnBottomSelectionMute.imageTintList = primaryInkList
+        binding.btnBottomSelectionArchive.imageTintList = primaryInkList
         binding.btnBottomSelectionMore.imageTintList = primaryInkList
         binding.btnBottomSelectionDelete.imageTintList = dangerList
         binding.btnBottomSelectionDelete.background = makeDangerPillDrawable()
@@ -6258,24 +6272,45 @@ class ChatListActivity : AppCompatActivity() {
             )
         }
 
+        binding.btnBottomSelectionArchive.setOnClickListener {
+            if (!ArchiveManager.isArchiveEnabled(this)) return@setOnClickListener
+            val toArchive = adapter.selectedItems.toList()
+            if (toArchive.isNotEmpty()) {
+                ArchiveManager.archiveItems(this, toArchive)
+                PrimeNotification.show(this, "Отправлено в архив: ${toArchive.size}")
+                adapter.clearSelection()
+                updateBackCallbackState()
+                reloadChatsFromDb()
+            }
+        }
+
         binding.btnBottomSelectionMore.setOnClickListener { view ->
-            PrimePopupMenu.create(this, view)
-                .addItem("Прочитать всё", R.drawable.ic_done_all) {
-                    val selected = adapter.selectedItems.toList()
-                    selected.forEach { id ->
+            val menu = PrimePopupMenu.create(this, view)
+            if (ArchiveManager.isArchiveEnabled(this)) {
+                menu.addItem("В архив", R.drawable.ic_book) {
+                    val toArchive = adapter.selectedItems.toList()
+                    if (toArchive.isNotEmpty()) {
+                        ArchiveManager.archiveItems(this, toArchive)
+                        PrimeNotification.show(this, "Отправлено в архив: ${toArchive.size}")
+                        adapter.clearSelection()
+                        updateBackCallbackState()
+                        reloadChatsFromDb()
+                    }
+                }
+            }
+            val nonSystemSelected = adapter.selectedItems.filter { !isSystemChat(it) }
+            if (nonSystemSelected.isNotEmpty()) {
+                menu.addItem("Прочитать всё", R.drawable.ic_done_all) {
+                    nonSystemSelected.forEach { id ->
                         ChatHistoryManager.markIncomingMessagesAsRead(this, id, id)
                     }
                     PrimeNotification.show(this, "Помечено как прочитанное")
-
-                    val initialChats = loadContacts()
-                    chatListState.clear()
-                    chatListState.addAll(initialChats)
-                    allChats = ArrayList(chatListState)
-                    adapter.updateList(allChats)
                     adapter.clearSelection()
                     updateBackCallbackState()
+                    reloadChatsFromDb()
                 }
-                .show()
+            }
+            menu.show()
         }
     }
 
@@ -6464,6 +6499,8 @@ class ChatListActivity : AppCompatActivity() {
             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN,
             androidx.recyclerview.widget.ItemTouchHelper.LEFT
         ) {
+            override fun isLongPressDragEnabled(): Boolean = adapter.isSelectionMode
+
             override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
                 if (viewHolder.itemViewType != 0) return makeMovementFlags(0, 0)
                 val position = viewHolder.bindingAdapterPosition
@@ -6471,6 +6508,9 @@ class ChatListActivity : AppCompatActivity() {
                 if (position in currentList.indices) {
                     val item = currentList[position]
                     if (item.id == "ai_prime_chat") return makeMovementFlags(0, 0)
+                    if (item.id == NotesHelper.NOTES_DEVICE_ID || item.name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)) {
+                        return makeMovementFlags(0, androidx.recyclerview.widget.ItemTouchHelper.LEFT)
+                    }
                     if (item.isPinned) {
                         return makeMovementFlags(
                             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN,
@@ -6531,7 +6571,18 @@ class ChatListActivity : AppCompatActivity() {
                 val position = viewHolder.bindingAdapterPosition
                 val currentList = adapter.getChatList()
                 if (position >= 0 && position < currentList.size) {
-                    deleteContact(currentList[position])
+                    val target = currentList[position]
+                    if (isSystemChat(target.id)) {
+                        if (ArchiveManager.isArchiveEnabled(this@ChatListActivity)) {
+                            ArchiveManager.archiveItems(this@ChatListActivity, listOf(target.id, target.name))
+                            PrimeNotification.show(this@ChatListActivity, "«${target.name}» отправлен в архив")
+                            reloadChatsFromDb()
+                        } else {
+                            adapter.notifyItemChanged(position)
+                        }
+                    } else {
+                        deleteContact(target)
+                    }
                 } else {
                     adapter.notifyItemChanged(position)
                 }
@@ -6875,12 +6926,14 @@ class ChatListActivity : AppCompatActivity() {
                 .thenByDescending { it.second })
             .map { it.first }
 
-        val resultList = deduplicatedList.toMutableList()
+        val resultList = deduplicatedList
+            .filter { !ArchiveManager.isArchived(this, it.id, it.name) }
+            .toMutableList()
         val sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
         val navStyle = sp.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
         val aiContactEnabled = sp.getBoolean("ai_chat_contact_enabled", true)
 
-        if (navStyle == "island" && aiContactEnabled) {
+        if (navStyle == "island" && aiContactEnabled && !ArchiveManager.isArchived(this, "ai_prime_chat", "AI Prime Chat")) {
             val aiContact = ChatModel(
                 id = "ai_prime_chat",
                 name = "AI Prime Chat",
@@ -6894,7 +6947,7 @@ class ChatListActivity : AppCompatActivity() {
 
         val notesChatEnabled = sp.getBoolean("notes_chat_enabled", true)
         resultList.removeAll { it.name.equals("Заметки", ignoreCase = true) || it.id.equals("notes_chat_item", ignoreCase = true) }
-        if (notesChatEnabled) {
+        if (notesChatEnabled && !ArchiveManager.isArchived(this, NotesHelper.NOTES_DEVICE_ID, NotesHelper.NOTES_CANONICAL_NAME)) {
             val notesHistory = ChatHistoryManager.loadMessages(this, NotesHelper.NOTES_CANONICAL_NAME)
             val lastMsg = notesHistory?.lastOrNull()
             val formattedPreview = lastMsg?.let { NotesHelper.formatNotePreview(it) }?.takeIf { it.isNotBlank() }

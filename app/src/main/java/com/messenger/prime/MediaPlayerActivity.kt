@@ -2023,7 +2023,11 @@ class MediaPlayerActivity : AppCompatActivity() {
                     .setInterpolator(DecelerateInterpolator())
                     .start()
             } else {
-                counterBadge.animateSlideDownText(badgeText, 120L)
+                if (counterBadge is RollingDigitTextView) {
+                    counterBadge.setRollingText(badgeText, animate = true)
+                } else {
+                    counterBadge.animateSlideDownText(badgeText, 120L)
+                }
             }
         } else {
             counterContainer?.visibility = View.GONE
@@ -2408,7 +2412,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private fun updateDurationText(currentMs: Long, totalMs: Long) {
         val safeTotal = totalMs.coerceAtLeast(0L)
         val safeCurrent = if (safeTotal > 0L) currentMs.coerceIn(0L, safeTotal) else currentMs.coerceAtLeast(0L)
-        tvDuration.text = if (isDurationPairMode) {
+        val nextText = if (isDurationPairMode) {
             "${formatMs(safeCurrent)} / ${formatMs(safeTotal)}"
         } else if (safeTotal > 0L) {
             formatMs((safeTotal - safeCurrent).coerceAtLeast(0L))
@@ -2418,6 +2422,12 @@ class MediaPlayerActivity : AppCompatActivity() {
             val item = if (curList != null && pos in curList.indices) curList[pos] else null
             val fallback = item?.videoDuration?.takeIf { it.isNotBlank() }
             if (fallback != null) ChatAdapter.normalizeSingleDurationLabel(fallback) else "0:00"
+        }
+        val durView = tvDuration
+        if (durView is RollingDigitTextView) {
+            durView.setRollingText(nextText, animate = !isScrubbing)
+        } else {
+            durView.text = nextText
         }
     }
 

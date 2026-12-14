@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/archiveRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/prime_base">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvArchiveItems"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:paddingTop="84dp"
+        android:paddingBottom="24dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/layoutArchiveEmpty"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="32dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:id="@+id/ivArchiveEmptyIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:alpha="0.7"
+            android:contentDescription="Архив"
+            android:src="@drawable/ic_book"
+            app:tint="@color/prime_text_secondary" />
+
+        <TextView
+            android:id="@+id/tvArchiveEmptyTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Архив пуст"
+            android:textColor="@color/prime_text_primary"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="Выделите чаты, заметки или AI-чат и выберите «В архив» в меню"
+            android:textColor="@color/prime_text_secondary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/blurArchiveHeader"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_nav_island_glass"
+        android:clipToOutline="true"
+        android:elevation="4dp"
+        android:minHeight="56dp"
+        android:outlineProvider="background"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp">
+
+            <LinearLayout
+                android:id="@+id/layoutArchiveNormalHeader"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
+
+                <ImageButton
+                    android:id="@+id/btnArchiveBack"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Назад"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_arrow_back"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageView
+                    android:id="@+id/ivArchiveHeaderIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="Иконка архива"
+                    android:src="@drawable/ic_archive"
+                    app:tint="@color/prime_text_primary" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvArchiveTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
+                        android:text="Архив"
+                        android:textColor="@color/prime_text_primary"
+                        android:textSize="17sp" />
+
+                    <TextView
+                        android:id="@+id/tvArchiveSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnArchiveCustomize"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Настроить архив"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_settings"
+                    app:tint="@color/prime_text_primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutArchiveSelectionMode"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/btnArchiveSelectionClose"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Отменить выбор"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_close"
+                    app:tint="@color/prime_text_primary" />
+
+                <TextView
+                    android:id="@+id/tvArchiveSelectionCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="1"
+                    android:textColor="@color/prime_text_primary"
+                    android:textSize="18sp" />
+
+                <ImageButton
+                    android:id="@+id/btnArchiveSelectionPin"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Закрепить в архиве"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_pin"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnArchiveSelectionUnarchive"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Вернуть из архива"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_arrow_up"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnArchiveSelectionMore"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Ещё"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_more_vert"
+                    app:tint="@color/prime_text_primary" />
+            </LinearLayout>
+        </FrameLayout>
+    </eightbitlab.com.blurview.BlurView>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -246,7 +246,7 @@
                     android:visibility="gone"
                     app:tint="@color/white" />
 
-                <TextView
+                <com.messenger.prime.RollingDigitTextView
                     android:id="@+id/tvVideoDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -282,7 +282,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
-                <TextView
+                <com.messenger.prime.RollingDigitTextView
                     android:id="@+id/tvSliderIndicator"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -971,7 +971,7 @@
                 android:visibility="gone"
                 app:tint="@color/chat_bubble_incoming_time" />
 
-            <TextView
+            <com.messenger.prime.RollingDigitTextView
                 android:id="@+id/tvMessageTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

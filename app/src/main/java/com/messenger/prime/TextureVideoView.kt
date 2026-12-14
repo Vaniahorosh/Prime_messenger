@@ -76,6 +76,7 @@ class TextureVideoView @JvmOverloads constructor(
     var autoPlayOnPrepared: Boolean = true
 
     private var isSeeking = false
+    private var seekStartedAtMs = 0L
     private var userPaused = false
     private val loopHandler = Handler(Looper.getMainLooper())
     private val loopRunnable = object : Runnable {
@@ -83,12 +84,20 @@ class TextureVideoView @JvmOverloads constructor(
             val mp = mediaPlayer
             if (mp != null && isPrepared) {
                 try {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (isSeeking && now - seekStartedAtMs > 600L) {
+                        isSeeking = false
+                        if (autoPlayOnPrepared && !userPaused && !mp.isPlaying) {
+                            mp.start()
+                        }
+                    }
                     val cur = if (isSeeking) 0 else mp.currentPosition
                     val dur = effectiveLoopDurationMs
                     val total = mp.duration
                     onProgressUpdateListener?.onProgress(cur, total)
-                    if (dur > 0 && cur >= dur && !isSeeking) {
+                    if (!mp.isLooping && dur > 0 && cur >= dur && !isSeeking) {
                         isSeeking = true
+                        seekStartedAtMs = now
                         mp.seekTo(0)
                     }
                 } catch (_: Exception) {}
@@ -251,6 +260,9 @@ class TextureVideoView @JvmOverloads constructor(
                     } else {
                         loopDurationMs
                     }
+                    if (loopVideo || (loopDurationMs == -1 && totalDur in 1..5000)) {
+                        try { mp.isLooping = true } catch (_: Exception) {}
+                    }
                     if (autoPlayOnPrepared && !userPaused) {
                         start()
                     }
@@ -270,9 +282,11 @@ class TextureVideoView @JvmOverloads constructor(
                 }
                 setOnCompletionListener { mp ->
                     isSeeking = false
+                    if (mp.isLooping) return@setOnCompletionListener
                     if (loopVideo || effectiveLoopDurationMs > 0) {
                         try {
                             isSeeking = true
+                            seekStartedAtMs = android.os.SystemClock.elapsedRealtime()
                             mp.seekTo(0)
                             if (autoPlayOnPrepared && !mp.isPlaying) {
                                 mp.start()
@@ -522,7 +536,7 @@ class TextureVideoView @JvmOverloads constructor(
     }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        stopPlayback()
+        stopPlayback(clearPath = false)
         return true
     }
 

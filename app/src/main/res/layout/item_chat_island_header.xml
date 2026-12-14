@@ -231,6 +231,18 @@
                     app:tint="@color/prime_text_primary" />
 
                 <ImageButton
+                    android:id="@+id/btnHeaderSelectionArchive"
+                    android:layout_width="44dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="В архив"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="14dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_book"
+                    app:tint="@color/prime_text_primary" />
+
+                <ImageButton
                     android:id="@+id/btnHeaderSelectionDelete"
                     android:layout_width="44dp"
                     android:layout_height="48dp"

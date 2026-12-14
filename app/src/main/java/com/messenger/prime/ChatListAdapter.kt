@@ -124,6 +124,15 @@ class ChatListAdapter(
     var isSelectionMode = false
         private set
 
+    private var isCompactMode = false
+
+    fun setCompactMode(compact: Boolean) {
+        if (isCompactMode != compact) {
+            isCompactMode = compact
+            notifyDataSetChanged()
+        }
+    }
+
     var activeChatId: String? = null
         set(value) {
             if (field != value) {
@@ -159,7 +168,6 @@ class ChatListAdapter(
     }
 
     fun toggleSelection(id: String) {
-        if (id == "ai_prime_chat") return
         if (selectedItems.contains(id)) {
             selectedItems.remove(id)
         } else {
@@ -179,7 +187,6 @@ class ChatListAdapter(
     }
 
     fun enterSelectionMode(id: String) {
-        if (id == "ai_prime_chat") return
         isSelectionMode = true
         selectedItems.clear()
         selectedItems.add(id)
@@ -773,11 +780,7 @@ class ChatListAdapter(
 
                 binding.layoutContent.setOnClickListener {
                     if (isSelectionMode) {
-                        if (isSystemChat(chat)) {
-                            PrimeNotification.show(context as? Activity, "Служебный чат нельзя выбрать")
-                        } else {
-                            toggleSelection(chat.id)
-                        }
+                        toggleSelection(chat.id)
                     } else if (holder.isRevealed) {
                         animateHideDelete(holder)
                     } else {
@@ -786,11 +789,11 @@ class ChatListAdapter(
                 }
 
                 binding.layoutContent.setOnLongClickListener {
-                    if (isSystemChat(chat)) {
-                        // Ignore long press on system chats (AI Chat, Notes)
-                    } else if (!isSelectionMode) {
+                    if (!isSelectionMode) {
                         it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                         enterSelectionMode(chat.id)
+                    } else {
+                        toggleSelection(chat.id)
                     }
                     true
                 }

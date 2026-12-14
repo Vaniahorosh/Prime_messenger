@@ -182,7 +182,7 @@
         tools:translationY="0dp"
         tools:visibility="visible">
 
-        <TextView
+        <com.messenger.prime.RollingDigitTextView
             android:id="@+id/tvMediaCounterBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -267,7 +267,7 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView
+                <com.messenger.prime.RollingDigitTextView
                     android:id="@+id/tvDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

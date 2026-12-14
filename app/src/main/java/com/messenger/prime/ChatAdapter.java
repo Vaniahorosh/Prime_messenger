@@ -1044,6 +1044,27 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    private String formatMediaOverlayTimeText(ChatMessage message, View layoutMediaContainer) {
+        String timeStr = formatTime(message);
+        if (message == null) return timeStr;
+        List<ChatMessage.MediaItem> items = message.getMediaItems();
+        if (items == null || items.size() <= 1) return timeStr;
+        if (!message.isGridMediaLayout()) {
+            int currentPage = 0;
+            if (layoutMediaContainer != null) {
+                ViewPager2 vp = layoutMediaContainer.findViewById(R.id.vpMediaSlider);
+                if (vp != null) {
+                    currentPage = Math.max(0, Math.min(vp.getCurrentItem(), items.size() - 1));
+                }
+            }
+            return (currentPage + 1) + "/" + items.size() + " • " + timeStr;
+        }
+        if (items.size() > AdaptiveMediaGridView.MAX_TILES) {
+            return AdaptiveMediaGridView.MAX_TILES + "/" + items.size() + " • " + timeStr;
+        }
+        return timeStr;
+    }
+
     private void bindAdaptiveMediaTimeOverlay(
             View timeContainer,
             TextView tvTime,
@@ -6268,11 +6289,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (play != null) play.setVisibility(View.GONE);
 
         Context ctx = container.getContext();
-        float outerR = getInnerMediaRadius(ctx, 3f * cachedDensity);
-        float clipR = isMediaCaptionText(message) ? Math.min(outerR, 10f * cachedDensity) : outerR;
-        applyRoundedOutline(vv, clipR);
+        if (isFramelessMediaOnly(message)) {
+            clearRoundedOutline(vv);
+        } else {
+            float outerR = getInnerMediaRadius(ctx, 3f * cachedDensity);
+            float clipR = isMediaCaptionText(message) ? Math.min(outerR, 10f * cachedDensity) : outerR;
+            applyRoundedOutline(vv, clipR);
+        }
 
-        boolean alreadyRenderedSame = vv.getVisibility() == View.VISIBLE
+        boolean alreadyPlayingSame = vv.getVisibility() == View.VISIBLE
                 && vv.hasRenderedFrame()
                 && Objects.equals(item.path, vv.getTag(R.id.tag_media_path_key));
 
@@ -6304,23 +6329,30 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 String nextText = totalMs > 0 ? formatVideoTimeMs(remainingMs) : staticDur;
                 CharSequence prev = dur.getText();
                 if (prev == null || !nextText.equals(prev.toString())) {
-                    dur.setText(nextText);
+                    if (dur instanceof RollingDigitTextView) {
+                        ((RollingDigitTextView) dur).setRollingText(nextText, true);
+                    } else {
+                        dur.setText(nextText);
+                    }
                 }
             }
         });
-        if (alreadyRenderedSame) {
+        if (alreadyPlayingSame) {
             vv.setAlpha(1f);
             if (img != null) img.setVisibility(View.INVISIBLE);
+            if (!vv.isPlaying()) {
+                vv.setVideoPath(item.path);
+            }
         } else {
             vv.setAlpha(0f);
             if (img != null) img.setVisibility(View.VISIBLE);
+            vv.setVisibility(View.VISIBLE);
+            if (dur != null) {
+                dur.setElevation(24f);
+                dur.bringToFront();
+            }
+            vv.setVideoPath(item.path);
         }
-        vv.setVisibility(View.VISIBLE);
-        if (dur != null) {
-            dur.setElevation(24f);
-            dur.bringToFront();
-        }
-        vv.setVideoPath(item.path);
     }
 
     private void bindGridMediaItems(List<ChatMessage.MediaItem> items, View container, ChatMessage message, int adapterPosition) {
@@ -6632,7 +6664,12 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             int currentPage = Math.max(0, Math.min(vp.getCurrentItem(), items.size() - 1));
             if (tvIndicator != null) {
                 vp.setTag(R.id.tag_slider_indicator_view, tvIndicator);
-                updateSliderIndicatorText(tvIndicator, currentPage, items.size(), message);
+                if (isFramelessMediaOnly(message)) {
+                    tvIndicator.setVisibility(View.GONE);
+                } else {
+                    tvIndicator.setVisibility(View.VISIBLE);
+                    updateSliderIndicatorText(tvIndicator, currentPage, items.size(), message);
+                }
             }
 
             // Attach OnItemTouchListener directly to ViewPager2's internal RecyclerView so
@@ -6712,8 +6749,23 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         int count = ad != null ? ad.getItemCount() : 0;
                         Object msgTag = vp.getTag(R.id.tag_slider_msg_id);
                         ChatMessage boundMsg = msgTag instanceof String ? findMessageById((String) msgTag) : null;
-                        if (tvIndicator != null && count > 0) {
-                            updateSliderIndicatorText(tvIndicator, position, count, boundMsg);
+                        if (boundMsg != null && isFramelessMediaOnly(boundMsg) && count > 0) {
+                            View walk = container;
+                            while (walk != null && walk.getParent() instanceof View) {
+                                walk = (View) walk.getParent();
+                                if (walk.getId() == R.id.layoutIncomingBubble || walk.getId() == R.id.layoutOutgoingBubble) {
+                                    TextView tvTime = walk.findViewById(R.id.tvMessageTime);
+                                    String nextText = (position + 1) + "/" + count + " • " + formatTime(boundMsg);
+                                    if (tvTime instanceof RollingDigitTextView) {
+                                        ((RollingDigitTextView) tvTime).setRollingText(nextText, true);
+                                    } else if (tvTime != null) {
+                                        tvTime.setText(nextText);
+                                    }
+                                    break;
+                                }
+                            }
+                        } else if (tvIndicator != null && count > 0) {
+                            updateSliderIndicatorText(tvIndicator, position, count, boundMsg, true);
                         }
                     }
                 };
@@ -6725,18 +6777,26 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private void updateSliderIndicatorText(TextView tvIndicator, int pageIndex, int totalCount, ChatMessage message) {
+        updateSliderIndicatorText(tvIndicator, pageIndex, totalCount, message, false);
+    }
+
+    private void updateSliderIndicatorText(TextView tvIndicator, int pageIndex, int totalCount, ChatMessage message, boolean animateDigits) {
         if (tvIndicator == null || totalCount <= 0) return;
         String base = (pageIndex + 1) + " из " + totalCount;
+        String finalText = base;
         if (isMultiSelectionMode && message != null && message.getMessageId() != null) {
             int selCount = selectedMessageIds.contains(message.getMessageId())
                     ? totalCount
                     : getSelectedAttachmentIndices(message.getMessageId()).size();
             if (selCount > 0) {
-                tvIndicator.setText(base + " • Выбрано " + selCount);
-                return;
+                finalText = base + " • Выбрано " + selCount;
             }
         }
-        tvIndicator.setText(base);
+        if (animateDigits && tvIndicator instanceof RollingDigitTextView) {
+            ((RollingDigitTextView) tvIndicator).setRollingText(finalText, true);
+        } else {
+            tvIndicator.setText(finalText);
+        }
     }
 
     private void updateSliderSelectionVisuals(ViewPager2 vp, ChatMessage message, boolean animate) {
@@ -7925,7 +7985,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             boolean hasMediaOnly = layoutMediaContainer != null
                     && layoutMediaContainer.getVisibility() == View.VISIBLE
                     && isFramelessMediaOnly(message);
-            tvMessageTime.setText(formatTime(message));
+            tvMessageTime.setText(hasMediaOnly ? formatMediaOverlayTimeText(message, layoutMediaContainer) : formatTime(message));
             if (layoutMessageTimeContainer != null) {
                 layoutMessageTimeContainer.setVisibility(isVideoNote ? View.GONE : View.VISIBLE);
                 if (isSticker) {
@@ -8416,7 +8476,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             boolean hasMediaOnly = layoutMediaContainer != null
                     && layoutMediaContainer.getVisibility() == View.VISIBLE
                     && isFramelessMediaOnly(message);
-            tvMessageTime.setText(formatTime(message));
+            tvMessageTime.setText(hasMediaOnly ? formatMediaOverlayTimeText(message, layoutMediaContainer) : formatTime(message));
             if (layoutMessageTimeContainer != null) {
                 layoutMessageTimeContainer.setVisibility(isVideoNoteOutgoing ? View.GONE : View.VISIBLE);
                 if (isSticker) {

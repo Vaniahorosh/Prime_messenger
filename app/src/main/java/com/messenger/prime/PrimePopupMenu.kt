@@ -67,11 +67,14 @@ class PrimePopupMenu private constructor(
     fun show() {
         if (items.isEmpty()) return
 
+        val activity = (context as? Activity) ?: (anchorView.context as? Activity)
+        if (activity != null && (activity.isFinishing || activity.isDestroyed)) return
+        if (!anchorView.isAttachedToWindow) return
+
         val density = context.resources.displayMetrics.density
         val accentColor = ColorAccentManager.getCurrentAccentColor(context)
         val onAccentColor = ColorAccentManager.getOnAccentColor(accentColor)
         val isDark = RichEditorActivity.isDarkTheme(context)
-        val activity = (context as? Activity) ?: (anchorView.context as? Activity)
 
         val fallbackBgColor = if (isDark) Color.parseColor("#CC0F172A") else Color.parseColor("#EBF8FAFC")
         val itemRippleColor = if (isDark) Color.parseColor("#24FFFFFF") else Color.parseColor("#140F172A")
@@ -194,28 +197,39 @@ class PrimePopupMenu private constructor(
             container.addView(itemView)
         }
 
-        blurCard.addView(container)
+        val scrollView = android.widget.ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(container)
+        }
+        blurCard.addView(scrollView)
+
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val screenHeight = context.resources.displayMetrics.heightPixels
 
         // Measure card dimensions
         blurCard.measure(
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec((screenHeight * 0.65f).toInt(), View.MeasureSpec.AT_MOST)
         )
 
         val minWidth = (192 * density).toInt()
         val popupWidth = Math.max(blurCard.measuredWidth, minWidth)
-        val popupHeight = blurCard.measuredHeight
+        val popupHeight = Math.min(blurCard.measuredHeight, (screenHeight * 0.65f).toInt())
 
         popupWindow = PopupWindow(
             blurCard,
             popupWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
+            popupHeight,
             true
         ).apply {
             elevation = 12f * density
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             isFocusable = true
+            setOnDismissListener {
+                setBlurAutoUpdateSafe(blurCard, false)
+            }
         }
 
         // Screen position calculation
@@ -225,9 +239,6 @@ class PrimePopupMenu private constructor(
         val anchorY = location[1]
         val anchorWidth = anchorView.width
         val anchorHeight = anchorView.height
-
-        val screenWidth = context.resources.displayMetrics.widthPixels
-        val screenHeight = context.resources.displayMetrics.heightPixels
 
         var x = anchorX + (anchorWidth / 2) - (popupWidth / 2)
         if (x + popupWidth > screenWidth - (16 * density).toInt()) {
@@ -240,19 +251,26 @@ class PrimePopupMenu private constructor(
         var y = anchorY + anchorHeight + (4 * density).toInt()
         val isAbove = (y + popupHeight > screenHeight - (32 * density).toInt())
         if (isAbove) {
-            y = anchorY - popupHeight - (4 * density).toInt()
+            y = (anchorY - popupHeight - (4 * density).toInt()).coerceAtLeast((16 * density).toInt())
         }
 
         val pivotX = if (x + (popupWidth / 2) > anchorX + (anchorWidth / 2)) 0f else popupWidth.toFloat()
         val pivotY = if (isAbove) popupHeight.toFloat() else 0f
+
+        popupWindow?.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y)
+
+        if (PrimeTransitions.areAnimationsDisabled(context)) {
+            blurCard.scaleX = 1.0f
+            blurCard.scaleY = 1.0f
+            blurCard.alpha = 1.0f
+            return
+        }
 
         blurCard.pivotX = pivotX
         blurCard.pivotY = pivotY
         blurCard.scaleX = 0.94f
         blurCard.scaleY = 0.94f
         blurCard.alpha = 0f
-
-        popupWindow?.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y)
 
         // Card scale animation
         blurCard.animate()
@@ -290,14 +308,23 @@ class PrimePopupMenu private constructor(
             onComplete?.invoke()
             return
         }
+        popupWindow = null
 
         val blurCard = popup.contentView as? ViewGroup ?: run {
-            popup.dismiss()
+            try { if (popup.isShowing) popup.dismiss() } catch (_: Exception) {}
+            onComplete?.invoke()
+            return
+        }
+        setBlurAutoUpdateSafe(blurCard, false)
+
+        if (PrimeTransitions.areAnimationsDisabled(context)) {
+            try { if (popup.isShowing) popup.dismiss() } catch (_: Exception) {}
             onComplete?.invoke()
             return
         }
 
-        val container = blurCard.getChildAt(0) as? ViewGroup
+        val scroll = blurCard.getChildAt(0) as? ViewGroup
+        val container = scroll?.getChildAt(0) as? ViewGroup
         val density = context.resources.displayMetrics.density
 
         if (container != null) {
