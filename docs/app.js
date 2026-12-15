@@ -1415,6 +1415,41 @@
     shuffleBtn.addEventListener('click', randomizeFrames);
   }
 
+  // 11.1. Анимация и смена формы M3E у иконки приложения при прокрутке
+  const heroM3eWrap = document.querySelector('.app-icon-wrap');
+  const heroM3ePath = document.querySelector('.app-icon-m3e-bg path');
+
+  if (heroM3eWrap && heroM3ePath) {
+    const heroM3eShapes = [
+      'M100,8 L121,28 L149,21 L157,49 L185,57 L178,85 L196,106 L176,127 L183,155 L155,163 L147,191 L119,184 L98,200 L77,184 L49,191 L41,163 L13,155 L20,127 L2,106 L22,85 L15,57 L43,49 L51,21 L79,28 Z',
+      'M100,10 C138,10 156,36 156,64 C180,64 192,82 192,100 C192,124 176,140 156,140 C156,166 134,192 100,192 C66,192 44,166 44,140 C24,140 8,124 8,100 C8,82 20,64 44,64 C44,36 62,10 100,10 Z',
+      'M100,8 C164,8 192,36 192,100 C192,164 164,192 100,192 C36,192 8,164 8,100 C8,36 36,8 100,8 Z',
+      'M100,10 C124,10 134,34 152,48 C168,66 190,76 190,100 C190,124 168,134 152,152 C134,168 124,190 100,190 C76,190 66,168 48,152 C32,134 10,124 10,100 C10,76 32,66 48,48 C66,32 76,10 100,10 Z',
+      'M100,10 C126,10 138,28 158,42 C178,56 190,74 190,100 C190,126 178,144 158,158 C138,172 126,190 100,190 C74,190 62,172 42,158 C22,144 10,126 10,100 C10,74 22,56 42,42 C62,28 74,10 100,10 Z',
+      'M104,10 C156,10 192,46 190,96 C188,148 152,192 96,192 C40,192 8,152 10,96 C12,40 52,10 104,10 Z',
+    ];
+
+    let heroShapeIdx = 0;
+    let isHovered = false;
+    let lastScrollY = window.scrollY;
+    let scrollAcc = 0;
+
+    heroM3eWrap.addEventListener('mouseenter', () => { isHovered = true; });
+    heroM3eWrap.addEventListener('mouseleave', () => { isHovered = false; });
+
+    window.addEventListener('scroll', () => {
+      const curY = window.scrollY;
+      scrollAcc += Math.abs(curY - lastScrollY);
+      lastScrollY = curY;
+
+      if (!isHovered && scrollAcc >= 140) {
+        scrollAcc = 0;
+        heroShapeIdx = (heroShapeIdx + 1) % heroM3eShapes.length;
+        heroM3ePath.setAttribute('d', heroM3eShapes[heroShapeIdx]);
+      }
+    }, { passive: true });
+  }
+
   // 12. Счётчик сердец в разделе «Благодарности»
   const heartBtn = document.getElementById('prime-heart-btn');
   const heartCountEl = document.getElementById('heart-count');
