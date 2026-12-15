@@ -1429,9 +1429,47 @@ section[id] {
 /* Platform Switcher & Desktop Showcase */
 [data-platform-only][hidden],
 .btn-portable[hidden],
+.btn-secondary[hidden],
 .hero-warning[hidden],
 .filter-tabs[hidden] {
   display: none !important;
+}
+
+.hero-actions.is-desktop-stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.hero-actions.is-desktop-stack .btn-primary {
+  min-width: 268px;
+}
+
+.hero-actions.is-desktop-stack .btn-portable {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-color: var(--border);
+  background-color: transparent;
+}
+
+.hero-actions.is-desktop-stack .btn-portable:hover {
+  color: var(--text-primary);
+  background-color: var(--surface);
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 560px) {
+  .hero-actions.is-desktop-stack {
+    align-items: stretch;
+  }
+
+  .hero-actions.is-desktop-stack .btn-primary {
+    min-width: 0;
+  }
 }
 
 .platform-switcher {

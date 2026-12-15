@@ -57,10 +57,6 @@
       </nav>
 
       <div class="header-actions">
-        <div class="header-platform-switch" role="group" aria-label="Выбор версии">
-          <button class="header-platform-btn is-active" type="button" data-platform-switch="android">Android</button>
-          <button class="header-platform-btn" type="button" data-platform-switch="desktop">ПК</button>
-        </div>
         <a id="header-github-link" href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer" class="header-text-link">GitHub</a>
         <div class="menu-anchor">
           <button id="site-menu-btn"
@@ -130,17 +126,6 @@
     <!-- Главный экран -->
     <section id="top" class="hero">
       <div class="hero-copy anim-enter" style="--d: 0ms;">
-        <div class="platform-switcher" role="tablist" aria-label="Платформа Prime Messenger">
-          <button class="platform-pill is-active" type="button" role="tab" aria-selected="true" data-platform-switch="android">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg>
-            <span>Для телефона (Android)</span>
-          </button>
-          <button class="platform-pill" type="button" role="tab" aria-selected="false" data-platform-switch="desktop">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
-            <span>Для ПК (Windows)</span>
-          </button>
-        </div>
-
         <div class="hero-app-badge">
           <div class="app-icon-wrap">
             <svg class="app-icon-m3e-bg" viewBox="0 0 200 200" aria-hidden="true">
@@ -159,7 +144,7 @@
           Пишите людям поблизости и на компьютер с Prime Desktop, ведите личные заметки офлайн, отправляйте голосовые и видеокружки 60 FPS, открывайте ссылки во встроенном браузере и подключайте ИИ-чат.
         </p>
 
-        <div class="hero-actions">
+        <div class="hero-actions" id="hero-actions">
           <a id="download-btn"
              href="https://github.com/Vaniahorosh/Prime_messenger/releases/download/v0.65/app-release.apk"
              download="PrimeMessenger-v0.65.apk"
@@ -174,7 +159,7 @@
              class="btn-portable"
              hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span id="download-portable-label">Портативная (.exe)</span>
+            <span id="download-portable-label">Портативная версия (.exe)</span>
           </a>
 
           <a id="release-page-btn"
@@ -804,10 +789,9 @@
         <span>Prime Messenger · Всегда будь в прайме</span>
       </div>
       <div class="footer-links">
-        <a href="?platform=android" data-platform-switch="android">Для Android</a>
-        <a href="?platform=desktop" data-platform-switch="desktop">Для ПК (Windows)</a>
-        <a href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer">GitHub Android</a>
-        <a href="https://github.com/Vaniahorosh/Prime_messenger_Desktop" target="_blank" rel="noopener noreferrer">GitHub ПК</a>
+        <a id="footer-github-link" href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer">Исходный код на GitHub</a>
+        <a id="footer-releases-link" href="https://github.com/Vaniahorosh/Prime_messenger/releases" target="_blank" rel="noopener noreferrer">Все версии</a>
+        <a id="footer-other-platform" href="?platform=desktop" data-platform-switch="desktop">Версия для ПК</a>
       </div>
     </div>
   </footer>

@@ -1134,6 +1134,7 @@
       if (downloadLabel) {
         downloadLabel.textContent = setupAsset ? `${cfg.downloadLabel} (${setupSize})` : cfg.downloadLabel;
       }
+      if (releaseBtn) releaseBtn.hidden = true;
 
       if (portableBtn) {
         portableBtn.hidden = false;
@@ -1141,7 +1142,7 @@
         portableBtn.setAttribute('download', portableAsset ? portableAsset.name : 'PrimeDesktop.exe');
         if (portableLabel) {
           const pSize = portableAsset ? ` (${(portableAsset.size / (1024 * 1024)).toFixed(0)} МБ)` : ' (.exe)';
-          portableLabel.textContent = `Портативная${pSize}`;
+          portableLabel.textContent = `Портативная версия${pSize}`;
         }
       }
 
@@ -1166,6 +1167,7 @@
         downloadBtn.setAttribute('download', cfg.defaultDownloadName);
       }
       if (portableBtn) portableBtn.hidden = true;
+      if (releaseBtn) releaseBtn.hidden = false;
       if (downloadLabel) downloadLabel.textContent = cfg.downloadLabel;
       if (heroMeta) heroMeta.textContent = `Android 8.0+ · ${latest.tag_name} · ${sizeText}`;
 
@@ -1302,6 +1304,10 @@
     const titleEl = document.getElementById('hero-title');
     const subtitleEl = document.getElementById('hero-subtitle');
     const headerGhEl = document.getElementById('header-github-link');
+    const footerGhEl = document.getElementById('footer-github-link');
+    const footerRelEl = document.getElementById('footer-releases-link');
+    const footerOtherEl = document.getElementById('footer-other-platform');
+    const heroActionsEl = document.getElementById('hero-actions');
     const releaseBtn = document.getElementById('release-page-btn');
     const downloadBtn = document.getElementById('download-btn');
     const downloadLabel = document.getElementById('download-btn-label');
@@ -1319,7 +1325,19 @@
     if (titleEl) titleEl.textContent = cfg.title;
     if (subtitleEl) subtitleEl.textContent = cfg.subtitle;
     if (headerGhEl) headerGhEl.href = cfg.githubUrl;
-    if (releaseBtn) releaseBtn.href = cfg.releasesUrl;
+    if (footerGhEl) footerGhEl.href = cfg.githubUrl;
+    if (footerRelEl) footerRelEl.href = cfg.releasesUrl;
+    if (footerOtherEl) {
+      const other = nextPlatform === 'desktop' ? 'android' : 'desktop';
+      footerOtherEl.setAttribute('href', `?platform=${other}`);
+      footerOtherEl.setAttribute('data-platform-switch', other);
+      footerOtherEl.textContent = nextPlatform === 'desktop' ? 'Версия для телефона' : 'Версия для ПК';
+    }
+    if (heroActionsEl) heroActionsEl.classList.toggle('is-desktop-stack', nextPlatform === 'desktop');
+    if (releaseBtn) {
+      releaseBtn.href = cfg.releasesUrl;
+      releaseBtn.hidden = nextPlatform === 'desktop';
+    }
     if (downloadBtn) {
       downloadBtn.href = cfg.defaultDownloadUrl;
       downloadBtn.setAttribute('download', cfg.defaultDownloadName);
