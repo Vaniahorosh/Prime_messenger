@@ -487,22 +487,8 @@ section[id] {
   fill: var(--accent-soft);
   stroke: var(--border-strong);
   stroke-width: 2;
-  transform-origin: center;
-  animation: heroM3eSpin 24s linear infinite;
-  transition: transform 220ms var(--ease);
-}
-
-.app-icon-wrap:hover .app-icon-m3e-bg {
-  animation-play-state: paused;
-}
-
-@keyframes heroM3eSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .hero-app-icon {
@@ -2192,10 +2178,6 @@ section[id] {
 
 @media (prefers-reduced-motion: reduce) {
   .anim-enter {
-    animation: none;
-  }
-
-  .app-icon-m3e-bg {
     animation: none;
   }
 
