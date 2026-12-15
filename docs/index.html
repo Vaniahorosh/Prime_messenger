@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261206v1" />
+  <link rel="stylesheet" href="styles.css?v=20261215v1" />
 </head>
 <body>
   <!-- M3E SVG ClipPaths для рамок аватаров -->
@@ -57,7 +57,11 @@
       </nav>
 
       <div class="header-actions">
-        <a href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer" class="header-text-link">GitHub</a>
+        <div class="header-platform-switch" role="group" aria-label="Выбор версии">
+          <button class="header-platform-btn is-active" type="button" data-platform-switch="android">Android</button>
+          <button class="header-platform-btn" type="button" data-platform-switch="desktop">ПК</button>
+        </div>
+        <a id="header-github-link" href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer" class="header-text-link">GitHub</a>
         <div class="menu-anchor">
           <button id="site-menu-btn"
                   class="icon-btn"
@@ -126,21 +130,32 @@
     <!-- Главный экран -->
     <section id="top" class="hero">
       <div class="hero-copy anim-enter" style="--d: 0ms;">
+        <div class="platform-switcher" role="tablist" aria-label="Платформа Prime Messenger">
+          <button class="platform-pill is-active" type="button" role="tab" aria-selected="true" data-platform-switch="android">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+            <span>Для телефона (Android)</span>
+          </button>
+          <button class="platform-pill" type="button" role="tab" aria-selected="false" data-platform-switch="desktop">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+            <span>Для ПК (Windows)</span>
+          </button>
+        </div>
+
         <div class="hero-app-badge">
           <div class="app-icon-wrap">
             <svg class="app-icon-m3e-bg" viewBox="0 0 200 200" aria-hidden="true">
               <path d="M100,8 L121,28 L149,21 L157,49 L185,57 L178,85 L196,106 L176,127 L183,155 L155,163 L147,191 L119,184 L98,200 L77,184 L49,191 L41,163 L13,155 L20,127 L2,106 L22,85 L15,57 L43,49 L51,21 L79,28 Z"/>
             </svg>
-            <img src="assets/logo-mark.svg" alt="Иконка Prime Messenger" class="hero-app-icon" width="44" height="44" />
+            <img id="hero-app-icon" src="assets/logo-mark.svg" alt="Иконка Prime Messenger" class="hero-app-icon" width="44" height="44" />
           </div>
           <div class="app-badge-text">
-            <span class="app-badge-name">Prime Messenger · Всегда будь в прайме</span>
+            <span class="app-badge-name" id="hero-badge-name">Prime Messenger · Всегда будь в прайме</span>
             <span class="app-badge-meta" id="hero-meta-info">Android 8.0+ · v0.65 · 9.2 МБ</span>
           </div>
         </div>
 
-        <h1 class="hero-title">Общайтесь по Bluetooth рядом, без интернета и серверов</h1>
-        <p class="hero-subtitle">
+        <h1 class="hero-title" id="hero-title">Общайтесь по Bluetooth рядом, без интернета и серверов</h1>
+        <p class="hero-subtitle" id="hero-subtitle">
           Пишите людям поблизости и на компьютер с Prime Desktop, ведите личные заметки офлайн, отправляйте голосовые и видеокружки 60 FPS, открывайте ссылки во встроенном браузере и подключайте ИИ-чат.
         </p>
 
@@ -151,6 +166,15 @@
              class="btn-primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span id="download-btn-label">Скачать APK</span>
+          </a>
+
+          <a id="download-portable-btn"
+             href="https://github.com/Vaniahorosh/Prime_messenger_Desktop/releases/latest/download/PrimeDesktop.exe"
+             download="PrimeDesktop.exe"
+             class="btn-portable"
+             hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="download-portable-label">Портативная (.exe)</span>
           </a>
 
           <a id="release-page-btn"
@@ -170,10 +194,17 @@
 
       <!-- Скриншоты приложения в виде карточек без подписей -->
       <div class="hero-preview anim-enter" style="--d: 80ms;">
-        <div class="phone-showcase">
+        <div class="phone-showcase" data-platform-only="android">
           <button class="screen-viewport" id="screen-zoom-btn" type="button" aria-label="Открыть скриншот крупнее">
             <img src="assets/screen-chat.jpg" alt="Экран чата Prime Messenger" class="screen-img is-active" data-screen-img="chat" />
             <img src="assets/screen-profile.jpg" alt="Экран профиля и настроек Prime Messenger" class="screen-img" data-screen-img="profile" />
+          </button>
+        </div>
+
+        <div class="desktop-showcase" data-platform-only="desktop" hidden>
+          <button class="screen-viewport" id="desktop-zoom-btn" type="button" aria-label="Открыть скриншот ПК-версии крупнее">
+            <img src="assets/screen-desktop-chat.jpg" alt="Главное окно и профиль Prime Desktop" class="screen-img is-active" data-desktop-screen-img="chat" />
+            <img src="assets/screen-desktop-settings.jpg" alt="Настройки и формы M3E в Prime Desktop" class="screen-img" data-desktop-screen-img="settings" />
           </button>
         </div>
       </div>
@@ -197,7 +228,7 @@
 
       <div class="features-grid">
         <!-- 1. Bluetooth и ПК -->
-        <article class="card feature-card" data-category="tools">
+        <article class="card feature-card" data-platform-only="android" data-category="tools">
           <div class="feature-top">
             <div class="m3e-shape-badge" aria-hidden="true">
               <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 L29,7 L36,5 L38,12 L45,14 L43,21 L47,26 L42,31 L44,38 L37,40 L35,46 L28,44 L24,48 L20,44 L13,46 L11,40 L4,38 L6,31 L1,26 L5,21 L3,14 L10,12 L12,5 L19,7 Z"/></svg>
@@ -224,7 +255,7 @@
         </article>
 
         <!-- 2. Видеокружки 60 FPS, голос и музыка -->
-        <article class="card feature-card" data-category="media">
+        <article class="card feature-card" data-platform-only="android" data-category="media">
           <div class="feature-top">
             <div class="m3e-shape-badge" aria-hidden="true">
               <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,3 C32,3 36,9 36,15 C42,15 45,19 45,24 C45,29 41,33 36,33 C36,39 32,45 24,45 C16,45 12,39 12,33 C7,33 3,29 3,24 C3,19 6,15 12,15 C12,9 16,3 24,3 Z"/></svg>
@@ -255,7 +286,7 @@
         </article>
 
         <!-- 3. Удобство чатов и редакторы -->
-        <article class="card feature-card" data-category="media">
+        <article class="card feature-card" data-platform-only="android" data-category="media">
           <div class="feature-top">
             <div class="m3e-shape-badge" aria-hidden="true">
               <svg class="m3e-svg-shape" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="12" transform="rotate(15 24 24)"/></svg>
@@ -287,7 +318,7 @@
         </article>
 
         <!-- 4. Темы, Тето, Зимняя и цвета -->
-        <article class="card feature-card" data-category="design">
+        <article class="card feature-card" data-platform-only="android" data-category="design">
           <div class="feature-top">
             <div class="m3e-shape-badge" aria-hidden="true">
               <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 C30,2 33,8 37,11 C40,15 46,18 46,24 C46,30 40,33 37,37 C33,40 30,46 24,46 C18,46 15,40 11,37 C8,33 2,30 2,24 C2,18 8,15 11,11 C15,8 18,2 24,2 Z"/></svg>
@@ -319,7 +350,7 @@
         </article>
 
         <!-- 5. Встроенный браузер, Hub и память -->
-        <article class="card feature-card" data-category="tools">
+        <article class="card feature-card" data-platform-only="android" data-category="tools">
           <div class="feature-top">
             <div class="m3e-shape-badge" aria-hidden="true">
               <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M6,24 C6,10 14,4 24,4 C34,4 42,10 42,24 L42,38 C42,42 39,44 35,44 L13,44 C9,44 6,42 6,38 Z"/></svg>
@@ -351,7 +382,7 @@
         </article>
 
         <!-- 6. ИИ-чат, планшеты, профили и плагины -->
-        <article class="card feature-card" data-category="design">
+        <article class="card feature-card" data-platform-only="android" data-category="design">
           <div class="feature-top">
             <div class="m3e-shape-badge" aria-hidden="true">
               <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 C39,2 46,9 46,24 C46,39 39,46 24,46 C9,46 2,39 2,24 C2,9 9,2 24,2 Z"/></svg>
@@ -380,6 +411,184 @@
             </div>
           </div>
           <p class="feature-desc">В ИИ-чат подключается ваш API-ключ (Gemini, OpenAI, Claude, OpenRouter, DeepSeek), есть плавающий значок поверх других приложений, локальные плагины, несколько профилей на телефоне, история аватарок и русский / английский языки.</p>
+        </article>
+
+        <!-- ==================== ВОЗМОЖНОСТИ ПК-КЛИЕНТА (WINDOWS) ==================== -->
+        <!-- PC 1. Bluetooth RFCOMM и LAN P2P -->
+        <article class="card feature-card" data-platform-only="desktop" data-category="tools" hidden>
+          <div class="feature-top">
+            <div class="m3e-shape-badge" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 L29,7 L36,5 L38,12 L45,14 L43,21 L47,26 L42,31 L44,38 L37,40 L35,46 L28,44 L24,48 L20,44 L13,46 L11,40 L4,38 L6,31 L1,26 L5,21 L3,14 L10,12 L12,5 L19,7 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+            </div>
+            <div>
+              <h3>Bluetooth RFCOMM и LAN P2P</h3>
+              <p>Прямая связь с Android и другими ПК</p>
+            </div>
+          </div>
+          <div class="feature-demo">
+            <div class="bt-demo">
+              <div class="bt-head">
+                <span class="bt-status" id="desk-p2p-status">Каналы: UDP 8988 · TCP 8989 · RFCOMM</span>
+                <button class="demo-btn" id="desk-p2p-btn" type="button">Проверить пиров</button>
+              </div>
+              <div class="bt-peers" id="desk-p2p-peers">
+                <span class="bt-peer">Нажмите для примера поиска по LAN и Bluetooth</span>
+              </div>
+            </div>
+          </div>
+          <p class="feature-desc">Клиент автоматически находит устройства рядом по Bluetooth RFCOMM и в локальной сети (UDP/TCP), поддерживает очередь отправки при разрыве связи и синхронизирует профиль с телефоном.</p>
+        </article>
+
+        <!-- PC 2. Rust-ядро PrimeNative и скорость -->
+        <article class="card feature-card" data-platform-only="desktop" data-category="tools" hidden>
+          <div class="feature-top">
+            <div class="m3e-shape-badge" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 C39,2 46,9 46,24 C46,39 39,46 24,46 C9,46 2,39 2,24 C2,9 9,2 24,2 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <h3>Гибридное ядро на Rust + C# WPF</h3>
+              <p>Шифрование AES-256-GCM и быстрый старт</p>
+            </div>
+          </div>
+          <div class="feature-demo">
+            <div class="rows-demo">
+              <div class="demo-row">
+                <span class="row-tag">Rust</span>
+                <span>AES-256-GCM (CSPRNG), Blake3, SHA-256 и парсинг пакетов в <code>prime_native.dll</code></span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Запуск</span>
+                <span>Фоновая инициализация чатов, TieredPGO и ReadyToRun</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Приватность</span>
+                <span>Анонимизация MAC-адресов в <code>peer_...</code></span>
+              </div>
+            </div>
+          </div>
+          <p class="feature-desc">Криптография и бинарное кадрирование вынесены в нативное ядро на Rust с автоматическим резервом на .NET 8, а интерфейс работает плавно даже на больших переписках.</p>
+        </article>
+
+        <!-- PC 3. Чаты, чек-листы, поиск и аудио -->
+        <article class="card feature-card" data-platform-only="desktop" data-category="media" hidden>
+          <div class="feature-top">
+            <div class="m3e-shape-badge" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="12" transform="rotate(15 24 24)"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <h3>Чек-листы, фильтры, поиск и мини-плеер</h3>
+              <p>Нажмите на пункты в примере ниже</p>
+            </div>
+          </div>
+          <div class="feature-demo">
+            <div class="checklist-demo">
+              <button class="desk-check-item is-checked" type="button">
+                <span class="desk-check-box">✓</span>
+                <span>Синхронизация чек-листов с Android</span>
+              </button>
+              <button class="desk-check-item" type="button">
+                <span class="desk-check-box"></span>
+                <span>Поиск по чату (Ctrl+F) и пересылка</span>
+              </button>
+            </div>
+          </div>
+          <p class="feature-desc">Фильтры («Все», «Онлайн», «Непроч.», «Архив»), закрепление диалогов и сообщений, перетаскивание файлов (drag-and-drop), встроенный фоторедактор и плавающий мини-плеер аудио с волной.</p>
+        </article>
+
+        <!-- PC 4. Профили Cover-Behind и формы M3E -->
+        <article class="card feature-card" data-platform-only="desktop" data-category="design" hidden>
+          <div class="feature-top">
+            <div class="m3e-shape-badge" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,3 C32,3 36,9 36,15 C42,15 45,19 45,24 C45,29 41,33 36,33 C36,39 32,45 24,45 C16,45 12,39 12,33 C7,33 3,29 3,24 C3,19 6,15 12,15 C12,9 16,3 24,3 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            </div>
+            <div>
+              <h3>Стиль Mobile Slate, Cover-Behind и M3E</h3>
+              <p>В точности как на мобильной версии</p>
+            </div>
+          </div>
+          <div class="feature-demo">
+            <div class="rows-demo">
+              <div class="demo-row">
+                <span class="row-tag">Профиль</span>
+                <span>Обложка позади карточки, @username, «О себе» и история аватарок</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">M3E</span>
+                <span>11 фигурных рамок аватаров (Cookie, Clover, Gem и др.) + скругление</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Защита</span>
+                <span>Нельзя локально менять чужие сообщения, чек-листы и аватар</span>
+              </div>
+            </div>
+          </div>
+          <p class="feature-desc">Тёмная (#0F172A) и светлая (#F8FAFC) палитры полностью синхронизированы с телефоном, а профили собеседников отображаются с обложкой и бейджем платформы.</p>
+        </article>
+
+        <!-- PC 5. Настройки с live-предпросмотром -->
+        <article class="card feature-card" data-platform-only="desktop" data-category="design" hidden>
+          <div class="feature-top">
+            <div class="m3e-shape-badge" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M24,2 C30,2 33,8 37,11 C40,15 46,18 46,24 C46,30 40,33 37,37 C33,40 30,46 24,46 C18,46 15,40 11,37 C8,33 2,30 2,24 C2,18 8,15 11,11 C15,8 18,2 24,2 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+            </div>
+            <div>
+              <h3>Настройки с live-предпросмотром</h3>
+              <p>Адаптивность для любого размера окна</p>
+            </div>
+          </div>
+          <div class="feature-demo">
+            <div class="rows-demo">
+              <div class="demo-row">
+                <span class="row-tag">Превью</span>
+                <span>Живой предпросмотр темы, скругления, обоев чата и панели браузера</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Адаптив</span>
+                <span>Компактная панель вкладок при узком окне (&lt; 720 px)</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Клавиши</span>
+                <span><code>Ctrl+K</code> поиск, <code>Ctrl+,</code> настройки, <code>Alt+↑/↓</code> чаты</span>
+              </div>
+            </div>
+          </div>
+          <p class="feature-desc">Все изменения видны сразу на карточках предпросмотра до нажатия кнопки «Применить», а боковая панель плавно адаптируется под экран.</p>
+        </article>
+
+        <!-- PC 6. Браузер WebView2 и два формата сборки -->
+        <article class="card feature-card" data-platform-only="desktop" data-category="tools" hidden>
+          <div class="feature-top">
+            <div class="m3e-shape-badge" aria-hidden="true">
+              <svg class="m3e-svg-shape" viewBox="0 0 48 48"><path d="M6,24 C6,10 14,4 24,4 C34,4 42,10 42,24 L42,38 C42,42 39,44 35,44 L13,44 C9,44 6,42 6,38 Z"/></svg>
+              <svg class="m3e-shape-fg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </div>
+            <div>
+              <h3>Браузер WebView2 и удобная установка</h3>
+              <p>Установщик или портативный один файл</p>
+            </div>
+          </div>
+          <div class="feature-demo">
+            <div class="rows-demo">
+              <div class="demo-row">
+                <span class="row-tag">Браузер</span>
+                <span>Вкладки, закладки, расширения и изолированный профиль</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Setup</span>
+                <span><code>PrimeSetup.exe</code> с ярлыками на Рабочем столе и в Пуск</span>
+              </div>
+              <div class="demo-row">
+                <span class="row-tag">Portable</span>
+                <span><code>PrimeDesktop.exe</code> запускается сразу с флешки или папки</span>
+              </div>
+            </div>
+          </div>
+          <p class="feature-desc">Ссылки открываются во встроенном браузере, клиент сворачивается в системный трей со счётчиком непрочитанных, а уведомления приходят поверх окон.</p>
         </article>
       </div>
     </section>
@@ -595,9 +804,10 @@
         <span>Prime Messenger · Всегда будь в прайме</span>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer">Исходный код на GitHub</a>
-        <a href="https://github.com/Vaniahorosh/Prime_messenger/releases" target="_blank" rel="noopener noreferrer">Все версии</a>
-        <a href="https://github.com/Vaniahorosh/Prime_messenger_Desktop" target="_blank" rel="noopener noreferrer">Версия для ПК</a>
+        <a href="?platform=android" data-platform-switch="android">Для Android</a>
+        <a href="?platform=desktop" data-platform-switch="desktop">Для ПК (Windows)</a>
+        <a href="https://github.com/Vaniahorosh/Prime_messenger" target="_blank" rel="noopener noreferrer">GitHub Android</a>
+        <a href="https://github.com/Vaniahorosh/Prime_messenger_Desktop" target="_blank" rel="noopener noreferrer">GitHub ПК</a>
       </div>
     </div>
   </footer>
@@ -630,6 +840,6 @@
     <img id="lightbox-img" src="" alt="Увеличенный скриншот Prime Messenger" />
   </div>
 
-  <script src="app.js?v=20261206v1"></script>
+  <script src="app.js?v=20261215v1"></script>
 </body>
 </html>

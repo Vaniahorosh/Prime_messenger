@@ -104,28 +104,35 @@
     }, { passive: true });
   }
 
-  // 3. Автоматическая смена карточек скриншотов и лайтбокс
-  const imgs = Array.from(document.querySelectorAll('.screen-img'));
+  // 3. Автоматическая смена карточек скриншотов и лайтбокс (Android + ПК)
+  const androidImgs = Array.from(document.querySelectorAll('[data-screen-img]'));
+  const desktopImgs = Array.from(document.querySelectorAll('[data-desktop-screen-img]'));
   const zoomBtn = document.getElementById('screen-zoom-btn');
+  const desktopZoomBtn = document.getElementById('desktop-zoom-btn');
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxClose = document.getElementById('lightbox-close');
 
   const phoneShowcase = document.querySelector('.phone-showcase');
+  const desktopShowcase = document.querySelector('.desktop-showcase');
+  let currentPlatform = 'android';
   let activeIndex = 0;
   let slideElapsed = 0;
   const slideDuration = 4500;
   let hoverPaused = false;
   let lightboxPaused = false;
 
-  if (phoneShowcase) {
-    phoneShowcase.addEventListener('mouseenter', () => { hoverPaused = true; });
-    phoneShowcase.addEventListener('mouseleave', () => { hoverPaused = false; });
-    phoneShowcase.addEventListener('focusin', () => { hoverPaused = true; });
-    phoneShowcase.addEventListener('focusout', () => { hoverPaused = false; });
-  }
+  const getActiveImgs = () => (currentPlatform === 'desktop' ? desktopImgs : androidImgs);
+
+  [phoneShowcase, desktopShowcase].filter(Boolean).forEach((box) => {
+    box.addEventListener('mouseenter', () => { hoverPaused = true; });
+    box.addEventListener('mouseleave', () => { hoverPaused = false; });
+    box.addEventListener('focusin', () => { hoverPaused = true; });
+    box.addEventListener('focusout', () => { hoverPaused = false; });
+  });
 
   const activateScreen = (idx) => {
+    const imgs = getActiveImgs();
     if (!imgs.length) return;
     activeIndex = idx % imgs.length;
     imgs.forEach((img, i) => {
@@ -135,6 +142,7 @@
   };
 
   setInterval(() => {
+    const imgs = getActiveImgs();
     if (hoverPaused || lightboxPaused || imgs.length < 2) return;
     slideElapsed += 100;
     if (slideElapsed >= slideDuration) {
@@ -142,14 +150,21 @@
     }
   }, 100);
 
-  if (zoomBtn && lightbox && lightboxImg && lightboxClose) {
-    zoomBtn.addEventListener('click', () => {
-      const activeImg = document.querySelector('.screen-img.is-active');
+  if (lightbox && lightboxImg && lightboxClose) {
+    const openLightboxFor = (selector) => {
+      const activeImg = document.querySelector(selector);
       if (!activeImg) return;
       lightboxImg.src = activeImg.getAttribute('src');
       lightbox.hidden = false;
       lightboxPaused = true;
-    });
+    };
+
+    if (zoomBtn) {
+      zoomBtn.addEventListener('click', () => openLightboxFor('.phone-showcase .screen-img.is-active'));
+    }
+    if (desktopZoomBtn) {
+      desktopZoomBtn.addEventListener('click', () => openLightboxFor('.desktop-showcase .screen-img.is-active'));
+    }
 
     const closeBox = () => {
       lightbox.hidden = true;
@@ -165,23 +180,29 @@
     });
   }
 
-  // 4. Фильтр возможностей
+  // 4. Фильтр возможностей (учитывает выбранную платформу)
   const filterTabs = document.querySelectorAll('[data-filter]');
   const featureCards = document.querySelectorAll('.feature-card[data-category]');
+  let activeFilter = 'all';
+
+  const applyFeatureFilter = () => {
+    featureCards.forEach((card) => {
+      const cardPlatform = card.getAttribute('data-platform-only') || 'android';
+      const matchPlatform = cardPlatform === currentPlatform;
+      const matchCat = activeFilter === 'all' || card.getAttribute('data-category') === activeFilter;
+      card.hidden = !(matchPlatform && matchCat);
+    });
+  };
 
   filterTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
-      const filter = tab.getAttribute('data-filter');
+      activeFilter = tab.getAttribute('data-filter') || 'all';
       filterTabs.forEach((t) => {
         const active = t === tab;
         t.classList.toggle('is-active', active);
         t.setAttribute('aria-selected', String(active));
       });
-
-      featureCards.forEach((card) => {
-        const match = filter === 'all' || card.getAttribute('data-category') === filter;
-        card.hidden = !match;
-      });
+      applyFeatureFilter();
     });
   });
 
@@ -275,6 +296,34 @@
       }, 650);
     });
   }
+
+  // 7.1. Демо для ПК-версии (поиск пиров LAN/Bluetooth и интерактивный чек-лист)
+  const deskP2pBtn = document.getElementById('desk-p2p-btn');
+  const deskP2pStatus = document.getElementById('desk-p2p-status');
+  const deskP2pPeers = document.getElementById('desk-p2p-peers');
+
+  if (deskP2pBtn && deskP2pStatus && deskP2pPeers) {
+    deskP2pBtn.addEventListener('click', () => {
+      deskP2pBtn.disabled = true;
+      deskP2pStatus.textContent = 'Поиск по UDP 8988 и Bluetooth RFCOMM...';
+      deskP2pPeers.innerHTML = '<span class="bt-peer">Проверка каналов...</span>';
+      setTimeout(() => {
+        deskP2pStatus.textContent = 'Найдено устройств: 2 · AES-256-GCM';
+        deskP2pPeers.innerHTML =
+          '<span class="bt-peer found">Android · RFCOMM</span><span class="bt-peer found">ПК · LAN TCP 8989</span>';
+        deskP2pBtn.disabled = false;
+        deskP2pBtn.textContent = 'Повторить';
+      }, 600);
+    });
+  }
+
+  document.querySelectorAll('.desk-check-item').forEach((item) => {
+    item.addEventListener('click', () => {
+      const checked = item.classList.toggle('is-checked');
+      const box = item.querySelector('.desk-check-box');
+      if (box) box.textContent = checked ? '✓' : '';
+    });
+  });
 
   // 8. Перетаскиваемый разделитель в демо для планшета
   const splitDemo = document.getElementById('split-demo');
@@ -728,11 +777,76 @@
     requestAnimationFrame(tick);
   }
 
-  // 10. Умная актуализация последнего релиза и списка изменений с GitHub
-  const repo = 'Vaniahorosh/Prime_messenger';
+  // 10. Умная актуализация последнего релиза и переключение платформ (Android / ПК)
+  const PLATFORM_CONFIG = {
+    android: {
+      repo: 'Vaniahorosh/Prime_messenger',
+      githubUrl: 'https://github.com/Vaniahorosh/Prime_messenger',
+      releasesUrl: 'https://github.com/Vaniahorosh/Prime_messenger/releases',
+      badgeName: 'Prime Messenger · Всегда будь в прайме',
+      iconSrc: 'assets/logo-mark.svg',
+      iconAlt: 'Иконка Prime Messenger',
+      isDesktopIcon: false,
+      title: 'Общайтесь по Bluetooth рядом, без интернета и серверов',
+      subtitle:
+        'Пишите людям поблизости и на компьютер с Prime Desktop, ведите личные заметки офлайн, отправляйте голосовые и видеокружки 60 FPS, открывайте ссылки во встроенном браузере и подключайте ИИ-чат.',
+      defaultMeta: 'Android 8.0+ · v0.65 · 9.2 МБ',
+      defaultVerTag: 'v0.65',
+      defaultCleanVer: '0.65',
+      defaultDownloadUrl: 'https://github.com/Vaniahorosh/Prime_messenger/releases/download/v0.65/app-release.apk',
+      defaultDownloadName: 'PrimeMessenger-v0.65.apk',
+      downloadLabel: 'Скачать APK',
+      defaultWarning:
+        'Перед установкой 0.65 удалите старую версию приложения — обновлена сборка и система безопасности',
+      fallbackRelease: null,
+    },
+    desktop: {
+      repo: 'Vaniahorosh/Prime_messenger_Desktop',
+      githubUrl: 'https://github.com/Vaniahorosh/Prime_messenger_Desktop',
+      releasesUrl: 'https://github.com/Vaniahorosh/Prime_messenger_Desktop/releases',
+      badgeName: 'Prime Desktop · Всегда будь в прайме',
+      iconSrc: 'assets/desktop-logo.png',
+      iconAlt: 'Иконка Prime Desktop',
+      isDesktopIcon: true,
+      title: 'Нативный клиент для Windows: Bluetooth, LAN и Rust-ядро',
+      subtitle:
+        'Прямое P2P-общение с Android и ПК по Bluetooth RFCOMM и локальной сети без серверов. Дизайн Mobile Slate & M3E, шифрование AES-256-GCM на Rust, встроенный браузер WebView2, голосовые и чек-листы.',
+      defaultMeta: 'Windows 10/11 x64 · v0.4-desk · Setup / Portable',
+      defaultVerTag: 'v0.4-desk',
+      defaultCleanVer: '0.4 Desk',
+      defaultDownloadUrl:
+        'https://github.com/Vaniahorosh/Prime_messenger_Desktop/releases/latest/download/PrimeSetup.exe',
+      defaultDownloadName: 'PrimeSetup.exe',
+      defaultPortableUrl:
+        'https://github.com/Vaniahorosh/Prime_messenger_Desktop/releases/latest/download/PrimeDesktop.exe',
+      downloadLabel: 'Скачать установщик',
+      defaultInfo:
+        'Установщик PrimeSetup.exe сам создаст ярлыки на Рабочем столе и в меню «Пуск», а PrimeDesktop.exe работает без установки из любой папки.',
+      fallbackRelease: {
+        tag_name: 'v0.4-desk',
+        name: 'Prime Desktop v0.4 Desk',
+        html_url: 'https://github.com/Vaniahorosh/Prime_messenger_Desktop/releases/tag/v0.4-desk',
+        published_at: '2026-12-15T00:00:00Z',
+        body: `### Интерфейс и дизайн (Mobile Slate & M3E)
+- Обновлена иконка приложения и установщика во всех окнах, включая браузер, редактор фото и диалоги.
+- Тёмная (#0F172A / #1E293B) и светлая (#F8FAFC / #FFFFFF) палитры синхронизированы с мобильным клиентом.
+- Переработаны правая панель профиля и окно настроек в стиле Cover-Behind с @username, «О себе» и формами рамок аватарок M3E.
+- В настройках появились адаптивная панель (< 720 px) и блоки live-предпросмотра внешнего вида, обоев и браузера.
+
+### Функционал чатов и протокол
+- Фильтры чатов («Все», «Онлайн», «Непроч.», «Архив»), закрепление, поиск (Ctrl+F), пересылка, интерактивные чек-листы и аудио мини-плеер.
+- Защита от локальной подмены сообщений, чек-листов и аватара собеседника, поддержка полей профиля и обложек.
+
+### Rust-ядро и скорость
+- Ускорен запуск клиента (TieredPGO + PublishReadyToRun + фоновая инициализация) и плавность прокрутки.
+- В prime_native.dll генерация nonce для AES-256-GCM переведена на системный CSPRNG (getrandom), исправлен UTF-8 маршалинг кириллицы.`,
+        assets: [],
+      },
+    },
+  };
+
   const refreshBtn = document.getElementById('refresh-release-btn');
   const syncNote = document.getElementById('auto-sync-note');
-  const RELEASE_CACHE_KEY = 'prime-releases-cache-v1';
   const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 
   const stripVersionPrefix = (tag) => String(tag || '').replace(/^v/i, '').trim();
@@ -984,10 +1098,10 @@
       .join('');
   };
 
-  const applyRelease = (latest, prev = null, fallbackSections = null) => {
-    if (!latest || !latest.tag_name) return;
+  const applyRelease = (latest, prev = null, fallbackSections = null, platform = currentPlatform) => {
+    if (!latest || !latest.tag_name || platform !== currentPlatform) return;
+    const cfg = PLATFORM_CONFIG[platform];
     const cleanVer = stripVersionPrefix(latest.tag_name);
-    const apkAsset = (latest.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
 
     const navVer = document.getElementById('nav-version');
     const navChangelogLink = document.getElementById('nav-changelog-link');
@@ -996,6 +1110,8 @@
     const releaseBtn = document.getElementById('release-page-btn');
     const downloadBtn = document.getElementById('download-btn');
     const downloadLabel = document.getElementById('download-btn-label');
+    const portableBtn = document.getElementById('download-portable-btn');
+    const portableLabel = document.getElementById('download-portable-label');
     const warningEl = document.getElementById('hero-warning');
     const warningTextEl = document.getElementById('hero-warning-text');
 
@@ -1004,34 +1120,75 @@
     if (mobNavVer) mobNavVer.textContent = cleanVer;
     if (releaseBtn && latest.html_url) releaseBtn.href = latest.html_url;
 
-    let sizeText = '9.2 МБ';
-    if (apkAsset) {
-      sizeText = `${(apkAsset.size / (1024 * 1024)).toFixed(1)} МБ`;
+    const assets = latest.assets || [];
+
+    if (platform === 'desktop') {
+      const setupAsset = assets.find((a) => a.name && /PrimeSetup.*\.exe$/i.test(a.name));
+      const portableAsset = assets.find((a) => a.name && /PrimeDesktop.*\.exe$/i.test(a.name));
+
+      const setupSize = setupAsset ? `${(setupAsset.size / (1024 * 1024)).toFixed(0)} МБ` : 'PrimeSetup';
       if (downloadBtn) {
-        downloadBtn.href = apkAsset.browser_download_url;
-        downloadBtn.setAttribute('download', `PrimeMessenger-${latest.tag_name}.apk`);
+        downloadBtn.href = setupAsset ? setupAsset.browser_download_url : cfg.defaultDownloadUrl;
+        downloadBtn.setAttribute('download', setupAsset ? setupAsset.name : cfg.defaultDownloadName);
       }
-    }
+      if (downloadLabel) {
+        downloadLabel.textContent = setupAsset ? `${cfg.downloadLabel} (${setupSize})` : cfg.downloadLabel;
+      }
 
-    if (downloadLabel) downloadLabel.textContent = 'Скачать APK';
-    if (heroMeta) heroMeta.textContent = `Android 8.0+ · ${latest.tag_name} · ${sizeText}`;
+      if (portableBtn) {
+        portableBtn.hidden = false;
+        portableBtn.href = portableAsset ? portableAsset.browser_download_url : cfg.defaultPortableUrl;
+        portableBtn.setAttribute('download', portableAsset ? portableAsset.name : 'PrimeDesktop.exe');
+        if (portableLabel) {
+          const pSize = portableAsset ? ` (${(portableAsset.size / (1024 * 1024)).toFixed(0)} МБ)` : ' (.exe)';
+          portableLabel.textContent = `Портативная${pSize}`;
+        }
+      }
 
-    const warningMsg = extractWarningText(latest.body);
-    if (warningEl && warningTextEl) {
-      if (warningMsg) {
-        warningTextEl.textContent = warningMsg;
+      if (heroMeta) heroMeta.textContent = `Windows 10/11 x64 · ${latest.tag_name} · Setup / Portable`;
+
+      if (warningEl && warningTextEl) {
+        warningEl.classList.add('is-info');
+        warningTextEl.textContent = cfg.defaultInfo;
         warningEl.hidden = false;
-      } else {
-        warningEl.hidden = true;
+      }
+    } else {
+      const apkAsset = assets.find((a) => a.name && a.name.endsWith('.apk'));
+      let sizeText = '9.2 МБ';
+      if (apkAsset) {
+        sizeText = `${(apkAsset.size / (1024 * 1024)).toFixed(1)} МБ`;
+        if (downloadBtn) {
+          downloadBtn.href = apkAsset.browser_download_url;
+          downloadBtn.setAttribute('download', `PrimeMessenger-${latest.tag_name}.apk`);
+        }
+      } else if (downloadBtn) {
+        downloadBtn.href = cfg.defaultDownloadUrl;
+        downloadBtn.setAttribute('download', cfg.defaultDownloadName);
+      }
+      if (portableBtn) portableBtn.hidden = true;
+      if (downloadLabel) downloadLabel.textContent = cfg.downloadLabel;
+      if (heroMeta) heroMeta.textContent = `Android 8.0+ · ${latest.tag_name} · ${sizeText}`;
+
+      const warningMsg = extractWarningText(latest.body) || cfg.defaultWarning;
+      if (warningEl && warningTextEl) {
+        warningEl.classList.remove('is-info');
+        if (warningMsg) {
+          warningTextEl.textContent = warningMsg;
+          warningEl.hidden = false;
+        } else {
+          warningEl.hidden = true;
+        }
       }
     }
 
     renderChangelog(latest, prev, fallbackSections);
   };
 
-  const readReleaseCache = () => {
+  const getCacheKey = (platform) => `prime-releases-cache-v2:${platform}`;
+
+  const readReleaseCache = (platform) => {
     try {
-      const raw = localStorage.getItem(RELEASE_CACHE_KEY);
+      const raw = localStorage.getItem(getCacheKey(platform));
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || Date.now() - parsed.ts > RELEASE_CACHE_TTL_MS) return null;
@@ -1041,9 +1198,9 @@
     }
   };
 
-  const writeReleaseCache = (latest, prev, fallbackSections) => {
+  const writeReleaseCache = (platform, latest, prev, fallbackSections) => {
     try {
-      localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({
+      localStorage.setItem(getCacheKey(platform), JSON.stringify({
         ts: Date.now(),
         latest,
         prev,
@@ -1054,17 +1211,21 @@
     }
   };
 
-  const fetchLatestRelease = (manual = false) => {
+  const fetchLatestRelease = (manual = false, platform = currentPlatform) => {
+    const cfg = PLATFORM_CONFIG[platform] || PLATFORM_CONFIG.android;
     if (!manual) {
-      const cached = readReleaseCache();
+      const cached = readReleaseCache(platform);
       if (cached && cached.latest) {
-        applyRelease(cached.latest, cached.prev, cached.fallbackSections);
+        applyRelease(cached.latest, cached.prev, cached.fallbackSections, platform);
         return;
+      }
+      if (cfg.fallbackRelease) {
+        applyRelease(cfg.fallbackRelease, null, null, platform);
       }
     }
 
     if (refreshBtn && manual) refreshBtn.classList.add('is-spinning');
-    fetch(`https://api.github.com/repos/${repo}/releases?per_page=8`, { cache: 'no-store' })
+    fetch(`https://api.github.com/repos/${cfg.repo}/releases?per_page=8`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : []))
       .then(async (list) => {
         const releases = Array.isArray(list) ? list.filter((r) => r && !r.draft) : [];
@@ -1078,7 +1239,7 @@
         if (!parseReleaseSections(latest.body).length && prev && prev.tag_name) {
           try {
             const cmpRes = await fetch(
-              `https://api.github.com/repos/${repo}/compare/${encodeURIComponent(prev.tag_name)}...${encodeURIComponent(latest.tag_name)}`,
+              `https://api.github.com/repos/${cfg.repo}/compare/${encodeURIComponent(prev.tag_name)}...${encodeURIComponent(latest.tag_name)}`,
               { cache: 'no-store' }
             );
             if (cmpRes.ok) {
@@ -1094,8 +1255,8 @@
       })
       .then((payload) => {
         if (!payload || !payload.latest) return;
-        applyRelease(payload.latest, payload.prev, payload.fallbackSections);
-        writeReleaseCache(payload.latest, payload.prev, payload.fallbackSections);
+        applyRelease(payload.latest, payload.prev, payload.fallbackSections, platform);
+        writeReleaseCache(platform, payload.latest, payload.prev, payload.fallbackSections);
         if (syncNote && manual) {
           syncNote.textContent = `Проверено: актуальная версия ${payload.latest.tag_name}`;
         }
@@ -1108,9 +1269,101 @@
       });
   };
 
-  fetchLatestRelease(false);
+  const applyPlatformUi = (platform, updateUrl = false) => {
+    const nextPlatform = platform === 'desktop' ? 'desktop' : 'android';
+    currentPlatform = nextPlatform;
+    const cfg = PLATFORM_CONFIG[nextPlatform];
+
+    try {
+      localStorage.setItem('prime-platform', nextPlatform);
+    } catch {}
+
+    if (updateUrl && window.history && window.history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('platform', nextPlatform);
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    document.querySelectorAll('[data-platform-switch]').forEach((btn) => {
+      const active = btn.getAttribute('data-platform-switch') === nextPlatform;
+      btn.classList.toggle('is-active', active);
+      if (btn.getAttribute('role') === 'tab') {
+        btn.setAttribute('aria-selected', String(active));
+      }
+    });
+
+    document.querySelectorAll('[data-platform-only]').forEach((el) => {
+      el.hidden = el.getAttribute('data-platform-only') !== nextPlatform;
+    });
+
+    const iconEl = document.getElementById('hero-app-icon');
+    const badgeNameEl = document.getElementById('hero-badge-name');
+    const metaEl = document.getElementById('hero-meta-info');
+    const titleEl = document.getElementById('hero-title');
+    const subtitleEl = document.getElementById('hero-subtitle');
+    const headerGhEl = document.getElementById('header-github-link');
+    const releaseBtn = document.getElementById('release-page-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const downloadLabel = document.getElementById('download-btn-label');
+    const portableBtn = document.getElementById('download-portable-btn');
+    const warningEl = document.getElementById('hero-warning');
+    const warningTextEl = document.getElementById('hero-warning-text');
+
+    if (iconEl) {
+      iconEl.src = cfg.iconSrc;
+      iconEl.alt = cfg.iconAlt;
+      iconEl.classList.toggle('is-desktop-icon', Boolean(cfg.isDesktopIcon));
+    }
+    if (badgeNameEl) badgeNameEl.textContent = cfg.badgeName;
+    if (metaEl) metaEl.textContent = cfg.defaultMeta;
+    if (titleEl) titleEl.textContent = cfg.title;
+    if (subtitleEl) subtitleEl.textContent = cfg.subtitle;
+    if (headerGhEl) headerGhEl.href = cfg.githubUrl;
+    if (releaseBtn) releaseBtn.href = cfg.releasesUrl;
+    if (downloadBtn) {
+      downloadBtn.href = cfg.defaultDownloadUrl;
+      downloadBtn.setAttribute('download', cfg.defaultDownloadName);
+    }
+    if (downloadLabel) downloadLabel.textContent = cfg.downloadLabel;
+    if (portableBtn) portableBtn.hidden = nextPlatform !== 'desktop';
+    if (warningEl && warningTextEl) {
+      warningEl.classList.toggle('is-info', nextPlatform === 'desktop');
+      warningTextEl.textContent = nextPlatform === 'desktop' ? cfg.defaultInfo : cfg.defaultWarning;
+      warningEl.hidden = false;
+    }
+
+    if (syncNote) syncNote.textContent = '';
+
+    activeIndex = 0;
+    activateScreen(0);
+    applyFeatureFilter();
+    fetchLatestRelease(false, nextPlatform);
+  };
+
+  document.querySelectorAll('[data-platform-switch]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (el.tagName === 'A') e.preventDefault();
+      const target = el.getAttribute('data-platform-switch');
+      if (target) {
+        applyPlatformUi(target, true);
+        if (el.closest('.site-footer')) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    });
+  });
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const paramPlatform = (urlParams.get('platform') || '').toLowerCase();
+  const hashPlatform = (window.location.hash || '').toLowerCase();
+  const initialPlatform =
+    paramPlatform === 'desktop' || paramPlatform === 'pc' || hashPlatform === '#desktop' || hashPlatform === '#pc'
+      ? 'desktop'
+      : 'android';
+
+  applyPlatformUi(initialPlatform, false);
   if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => fetchLatestRelease(true));
+    refreshBtn.addEventListener('click', () => fetchLatestRelease(true, currentPlatform));
   }
 
   // 11. M3E-рамки аватаров

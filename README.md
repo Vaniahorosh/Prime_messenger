@@ -9,11 +9,13 @@
   <p>
     <a href="https://github.com/Vaniahorosh/Prime_messenger/releases/download/v0.65/app-release.apk">Скачать APK (v0.65)</a>
     ·
-    <a href="https://vaniahorosh.github.io/Prime_messenger/">Сайт приложения</a>
+    <a href="https://vaniahorosh.github.io/Prime_messenger/?platform=android">Сайт (Android)</a>
+    ·
+    <a href="https://vaniahorosh.github.io/Prime_messenger/?platform=desktop">Сайт (ПК Windows)</a>
     ·
     <a href="https://github.com/Vaniahorosh/Prime_messenger/releases">Все версии</a>
     ·
-    <a href="https://github.com/Vaniahorosh/Prime_messenger_Desktop">Версия для ПК</a>
+    <a href="https://github.com/Vaniahorosh/Prime_messenger_Desktop">GitHub для ПК</a>
   </p>
 </div>
 
@@ -24,7 +26,7 @@
 Prime Messenger создан для прямой переписки без удалённых серверов и регистрации на сторонних сервисах:
 
 - **Общение рядом по Bluetooth.** Телефоны находят друг друга поблизости и передают сообщения, фото, видео, голосовые, реакции и файлы до 2 ГБ напрямую. Технические адреса устройств скрываются, а вся история хранится локально на вашем телефоне.
-- **Связь с компьютером.** Приложение умеет работать в паре с клиентом для Windows [Prime Desktop](https://github.com/Vaniahorosh/Prime_messenger_Desktop) в локальной сети.
+- **Связь с компьютером.** Приложение умеет работать в паре с клиентом для Windows [Prime Desktop](https://vaniahorosh.github.io/Prime_messenger/?platform=desktop) ([репозиторий](https://github.com/Vaniahorosh/Prime_messenger_Desktop)) по Bluetooth RFCOMM и локальной сети.
 - **Личные заметки офлайн.** Встроенный чат «Заметки» всегда открывается без подключения и подходит для записей, ссылок и файлов для себя.
 - **Когда нужен интернет.** Подключение требуется только для ИИ-чата (по вашему ключу), встроенного браузера, поиска GIF, предпросмотра ссылок и проверки обновлений.
 
