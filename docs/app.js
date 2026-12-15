@@ -1126,13 +1126,12 @@
       const setupAsset = assets.find((a) => a.name && /PrimeSetup.*\.exe$/i.test(a.name));
       const portableAsset = assets.find((a) => a.name && /PrimeDesktop.*\.exe$/i.test(a.name));
 
-      const setupSize = setupAsset ? `${(setupAsset.size / (1024 * 1024)).toFixed(0)} МБ` : 'PrimeSetup';
       if (downloadBtn) {
         downloadBtn.href = setupAsset ? setupAsset.browser_download_url : cfg.defaultDownloadUrl;
         downloadBtn.setAttribute('download', setupAsset ? setupAsset.name : cfg.defaultDownloadName);
       }
       if (downloadLabel) {
-        downloadLabel.textContent = setupAsset ? `${cfg.downloadLabel} (${setupSize})` : cfg.downloadLabel;
+        downloadLabel.textContent = cfg.downloadLabel;
       }
       if (releaseBtn) releaseBtn.hidden = true;
 
@@ -1141,8 +1140,7 @@
         portableBtn.href = portableAsset ? portableAsset.browser_download_url : cfg.defaultPortableUrl;
         portableBtn.setAttribute('download', portableAsset ? portableAsset.name : 'PrimeDesktop.exe');
         if (portableLabel) {
-          const pSize = portableAsset ? ` (${(portableAsset.size / (1024 * 1024)).toFixed(0)} МБ)` : ' (.exe)';
-          portableLabel.textContent = `Портативная версия${pSize}`;
+          portableLabel.textContent = 'Портативная версия';
         }
       }
 
