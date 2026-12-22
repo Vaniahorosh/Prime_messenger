@@ -133,6 +133,7 @@ class ProfileHeaderMotionController(
     private var avatarFrameLayout: AvatarFrameLayout? = null
     private var lastAppliedBlurRadius = 0f
     private var currentClipRadiusPx = 0f
+    private var photoCardShadowSuppressed = false
     private var isCustomOutlineActive = false
 
     // Normalized channels (mutually exclusive: expand > 0 disables collapse)
@@ -155,12 +156,15 @@ class ProfileHeaderMotionController(
     private var avatarBlurTarget: BlurTarget? = null
     private var wrappedAvatarView: View? = null
 
-    // Rounded dynamic outline for crisp circular droplet (collapse) and rounded card (expand)
+    // Rounded dynamic outline for crisp circular droplet (collapse) and rounded card (expand).
+    // Alpha 0 removes the cast elevation shadow so photoCard never paints a rectangular
+    // grey shadow around the user's custom avatar frame shape while collapsing.
     private val dynamicOutlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
             if (view.width <= 0 || view.height <= 0) return
             val maxR = min(view.width, view.height) * 0.5f
             outline.setRoundRect(0, 0, view.width, view.height, currentClipRadiusPx.coerceIn(0f, maxR))
+            if (photoCardShadowSuppressed) outline.alpha = 0f
         }
     }
 
@@ -1182,11 +1186,11 @@ class ProfileHeaderMotionController(
         photoCard.isClickable = strictlyDefault
         photoCard.isLongClickable = strictlyDefault
 
-        // Smooth shape-respecting transition: keep custom M3E frame shape at the start,
-        // gradually round only once the avatar is already compact (0.34 -> 0.85)
-        if (c > 0.34f) {
-            val roundT = smoothStep(((c - 0.34f) / 0.51f).coerceIn(0f, 1f))
-            applyRoundedOutline(baseCardWidth * 0.5f * roundT)
+        // Keep the user's M3E frame shape while the avatar is large; only switch to a
+        // circular clip once it has already compacted into a tiny droplet. Using a small
+        // radius from c=0.34 clipped flower/clover petals into a premature square.
+        if (c > 0.56f) {
+            applyRoundedOutline(baseCardWidth * 0.5f, suppressShadow = true)
         } else {
             restorePhotoOutline()
         }
@@ -1365,8 +1369,14 @@ class ProfileHeaderMotionController(
         statusView.visibility = if (textCrossfade <= 0.01f) View.INVISIBLE else View.VISIBLE
     }
 
-    private fun applyRoundedOutline(radiusPx: Float) {
+    private fun applyRoundedOutline(radiusPx: Float, suppressShadow: Boolean = false) {
         currentClipRadiusPx = radiusPx
+        photoCardShadowSuppressed = suppressShadow
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val shadowColor = if (suppressShadow) Color.TRANSPARENT else Color.BLACK
+            photoCard.outlineSpotShadowColor = shadowColor
+            photoCard.outlineAmbientShadowColor = shadowColor
+        }
         if (!isCustomOutlineActive) {
             photoCard.outlineProvider = dynamicOutlineProvider
             photoCard.clipToOutline = true
@@ -1380,6 +1390,11 @@ class ProfileHeaderMotionController(
             photoCard.outlineProvider = basePhotoOutlineProvider
             photoCard.clipToOutline = basePhotoClipToOutline
             isCustomOutlineActive = false
+            photoCardShadowSuppressed = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                photoCard.outlineSpotShadowColor = Color.BLACK
+                photoCard.outlineAmbientShadowColor = Color.BLACK
+            }
             photoCard.invalidateOutline()
         }
     }
