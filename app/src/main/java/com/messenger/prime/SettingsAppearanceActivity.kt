@@ -146,8 +146,10 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         }
         ContextCompat.registerReceiver(this, frameStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         if (::b.isInitialized) {
-            applyBlurIntensity(b.blurPreviewInputBar, baseRadius = 20f)
-            setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = true)
+            listOf(b.blurPreviewInputAttach, b.blurPreviewInputBar, b.blurPreviewInputSend).forEach { bv ->
+                applyBlurIntensity(bv, baseRadius = 20f)
+                setBlurAutoUpdateSafe(bv, enabled = true)
+            }
             syncAvatarFrameRotationRowState()
             updateArchivePreviewAndSwipeUi()
         }
@@ -159,7 +161,9 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         } catch (_: Exception) {}
         stopArchiveOpenPreviewAnimation()
         if (::b.isInitialized) {
-            setBlurAutoUpdateSafe(b.blurPreviewInputBar, enabled = false)
+            listOf(b.blurPreviewInputAttach, b.blurPreviewInputBar, b.blurPreviewInputSend).forEach { bv ->
+                setBlurAutoUpdateSafe(bv, enabled = false)
+            }
             AvatarFrameHelper.stopFrameRotation(b.avatarFramePreview)
         }
         super.onPause()
@@ -1730,11 +1734,18 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
     private fun setupBlurIntensitySection() {
         val previewClearBg = ColorDrawable(ContextCompat.getColor(this, R.color.prime_base))
-        b.blurPreviewInputBar.setupBlurTarget(
-            blurTarget = b.blurPreviewTarget,
-            blurRadius = 20f,
-            frameClearDrawable = previewClearBg
+        val previewIslands = listOf(
+            b.blurPreviewInputAttach,
+            b.blurPreviewInputBar,
+            b.blurPreviewInputSend
         )
+        previewIslands.forEach { bv ->
+            bv.setupBlurTarget(
+                blurTarget = b.blurPreviewTarget,
+                blurRadius = 20f,
+                frameClearDrawable = previewClearBg
+            )
+        }
 
         val updateBlurUi = { level: Int ->
             val clamped = level.coerceIn(0, 100)
@@ -1745,19 +1756,23 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 else -> getString(R.string.settings_blur_level_balanced)
             }
             b.btnResetBlurIntensity.visibility = if (clamped != DEFAULT_BLUR_INTENSITY) View.VISIBLE else View.GONE
-            applyBlurIntensity(b.blurPreviewInputBar, baseRadius = 20f, level = clamped)
+            previewIslands.forEach { bv ->
+                applyBlurIntensity(bv, baseRadius = 20f, level = clamped)
+            }
         }
 
         val initialLevel = getBlurIntensity(this)
         b.sliderBlurIntensity.clearOnChangeListeners()
         b.sliderBlurIntensity.value = initialLevel.toFloat()
         updateBlurUi(initialLevel)
-        b.blurPreviewInputBar.doOnLayout {
-            applyBlurIntensity(
-                b.blurPreviewInputBar,
-                baseRadius = 20f,
-                level = b.sliderBlurIntensity.value.toInt()
-            )
+        previewIslands.forEach { bv ->
+            bv.doOnLayout {
+                applyBlurIntensity(
+                    bv,
+                    baseRadius = 20f,
+                    level = b.sliderBlurIntensity.value.toInt()
+                )
+            }
         }
 
         b.sliderBlurIntensity.addOnChangeListener { _, value, fromUser ->

@@ -660,6 +660,116 @@ class PersonInformationActivity : AppCompatActivity() {
 
     private var hasAnySharedMedia = false
     private var isToolbarVisible = false
+    private var stickyToolbarMotionProgress = 0f
+    private var isStickyToolbarOutlineRounded = false
+    private var currentStickyToolbarCornerPx = 0f
+    private val stickyToolbarOutlineProvider = object : android.view.ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: android.graphics.Outline) {
+            if (view.width <= 0 || view.height <= 0) return
+            val maxR = minOf(view.width, view.height) * 0.5f
+            outline.setRoundRect(0, 0, view.width, view.height, currentStickyToolbarCornerPx.coerceIn(0f, maxR))
+        }
+    }
+
+    private fun resetStickyToolbarTransform() {
+        if (!::binding.isInitialized) return
+        val toolbar = binding.blurStickyToolbar
+        toolbar.animate().cancel()
+        toolbar.translationY = 0f
+        toolbar.scaleX = 1f
+        toolbar.scaleY = 1f
+        toolbar.alpha = if (isToolbarVisible || isNotes) 1f else 0f
+        toolbar.isEnabled = true
+        toolbar.isClickable = true
+        binding.btnStickyBack.isEnabled = true
+        if (isStickyToolbarOutlineRounded) {
+            toolbar.clipToOutline = false
+            toolbar.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            isStickyToolbarOutlineRounded = false
+        }
+        stickyToolbarMotionProgress = if (isToolbarVisible || isNotes) 1f else 0f
+    }
+
+    private fun updateStickyToolbarCutoutMotion(scrollY: Int) {
+        if (!::binding.isInitialized) return
+        if (isNotes || isTwoPaneActive || isFloatingModal || isHeaderMotionDisabled()) return
+
+        val d = resources.displayMetrics.density
+        // Start right after ProfileHeaderMotionController finishes collapsing the avatar into the cutout (220dp)
+        val startY = 220f * d
+        val rangeY = 85f * d
+        val raw = ((scrollY - startY) / rangeY).coerceIn(0f, 1f)
+        val p = raw * raw * (3f - 2f * raw)
+        val toolbar = binding.blurStickyToolbar
+        toolbar.animate().cancel()
+
+        if (p <= 0.005f) {
+            if (isToolbarVisible || toolbar.visibility != View.GONE) {
+                isToolbarVisible = false
+                toolbar.visibility = View.GONE
+                toolbar.alpha = 0f
+                toolbar.translationY = -(topSystemInset.toFloat() * 0.45f + 22f * d)
+                toolbar.scaleX = 0.24f
+                toolbar.scaleY = 0.20f
+                toolbar.isEnabled = false
+                toolbar.isClickable = false
+                binding.btnStickyBack.isEnabled = false
+                setBlurAutoUpdateSafe(toolbar, false)
+            }
+            if (isStickyToolbarOutlineRounded) {
+                toolbar.clipToOutline = false
+                toolbar.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                isStickyToolbarOutlineRounded = false
+            }
+            stickyToolbarMotionProgress = 0f
+            return
+        }
+
+        if (!isToolbarVisible || toolbar.visibility != View.VISIBLE) {
+            isToolbarVisible = true
+            toolbar.visibility = View.VISIBLE
+            setBlurAutoUpdateSafe(toolbar, true)
+        }
+
+        if (toolbar.width <= 0 || toolbar.height <= 0) {
+            toolbar.alpha = p
+            toolbar.post {
+                if (!isFinishing && !isDestroyed && !isNotes && !isTwoPaneActive && !isFloatingModal && !isHeaderMotionDisabled()) {
+                    updateStickyToolbarCutoutMotion(binding.nestedScrollView.scrollY)
+                }
+            }
+            return
+        }
+
+        toolbar.pivotX = toolbar.width * 0.5f
+        toolbar.pivotY = 0f
+        val startDropY = -(topSystemInset.toFloat() * 0.45f + 22f * d)
+        toolbar.translationY = startDropY * (1f - p)
+        toolbar.scaleX = 0.24f + 0.76f * p
+        toolbar.scaleY = 0.20f + 0.80f * p
+        toolbar.alpha = (p / 0.55f).coerceIn(0f, 1f)
+
+        val interactive = p >= 0.65f
+        toolbar.isEnabled = interactive
+        toolbar.isClickable = interactive
+        binding.btnStickyBack.isEnabled = interactive
+
+        if (p < 0.995f) {
+            currentStickyToolbarCornerPx = minOf(toolbar.width, toolbar.height) * 0.45f * (1f - p)
+            if (!isStickyToolbarOutlineRounded) {
+                toolbar.outlineProvider = stickyToolbarOutlineProvider
+                toolbar.clipToOutline = true
+                isStickyToolbarOutlineRounded = true
+            }
+            toolbar.invalidateOutline()
+        } else if (isStickyToolbarOutlineRounded) {
+            toolbar.clipToOutline = false
+            toolbar.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            isStickyToolbarOutlineRounded = false
+        }
+
+        stickyToolbarMotionProgress = p
+    }
 
     private fun setupStickyBlurToolbar(darkTheme: Boolean) {
         val overlayColor = getDefaultBlurOverlayColor(this)
@@ -687,8 +797,10 @@ class PersonInformationActivity : AppCompatActivity() {
 
         if (isNotes) {
             binding.headerStaticBlock.visibility = View.GONE
+            binding.scrollCategoryTabs.visibility = View.GONE
             binding.blurStickyToolbar.visibility = View.VISIBLE
-            binding.blurStickyToolbar.alpha = 1f
+            isToolbarVisible = true
+            resetStickyToolbarTransform()
             binding.tvStickyName.text = "Заметки"
             binding.tvStickyStatus.text = "Собранные медиафайлы"
             binding.tvStickyStatus.setTextColor(ContextCompat.getColor(this, R.color.prime_brand))
@@ -723,10 +835,11 @@ class PersonInformationActivity : AppCompatActivity() {
         val setToolbarShown = { shouldShow: Boolean ->
             if (shouldShow != isToolbarVisible) {
                 isToolbarVisible = shouldShow
-                binding.blurStickyToolbar.animate().cancel()
+                resetStickyToolbarTransform()
                 if (shouldShow) {
                     setBlurAutoUpdateSafe(binding.blurStickyToolbar, true)
                     binding.blurStickyToolbar.visibility = View.VISIBLE
+                    binding.blurStickyToolbar.alpha = 0f
                     binding.blurStickyToolbar.animate()
                         .alpha(1f)
                         .setDuration(180)
@@ -758,8 +871,12 @@ class PersonInformationActivity : AppCompatActivity() {
             headerMotionController?.onScrollChanged(scrollY)
             val photoCard = binding.photoCard
             if (!photoCard.isAttachedToWindow) return@OnScrollChangeListener
-            val threshold = if (binding.personRightPaneScroll != null) 220 else 250
-            setToolbarShown(scrollY > threshold)
+            if (!isNotes && !isFloatingModal && !isHeaderMotionDisabled()) {
+                updateStickyToolbarCutoutMotion(scrollY)
+            } else {
+                val threshold = if (binding.personRightPaneScroll != null) 220 else 250
+                setToolbarShown(scrollY > threshold)
+            }
         })
 
         binding.personRightPaneScroll?.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
@@ -960,10 +1077,12 @@ class PersonInformationActivity : AppCompatActivity() {
             val shouldShowStickyTabs = hasAnySharedMedia && rightScroll.scrollY > 72
             if (!shouldShowStickyTabs && isToolbarVisible) {
                 isToolbarVisible = false
-                binding.blurStickyToolbar.animate().cancel()
+                resetStickyToolbarTransform()
                 binding.blurStickyToolbar.visibility = View.GONE
                 binding.blurStickyToolbar.alpha = 0f
                 setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
+            } else if (shouldShowStickyTabs && isStickyToolbarOutlineRounded) {
+                resetStickyToolbarTransform()
             }
         } else {
             currentTwoPaneLeftWidthPx = 0
@@ -1037,10 +1156,12 @@ class PersonInformationActivity : AppCompatActivity() {
 
             if (!isNotes && binding.nestedScrollView.scrollY <= 220 && isToolbarVisible) {
                 isToolbarVisible = false
-                binding.blurStickyToolbar.animate().cancel()
+                resetStickyToolbarTransform()
                 binding.blurStickyToolbar.visibility = View.GONE
                 binding.blurStickyToolbar.alpha = 0f
                 setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
+            } else if (!isNotes && !isFloatingModal && !isHeaderMotionDisabled()) {
+                updateStickyToolbarCutoutMotion(binding.nestedScrollView.scrollY)
             }
         }
 
@@ -1519,8 +1640,10 @@ class PersonInformationActivity : AppCompatActivity() {
     private fun setupHeaderUi() {
         if (isNotes) {
             binding.headerStaticBlock.visibility = View.GONE
+            binding.scrollCategoryTabs.visibility = View.GONE
             binding.blurStickyToolbar.visibility = View.VISIBLE
-            binding.blurStickyToolbar.alpha = 1f
+            isToolbarVisible = true
+            resetStickyToolbarTransform()
             binding.tvStickyName.text = "Заметки"
             binding.tvStickyStatus.text = "Собранные медиафайлы"
             return
@@ -1786,8 +1909,10 @@ class PersonInformationActivity : AppCompatActivity() {
         updateProfileInfoFields()
         if (isNotes) {
             binding.headerStaticBlock.visibility = View.GONE
+            binding.scrollCategoryTabs.visibility = View.GONE
             binding.blurStickyToolbar.visibility = View.VISIBLE
-            binding.blurStickyToolbar.alpha = 1f
+            isToolbarVisible = true
+            resetStickyToolbarTransform()
             binding.tvStickyName.text = "Заметки"
             binding.tvStickyStatus.text = "Собранные медиафайлы"
             return
