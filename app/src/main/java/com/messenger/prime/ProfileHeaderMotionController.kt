@@ -130,6 +130,7 @@ class ProfileHeaderMotionController(
     private var baseHeaderTranslationZ = headerStaticBlock.translationZ
     private var basePhotoOutlineProvider: ViewOutlineProvider? = photoCard.outlineProvider
     private var basePhotoClipToOutline = photoCard.clipToOutline
+    private val basePhotoElevation = photoCard.elevation
     private var basePhotoSpotShadowColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) photoCard.outlineSpotShadowColor else 0
     private var basePhotoAmbientShadowColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) photoCard.outlineAmbientShadowColor else 0
     private var avatarFrameLayout: AvatarFrameLayout? = null
@@ -213,7 +214,7 @@ class ProfileHeaderMotionController(
         }
     }
 
-    // Previous full-bleed dark optical scrim for the photo collapse droplet
+    // Subtle optical sheen for the photo collapse droplet (kept light to avoid dark shadow trails)
     private val dropletOverlay = View(context).apply {
         isClickable = false
         isFocusable = false
@@ -223,9 +224,9 @@ class ProfileHeaderMotionController(
             gradientType = GradientDrawable.RADIAL_GRADIENT
             gradientRadius = 175f * density
             colors = intArrayOf(
-                Color.argb(225, 6, 9, 14),
-                Color.argb(215, 11, 15, 23),
-                Color.argb(245, 5, 7, 11)
+                Color.argb(60, 12, 16, 24),
+                Color.argb(95, 8, 11, 18),
+                Color.argb(145, 5, 7, 11)
             )
         }
     }
@@ -1087,7 +1088,27 @@ class ProfileHeaderMotionController(
     private fun applyCollapseState(c: Float) {
         // Reset expand-only visuals
         avatarFrameLayout?.setExpandToSquareFraction(0f)
-        restorePhotoOutline()
+        // Suppress photoCard's hardware elevation shadow throughout collapse so no dark
+        // rectangular trail ever smears behind the shrinking/flying avatar shape.
+        if (c > 0.002f) {
+            photoCard.elevation = 0f
+            photoCard.translationZ = 0f
+            photoCardShadowSuppressed = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                photoCard.outlineSpotShadowColor = Color.TRANSPARENT
+                photoCard.outlineAmbientShadowColor = Color.TRANSPARENT
+            }
+            if (!isCustomOutlineActive) {
+                photoCard.outlineProvider = dynamicOutlineProvider
+                photoCard.clipToOutline = false
+                isCustomOutlineActive = true
+            }
+            photoCard.invalidateOutline()
+        } else {
+            restorePhotoOutline()
+            photoCard.elevation = basePhotoElevation
+            photoCard.translationZ = maxOf(basePhotoCardTranslationZ, 14f * density)
+        }
         coverViews.forEach {
             it.translationY = 0f
             it.alpha = 1f
@@ -1212,17 +1233,14 @@ class ProfileHeaderMotionController(
         photoCard.isClickable = strictlyDefault
         photoCard.isLongClickable = strictlyDefault
 
-        // Strict per-shape droplet rounding: keep the exact frame silhouette while the
-        // avatar is large, then intersect its actual path with a circle whose radius is
-        // derived from this shape's measured inscribed/circumscribed radii (never a
-        // generic rounded-rect outline that crops petals/corners).
-        val dropletDiameterDp = (minOf(baseCardWidth, baseCardHeight) * minOf(dropletScaleX, dropletScaleY)) / density
-        val roundT = 1f - smoothStep(((dropletDiameterDp - 26f) / 20f).coerceIn(0f, 1f))
+        // Smooth per-shape morph from ANY M3E silhouette into a true circle while collapsing.
+        // Begins as soon as collapse starts so irregular corners/petals tuck in cleanly before launch.
+        val roundT = smoothStep((c / 0.56f).coerceIn(0f, 1f))
         avatarFrameLayout?.setCollapseCircleFraction(roundT)
 
         if (c > 0.04f) {
             applyDropletBlur(c)
-            dropletOverlay.alpha = lerp(formT * 0.50f, 0.96f, flyT)
+            dropletOverlay.alpha = lerp(formT * 0.25f, 0.55f, flyT)
         } else {
             clearPhotoRenderEffect()
             dropletOverlay.alpha = 0f
@@ -1420,6 +1438,8 @@ class ProfileHeaderMotionController(
     }
 
     private fun restorePhotoOutline() {
+        photoCard.elevation = basePhotoElevation
+        photoCard.translationZ = maxOf(basePhotoCardTranslationZ, 14f * density)
         if (isCustomOutlineActive) {
             photoCard.outlineProvider = basePhotoOutlineProvider
             photoCard.clipToOutline = basePhotoClipToOutline

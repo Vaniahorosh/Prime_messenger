@@ -15,6 +15,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -27,6 +28,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -34,6 +36,9 @@ import android.view.animation.AnimationUtils
 import android.view.animation.OvershootInterpolator
 import android.webkit.MimeTypeMap
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
@@ -111,6 +116,8 @@ class PersonInformationActivity : AppCompatActivity() {
     private var lastDisplayedStickyText: CharSequence? = null
     private var lastDisplayedStickyOnline: Boolean? = null
     private var currentMediaSpanCount: Int = 3
+    private var userMediaSpanOverride: Int = 0
+    private var activeSectionPopup: PopupWindow? = null
     private var isModalDismissing: Boolean = false
     private val ioExecutor = Executors.newSingleThreadExecutor()
 
@@ -681,7 +688,35 @@ class PersonInformationActivity : AppCompatActivity() {
         toolbar.alpha = if (isToolbarVisible || isNotes) 1f else 0f
         toolbar.isEnabled = true
         toolbar.isClickable = true
-        binding.btnStickyBack.isEnabled = true
+        binding.btnStickyBack.apply {
+            isEnabled = true
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+        }
+        binding.tvStickyName.apply {
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+        }
+        binding.tvStickyStatus.apply {
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+        }
+        binding.scrollCategoryTabsSticky.apply {
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+        }
         if (isStickyToolbarOutlineRounded) {
             toolbar.clipToOutline = false
             toolbar.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
@@ -696,10 +731,18 @@ class PersonInformationActivity : AppCompatActivity() {
 
         val d = resources.displayMetrics.density
         // Start right after ProfileHeaderMotionController finishes collapsing the avatar into the cutout (220dp)
+        // and stay fully open through "Фото и видео" and the entire media grid.
         val startY = 220f * d
-        val rangeY = 85f * d
+        val rangeY = 100f * d
         val raw = ((scrollY - startY) / rangeY).coerceIn(0f, 1f)
         val p = raw * raw * (3f - 2f * raw)
+        val barRaw = (raw / 0.84f).coerceIn(0f, 1f)
+        val barP = barRaw * barRaw * (3f - 2f * barRaw)
+        val compRaw = ((raw - 0.24f) / 0.76f).coerceIn(0f, 1f)
+        val compP = compRaw * compRaw * (3f - 2f * compRaw)
+        val tabRaw = ((raw - 0.40f) / 0.60f).coerceIn(0f, 1f)
+        val tabP = tabRaw * tabRaw * (3f - 2f * tabRaw)
+
         val toolbar = binding.blurStickyToolbar
         toolbar.animate().cancel()
 
@@ -709,8 +752,8 @@ class PersonInformationActivity : AppCompatActivity() {
                 toolbar.visibility = View.GONE
                 toolbar.alpha = 0f
                 toolbar.translationY = -(topSystemInset.toFloat() * 0.45f + 22f * d)
-                toolbar.scaleX = 0.24f
-                toolbar.scaleY = 0.20f
+                toolbar.scaleX = 0.18f
+                toolbar.scaleY = 0.22f
                 toolbar.isEnabled = false
                 toolbar.isClickable = false
                 binding.btnStickyBack.isEnabled = false
@@ -741,21 +784,53 @@ class PersonInformationActivity : AppCompatActivity() {
             return
         }
 
+        // Droplet -> full toolbar container morph anchored right under the front camera cutout
         toolbar.pivotX = toolbar.width * 0.5f
         toolbar.pivotY = 0f
         val startDropY = -(topSystemInset.toFloat() * 0.45f + 22f * d)
-        toolbar.translationY = startDropY * (1f - p)
-        toolbar.scaleX = 0.24f + 0.76f * p
-        toolbar.scaleY = 0.20f + 0.80f * p
-        toolbar.alpha = (p / 0.55f).coerceIn(0f, 1f)
+        toolbar.translationY = startDropY * (1f - barP)
+        toolbar.scaleX = 0.18f + 0.82f * barP
+        toolbar.scaleY = 0.22f + 0.78f * barP
+        toolbar.alpha = (raw / 0.32f).coerceIn(0f, 1f)
+
+        // Inner components fly out from the droplet center into their resting toolbar slots
+        val toolbarCenterX = toolbar.width * 0.5f
+        val backView = binding.btnStickyBack
+        val backCenterX = (backView.left + backView.width * 0.5f).takeIf { it > 0f } ?: (40f * d)
+        backView.translationX = (toolbarCenterX - backCenterX) * 0.45f * (1f - compP)
+        backView.translationY = -12f * d * (1f - compP)
+        backView.scaleX = 0.48f + 0.52f * compP
+        backView.scaleY = 0.48f + 0.52f * compP
+        backView.alpha = compP
+
+        binding.tvStickyName.apply {
+            translationY = -14f * d * (1f - compP)
+            scaleX = 0.72f + 0.28f * compP
+            scaleY = 0.72f + 0.28f * compP
+            alpha = compP
+        }
+        binding.tvStickyStatus.apply {
+            translationY = -12f * d * (1f - compP)
+            scaleX = 0.76f + 0.24f * compP
+            scaleY = 0.76f + 0.24f * compP
+            alpha = compP
+        }
+        binding.scrollCategoryTabsSticky.apply {
+            pivotX = (width * 0.5f).coerceAtLeast(1f)
+            pivotY = 0f
+            translationY = -18f * d * (1f - tabP)
+            scaleX = 0.58f + 0.42f * tabP
+            scaleY = 0.68f + 0.32f * tabP
+            alpha = tabP
+        }
 
         val interactive = p >= 0.65f
         toolbar.isEnabled = interactive
         toolbar.isClickable = interactive
-        binding.btnStickyBack.isEnabled = interactive
+        backView.isEnabled = interactive
 
-        if (p < 0.995f) {
-            currentStickyToolbarCornerPx = minOf(toolbar.width, toolbar.height) * 0.45f * (1f - p)
+        if (barP < 0.995f) {
+            currentStickyToolbarCornerPx = minOf(toolbar.width, toolbar.height) * 0.5f * (1f - barP)
             if (!isStickyToolbarOutlineRounded) {
                 toolbar.outlineProvider = stickyToolbarOutlineProvider
                 toolbar.clipToOutline = true
@@ -881,7 +956,7 @@ class PersonInformationActivity : AppCompatActivity() {
 
         binding.personRightPaneScroll?.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
             if (!isTwoPaneActive) return@OnScrollChangeListener
-            setToolbarShown(hasAnySharedMedia && scrollY > 72)
+            setToolbarShown(hasAnySharedMedia && scrollY > 40)
         })
     }
 
@@ -1367,6 +1442,14 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     private fun computeMediaSpanCount(): Int {
+        if (userMediaSpanOverride == 0) {
+            userMediaSpanOverride = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
+                .getInt("media_grid_span_count", 0)
+                .let { if (it in 2..6) it else 0 }
+        }
+        if (userMediaSpanOverride in 2..6) {
+            return userMediaSpanOverride
+        }
         val density = resources.displayMetrics.density
         val measuredW = binding.cardSharedContent?.width?.takeIf { it > 0 }
             ?: binding.layoutContentSection.width.takeIf { it > 0 }
@@ -1385,6 +1468,247 @@ class PersonInformationActivity : AppCompatActivity() {
             widthDp >= 380f -> 4
             else -> 3
         }
+    }
+
+    private fun adjustMediaGridSpan(delta: Int): Int {
+        val current = currentMediaSpanCount.takeIf { it in 2..6 } ?: computeMediaSpanCount()
+        val updated = (current + delta).coerceIn(2, 6)
+        if (updated == current) return current
+        userMediaSpanOverride = updated
+        getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
+            .edit()
+            .putInt("media_grid_span_count", updated)
+            .apply()
+        updateMediaGridSpans()
+        return updated
+    }
+
+    private fun attachMediaGridPinchZoom(recyclerView: RecyclerView) {
+        val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private var cumulativeScale = 1f
+
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                cumulativeScale = 1f
+                return true
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                cumulativeScale *= detector.scaleFactor
+                if (cumulativeScale >= 1.18f) {
+                    // Pinch out -> larger thumbnails (fewer columns)
+                    val prev = currentMediaSpanCount
+                    val next = adjustMediaGridSpan(-1)
+                    if (next != prev) {
+                        recyclerView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    cumulativeScale = 1f
+                } else if (cumulativeScale <= 0.84f) {
+                    // Pinch in -> smaller thumbnails (more columns)
+                    val prev = currentMediaSpanCount
+                    val next = adjustMediaGridSpan(+1)
+                    if (next != prev) {
+                        recyclerView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    cumulativeScale = 1f
+                }
+                return true
+            }
+        })
+
+        recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                if (e.pointerCount >= 2) {
+                    rv.parent?.requestDisallowInterceptTouchEvent(true)
+                    detector.onTouchEvent(e)
+                    return true
+                }
+                return false
+            }
+
+            override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+                detector.onTouchEvent(e)
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    rv.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+        })
+    }
+
+    private fun showSectionMenuPopup(anchor: View) {
+        activeSectionPopup?.dismiss()
+        val d = resources.displayMetrics.density
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
+        val surfaceColor = ContextCompat.getColor(this, R.color.prime_surface)
+        val dividerColor = ContextCompat.getColor(this, R.color.prime_divider)
+        val textPrimary = ContextCompat.getColor(this, R.color.prime_text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.prime_text_secondary)
+        val isGridTab = currentTabIndex == 0 || currentTabIndex == 2
+
+        val rootCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padV = (8 * d).toInt()
+            val padH = (8 * d).toInt()
+            setPadding(padH, padV, padH, padV)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20f * d
+                setColor(surfaceColor)
+                setStroke((1 * d).toInt().coerceAtLeast(1), dividerColor)
+            }
+            elevation = 10f * d
+        }
+
+        if (isGridTab) {
+            val gridRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((10 * d).toInt(), (4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt())
+            }
+
+            val label = TextView(this).apply {
+                text = "Сетка"
+                setTextColor(textPrimary)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = (12 * d).toInt()
+                }
+            }
+            gridRow.addView(label)
+
+            val spanValueTv = TextView(this).apply {
+                text = currentMediaSpanCount.toString()
+                setTextColor(accentColor)
+                textSize = 14f
+                fontFeatureSettings = "tnum"
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                minWidth = (28 * d).toInt()
+            }
+
+            fun makeStepButton(symbol: String, onClick: () -> Unit): TextView {
+                return TextView(this).apply {
+                    text = symbol
+                    setTextColor(accentColor)
+                    textSize = 18f
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 12f * d
+                        setColor(ColorUtils.setAlphaComponent(accentColor, 26))
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { v ->
+                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onClick()
+                    }
+                    layoutParams = LinearLayout.LayoutParams((36 * d).toInt(), (36 * d).toInt())
+                }
+            }
+
+            // "−" = smaller items (more columns), "+" = larger items (fewer columns)
+            val minusBtn = makeStepButton("−") {
+                val updated = adjustMediaGridSpan(+1)
+                spanValueTv.text = updated.toString()
+            }
+            val plusBtn = makeStepButton("+") {
+                val updated = adjustMediaGridSpan(-1)
+                spanValueTv.text = updated.toString()
+            }
+            gridRow.addView(minusBtn)
+            gridRow.addView(spanValueTv)
+            gridRow.addView(plusBtn)
+            rootCard.addView(gridRow)
+
+            val divider = View(this).apply {
+                setBackgroundColor(dividerColor)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    (1 * d).toInt().coerceAtLeast(1)
+                ).apply {
+                    setMargins((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                }
+            }
+            rootCard.addView(divider)
+        }
+
+        val selectRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (44 * d).toInt()
+            setPadding((10 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 14f * d
+                setColor(Color.TRANSPARENT)
+            }
+            val typedVal = android.util.TypedValue()
+            if (theme.resolveAttribute(android.R.attr.selectableItemBackground, typedVal, true)) {
+                foreground = ContextCompat.getDrawable(this@PersonInformationActivity, typedVal.resourceId)
+            }
+            isClickable = true
+            isFocusable = true
+        }
+
+        val selectIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_done_all)
+            imageTintList = ColorStateList.valueOf(textSecondary)
+            layoutParams = LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply {
+                marginEnd = (12 * d).toInt()
+            }
+        }
+        val selectText = TextView(this).apply {
+            text = if (isSelectionBarVisible) "Готово" else "Выбрать все"
+            setTextColor(textPrimary)
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        selectRow.addView(selectIcon)
+        selectRow.addView(selectText)
+        rootCard.addView(selectRow)
+
+        val popup = PopupWindow(
+            rootCard,
+            (224 * d).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 10f * d
+        }
+
+        selectRow.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            popup.dismiss()
+            if (isSelectionBarVisible) {
+                clearCurrentSelection()
+            } else {
+                toggleTabSelectionModeFromHeader()
+                toggleSelectAllInCurrentTab()
+            }
+        }
+
+        activeSectionPopup = popup
+        popup.setOnDismissListener {
+            if (activeSectionPopup === popup) activeSectionPopup = null
+        }
+
+        rootCard.alpha = 0f
+        rootCard.scaleX = 0.92f
+        rootCard.scaleY = 0.92f
+        rootCard.pivotX = (204 * d)
+        rootCard.pivotY = 0f
+        popup.showAsDropDown(anchor, -(184 * d).toInt(), (4 * d).toInt(), Gravity.TOP or Gravity.START)
+        rootCard.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(170)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
     }
 
     private fun updateMediaGridSpans() {
@@ -1589,7 +1913,7 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.btnSelectionShare.addBounceTouchEffect()
         binding.btnSelectionDelete.addBounceTouchEffect()
 
-        TooltipCompat.setTooltipText(binding.btnSectionSelect, "Выбрать вложения")
+        TooltipCompat.setTooltipText(binding.btnSectionSelect, "Меню раздела")
         TooltipCompat.setTooltipText(binding.btnSelectionCancel, "Отменить выбор")
         TooltipCompat.setTooltipText(binding.btnSelectionSelectAll, "Выбрать всё")
         TooltipCompat.setTooltipText(binding.btnSelectionForward, "Переслать")
@@ -1598,8 +1922,11 @@ class PersonInformationActivity : AppCompatActivity() {
 
         binding.btnSectionSelect.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            toggleTabSelectionModeFromHeader()
+            showSectionMenuPopup(it)
         }
+
+        attachMediaGridPinchZoom(binding.rvSharedMedia)
+        attachMediaGridPinchZoom(binding.rvSharedGifs)
 
         binding.btnSelectionCancel.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

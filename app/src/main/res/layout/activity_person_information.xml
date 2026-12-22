@@ -773,14 +773,14 @@
 
                             <ImageButton
                                 android:id="@+id/btnSectionSelect"
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:layout_marginStart="6dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="Выбрать вложения"
-                                android:padding="6dp"
+                                android:contentDescription="Меню раздела"
+                                android:padding="8dp"
                                 android:scaleType="centerInside"
-                                android:src="@drawable/ic_done_all"
+                                android:src="@drawable/ic_more_vert"
                                 android:visibility="gone"
                                 app:tint="@color/prime_text_secondary" />
                         </LinearLayout>

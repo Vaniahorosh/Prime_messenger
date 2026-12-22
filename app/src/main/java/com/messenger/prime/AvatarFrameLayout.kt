@@ -152,6 +152,12 @@ class AvatarFrameLayout @JvmOverloads constructor(
         ensurePaths(w, h)
     }
 
+    private val circleStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.TRANSPARENT
+        strokeWidth = 0f
+    }
+
     override fun dispatchDraw(canvas: Canvas) {
         if (passthrough || expandToSquareFraction >= 0.999f) {
             super.dispatchDraw(canvas)
@@ -163,16 +169,22 @@ class AvatarFrameLayout @JvmOverloads constructor(
             return
         }
 
+        val cx = width * 0.5f
+        val cy = height * 0.5f
+        val useCircleClip = collapseCircleFraction > 0.001f && shapeMaxRadius > 0f
+        val circleRadius = if (useCircleClip) {
+            (shapeMaxRadius + (shapeMinRadius - shapeMaxRadius) * collapseCircleFraction).coerceAtLeast(0.5f)
+        } else {
+            0f
+        }
+
+        if (useCircleClip) {
+            circleClipPath.rewind()
+            circleClipPath.addCircle(cx, cy, circleRadius, Path.Direction.CW)
+        }
+
         canvas.withClip(drawPath) {
-            if (collapseCircleFraction > 0.001f && shapeMaxRadius > 0f) {
-                val radius = shapeMaxRadius + (shapeMinRadius - shapeMaxRadius) * collapseCircleFraction
-                circleClipPath.rewind()
-                circleClipPath.addCircle(
-                    width * 0.5f,
-                    height * 0.5f,
-                    radius.coerceAtLeast(0.5f),
-                    Path.Direction.CW
-                )
+            if (useCircleClip) {
                 clipPath(circleClipPath)
             }
             if (Color.alpha(bgFillPaint.color) > 0) {
@@ -184,8 +196,27 @@ class AvatarFrameLayout @JvmOverloads constructor(
         val strokeAlphaFactor = (1f - expandToSquareFraction * 1.45f).coerceIn(0f, 1f)
         if (strokePaint.strokeWidth > 0f && Color.alpha(strokePaint.color) > 0 && strokeAlphaFactor > 0.01f) {
             val origAlpha = strokePaint.alpha
-            strokePaint.alpha = (origAlpha * strokeAlphaFactor).toInt()
-            canvas.drawPath(drawPath, strokePaint)
+            if (useCircleClip) {
+                // Smoothly crossfade from the original shape outline to the collapsing circle ring
+                // so no petal/corner stroke ever sticks out outside the shrinking circle.
+                val shapeStrokeAlpha = (origAlpha * strokeAlphaFactor * (1f - collapseCircleFraction)).toInt()
+                if (shapeStrokeAlpha > 2) {
+                    canvas.withClip(circleClipPath) {
+                        strokePaint.alpha = shapeStrokeAlpha
+                        drawPath(drawPath, strokePaint)
+                    }
+                }
+                val ringAlpha = (origAlpha * strokeAlphaFactor * collapseCircleFraction).toInt()
+                if (ringAlpha > 2) {
+                    circleStrokePaint.color = strokePaint.color
+                    circleStrokePaint.strokeWidth = strokePaint.strokeWidth
+                    circleStrokePaint.alpha = ringAlpha
+                    canvas.drawCircle(cx, cy, circleRadius, circleStrokePaint)
+                }
+            } else {
+                strokePaint.alpha = (origAlpha * strokeAlphaFactor).toInt()
+                canvas.drawPath(drawPath, strokePaint)
+            }
             strokePaint.alpha = origAlpha
         }
     }
