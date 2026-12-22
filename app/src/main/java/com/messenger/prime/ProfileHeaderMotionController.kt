@@ -80,6 +80,7 @@ class ProfileHeaderMotionController(
 
     // Cached neutral geometry (captured once at scrollY == 0, scale == 1, translation == 0)
     private var topInsetPx = 0
+    private var cutoutCenterXInWindow = 0f
     private var cutoutCenterYInWindow = 0f
     private var baseCardWidth = 0f
     private var baseCardHeight = 0f
@@ -564,9 +565,12 @@ class ProfileHeaderMotionController(
         topInsetPx = maxOf(systemBars.top, cutout.top)
 
         val rect = insets.displayCutout?.boundingRects?.firstOrNull()
+        val dm = context.resources.displayMetrics
         if (rect != null && rect.width() > 0 && rect.height() > 0) {
+            cutoutCenterXInWindow = rect.exactCenterX()
             cutoutCenterYInWindow = rect.exactCenterY()
         } else {
+            cutoutCenterXInWindow = dm.widthPixels * 0.5f
             cutoutCenterYInWindow = (topInsetPx * 0.50f).coerceAtLeast(18f * density)
         }
     }
@@ -1132,8 +1136,18 @@ class ProfileHeaderMotionController(
         val flyLinear = ((c - 0.46f) / 0.54f).coerceIn(0f, 1f)
         val flyT = flyLinear * flyLinear * (3f - 2f * flyLinear)
 
-        // Exact horizontal center correction (compensates non-0.5 horizontalBias on photoCard!)
-        val centerCorrectionX = (baseParentWidth * 0.5f) - baseShapeCenterXInParent
+        // Live parent-to-window coordinates eliminate any drift from stale padding/inset captures.
+        val parentView = photoCard.parent as? View
+        val parentLoc = IntArray(2)
+        parentView?.getLocationInWindow(parentLoc)
+        val dm = context.resources.displayMetrics
+        val resolvedCutoutX = if (cutoutCenterXInWindow > 0f) cutoutCenterXInWindow else dm.widthPixels * 0.5f
+        val resolvedCutoutY = if (cutoutCenterYInWindow > 0f) cutoutCenterYInWindow else (topInsetPx * 0.50f).coerceAtLeast(18f * density)
+        val centerCorrectionX = if (parentView != null && parentView.width > 0) {
+            (resolvedCutoutX - parentLoc[0]) - baseShapeCenterXInParent
+        } else {
+            (baseParentWidth * 0.5f) - baseShapeCenterXInParent
+        }
 
         // 1. All 4 buttons individually fly straight into the forming droplet's exact (cx, cy) center!
         val holdCompensationY = currentScrollY * 0.42f * formT
@@ -1203,10 +1217,14 @@ class ProfileHeaderMotionController(
         statusView.alpha = statusAlpha
         statusView.visibility = if (statusAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
 
-        // 3. Stage 1 holds avatar gently while preserving ANY avatar frame shape & shrinking into droplet.
-        //    Stage 2 shoots the formed droplet straight up dead-center into the camera cutout.
-        val currentUnshiftedCenterY = baseShapeCenterYInWindow - currentScrollY
-        val dyToCutout = cutoutCenterYInWindow - currentUnshiftedCenterY
+        // 3. Stage 1 holds avatar gently while morphing any frame shape into a circle.
+        //    Stage 2 launches the droplet directly into the exact live cutout (X, Y) in window.
+        val currentUnshiftedCenterY = if (parentView != null) {
+            parentLoc[1] + baseShapeCenterYInParent
+        } else {
+            baseShapeCenterYInWindow - currentScrollY
+        }
+        val dyToCutout = resolvedCutoutY - currentUnshiftedCenterY
         val dropletY = lerp(holdCompensationY, dyToCutout, flyT)
 
         val stretch = sin(flyLinear * PI.toFloat()) * 0.065f

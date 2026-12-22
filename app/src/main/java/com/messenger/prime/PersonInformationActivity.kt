@@ -670,12 +670,41 @@ class PersonInformationActivity : AppCompatActivity() {
     private var stickyToolbarMotionProgress = 0f
     private var isStickyToolbarOutlineRounded = false
     private var currentStickyToolbarCornerPx = 0f
+    private var stickyToolbarDroplet: View? = null
     private val stickyToolbarOutlineProvider = object : android.view.ViewOutlineProvider() {
         override fun getOutline(view: View, outline: android.graphics.Outline) {
             if (view.width <= 0 || view.height <= 0) return
             val maxR = minOf(view.width, view.height) * 0.5f
             outline.setRoundRect(0, 0, view.width, view.height, currentStickyToolbarCornerPx.coerceIn(0f, maxR))
         }
+    }
+
+    private fun ensureStickyToolbarDroplet(): View? {
+        stickyToolbarDroplet?.let { return it }
+        val toolbarParent = binding.blurStickyToolbar.parent as? ViewGroup ?: return null
+        val d = resources.displayMetrics.density
+        val sizePx = (36 * d).toInt()
+        val dot = View(this).apply {
+            isClickable = false
+            isFocusable = false
+            visibility = View.GONE
+            alpha = 0f
+            elevation = 16f * d
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(
+                    if (SettingsSupport.isDarkThemeActive(this@PersonInformationActivity)) {
+                        Color.argb(235, 18, 22, 32)
+                    } else {
+                        ContextCompat.getColor(this@PersonInformationActivity, R.color.prime_text_primary)
+                    }
+                )
+            }
+        }
+        val lp = FrameLayout.LayoutParams(sizePx, sizePx, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        toolbarParent.addView(dot, lp)
+        stickyToolbarDroplet = dot
+        return dot
     }
 
     private fun resetStickyToolbarTransform() {
@@ -688,6 +717,10 @@ class PersonInformationActivity : AppCompatActivity() {
         toolbar.alpha = if (isToolbarVisible || isNotes) 1f else 0f
         toolbar.isEnabled = true
         toolbar.isClickable = true
+        stickyToolbarDroplet?.apply {
+            visibility = View.GONE
+            alpha = 0f
+        }
         binding.btnStickyBack.apply {
             isEnabled = true
             translationX = 0f
@@ -730,34 +763,41 @@ class PersonInformationActivity : AppCompatActivity() {
         if (isNotes || isTwoPaneActive || isFloatingModal || isHeaderMotionDisabled()) return
 
         val d = resources.displayMetrics.density
-        // Start right after ProfileHeaderMotionController finishes collapsing the avatar into the cutout (220dp)
-        // and stay fully open through "Фото и видео" and the entire media grid.
+        // Stage 1 (0.00..0.38): a real circular droplet flies down straight out of the front camera cutout.
+        // Stage 2 (0.34..1.00): that droplet expands into the full toolbar while its components unfold outward.
         val startY = 220f * d
-        val rangeY = 100f * d
+        val rangeY = 115f * d
         val raw = ((scrollY - startY) / rangeY).coerceIn(0f, 1f)
-        val p = raw * raw * (3f - 2f * raw)
-        val barRaw = (raw / 0.84f).coerceIn(0f, 1f)
-        val barP = barRaw * barRaw * (3f - 2f * barRaw)
-        val compRaw = ((raw - 0.24f) / 0.76f).coerceIn(0f, 1f)
+
+        val dropRaw = (raw / 0.38f).coerceIn(0f, 1f)
+        val dropP = dropRaw * dropRaw * (3f - 2f * dropRaw)
+
+        val expandRaw = ((raw - 0.32f) / 0.68f).coerceIn(0f, 1f)
+        val expandP = expandRaw * expandRaw * (3f - 2f * expandRaw)
+
+        val compRaw = ((raw - 0.44f) / 0.56f).coerceIn(0f, 1f)
         val compP = compRaw * compRaw * (3f - 2f * compRaw)
-        val tabRaw = ((raw - 0.40f) / 0.60f).coerceIn(0f, 1f)
+
+        val tabRaw = ((raw - 0.56f) / 0.44f).coerceIn(0f, 1f)
         val tabP = tabRaw * tabRaw * (3f - 2f * tabRaw)
 
         val toolbar = binding.blurStickyToolbar
+        val droplet = ensureStickyToolbarDroplet()
         toolbar.animate().cancel()
 
-        if (p <= 0.005f) {
+        if (raw <= 0.005f) {
             if (isToolbarVisible || toolbar.visibility != View.GONE) {
                 isToolbarVisible = false
                 toolbar.visibility = View.GONE
                 toolbar.alpha = 0f
-                toolbar.translationY = -(topSystemInset.toFloat() * 0.45f + 22f * d)
-                toolbar.scaleX = 0.18f
-                toolbar.scaleY = 0.22f
                 toolbar.isEnabled = false
                 toolbar.isClickable = false
                 binding.btnStickyBack.isEnabled = false
                 setBlurAutoUpdateSafe(toolbar, false)
+            }
+            droplet?.apply {
+                visibility = View.GONE
+                alpha = 0f
             }
             if (isStickyToolbarOutlineRounded) {
                 toolbar.clipToOutline = false
@@ -768,6 +808,51 @@ class PersonInformationActivity : AppCompatActivity() {
             return
         }
 
+        // Compute exact cutout center relative to the toolbar parent
+        val parentLoc = IntArray(2)
+        (toolbar.parent as? View)?.getLocationInWindow(parentLoc)
+        val insets = ViewCompat.getRootWindowInsets(binding.root)
+        val cutoutRect = insets?.displayCutout?.boundingRects?.firstOrNull()
+        val cutoutYInParent = if (cutoutRect != null && cutoutRect.height() > 0) {
+            cutoutRect.exactCenterY() - parentLoc[1]
+        } else {
+            (topSystemInset * 0.50f).coerceAtLeast(18f * d)
+        }
+
+        val toolbarTargetCenterY = if (toolbar.height > 0) {
+            toolbar.top + toolbar.height * 0.5f
+        } else {
+            topSystemInset + 54f * d
+        }
+
+        // Drive the emerging circular droplet straight down from the camera cutout
+        droplet?.let { dot ->
+            val dotSize = dot.height.takeIf { it > 0 }?.toFloat() ?: (36f * d)
+            val startTopY = cutoutYInParent - dotSize * 0.5f
+            val endTopY = toolbarTargetCenterY - dotSize * 0.5f
+            dot.translationY = startTopY + (endTopY - startTopY) * dropP
+            val dotScale = (0.28f + 0.72f * dropP) * (1f + 0.65f * expandP)
+            dot.scaleX = dotScale
+            dot.scaleY = dotScale
+            val fadeOut = 1f - ((raw - 0.34f) / 0.28f).coerceIn(0f, 1f)
+            val dotAlpha = ((raw / 0.14f).coerceIn(0f, 1f)) * fadeOut
+            dot.alpha = dotAlpha
+            dot.visibility = if (dotAlpha > 0.01f) View.VISIBLE else View.GONE
+        }
+
+        if (expandP <= 0.005f) {
+            if (isToolbarVisible || toolbar.visibility != View.GONE) {
+                isToolbarVisible = false
+                toolbar.visibility = View.GONE
+                toolbar.alpha = 0f
+                toolbar.isEnabled = false
+                toolbar.isClickable = false
+                setBlurAutoUpdateSafe(toolbar, false)
+            }
+            stickyToolbarMotionProgress = raw
+            return
+        }
+
         if (!isToolbarVisible || toolbar.visibility != View.VISIBLE) {
             isToolbarVisible = true
             toolbar.visibility = View.VISIBLE
@@ -775,7 +860,7 @@ class PersonInformationActivity : AppCompatActivity() {
         }
 
         if (toolbar.width <= 0 || toolbar.height <= 0) {
-            toolbar.alpha = p
+            toolbar.alpha = expandP
             toolbar.post {
                 if (!isFinishing && !isDestroyed && !isNotes && !isTwoPaneActive && !isFloatingModal && !isHeaderMotionDisabled()) {
                     updateStickyToolbarCutoutMotion(binding.nestedScrollView.scrollY)
@@ -784,53 +869,57 @@ class PersonInformationActivity : AppCompatActivity() {
             return
         }
 
-        // Droplet -> full toolbar container morph anchored right under the front camera cutout
-        toolbar.pivotX = toolbar.width * 0.5f
-        toolbar.pivotY = 0f
-        val startDropY = -(topSystemInset.toFloat() * 0.45f + 22f * d)
-        toolbar.translationY = startDropY * (1f - barP)
-        toolbar.scaleX = 0.18f + 0.82f * barP
-        toolbar.scaleY = 0.22f + 0.78f * barP
-        toolbar.alpha = (raw / 0.32f).coerceIn(0f, 1f)
+        // Toolbar literally blooms out of the circular droplet centered at (toolbarCenterX, toolbarCenterY)
+        val w = toolbar.width.toFloat()
+        val h = toolbar.height.toFloat()
+        val circleScaleX = ((36f * d) / w).coerceIn(0.08f, 0.35f)
+        val circleScaleY = ((36f * d) / h).coerceIn(0.18f, 0.55f)
 
-        // Inner components fly out from the droplet center into their resting toolbar slots
-        val toolbarCenterX = toolbar.width * 0.5f
+        toolbar.pivotX = w * 0.5f
+        toolbar.pivotY = h * 0.5f
+        toolbar.translationY = 0f
+        toolbar.scaleX = circleScaleX + (1f - circleScaleX) * expandP
+        toolbar.scaleY = circleScaleY + (1f - circleScaleY) * expandP
+        toolbar.alpha = (expandRaw / 0.35f).coerceIn(0f, 1f)
+
+        // Inner components fly out from the exact droplet center into their toolbar positions
+        val toolbarCenterX = w * 0.5f
         val backView = binding.btnStickyBack
         val backCenterX = (backView.left + backView.width * 0.5f).takeIf { it > 0f } ?: (40f * d)
-        backView.translationX = (toolbarCenterX - backCenterX) * 0.45f * (1f - compP)
-        backView.translationY = -12f * d * (1f - compP)
-        backView.scaleX = 0.48f + 0.52f * compP
-        backView.scaleY = 0.48f + 0.52f * compP
+        backView.translationX = (toolbarCenterX - backCenterX) * 0.55f * (1f - compP)
+        backView.translationY = 0f
+        backView.scaleX = 0.42f + 0.58f * compP
+        backView.scaleY = 0.42f + 0.58f * compP
         backView.alpha = compP
 
         binding.tvStickyName.apply {
-            translationY = -14f * d * (1f - compP)
-            scaleX = 0.72f + 0.28f * compP
-            scaleY = 0.72f + 0.28f * compP
+            translationY = -8f * d * (1f - compP)
+            scaleX = 0.68f + 0.32f * compP
+            scaleY = 0.68f + 0.32f * compP
             alpha = compP
         }
         binding.tvStickyStatus.apply {
-            translationY = -12f * d * (1f - compP)
-            scaleX = 0.76f + 0.24f * compP
-            scaleY = 0.76f + 0.24f * compP
+            translationY = -6f * d * (1f - compP)
+            scaleX = 0.72f + 0.28f * compP
+            scaleY = 0.72f + 0.28f * compP
             alpha = compP
         }
         binding.scrollCategoryTabsSticky.apply {
             pivotX = (width * 0.5f).coerceAtLeast(1f)
             pivotY = 0f
-            translationY = -18f * d * (1f - tabP)
-            scaleX = 0.58f + 0.42f * tabP
-            scaleY = 0.68f + 0.32f * tabP
+            translationY = -14f * d * (1f - tabP)
+            scaleX = 0.54f + 0.46f * tabP
+            scaleY = 0.62f + 0.38f * tabP
             alpha = tabP
         }
 
-        val interactive = p >= 0.65f
+        val interactive = expandP >= 0.70f
         toolbar.isEnabled = interactive
         toolbar.isClickable = interactive
         backView.isEnabled = interactive
 
-        if (barP < 0.995f) {
-            currentStickyToolbarCornerPx = minOf(toolbar.width, toolbar.height) * 0.5f * (1f - barP)
+        if (expandP < 0.995f) {
+            currentStickyToolbarCornerPx = minOf(w, h) * 0.5f * (1f - expandP)
             if (!isStickyToolbarOutlineRounded) {
                 toolbar.outlineProvider = stickyToolbarOutlineProvider
                 toolbar.clipToOutline = true
@@ -843,7 +932,7 @@ class PersonInformationActivity : AppCompatActivity() {
             isStickyToolbarOutlineRounded = false
         }
 
-        stickyToolbarMotionProgress = p
+        stickyToolbarMotionProgress = raw
     }
 
     private fun setupStickyBlurToolbar(darkTheme: Boolean) {
