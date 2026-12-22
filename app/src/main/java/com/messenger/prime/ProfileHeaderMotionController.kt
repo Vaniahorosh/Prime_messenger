@@ -2,8 +2,11 @@ package com.messenger.prime
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +23,7 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
@@ -62,7 +66,11 @@ class ProfileHeaderMotionController(
     private val editCoverButton: View? = null,
     private val onExpandedLockChanged: ((Boolean) -> Unit)? = null,
     private val onOpenFullScreenPhoto: (() -> Unit)? = null,
-    private val isDisabled: () -> Boolean = { false }
+    private val isDisabled: () -> Boolean = { false },
+    private val noPhotoLayout: View? = null,
+    private val noPhotoNameView: TextView? = null,
+    private val noPhotoStatusView: View? = null,
+    private val noPhotoButtonsRow: View? = null
 ) {
     private enum class DragMode { NONE, VERTICAL_EXPAND, HORIZONTAL_HISTORY }
 
@@ -90,6 +98,29 @@ class ProfileHeaderMotionController(
     private var baseContentTopInScroll = 0f
     private var buttonNeutralCentersY = FloatArray(0)
     private var geometryReady = false
+
+    // No-photo mode geometry (layoutNoPhoto cluster, coordinates relative to layoutNoPhoto)
+    private var noPhotoBlockHeight = 0f
+    private var noPhotoLayoutLeft = 0f
+    private var noPhotoLayoutTop = 0f
+    private var noPhotoCenterX = 0f
+    private var noPhotoCenterY = 0f
+    private var noPhotoNameCenterX = 0f
+    private var noPhotoNameCenterY = 0f
+    private var noPhotoStatusCenterX = 0f
+    private var noPhotoStatusCenterY = 0f
+    private var noPhotoButtonCentersX = FloatArray(0)
+    private var noPhotoButtonCentersY = FloatArray(0)
+    private var noPhotoBaseCenterYInWindow = 0f
+
+    private val isNoPhotoModeActive: Boolean
+        get() = noPhotoLayout != null && noPhotoNameView != null && noPhotoLayout.visibility == View.VISIBLE
+
+    private val activeNameView: TextView
+        get() = if (isNoPhotoModeActive) (noPhotoNameView ?: nameView) else nameView
+
+    private val activeStatusView: View
+        get() = if (isNoPhotoModeActive) (noPhotoStatusView ?: statusView) else statusView
 
     private var basePhotoCardTranslationZ = photoCard.translationZ
     private var baseNameTranslationZ = nameView.translationZ
@@ -133,7 +164,44 @@ class ProfileHeaderMotionController(
         }
     }
 
-    // Soft dark optical droplet scrim (full-bleed rectangle so it respects ANY avatar frame shape without hard circle cut!)
+    // Feathered radial haze dot: no hard rim or stroke, just a soft misty core melting into air
+    inner class HazeDotView(context: Context, dotColor: Int) : View(context) {
+        private val hazePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        private var hazeShader: RadialGradient? = null
+        private val baseColor = dotColor
+
+        init {
+            isClickable = false
+            isFocusable = false
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            if (w <= 0 || h <= 0) return
+            val radius = min(w, h) * 0.5f
+            val cx = w * 0.5f
+            val cy = h * 0.5f
+            val r = Color.red(baseColor)
+            val g = Color.green(baseColor)
+            val b = Color.blue(baseColor)
+            val colors = intArrayOf(
+                Color.argb(235, r, g, b),
+                Color.argb(168, r, g, b),
+                Color.argb(72, r, g, b),
+                Color.argb(0, r, g, b)
+            )
+            val stops = floatArrayOf(0f, 0.32f, 0.66f, 1f)
+            hazeShader = RadialGradient(cx, cy, radius, colors, stops, Shader.TileMode.CLAMP)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val radius = min(width, height) * 0.5f
+            if (radius <= 0f) return
+            hazePaint.shader = hazeShader
+            canvas.drawCircle(width * 0.5f, height * 0.5f, radius, hazePaint)
+        }
+    }
+
+    // Previous full-bleed dark optical scrim for the photo collapse droplet
     private val dropletOverlay = View(context).apply {
         isClickable = false
         isFocusable = false
@@ -150,11 +218,32 @@ class ProfileHeaderMotionController(
         }
     }
 
+    private val noPhotoDropletSizePx = 60f * density
+
+    // Standalone soft haze dot used in Settings when there is no profile photo to blur
+    private val noPhotoDroplet = HazeDotView(context, resolveHazeDotColor()).apply {
+        alpha = 0f
+        visibility = View.INVISIBLE
+        pivotX = noPhotoDropletSizePx * 0.5f
+        pivotY = noPhotoDropletSizePx * 0.5f
+    }
+
+    private fun resolveHazeDotColor(): Int {
+        // Dark themes keep the deep black haze; light themes use the theme's on-surface ink
+        // so the dot automatically follows the active palette.
+        return if (SettingsSupport.isDarkThemeActive(context)) {
+            Color.BLACK
+        } else {
+            ContextCompat.getColor(context, R.color.prime_text_primary)
+        }
+    }
+
     // Real BlurView 4.0.0 frosted capsule mounted inside headerStaticBlock (in front of avatar)
     private val capsuleNameText = TextView(context).apply {
         setTextColor(if (isDark) Color.WHITE else Color.parseColor("#0F172A"))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        includeFontPadding = false
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
@@ -162,7 +251,8 @@ class ProfileHeaderMotionController(
 
     private val capsuleStatusText = TextView(context).apply {
         setTextColor(if (isDark) Color.argb(225, 241, 245, 249) else Color.argb(210, 30, 41, 59))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        includeFontPadding = false
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
@@ -172,18 +262,30 @@ class ProfileHeaderMotionController(
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(
-            (22f * density).toInt(),
-            (8f * density).toInt(),
-            (22f * density).toInt(),
-            (8f * density).toInt()
+            (14f * density).toInt(),
+            (5f * density).toInt(),
+            (14f * density).toInt(),
+            (5f * density).toInt()
         )
-        addView(capsuleNameText)
-        addView(capsuleStatusText)
+        addView(
+            capsuleNameText,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        addView(
+            capsuleStatusText,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
     private val capsuleBorderDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = 26f * density
+        cornerRadius = 20f * density
         setColor(
             if (isDark) Color.argb(110, 15, 23, 42)
             else Color.argb(150, 255, 255, 255)
@@ -200,8 +302,8 @@ class ProfileHeaderMotionController(
         isFocusable = false
         alpha = 0f
         visibility = View.GONE
-        elevation = 28f * density
-        translationZ = 28f * density
+        elevation = 14f * density
+        translationZ = 14f * density
         background = capsuleBorderDrawable
         outlineProvider = ViewOutlineProvider.BACKGROUND
         clipToOutline = true
@@ -244,7 +346,9 @@ class ProfileHeaderMotionController(
     }
 
     private val layoutChangeListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-        if (collapseProgress <= 0.001f && expandProgress <= 0.001f && nestedScrollView.scrollY == 0) {
+        if (isAttached && !isDisabled() &&
+            collapseProgress <= 0.001f && expandProgress <= 0.001f && nestedScrollView.scrollY == 0
+        ) {
             captureNeutralGeometry()
         }
     }
@@ -278,27 +382,32 @@ class ProfileHeaderMotionController(
 
         wrapAvatarInBlurTarget()
 
-        // Mount frosted droplet sheen inside photoCard (above avatar photo, below counter)
-        (photoCard as? ViewGroup)?.let { cardGroup ->
-            if (dropletOverlay.parent == null) {
-                val insertIdx = if (avatarBlurTarget != null) {
-                    (cardGroup.indexOfChild(avatarBlurTarget) + 1).coerceAtMost(cardGroup.childCount)
-                } else {
-                    cardGroup.childCount
-                }
-                cardGroup.addView(
-                    dropletOverlay,
-                    insertIdx,
-                    ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
+        // Mount dark droplet sheen inside the avatar frame so AvatarFrameLayout clips it
+        // exactly to the user's chosen M3E shape (flower, clover, gem, etc.).
+        val overlayParent = avatarFrameLayout ?: (photoCard as? ViewGroup)
+        if (overlayParent != null && dropletOverlay.parent == null) {
+            overlayParent.addView(
+                dropletOverlay,
+                overlayParent.childCount,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
                 )
-            }
+            )
         }
 
         // Mount frosted nickname capsule in headerStaticBlock (front of expanded photoCard)
         (headerStaticBlock as? ViewGroup)?.let { headerGroup ->
+            if (noPhotoLayout != null && noPhotoDroplet.parent == null) {
+                headerGroup.addView(
+                    noPhotoDroplet,
+                    0,
+                    ViewGroup.LayoutParams(
+                        noPhotoDropletSizePx.toInt(),
+                        noPhotoDropletSizePx.toInt()
+                    )
+                )
+            }
             if (expandedCapsule.parent == null) {
                 headerGroup.addView(
                     expandedCapsule,
@@ -325,9 +434,10 @@ class ProfileHeaderMotionController(
 
         syncCapsuleText()
         photoCard.addOnLayoutChangeListener(layoutChangeListener)
+        noPhotoLayout?.addOnLayoutChangeListener(layoutChangeListener)
 
         nestedScrollView.post {
-            if (!isAttached) return@post
+            if (!isAttached || isDisabled()) return@post
             updateWindowInsets(ViewCompat.getRootWindowInsets(nestedScrollView))
             captureNeutralGeometry()
             currentScrollY = nestedScrollView.scrollY
@@ -390,9 +500,11 @@ class ProfileHeaderMotionController(
         expandSpring.cancel()
         releaseVelocityTracker()
         photoCard.removeOnLayoutChangeListener(layoutChangeListener)
+        noPhotoLayout?.removeOnLayoutChangeListener(layoutChangeListener)
         expandedCapsule.setBlurAutoUpdate(false)
         (dropletOverlay.parent as? ViewGroup)?.removeView(dropletOverlay)
         (expandedCapsule.parent as? ViewGroup)?.removeView(expandedCapsule)
+        (noPhotoDroplet.parent as? ViewGroup)?.removeView(noPhotoDroplet)
         unwrapAvatarBlurTarget()
         clearPhotoRenderEffect()
         restorePhotoOutline()
@@ -402,6 +514,12 @@ class ProfileHeaderMotionController(
     fun onScrollChanged(scrollY: Int) {
         currentScrollY = scrollY
         if (!isAttached || isDisabled() || PrimeTransitions.areAnimationsDisabled(context)) return
+        if (isNoPhotoModeActive) {
+            if (!geometryReady) captureNeutralGeometry()
+            collapseProgress = computeCollapseProgress(scrollY)
+            applyState()
+            return
+        }
         if (!geometryReady && scrollY == 0) {
             captureNeutralGeometry()
         }
@@ -431,18 +549,23 @@ class ProfileHeaderMotionController(
     }
 
     fun syncCapsuleText() {
-        val nameText = nameView.text?.toString().orEmpty()
+        val nameText = activeNameView.text?.toString().orEmpty()
         capsuleNameText.text = nameText
-        val statusText = when (statusView) {
-            is TextView -> statusView.text?.toString().orEmpty()
-            is ViewGroup -> findFirstTextView(statusView)?.text?.toString().orEmpty()
+        val statusText = when (val status = activeStatusView) {
+            is TextView -> status.text?.toString().orEmpty()
+            is ViewGroup -> findFirstTextView(status)?.text?.toString().orEmpty()
             else -> ""
         }
         capsuleStatusText.text = statusText
         capsuleStatusText.visibility = if (statusText.isBlank()) View.GONE else View.VISIBLE
 
-        val maxW = (context.resources.displayMetrics.widthPixels - (64f * density).toInt()).coerceAtLeast((160f * density).toInt())
-        capsuleNameText.maxWidth = (maxW - (44f * density).toInt()).coerceAtLeast((120f * density).toInt())
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val maxW = minOf(
+            screenWidth - (64f * density).toInt(),
+            (236f * density).toInt()
+        ).coerceAtLeast((140f * density).toInt())
+        capsuleNameText.maxWidth = (maxW - (36f * density).toInt()).coerceAtLeast((104f * density).toInt())
+        capsuleStatusText.maxWidth = capsuleNameText.maxWidth
         expandedCapsule.measure(
             View.MeasureSpec.makeMeasureSpec(maxW, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -452,6 +575,7 @@ class ProfileHeaderMotionController(
     }
 
     fun handleBackPressed(): Boolean {
+        if (isNoPhotoModeActive) return false
         if (isExpandedLocked || expandProgress > 0.08f) {
             collapseExpandedMode()
             return true
@@ -459,7 +583,7 @@ class ProfileHeaderMotionController(
         return false
     }
 
-    fun isInExpandedMode(): Boolean = isExpandedLocked || expandProgress > 0.05f
+    fun isInExpandedMode(): Boolean = !isNoPhotoModeActive && (isExpandedLocked || expandProgress > 0.05f)
 
     /**
      * Returns true only when the header is strictly in its neutral default position
@@ -494,8 +618,44 @@ class ProfileHeaderMotionController(
         }
     }
 
+    /**
+     * Re-binds the controller after the header switched between photo / no-photo state
+     * or after the adaptive (tablet / two-pane) disabled state changed.
+     */
+    fun onModeChanged() {
+        if (!isAttached) return
+        expandSpring.cancel()
+        dragMode = DragMode.NONE
+        activePointerId = MotionEvent.INVALID_POINTER_ID
+        releaseVelocityTracker()
+        expandProgress = 0f
+        collapseProgress = 0f
+        val wasLocked = isExpandedLocked
+        isExpandedLocked = false
+        if (wasLocked) onExpandedLockChanged?.invoke(false)
+        clearPhotoRenderEffect()
+        restorePhotoOutline()
+        resetViews()
+        geometryReady = false
+        if (isDisabled()) return
+        nestedScrollView.post {
+            if (!isAttached || isDisabled()) return@post
+            captureNeutralGeometry()
+            currentScrollY = nestedScrollView.scrollY
+            collapseProgress = computeCollapseProgress(currentScrollY)
+            applyState()
+        }
+    }
+
     private fun captureNeutralGeometry() {
-        if (photoCard.width <= 0 || photoCard.height <= 0) return
+        if (isNoPhotoModeActive) {
+            captureNoPhotoGeometry()
+            return
+        }
+        if (photoCard.width <= 0 || photoCard.height <= 0) {
+            geometryReady = false
+            return
+        }
         if (nestedScrollView.scrollY != 0) return
 
         val prevTx = photoCard.translationX
@@ -548,8 +708,67 @@ class ProfileHeaderMotionController(
         geometryReady = true
     }
 
+    private fun captureNoPhotoGeometry() {
+        val layout = noPhotoLayout
+        val npName = noPhotoNameView
+        if (layout == null || npName == null || layout.width <= 0 || layout.height <= 0) {
+            geometryReady = false
+            return
+        }
+
+        noPhotoBlockHeight = layout.height.toFloat()
+        noPhotoLayoutLeft = layout.left.toFloat()
+        noPhotoLayoutTop = layout.top.toFloat()
+        noPhotoCenterX = layout.width * 0.5f
+        noPhotoCenterY = layout.height * 0.5f
+        noPhotoNameCenterX = npName.left + npName.width * 0.5f
+        noPhotoNameCenterY = npName.top + npName.height * 0.5f
+
+        val npStatus = noPhotoStatusView
+        if (npStatus != null) {
+            noPhotoStatusCenterX = npStatus.left + npStatus.width * 0.5f
+            noPhotoStatusCenterY = npStatus.top + npStatus.height * 0.5f
+        } else {
+            noPhotoStatusCenterX = noPhotoCenterX
+            noPhotoStatusCenterY = noPhotoCenterY
+        }
+
+        val row = noPhotoButtonsRow
+        if (row is ViewGroup) {
+            val count = row.childCount
+            if (noPhotoButtonCentersX.size != count) {
+                noPhotoButtonCentersX = FloatArray(count)
+                noPhotoButtonCentersY = FloatArray(count)
+            }
+            for (i in 0 until count) {
+                val child = row.getChildAt(i)
+                noPhotoButtonCentersX[i] = row.left + child.left + child.width * 0.5f
+                noPhotoButtonCentersY[i] = row.top + child.top + child.height * 0.5f
+            }
+        }
+
+        val loc = IntArray(2)
+        layout.getLocationInWindow(loc)
+        // Window Y is affected by current scroll; normalize back to neutral scrollY == 0.
+        noPhotoBaseCenterYInWindow = loc[1] + noPhotoCenterY + nestedScrollView.scrollY
+        geometryReady = true
+    }
+
     private fun computeCollapseProgress(scrollY: Int): Float {
-        val range = (220f * density).coerceAtLeast(1f)
+        val baseRange = (220f * density).coerceAtLeast(1f)
+        val range = if (isNoPhotoModeActive) {
+            // Short lists (e.g. search results) must still reach the fully hidden state at the bottom.
+            val child = nestedScrollView.getChildAt(0)
+            val viewport = nestedScrollView.height - nestedScrollView.paddingTop - nestedScrollView.paddingBottom
+            val maxScroll = if (child != null && viewport > 0) {
+                (child.measuredHeight - viewport).coerceAtLeast(0)
+            } else {
+                0
+            }
+            if (maxScroll in 1 until baseRange.toInt()) maxScroll.toFloat() else baseRange
+        } else {
+            baseRange
+        }
         return (scrollY / range).coerceIn(0f, 1f)
     }
 
@@ -564,6 +783,9 @@ class ProfileHeaderMotionController(
         if (!isAttached || isDisabled() || PrimeTransitions.areAnimationsDisabled(context)) {
             return false
         }
+        // No-photo mode has no avatar to zoom, so pull-to-expand / photo-open is disabled;
+        // scrolling still drives the collapse droplet through onScrollChanged().
+        if (isNoPhotoModeActive) return false
 
         val atTop = nestedScrollView.scrollY <= 2
         if (!atTop && !isExpandedLocked && expandProgress <= 0.01f && dragMode == DragMode.NONE) {
@@ -703,7 +925,13 @@ class ProfileHeaderMotionController(
     }
 
     private fun applyState() {
-        if (!isAttached || isDisabled() || !geometryReady || baseCardWidth <= 0f) return
+        if (!isAttached || isDisabled() || !geometryReady) return
+        if (isNoPhotoModeActive) {
+            // No avatar => no pull-to-expand / zoom; only the collapse droplet runs.
+            applyNoPhotoCollapseState(collapseProgress.coerceIn(0f, 1f))
+            return
+        }
+        if (baseCardWidth <= 0f) return
 
         val eRaw = expandProgress
         val e = eRaw.coerceIn(0f, 1f)
@@ -712,6 +940,119 @@ class ProfileHeaderMotionController(
         } else {
             applyCollapseState(collapseProgress.coerceIn(0f, 1f))
         }
+    }
+
+    private fun applyNoPhotoCollapseState(c: Float) {
+        val npName = noPhotoNameView ?: return
+        val npStatus = noPhotoStatusView
+        val row = noPhotoButtonsRow
+
+        // Keep photo-only / expand-only visuals in their neutral state
+        avatarFrameLayout?.setExpandToSquareFraction(0f)
+        coverViews.forEach {
+            it.translationY = 0f
+            it.alpha = 1f
+        }
+        sheetBackground?.translationY = 0f
+        headerStaticBlock.translationZ = baseHeaderTranslationZ
+        nameView.translationZ = baseNameTranslationZ
+        statusView.translationZ = baseStatusTranslationZ
+        if (expandedCapsule.visibility != View.GONE) {
+            expandedCapsule.setBlurAutoUpdate(false)
+            expandedCapsule.alpha = 0f
+            capsuleContent.alpha = 0f
+            expandedCapsule.visibility = View.GONE
+        }
+        dropletOverlay.alpha = 0f
+        clearPhotoRenderEffect()
+
+        // Same two-stage timing as the photo mode, compressed so the droplet has already
+        // reached the camera cutout and vanished before the body/search reaches the header.
+        val animC = (c / 0.58f).coerceIn(0f, 1f)
+        val formT = smoothStep((animC / 0.50f).coerceIn(0f, 1f))
+        val flyLinear = ((animC - 0.46f) / 0.54f).coerceIn(0f, 1f)
+        val flyT = flyLinear * flyLinear * (3f - 2f * flyLinear)
+
+        val holdCompensationY = currentScrollY * 0.42f * formT
+        val dropletCenterX = noPhotoCenterX
+        val dropletCenterY = noPhotoCenterY + holdCompensationY
+
+        // 1. All 4 buttons gather individually into the droplet center
+        if (row != null) {
+            row.translationX = 0f
+            row.translationY = 0f
+            row.scaleX = 1f
+            row.scaleY = 1f
+            row.alpha = 1f
+            row.isEnabled = animC < 0.25f
+            if (row is ViewGroup && row.childCount > 0) {
+                var anyBtnVisible = false
+                for (i in 0 until row.childCount) {
+                    val btnChild = row.getChildAt(i)
+                    val stagger = i * 0.028f
+                    val localT = smoothStep(((animC - stagger) / 0.42f).coerceIn(0f, 1f))
+                    val btnCenterX = noPhotoButtonCentersX.getOrNull(i) ?: noPhotoCenterX
+                    val btnCenterY = noPhotoButtonCentersY.getOrNull(i) ?: noPhotoCenterY
+                    val dx = dropletCenterX - btnCenterX
+                    val dy = dropletCenterY - btnCenterY
+                    val alpha = (1f - ((animC - stagger) / 0.36f).coerceIn(0f, 1f))
+                    btnChild.translationX = dx * localT
+                    btnChild.translationY = dy * localT
+                    val s = lerp(1f, 0.30f, localT)
+                    btnChild.scaleX = s
+                    btnChild.scaleY = s
+                    btnChild.alpha = alpha
+                    btnChild.visibility = if (alpha <= 0.01f) View.INVISIBLE else View.VISIBLE
+                    if (alpha > 0.01f) anyBtnVisible = true
+                }
+                row.visibility = if (anyBtnVisible) View.VISIBLE else View.INVISIBLE
+            }
+        }
+
+        // 2. Name & status glide straight into the forming droplet center
+        val nameAlpha = (1f - (animC / 0.42f).coerceIn(0f, 1f))
+        npName.translationX = (dropletCenterX - noPhotoNameCenterX) * formT
+        npName.translationY = (dropletCenterY - noPhotoNameCenterY) * formT
+        npName.scaleX = lerp(1f, 0.42f, formT)
+        npName.scaleY = lerp(1f, 0.42f, formT)
+        npName.alpha = nameAlpha
+        npName.visibility = if (nameAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
+
+        if (npStatus != null) {
+            val statusAlpha = (1f - (animC / 0.38f).coerceIn(0f, 1f))
+            npStatus.translationX = (dropletCenterX - noPhotoStatusCenterX) * formT
+            npStatus.translationY = (dropletCenterY - noPhotoStatusCenterY) * formT
+            npStatus.scaleX = lerp(1f, 0.38f, formT)
+            npStatus.scaleY = lerp(1f, 0.38f, formT)
+            npStatus.alpha = statusAlpha
+            npStatus.visibility = if (statusAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
+        }
+
+        // 3. Standalone droplet: forms in place, then flies into the camera cutout
+        val dyToCutout = cutoutCenterYInWindow - (noPhotoBaseCenterYInWindow - currentScrollY)
+        val dropDeltaY = lerp(holdCompensationY, dyToCutout, flyT)
+        noPhotoDroplet.translationX = noPhotoLayoutLeft + dropletCenterX - noPhotoDropletSizePx * 0.5f
+        noPhotoDroplet.translationY = noPhotoLayoutTop + noPhotoCenterY + dropDeltaY - noPhotoDropletSizePx * 0.5f
+
+        val formScale = lerp(0.42f, 1f, smoothStep((animC / 0.46f).coerceIn(0f, 1f)))
+        val dropletScale = if (flyLinear <= 0f) formScale else lerp(1f, 0.38f, flyT)
+        val stretch = sin(flyLinear * PI.toFloat()) * 0.10f
+        noPhotoDroplet.scaleX = dropletScale
+        noPhotoDroplet.scaleY = dropletScale + stretch
+
+        val dropletAlpha = when {
+            animC <= 0.06f -> 0f
+            animC <= 0.46f -> smoothStep(((animC - 0.06f) / 0.40f).coerceIn(0f, 1f))
+            else -> 1f - ((animC - 0.78f) / 0.22f).coerceIn(0f, 1f)
+        }
+        noPhotoDroplet.alpha = dropletAlpha
+        noPhotoDroplet.visibility = if (dropletAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
+
+        // 4. Bottom content smoothly rises to fill the empty header space
+        val collapseFillPx = (noPhotoBlockHeight * 0.55f).coerceIn(56f * density, 132f * density)
+        val contentLiftY = -collapseFillPx * smoothStep((c / 0.72f).coerceIn(0f, 1f))
+        contentSection?.translationY = contentLiftY
+        sheetBackground?.translationY = contentLiftY * 0.55f
     }
 
     private fun applyCollapseState(c: Float) {
@@ -953,7 +1294,7 @@ class ProfileHeaderMotionController(
         }
 
         // 4. Visible smooth glide of Name & Status IN FRONT of the avatar straight INTO the frosted capsule!
-        val capsuleHeight = cachedCapsuleHeight.takeIf { it > 0 }?.toFloat() ?: (58f * density)
+        val capsuleHeight = cachedCapsuleHeight.takeIf { it > 0 }?.toFloat() ?: (46f * density)
         val capsuleTargetTopInHeader = expandedBottomInHeader - capsuleHeight - 14f * density
         val capsuleTargetCenterInParent = (capsuleTargetTopInHeader - parentTop) + capsuleHeight * 0.5f
 
@@ -1070,10 +1411,10 @@ class ProfileHeaderMotionController(
         }
     }
 
-    private fun resetButtonChildren() {
-        if (leftButtonsColumn is ViewGroup) {
-            for (i in 0 until leftButtonsColumn.childCount) {
-                leftButtonsColumn.getChildAt(i).apply {
+    private fun resetButtonChildren(container: View?) {
+        if (container is ViewGroup) {
+            for (i in 0 until container.childCount) {
+                container.getChildAt(i).apply {
                     translationX = 0f
                     translationY = 0f
                     scaleX = 1f
@@ -1083,6 +1424,11 @@ class ProfileHeaderMotionController(
                 }
             }
         }
+    }
+
+    private fun resetButtonChildren() {
+        resetButtonChildren(leftButtonsColumn)
+        resetButtonChildren(noPhotoButtonsRow)
     }
 
     private fun resetViews() {
@@ -1097,6 +1443,39 @@ class ProfileHeaderMotionController(
             isEnabled = true
             elevation = baseLeftColElevation
             translationZ = baseLeftColTranslationZ
+        }
+        noPhotoButtonsRow?.apply {
+            visibility = View.VISIBLE
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+            isEnabled = true
+        }
+        noPhotoNameView?.apply {
+            visibility = View.VISIBLE
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+        }
+        noPhotoStatusView?.apply {
+            visibility = View.VISIBLE
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+        }
+        noPhotoDroplet.apply {
+            visibility = View.INVISIBLE
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 0f
         }
         editCoverButton?.apply {
             visibility = View.VISIBLE

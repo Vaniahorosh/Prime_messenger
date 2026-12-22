@@ -89,6 +89,7 @@ class SettingsActivity : AppCompatActivity() {
     private var latestBottomInset: Int = 0
     private var activePhotoPickerSheet: PhotoPickerBottomSheet? = null
     private var headerMotionController: ProfileHeaderMotionController? = null
+    private var isTwoPaneHubLayout: Boolean = false
     private var isPickerForCover: Boolean = false
     private var cachedSearchEntries: List<SettingsSearchRegistry.ResolvedSearchEntry>? = null
     private var activeSearchQuery: String = ""
@@ -584,7 +585,11 @@ class SettingsActivity : AppCompatActivity() {
                     openFullPhoto()
                 }
             },
-            isDisabled = { isPhotoMenuMode.value }
+            isDisabled = { isHeaderMotionDisabled() },
+            noPhotoLayout = b.layoutNoPhoto,
+            noPhotoNameView = b.tvUserNameStatic,
+            noPhotoStatusView = b.tvStatusStatic,
+            noPhotoButtonsRow = b.layoutNoPhotoButtons
         ).also { it.attach() }
 
         b.nestedScrollView.setOnScrollChangeListener(
@@ -676,8 +681,14 @@ class SettingsActivity : AppCompatActivity() {
 
         val mainContainer = b.headerStaticBlock.parent as? androidx.constraintlayout.widget.ConstraintLayout ?: return
         val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
+        val wasHeaderMotionDisabled = isHeaderMotionDisabled()
+        isTwoPaneHubLayout = profile.isTwoPaneHub
+        val headerMotionDisabledChanged = wasHeaderMotionDisabled != isHeaderMotionDisabled()
         val adaptiveSig = "${profile.isTwoPaneHub}|${profile.safeWidthPx}|$topInset|$railClearance"
-        if (lastAdaptiveLayoutSig == adaptiveSig) return
+        if (lastAdaptiveLayoutSig == adaptiveSig) {
+            if (headerMotionDisabledChanged) headerMotionController?.onModeChanged()
+            return
+        }
         lastAdaptiveLayoutSig = adaptiveSig
 
         val constraintSet = androidx.constraintlayout.widget.ConstraintSet()
@@ -879,7 +890,14 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
         constraintSet.applyTo(mainContainer)
+        if (headerMotionDisabledChanged) headerMotionController?.onModeChanged()
     }
+
+    private fun isHeaderMotionDisabled(): Boolean =
+        isPhotoMenuMode.value ||
+            isTwoPaneHubLayout ||
+            PrimeTransitions.isTabletOrMultiPane(this) ||
+            PrimeTransitions.isEmbedded(this)
 
     private fun updateLeftColumnSizing(
         b: ActivitySettingsContentBinding,
@@ -1814,6 +1832,7 @@ class SettingsActivity : AppCompatActivity() {
             if (isPhotoMenuMode.value) togglePhotoMenuMode(false)
         }
         updatePhotoCardImage(b)
+        headerMotionController?.onModeChanged()
     }
 
     private fun openFullPhoto() {
@@ -2026,6 +2045,7 @@ class SettingsActivity : AppCompatActivity() {
         setupBottomNav()
         binding?.let { b ->
             ViewCompat.requestApplyInsets(b.root)
+            b.root.post { headerMotionController?.onModeChanged() }
         }
     }
 

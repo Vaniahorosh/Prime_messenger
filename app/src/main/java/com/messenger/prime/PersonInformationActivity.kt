@@ -117,6 +117,14 @@ class PersonInformationActivity : AppCompatActivity() {
     private val isFloatingModal: Boolean
         get() = ::binding.isInitialized && binding.personModalWindow != null
 
+    private fun isHeaderMotionDisabled(): Boolean =
+        isNotes ||
+            isTwoPaneActive ||
+            isSelectionBarVisible ||
+            isFloatingModal ||
+            PrimeTransitions.isTabletOrMultiPane(this) ||
+            PrimeTransitions.isEmbedded(this)
+
     private val modalBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             dismissModalWindow()
@@ -394,6 +402,7 @@ class PersonInformationActivity : AppCompatActivity() {
             ViewCompat.requestApplyInsets(binding.root)
             binding.root.post {
                 updateMediaGridSpans()
+                headerMotionController?.onModeChanged()
             }
         }
     }
@@ -705,7 +714,7 @@ class PersonInformationActivity : AppCompatActivity() {
             editCoverButton = null,
             onExpandedLockChanged = { locked -> expandedHeaderBackCallback.isEnabled = locked },
             onOpenFullScreenPhoto = { openAvatarInMediaPlayer() },
-            isDisabled = { isNotes || isTwoPaneActive || isSelectionBarVisible }
+            isDisabled = { isHeaderMotionDisabled() }
         ).also { controller ->
             controller.attach()
             controller.updateWindowInsets(ViewCompat.getRootWindowInsets(binding.root))
@@ -764,6 +773,7 @@ class PersonInformationActivity : AppCompatActivity() {
         val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
         val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
         val d = resources.displayMetrics.density
+        val wasTwoPaneActive = isTwoPaneActive
 
         val adaptiveRoot = binding.personAdaptiveRoot
         val scrollRoot = binding.personScrollRoot
@@ -1032,6 +1042,10 @@ class PersonInformationActivity : AppCompatActivity() {
                 binding.blurStickyToolbar.alpha = 0f
                 setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
             }
+        }
+
+        if (wasTwoPaneActive != isTwoPaneActive) {
+            headerMotionController?.onModeChanged()
         }
 
         binding.root.post {
