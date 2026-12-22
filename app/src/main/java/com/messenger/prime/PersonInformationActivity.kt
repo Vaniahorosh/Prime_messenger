@@ -822,8 +822,8 @@ class PersonInformationActivity : AppCompatActivity() {
             (topSystemInset * 0.50f).coerceIn(10f * d, h * 0.45f)
         }
 
-        val startDotRadius = (16f * d).coerceAtMost(minOf(w, h) * 0.35f)
-        val currentDotRadius = startDotRadius + (10f * d) * dropP
+        val startDotRadius = (8f * d).coerceAtMost(minOf(w, h) * 0.22f)
+        val currentDotRadius = startDotRadius + (4f * d) * dropP
         val cx = cutoutCenterX + (w * 0.5f - cutoutCenterX) * expandP
         val cy = cutoutCenterY + (h * 0.5f - cutoutCenterY) * dropP
 
