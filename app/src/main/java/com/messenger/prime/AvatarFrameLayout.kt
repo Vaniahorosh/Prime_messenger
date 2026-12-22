@@ -36,6 +36,24 @@ class AvatarFrameLayout @JvmOverloads constructor(
     private var frameKey: String = AvatarFrameHelper.DEFAULT_FRAME_KEY
     private var passthrough: Boolean = false
     private var expandToSquareFraction: Float = 0f
+    private var collapseCircleFraction: Float = 0f
+
+    // Strict per-shape geometry measured from the actual frame path (view coordinates).
+    private var shapeMinRadius = 0f
+    private var shapeMaxRadius = 0f
+    private var coverScale = 1f
+
+    val shapeCenterX: Float
+        get() = width * 0.5f
+    val shapeCenterY: Float
+        get() = height * 0.5f
+
+    fun setCollapseCircleFraction(fraction: Float) {
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (collapseCircleFraction == clamped) return
+        collapseCircleFraction = clamped
+        invalidate()
+    }
 
     var frameRotation: Float = 0f
         set(value) {
@@ -62,6 +80,7 @@ class AvatarFrameLayout @JvmOverloads constructor(
 
     private val basePath = Path()
     private val drawPath = Path()
+    private val circleClipPath = Path()
     private val rotMatrix = Matrix()
 
     private var cachedWidth = -1
@@ -134,7 +153,7 @@ class AvatarFrameLayout @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        if (passthrough || expandToSquareFraction >= 0.99f) {
+        if (passthrough || expandToSquareFraction >= 0.999f) {
             super.dispatchDraw(canvas)
             return
         }
@@ -145,6 +164,17 @@ class AvatarFrameLayout @JvmOverloads constructor(
         }
 
         canvas.withClip(drawPath) {
+            if (collapseCircleFraction > 0.001f && shapeMaxRadius > 0f) {
+                val radius = shapeMaxRadius + (shapeMinRadius - shapeMaxRadius) * collapseCircleFraction
+                circleClipPath.rewind()
+                circleClipPath.addCircle(
+                    width * 0.5f,
+                    height * 0.5f,
+                    radius.coerceAtLeast(0.5f),
+                    Path.Direction.CW
+                )
+                clipPath(circleClipPath)
+            }
             if (Color.alpha(bgFillPaint.color) > 0) {
                 drawPath(drawPath, bgFillPaint)
             }
@@ -176,6 +206,10 @@ class AvatarFrameLayout @JvmOverloads constructor(
                 minSide = minOf(w, h).toFloat(),
                 strokeW = strokeW
             )
+            val radial = AvatarFrameHelper.measureRadialRange(basePath, w / 2f, h / 2f)
+            shapeMinRadius = radial[0].coerceAtLeast(1f)
+            shapeMaxRadius = radial[1].coerceAtLeast(shapeMinRadius)
+            coverScale = ((kotlin.math.hypot(w / 2f, h / 2f) + 0.5f) / shapeMinRadius).coerceAtLeast(1f)
             updateRotatedPath(w / 2f, h / 2f)
         }
     }
@@ -183,7 +217,7 @@ class AvatarFrameLayout @JvmOverloads constructor(
     private fun updateRotatedPath(cx: Float, cy: Float) {
         drawPath.rewind()
         if (basePath.isEmpty) return
-        val s = 1f + expandToSquareFraction * 0.55f
+        val s = 1f + (coverScale - 1f) * expandToSquareFraction
         if (frameRotation == 0f && expandToSquareFraction <= 0.001f) {
             drawPath.addPath(basePath)
         } else {

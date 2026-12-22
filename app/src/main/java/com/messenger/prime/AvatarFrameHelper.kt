@@ -429,7 +429,7 @@ object AvatarFrameHelper {
 
         val targetMaxRadius = ((minSide / 2f) - strokeW).coerceAtLeast(1f)
         val rawPath = polygonProvider().toPath()
-        val maxR = measureMaxRadiusFromOrigin(rawPath).coerceAtLeast(0.001f)
+        val maxR = measureRadialRange(rawPath, 0f, 0f)[1].coerceAtLeast(0.001f)
         val scale = targetMaxRadius / maxR
         val matrix = Matrix().apply {
             postScale(scale, scale)
@@ -439,34 +439,49 @@ object AvatarFrameHelper {
         outPath.addPath(rawPath)
     }
 
-    private fun measureMaxRadiusFromOrigin(path: Path): Float {
-        val pm = PathMeasure(path, false)
+    /**
+     * Samples every contour of [path] at sub-pixel steps and returns
+     * `[minRadius, maxRadius]` relative to ([cx], [cy]).
+     *
+     * minRadius = exact inscribed radius of the shape around its origin,
+     * maxRadius = exact circumscribed radius (farthest point of the outline).
+     * Both are used to apply strict shape-aware clipping/expansion math.
+     */
+    internal fun measureRadialRange(path: Path, cx: Float, cy: Float): FloatArray {
+        var minDist = Float.MAX_VALUE
         var maxDist = 0f
+        var hasSamples = false
+        val pm = PathMeasure(path, false)
         val pos = FloatArray(2)
         do {
-            val len = pm.length
-            if (len > 0f) {
-                val steps = 96
+            val length = pm.length
+            if (length > 0f) {
+                val steps = (length / 0.75f).toInt().coerceIn(256, 4096)
                 for (i in 0..steps) {
-                    val d = (len * i) / steps
+                    val d = length * i / steps
                     if (pm.getPosTan(d, pos, null)) {
-                        val r = hypot(pos[0], pos[1])
-                        if (r > maxDist) maxDist = r
+                        val dist = hypot(pos[0] - cx, pos[1] - cy)
+                        if (dist < minDist) minDist = dist
+                        if (dist > maxDist) maxDist = dist
+                        hasSamples = true
                     }
                 }
             }
         } while (pm.nextContour())
 
-        if (maxDist <= 0.001f) {
+        if (!hasSamples) {
             val rect = RectF()
             path.computeBounds(rect, true)
-            maxDist = maxOf(
-                hypot(rect.left, rect.top),
-                hypot(rect.right, rect.top),
-                hypot(rect.left, rect.bottom),
-                hypot(rect.right, rect.bottom)
+            val corners = floatArrayOf(
+                hypot(rect.left - cx, rect.top - cy),
+                hypot(rect.right - cx, rect.top - cy),
+                hypot(rect.left - cx, rect.bottom - cy),
+                hypot(rect.right - cx, rect.bottom - cy)
             )
+            minDist = corners.minOrNull() ?: 0f
+            maxDist = corners.maxOrNull() ?: 0f
         }
-        return maxDist
+        if (minDist == Float.MAX_VALUE) minDist = 0f
+        return floatArrayOf(minDist, maxDist)
     }
 }

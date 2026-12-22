@@ -130,11 +130,18 @@ class ProfileHeaderMotionController(
     private var baseHeaderTranslationZ = headerStaticBlock.translationZ
     private var basePhotoOutlineProvider: ViewOutlineProvider? = photoCard.outlineProvider
     private var basePhotoClipToOutline = photoCard.clipToOutline
+    private var basePhotoSpotShadowColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) photoCard.outlineSpotShadowColor else 0
+    private var basePhotoAmbientShadowColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) photoCard.outlineAmbientShadowColor else 0
     private var avatarFrameLayout: AvatarFrameLayout? = null
     private var lastAppliedBlurRadius = 0f
     private var currentClipRadiusPx = 0f
     private var photoCardShadowSuppressed = false
     private var isCustomOutlineActive = false
+    private var baseShapeCenterLocalX = 0f
+    private var baseShapeCenterLocalY = 0f
+    private var baseShapeCenterXInParent = 0f
+    private var baseShapeCenterYInParent = 0f
+    private var baseShapeCenterYInWindow = 0f
 
     // Normalized channels (mutually exclusive: expand > 0 disables collapse)
     private var collapseProgress = 0f
@@ -155,6 +162,7 @@ class ProfileHeaderMotionController(
     // Local BlurTarget wrapping ONLY the avatar photo view inside photoCard (never counter/capsule)
     private var avatarBlurTarget: BlurTarget? = null
     private var wrappedAvatarView: View? = null
+    private var avatarContentViews: List<View> = emptyList()
 
     // Rounded dynamic outline for crisp circular droplet (collapse) and rounded card (expand).
     // Alpha 0 removes the cast elevation shadow so photoCard never paints a rectangular
@@ -480,6 +488,15 @@ class ProfileHeaderMotionController(
         avatarBlurTarget = target
         wrappedAvatarView = avatarChild
         avatarFrameLayout = avatarChild as? AvatarFrameLayout
+        avatarContentViews = avatarChild.let { container ->
+            if (container is ViewGroup) {
+                (0 until container.childCount)
+                    .map { container.getChildAt(it) }
+                    .filter { it !== dropletOverlay }
+            } else {
+                emptyList()
+            }
+        }
     }
 
     private fun unwrapAvatarBlurTarget() {
@@ -497,6 +514,7 @@ class ProfileHeaderMotionController(
         }
         avatarBlurTarget = null
         wrappedAvatarView = null
+        avatarContentViews = emptyList()
     }
 
     fun detach() {
@@ -680,6 +698,12 @@ class ProfileHeaderMotionController(
         baseCardCenterYInWindow = loc[1] + baseCardHeight * 0.5f
         baseCardCenterXInParent = photoCard.left + baseCardWidth * 0.5f
         baseCardCenterYInParent = photoCard.top + baseCardHeight * 0.5f
+        val frameView = avatarFrameLayout?.takeIf { it.width > 0 && it.height > 0 }
+        baseShapeCenterLocalX = frameView?.shapeCenterX ?: (baseCardWidth * 0.5f)
+        baseShapeCenterLocalY = frameView?.shapeCenterY ?: (baseCardHeight * 0.5f)
+        baseShapeCenterXInParent = photoCard.left + baseShapeCenterLocalX
+        baseShapeCenterYInParent = photoCard.top + baseShapeCenterLocalY
+        baseShapeCenterYInWindow = loc[1] + baseShapeCenterLocalY
         baseParentWidth = (photoCard.parent as? View)?.width?.toFloat()
             ?: context.resources.displayMetrics.widthPixels.toFloat()
 
@@ -953,6 +977,7 @@ class ProfileHeaderMotionController(
 
         // Keep photo-only / expand-only visuals in their neutral state
         avatarFrameLayout?.setExpandToSquareFraction(0f)
+        avatarFrameLayout?.setCollapseCircleFraction(0f)
         coverViews.forEach {
             it.translationY = 0f
             it.alpha = 1f
@@ -1062,6 +1087,7 @@ class ProfileHeaderMotionController(
     private fun applyCollapseState(c: Float) {
         // Reset expand-only visuals
         avatarFrameLayout?.setExpandToSquareFraction(0f)
+        restorePhotoOutline()
         coverViews.forEach {
             it.translationY = 0f
             it.alpha = 1f
@@ -1086,12 +1112,12 @@ class ProfileHeaderMotionController(
         val flyT = flyLinear * flyLinear * (3f - 2f * flyLinear)
 
         // Exact horizontal center correction (compensates non-0.5 horizontalBias on photoCard!)
-        val centerCorrectionX = (baseParentWidth * 0.5f) - baseCardCenterXInParent
+        val centerCorrectionX = (baseParentWidth * 0.5f) - baseShapeCenterXInParent
 
         // 1. All 4 buttons individually fly straight into the forming droplet's exact (cx, cy) center!
         val holdCompensationY = currentScrollY * 0.42f * formT
-        val dropletCenterX = baseCardCenterXInParent + centerCorrectionX * formT
-        val dropletCenterY = baseCardCenterYInParent + holdCompensationY
+        val dropletCenterX = baseShapeCenterXInParent + centerCorrectionX * formT
+        val dropletCenterY = baseShapeCenterYInParent + holdCompensationY
 
         leftButtonsColumn.translationX = 0f
         leftButtonsColumn.translationY = 0f
@@ -1158,7 +1184,7 @@ class ProfileHeaderMotionController(
 
         // 3. Stage 1 holds avatar gently while preserving ANY avatar frame shape & shrinking into droplet.
         //    Stage 2 shoots the formed droplet straight up dead-center into the camera cutout.
-        val currentUnshiftedCenterY = baseCardCenterYInWindow - currentScrollY
+        val currentUnshiftedCenterY = baseShapeCenterYInWindow - currentScrollY
         val dyToCutout = cutoutCenterYInWindow - currentUnshiftedCenterY
         val dropletY = lerp(holdCompensationY, dyToCutout, flyT)
 
@@ -1174,8 +1200,8 @@ class ProfileHeaderMotionController(
             lerp(0.28f, 0.14f, flyT) + stretch
         }
 
-        photoCard.pivotX = baseCardWidth * 0.5f
-        photoCard.pivotY = baseCardHeight * 0.5f
+        photoCard.pivotX = baseShapeCenterLocalX
+        photoCard.pivotY = baseShapeCenterLocalY
         photoCard.translationX = centerCorrectionX * formT
         photoCard.translationY = dropletY
         photoCard.scaleX = dropletScaleX
@@ -1186,14 +1212,14 @@ class ProfileHeaderMotionController(
         photoCard.isClickable = strictlyDefault
         photoCard.isLongClickable = strictlyDefault
 
-        // Keep the user's M3E frame shape while the avatar is large; only switch to a
-        // circular clip once it has already compacted into a tiny droplet. Using a small
-        // radius from c=0.34 clipped flower/clover petals into a premature square.
-        if (c > 0.56f) {
-            applyRoundedOutline(baseCardWidth * 0.5f, suppressShadow = true)
-        } else {
-            restorePhotoOutline()
-        }
+        // Strict per-shape droplet rounding: keep the exact frame silhouette while the
+        // avatar is large, then intersect its actual path with a circle whose radius is
+        // derived from this shape's measured inscribed/circumscribed radii (never a
+        // generic rounded-rect outline that crops petals/corners).
+        val dropletDiameterDp = (minOf(baseCardWidth, baseCardHeight) * minOf(dropletScaleX, dropletScaleY)) / density
+        val roundT = 1f - smoothStep(((dropletDiameterDp - 26f) / 20f).coerceIn(0f, 1f))
+        avatarFrameLayout?.setCollapseCircleFraction(roundT)
+
         if (c > 0.04f) {
             applyDropletBlur(c)
             dropletOverlay.alpha = lerp(formT * 0.50f, 0.96f, flyT)
@@ -1272,9 +1298,17 @@ class ProfileHeaderMotionController(
         photoCard.isClickable = false
         photoCard.isLongClickable = false
 
-        // Smoothly bloom any custom M3E avatar frame shape into the default rounded square (28dp)
+        // Smoothly bloom any custom M3E avatar frame shape into the default rounded square (28dp).
+        // The exact expansion scale is computed inside AvatarFrameLayout from the real frame path
+        // (inscribed radius -> covers the rounded-square clip completely, no gaps at corners).
+        avatarFrameLayout?.setCollapseCircleFraction(0f)
         avatarFrameLayout?.setExpandToSquareFraction(easedE)
-        applyRoundedOutline((28f * density) / currentScale)
+        // Only cast the expanded card's shadow once the morph has fully settled into the
+        // rounded square; while transitioning the outline does not match the avatar shape.
+        applyRoundedOutline(
+            (28f * density) / currentScale,
+            suppressShadow = e < 0.999f
+        )
 
         // Keep avatar counter crisp inside expanded gallery mode
         avatarCounter?.let { counter ->
@@ -1392,8 +1426,8 @@ class ProfileHeaderMotionController(
             isCustomOutlineActive = false
             photoCardShadowSuppressed = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                photoCard.outlineSpotShadowColor = Color.BLACK
-                photoCard.outlineAmbientShadowColor = Color.BLACK
+                photoCard.outlineSpotShadowColor = basePhotoSpotShadowColor
+                photoCard.outlineAmbientShadowColor = basePhotoAmbientShadowColor
             }
             photoCard.invalidateOutline()
         }
@@ -1401,7 +1435,6 @@ class ProfileHeaderMotionController(
 
     private fun applyDropletBlur(collapse: Float) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val targetView = avatarBlurTarget ?: photoCard
         val radius = if (collapse <= 0.12f) {
             0f
         } else {
@@ -1409,21 +1442,26 @@ class ProfileHeaderMotionController(
         }
         if (abs(radius - lastAppliedBlurRadius) < 0.75f) return
         lastAppliedBlurRadius = radius
-        if (radius <= 0.5f) {
-            targetView.setRenderEffect(null)
+        val effect = if (radius <= 0.5f) {
+            null
         } else {
-            targetView.setRenderEffect(
-                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-            )
+            RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
         }
+        // Apply the blur to the content INSIDE AvatarFrameLayout so its exact frame path
+        // (and strict collapse circle clip) masks the blurred layer; never on the
+        // rectangular wrapper/photoCard, which would leak a square haze around the shape.
+        avatarContentViews.forEach { it.setRenderEffect(effect) }
+        avatarBlurTarget?.setRenderEffect(null)
+        photoCard.setRenderEffect(null)
     }
 
     private fun clearPhotoRenderEffect() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lastAppliedBlurRadius != 0f) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            avatarContentViews.forEach { it.setRenderEffect(null) }
             avatarBlurTarget?.setRenderEffect(null)
             photoCard.setRenderEffect(null)
-            lastAppliedBlurRadius = 0f
         }
+        lastAppliedBlurRadius = 0f
     }
 
     private fun resetButtonChildren(container: View?) {
@@ -1530,6 +1568,7 @@ class ProfileHeaderMotionController(
             translationZ = basePhotoCardTranslationZ
         }
         avatarFrameLayout?.setExpandToSquareFraction(0f)
+        avatarFrameLayout?.setCollapseCircleFraction(0f)
         coverViews.forEach {
             it.translationY = 0f
             it.alpha = 1f
