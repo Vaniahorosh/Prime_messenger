@@ -831,9 +831,20 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
             String body = data;
             int sep = data.indexOf(":::");
-            if (sep != -1) {
-                p.msgId = data.substring(0, sep);
-                body = data.substring(sep + 3);
+            if (sep > 0 && sep <= 64) {
+                String candidateId = data.substring(0, sep);
+                boolean validId = true;
+                for (int i = 0; i < candidateId.length(); i++) {
+                    char ch = candidateId.charAt(i);
+                    if (Character.isWhitespace(ch) || ch == '\n' || ch == '\r') {
+                        validId = false;
+                        break;
+                    }
+                }
+                if (validId) {
+                    p.msgId = candidateId;
+                    body = data.substring(sep + 3);
+                }
             }
 
             int replySep = body.indexOf(":::REPLY:::");

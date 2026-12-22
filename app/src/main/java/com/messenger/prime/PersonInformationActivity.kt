@@ -1568,7 +1568,15 @@ class PersonInformationActivity : AppCompatActivity() {
             .edit()
             .putInt("media_grid_span_count", updated)
             .apply()
-        updateMediaGridSpans()
+        val activeGrid = if (currentTabIndex == 2) binding.rvSharedGifs else binding.rvSharedMedia
+        androidx.transition.TransitionManager.beginDelayedTransition(
+            activeGrid,
+            androidx.transition.ChangeBounds().apply {
+                duration = 180L
+                interpolator = FastOutSlowInInterpolator()
+            }
+        )
+        updateMediaGridSpans(animateItems = true)
         return updated
     }
 
@@ -1578,29 +1586,60 @@ class PersonInformationActivity : AppCompatActivity() {
 
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
                 cumulativeScale = 1f
+                recyclerView.animate().cancel()
+                recyclerView.pivotX = detector.focusX.coerceIn(0f, recyclerView.width.toFloat().coerceAtLeast(1f))
+                recyclerView.pivotY = detector.focusY.coerceIn(0f, recyclerView.height.toFloat().coerceAtLeast(1f))
                 return true
             }
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 cumulativeScale *= detector.scaleFactor
-                if (cumulativeScale >= 1.18f) {
-                    // Pinch out -> larger thumbnails (fewer columns)
+                // Continuous Google Photos-style live scale feedback while pinching
+                val visualScale = cumulativeScale.coerceIn(0.84f, 1.18f)
+                recyclerView.scaleX = visualScale
+                recyclerView.scaleY = visualScale
+
+                if (cumulativeScale >= 1.16f) {
                     val prev = currentMediaSpanCount
                     val next = adjustMediaGridSpan(-1)
                     if (next != prev) {
                         recyclerView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        recyclerView.scaleX = 0.94f
+                        recyclerView.scaleY = 0.94f
+                        recyclerView.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(180L)
+                            .setInterpolator(FastOutSlowInInterpolator())
+                            .start()
                     }
                     cumulativeScale = 1f
-                } else if (cumulativeScale <= 0.84f) {
-                    // Pinch in -> smaller thumbnails (more columns)
+                } else if (cumulativeScale <= 0.85f) {
                     val prev = currentMediaSpanCount
                     val next = adjustMediaGridSpan(+1)
                     if (next != prev) {
                         recyclerView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        recyclerView.scaleX = 1.06f
+                        recyclerView.scaleY = 1.06f
+                        recyclerView.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(180L)
+                            .setInterpolator(FastOutSlowInInterpolator())
+                            .start()
                     }
                     cumulativeScale = 1f
                 }
                 return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                recyclerView.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(170L)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
             }
         })
 
@@ -1618,6 +1657,14 @@ class PersonInformationActivity : AppCompatActivity() {
                 detector.onTouchEvent(e)
                 if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
                     rv.parent?.requestDisallowInterceptTouchEvent(false)
+                    if (rv.scaleX != 1f || rv.scaleY != 1f) {
+                        rv.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(170L)
+                            .setInterpolator(FastOutSlowInInterpolator())
+                            .start()
+                    }
                 }
             }
         })
@@ -1800,7 +1847,7 @@ class PersonInformationActivity : AppCompatActivity() {
             .start()
     }
 
-    private fun updateMediaGridSpans() {
+    private fun updateMediaGridSpans(animateItems: Boolean = false) {
         val spanCount = computeMediaSpanCount()
         currentMediaSpanCount = spanCount
         (binding.rvSharedMedia.layoutManager as? GridLayoutManager)?.let { glm ->
@@ -1811,7 +1858,12 @@ class PersonInformationActivity : AppCompatActivity() {
                         return if (mediaAdapter?.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) spanCount else 1
                     }
                 }
-                mediaAdapter?.notifyDataSetChanged()
+                val count = mediaAdapter?.itemCount ?: 0
+                if (animateItems && count > 0) {
+                    mediaAdapter?.notifyItemRangeChanged(0, count)
+                } else {
+                    mediaAdapter?.notifyDataSetChanged()
+                }
             }
         }
         (binding.rvSharedGifs.layoutManager as? GridLayoutManager)?.let { glm ->
@@ -1822,7 +1874,12 @@ class PersonInformationActivity : AppCompatActivity() {
                         return if (gifsAdapter?.getItemViewType(position) == PersonMediaAdapter.TYPE_HEADER) spanCount else 1
                     }
                 }
-                gifsAdapter?.notifyDataSetChanged()
+                val count = gifsAdapter?.itemCount ?: 0
+                if (animateItems && count > 0) {
+                    gifsAdapter?.notifyItemRangeChanged(0, count)
+                } else {
+                    gifsAdapter?.notifyDataSetChanged()
+                }
             }
         }
     }

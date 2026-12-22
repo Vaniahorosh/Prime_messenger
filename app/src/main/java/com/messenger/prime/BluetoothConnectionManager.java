@@ -1009,8 +1009,8 @@ public class BluetoothConnectionManager {
             }
         }
 
-        private static final long KEEP_ALIVE_INTERVAL_MS = 10_000L;
-        private static final long RX_INACTIVITY_TIMEOUT_MS = 35_000L;
+        private static final long KEEP_ALIVE_INTERVAL_MS = 12_000L;
+        private static final long RX_INACTIVITY_TIMEOUT_MS = 75_000L;
         private volatile long lastRxElapsedRealtime = SystemClock.elapsedRealtime();
 
         private final Handler keepAliveHandler = new Handler(Looper.getMainLooper());

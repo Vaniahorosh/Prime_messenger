@@ -1243,6 +1243,26 @@ public class PrimeBluetoothService extends Service implements BluetoothConnectio
 
                 sendBackgroundAvatar(fromAddress);
 
+                if (fromAddress != null && !fromAddress.isEmpty()) {
+                    try {
+                        java.util.List<MessageDeliveryQueue.PendingPacket> pending =
+                                MessageDeliveryQueue.getPendingForPeer(this, fromAddress, System.currentTimeMillis());
+                        for (MessageDeliveryQueue.PendingPacket pkt : pending) {
+                            byte[] pktBytes = pkt.getPayload().getBytes(StandardCharsets.UTF_8);
+                            if (isFromDesktop) {
+                                PrimeCompanionServer.INSTANCE.broadcastPacket((byte) 0x01, pktBytes);
+                                MessageDeliveryQueue.markAcked(this, fromAddress, pkt.getMsgId());
+                            } else {
+                                boolean sent = BluetoothConnectionManager.getInstance()
+                                        .sendPacketAndWait(fromAddress, (byte) 0x01, pktBytes, 1200L);
+                                if (sent) {
+                                    MessageDeliveryQueue.markAcked(this, fromAddress, pkt.getMsgId());
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+
                 if (profile.getHasAvatarFrameField()) {
                     sendBroadcast(new Intent(AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED).setPackage(getPackageName()));
                 }

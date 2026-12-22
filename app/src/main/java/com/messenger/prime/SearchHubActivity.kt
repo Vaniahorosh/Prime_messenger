@@ -963,13 +963,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         updateState: UpdateChecker.UpdateSessionState
     ): List<HubItem> {
         val items = mutableListOf<HubItem>()
-        val queryLower = query.lowercase(Locale.ROOT)
-        val queryWords = queryLower.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val queryNorm = ChatSearchEngine.normalizeForSearch(query)
+        val queryWords = queryNorm.split(" ").filter { it.isNotEmpty() }
 
         fun matchesQuery(text: String): Boolean {
-            if (queryLower.isEmpty()) return true
-            val t = text.lowercase(Locale.ROOT)
-            return t.contains(queryLower) || queryWords.all { t.contains(it) }
+            if (queryNorm.isEmpty()) return true
+            val t = ChatSearchEngine.normalizeForSearch(text)
+            return t.contains(queryNorm) || queryWords.all { t.contains(it) }
         }
 
         val showUpdateCard = (tab == TabMode.FILES || tab == TabMode.ALL) &&
@@ -1117,14 +1117,38 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     }
 
                     if (query.isNotEmpty()) {
-                        val history = ChatHistoryManager.loadMessages(this, effectiveUser)
+                        val historyPrimary = ChatHistoryManager.loadMessages(this, effectiveUser)
+                        val history = if (historyPrimary.isEmpty() && devAddr.isNotEmpty() && !devAddr.equals(effectiveUser, ignoreCase = true)) {
+                            ChatHistoryManager.loadMessages(this, devAddr)
+                        } else {
+                            historyPrimary
+                        }
+                        val seenMsgKeys = HashSet<String>()
+                        var chatHitCount = 0
                         for (msg in history) {
-                            val text = msg.text ?: ""
-                            if (matchesQuery(text)) {
+                            if (chatHitCount >= 40) break
+                            val cleanText = ChatSearchEngine.extractReadableText(msg)
+                            val searchable = buildString {
+                                if (cleanText.isNotEmpty()) append(cleanText).append(' ')
+                                if (!msg.fileName.isNullOrBlank()) append(msg.fileName).append(' ')
+                                if (!msg.trackTitle.isNullOrBlank()) append(msg.trackTitle).append(' ')
+                                if (!msg.artistName.isNullOrBlank()) append(msg.artistName).append(' ')
+                                if (!msg.replyToText.isNullOrBlank()) append(msg.replyToText)
+                            }
+                            if (matchesQuery(searchable)) {
+                                val dedupKey = msg.messageId?.takeIf { it.isNotBlank() }
+                                    ?: "${msg.timestamp}|${cleanText}"
+                                if (!seenMsgKeys.add(dedupKey)) continue
+                                val snippet = when {
+                                    cleanText.isNotBlank() -> cleanText
+                                    !msg.fileName.isNullOrBlank() -> msg.fileName
+                                    !msg.trackTitle.isNullOrBlank() -> msg.trackTitle
+                                    else -> msg.text ?: ""
+                                }
                                 chatResults.add(
                                     HubItem.ChatResult(
                                         title = displayContactName,
-                                        snippet = text,
+                                        snippet = snippet,
                                         time = msg.time ?: timeStr,
                                         targetUsername = effectiveUser,
                                         deviceAddress = devAddr,
@@ -1133,6 +1157,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                                         badgeLabel = getString(R.string.hub_badge_message)
                                     )
                                 )
+                                chatHitCount++
                             }
                         }
                     }
@@ -1218,7 +1243,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         }
 
         if (query.isNotEmpty() && (tab == TabMode.ALL || tab == TabMode.CHATS)) {
-            val cmdToken = if (queryLower.startsWith("/")) queryLower.substringBefore(' ') else queryLower
+            val cmdToken = if (queryNorm.startsWith("/")) queryNorm.substringBefore(' ') else queryNorm
             val pluginResults = mutableListOf<HubItem.PluginResult>()
             val enabledPlugins = PluginManager.getAllPlugins(this).filter { it.isEnabled }
             for (plugin in enabledPlugins) {
