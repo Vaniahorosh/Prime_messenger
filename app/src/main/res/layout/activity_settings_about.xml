@@ -332,62 +332,33 @@
                                         android:layout_marginBottom="12dp"
                                         android:background="@color/prime_divider" />
 
-                                    <TextView
-                                        android:id="@+id/tvThanksMainDev"
+                                    <LinearLayout
+                                        android:id="@+id/layoutCoreCredits"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginBottom="4dp"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textSize="13sp" />
+                                        android:layout_marginBottom="16dp"
+                                        android:orientation="vertical" />
 
                                     <TextView
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginBottom="4dp"
-                                        android:text="@string/settings_about_credit_ai"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textSize="13sp" />
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginBottom="4dp"
-                                        android:text="@string/settings_about_credit_idea"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textSize="13sp" />
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginBottom="4dp"
-                                        android:text="@string/settings_about_credit_visual"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textSize="13sp" />
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginBottom="12dp"
-                                        android:text="@string/settings_about_credit_server"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textSize="13sp" />
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginBottom="4dp"
+                                        android:layout_marginBottom="10dp"
                                         android:fontFamily="sans-serif-medium"
                                         android:text="@string/settings_about_other_credits_title"
                                         android:textColor="@color/prime_text_secondary"
                                         android:textSize="12sp" />
 
-                                    <TextView
+                                    <LinearLayout
+                                        android:id="@+id/layoutOtherCredits"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:lineSpacingExtra="3dp"
-                                        android:text="@string/settings_about_other_credits_list"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textSize="12sp" />
+                                        android:orientation="vertical" />
+
+                                    <TextView
+                                        android:id="@+id/tvThanksMainDev"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:visibility="gone" />
                                 </LinearLayout>
 
                                 <FrameLayout
