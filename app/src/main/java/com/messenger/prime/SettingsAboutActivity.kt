@@ -465,6 +465,8 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
                 setPadding((16 * density).toInt(), (18 * density).toInt(), (16 * density).toInt(), (18 * density).toInt())
             }
 
+            val hasAvatar = person.avatarResId != null
+
             // Role on top
             colInner.addView(TextView(this).apply {
                 text = person.role.orEmpty()
@@ -476,12 +478,14 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = (12 * density).toInt()
+                    bottomMargin = if (hasAvatar) (12 * density).toInt() else (4 * density).toInt()
                 }
             })
 
-            // Big rotating M3E avatar centered in the middle
-            colInner.addView(buildRotatingAvatar(person, sizeDp = 108))
+            // Big rotating M3E avatar centered in the middle (only for creators with photos)
+            if (hasAvatar) {
+                colInner.addView(buildRotatingAvatar(person, sizeDp = 108))
+            }
 
             // Name/nick below the avatar
             colInner.addView(TextView(this).apply {
@@ -496,7 +500,7 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    topMargin = (12 * density).toInt()
+                    if (hasAvatar) topMargin = (12 * density).toInt()
                 }
             })
 
