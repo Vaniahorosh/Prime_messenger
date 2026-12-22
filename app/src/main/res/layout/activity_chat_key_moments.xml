@@ -8,21 +8,27 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
-    <ImageView
-        android:id="@+id/ivMomentsBackdrop"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@null"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
+        android:layout_height="match_parent">
 
-    <View
-        android:id="@+id/vMomentsScrim"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#6B0F172A"
-        android:clickable="true"
-        android:focusable="true" />
+        <ImageView
+            android:id="@+id/ivMomentsBackdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <View
+            android:id="@+id/vMomentsScrim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#6B0F172A"
+            android:clickable="true"
+            android:focusable="true" />
+    </eightbitlab.com.blurview.BlurTarget>
 
     <FrameLayout
         android:id="@+id/keyMomentsCardWrapper"

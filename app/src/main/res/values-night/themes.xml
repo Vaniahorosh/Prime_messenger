@@ -1,25 +1,41 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <style name="Theme.Prime" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.Prime" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <!-- M3E Tonal Color Roles -->
         <item name="colorPrimary">@color/prime_brand</item>
         <item name="colorAccent">@color/prime_brand</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorPrimaryContainer">@color/prime_brand_alpha_80</item>
-        <item name="colorOnPrimaryContainer">@color/white</item>
-        <item name="colorSecondary">@color/prime_brand</item>
-        <item name="colorOnSecondary">@color/white</item>
-        <item name="colorSecondaryContainer">@color/prime_search_bg</item>
-        <item name="colorOnSecondaryContainer">@color/prime_text_primary</item>
+        <item name="colorPrimaryContainer">@color/prime_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/prime_on_primary_container</item>
+        <item name="colorSecondary">@color/prime_secondary</item>
+        <item name="colorOnSecondary">@color/prime_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/prime_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/prime_on_secondary_container</item>
+        <item name="colorTertiary">@color/prime_tertiary</item>
+        <item name="colorOnTertiary">@color/prime_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/prime_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/prime_on_tertiary_container</item>
+        <item name="colorError">@color/prime_danger</item>
+        <item name="colorOnError">@color/prime_on_danger</item>
+
+        <!-- M3E Surface Container Ramp -->
         <item name="android:windowBackground">@color/prime_base</item>
         <item name="android:colorBackground">@color/prime_base</item>
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:colorBackgroundCacheHint">@null</item>
-        <item name="colorSurface">@color/prime_surface</item>
+        <item name="colorSurface">@color/prime_base</item>
         <item name="colorOnSurface">@color/prime_text_primary</item>
         <item name="colorSurfaceVariant">@color/prime_search_bg</item>
         <item name="colorOnSurfaceVariant">@color/prime_text_secondary</item>
-        <item name="colorSurfaceContainerHigh">@color/chat_island_bg</item>
-        <item name="colorOutline">@color/prime_divider</item>
+        <item name="colorSurfaceContainerLowest">@color/prime_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/prime_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/prime_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/prime_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/prime_surface_container_highest</item>
+        <item name="colorOutline">@color/prime_outline</item>
+        <item name="colorOutlineVariant">@color/prime_divider</item>
+
+        <!-- Edge-to-Edge System Bars -->
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
@@ -27,24 +43,36 @@
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
 
-        <!-- Material 3 Expressive attributes -->
-        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Material3.HeadlineLarge</item>
-        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Material3.HeadlineMedium</item>
+        <!-- Material 3 Expressive Emphasized Typography -->
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Material3.HeadlineLarge.Emphasized</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Material3.HeadlineMedium.Emphasized</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Material3.TitleLarge.Emphasized</item>
         <item name="textAppearanceTitleMedium">@style/TextAppearance.Material3.TitleMedium</item>
         <item name="textAppearanceBodyLarge">@style/TextAppearance.Material3.BodyLarge</item>
-        <item name="textAppearanceLabelLarge">@style/TextAppearance.Material3.LabelLarge</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Material3.LabelLarge.Emphasized</item>
 
-        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.Material3.Expressive.ExtraLarge</item>
-        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Material3.Expressive.Large</item>
-        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Material3.Expressive.Medium</item>
-        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Material3.Expressive.Small</item>
-        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Material3.Expressive.Large</item>
-        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Material3.Expressive.Medium</item>
-        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Material3.Expressive.Small</item>
+        <!-- Canonical M3E Corner Shape Scale -->
+        <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.Material3.Corner.ExtraSmall</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Material3.Corner.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Material3.Corner.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Material3.Corner.LargeIncreased</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.Material3.Corner.ExtraLarge</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Material3.Corner.Medium</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Material3.Corner.LargeIncreased</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Material3.Corner.ExtraLarge</item>
 
+        <!-- M3E Expressive motion springs are inherited from Theme.Material3Expressive -->
+
+        <!-- M3E Default Component Styles -->
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="sliderStyle">@style/Widget.Material3Expressive.Slider.Xsmall</item>
+        <item name="materialButtonStyle">@style/Widget.Material3Expressive.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Material3Expressive.Button.OutlinedButton</item>
+        <item name="borderlessButtonStyle">@style/Widget.Material3Expressive.Button.TextButton</item>
+        <item name="linearProgressIndicatorStyle">@style/Widget.Material3Expressive.LinearProgressIndicator</item>
+        <item name="circularProgressIndicatorStyle">@style/Widget.Material3Expressive.CircularProgressIndicator</item>
 
+        <!-- Overlays & Menus -->
         <item name="materialAlertDialogTheme">@style/Theme.Prime.AlertDialog</item>
         <item name="popupMenuStyle">@style/Widget.Prime.PopupMenu</item>
         <item name="android:popupMenuStyle">@style/Widget.Prime.PopupMenu</item>
@@ -52,42 +80,61 @@
         <item name="android:dropDownListViewStyle">@style/Widget.Prime.DropDownListView</item>
     </style>
 
-    <style name="Theme.Prime.Swipe" parent="Theme.Prime">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:colorBackgroundCacheHint">@null</item>
-        <item name="android:windowShowWallpaper">false</item>
-        <item name="android:windowAnimationStyle">@style/Animation.Prime.Swipe</item>
+    <!-- Dark Theme Overlays for Custom Color Accents -->
+    <style name="ThemeOverlay.Prime.Emerald" parent="">
+        <item name="colorPrimary">#26A69A</item>
+        <item name="colorAccent">#26A69A</item>
+        <item name="colorPrimaryContainer">#113D39</item>
+        <item name="colorOnPrimaryContainer">#B2DFDB</item>
+        <item name="colorSecondary">#80CBC4</item>
     </style>
 
-    <style name="Theme.Prime.RichEditor" parent="Theme.Prime">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:colorBackground">@android:color/transparent</item>
-        <item name="android:colorBackgroundCacheHint">@null</item>
-        <item name="android:windowShowWallpaper">false</item>
-        <item name="android:windowDisablePreview">true</item>
-        <item name="android:windowContentOverlay">@null</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowIsFloating">false</item>
-        <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowAnimationStyle">@null</item>
+    <style name="ThemeOverlay.Prime.Purple" parent="">
+        <item name="colorPrimary">#B388FF</item>
+        <item name="colorAccent">#B388FF</item>
+        <item name="colorPrimaryContainer">#2D2250</item>
+        <item name="colorOnPrimaryContainer">#EDE7F6</item>
+        <item name="colorSecondary">#CEB5FF</item>
     </style>
 
-    <style name="Theme.Prime.AlertDialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
-        <item name="colorPrimary">@color/prime_brand</item>
-        <item name="colorAccent">@color/prime_brand</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="colorSurface">@color/chat_island_bg</item>
-        <item name="android:colorBackground">@color/chat_island_bg</item>
-        <item name="dialogCornerRadius">26dp</item>
-        <item name="shapeAppearanceMediumComponent">@style/RoundedDialogShape</item>
-        <item name="materialAlertDialogTitleTextStyle">@style/Widget.Prime.Dialog.Title</item>
-        <item name="materialAlertDialogBodyTextStyle">@style/Widget.Prime.Dialog.Body</item>
-        <item name="android:textColorPrimary">@color/dialog_title_color</item>
-        <item name="android:textColorSecondary">@color/dialog_body_color</item>
-        <item name="buttonBarPositiveButtonStyle">@style/Widget.Prime.Button.Dialog</item>
-        <item name="buttonBarNegativeButtonStyle">@style/Widget.Prime.Button.Dialog.Negative</item>
+    <style name="ThemeOverlay.Prime.Amber" parent="">
+        <item name="colorPrimary">#FFB74D</item>
+        <item name="colorAccent">#FFB74D</item>
+        <item name="colorPrimaryContainer">#47300F</item>
+        <item name="colorOnPrimaryContainer">#FFE0B2</item>
+        <item name="colorSecondary">#FFCC80</item>
+    </style>
+
+    <style name="ThemeOverlay.Prime.Ruby" parent="">
+        <item name="colorPrimary">#FF5252</item>
+        <item name="colorAccent">#FF5252</item>
+        <item name="colorPrimaryContainer">#4A1B1B</item>
+        <item name="colorOnPrimaryContainer">#FFCDD2</item>
+        <item name="colorSecondary">#EF9A9A</item>
+    </style>
+
+    <style name="ThemeOverlay.Prime.Cyan" parent="">
+        <item name="colorPrimary">#4DD0E1</item>
+        <item name="colorAccent">#4DD0E1</item>
+        <item name="colorPrimaryContainer">#0F3D45</item>
+        <item name="colorOnPrimaryContainer">#B2EBF2</item>
+        <item name="colorSecondary">#80DEEA</item>
+    </style>
+
+    <style name="ThemeOverlay.Prime.Pink" parent="">
+        <item name="colorPrimary">#FF4081</item>
+        <item name="colorAccent">#FF4081</item>
+        <item name="colorPrimaryContainer">#4A1328</item>
+        <item name="colorOnPrimaryContainer">#F8BBD0</item>
+        <item name="colorSecondary">#F48FB1</item>
+    </style>
+
+    <style name="ThemeOverlay.Prime.Teto" parent="">
+        <item name="colorPrimary">#FF4D6D</item>
+        <item name="colorAccent">#FF4D6D</item>
+        <item name="colorPrimaryContainer">#4D1020</item>
+        <item name="colorOnPrimaryContainer">#FFD6DE</item>
+        <item name="colorSecondary">#FF8FA3</item>
     </style>
 
 </resources>

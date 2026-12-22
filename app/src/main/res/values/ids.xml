@@ -32,4 +32,8 @@
     <item name="tag_media_path_key" type="id" />
     <item name="tag_reactions_key" type="id" />
     <item name="tag_bubble_group_key" type="id" />
+    <item name="tag_m3e_spring_x" type="id" />
+    <item name="tag_m3e_spring_y" type="id" />
+    <item name="blurTarget" type="id" />
+    <item name="tag_blur_attach_listener" type="id" />
 </resources>

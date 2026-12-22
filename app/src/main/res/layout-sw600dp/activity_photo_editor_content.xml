@@ -8,40 +8,50 @@
     android:background="@android:color/transparent"
     tools:context=".PhotoEditorActivity">
 
-    <View
-        android:id="@+id/vEditorBackdrop"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#0B0F17" />
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-    <!-- Контейнер холста для плавного Hero-перехода и свайпа между медиа -->
-    <FrameLayout
-        android:id="@+id/editorCanvasContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <!-- Полноэкранная область предпросмотра (размывается под M3E+BlurView панелями) -->
-        <ImageView
-            android:id="@+id/ivEditorPreview"
+        <View
+            android:id="@+id/vEditorBackdrop"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:contentDescription="Предпросмотр изображения"
-            android:scaleType="matrix" />
+            android:background="#0B0F17" />
 
-        <!-- OpenGL ES предпросмотр видео с цветокоррекцией и трансформациями -->
-        <com.messenger.prime.VideoPreviewGLView
-            android:id="@+id/videoPreviewView"
+        <!-- Контейнер холста для плавного Hero-перехода и свайпа между медиа -->
+        <FrameLayout
+            android:id="@+id/editorCanvasContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
+            android:layout_height="match_parent">
 
-        <!-- Слой для рисования (1:1 совпадает с ivEditorPreview) -->
-        <com.messenger.prime.DrawingView
-            android:id="@+id/drawingView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
-    </FrameLayout>
+            <!-- Полноэкранная область предпросмотра (размывается под M3E+BlurView панелями) -->
+            <ImageView
+                android:id="@+id/ivEditorPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Предпросмотр изображения"
+                android:scaleType="matrix" />
+
+            <!-- OpenGL ES предпросмотр видео с цветокоррекцией и трансформациями -->
+            <com.messenger.prime.VideoPreviewGLView
+                android:id="@+id/videoPreviewView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <!-- Слой для рисования (1:1 совпадает с ivEditorPreview) -->
+            <com.messenger.prime.DrawingView
+                android:id="@+id/drawingView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+        </FrameLayout>
+    </eightbitlab.com.blurview.BlurTarget>
 
     <!-- Виртуальная рабочая область холста справа от левой панели навигации (стабильные границы без сдвига при появлении Undo/Reset) -->
     <View
@@ -527,7 +537,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnUndoTop"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="@style/Widget.Material3Expressive.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:fontFamily="sans-serif-medium"
@@ -548,7 +558,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRedoTop"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="@style/Widget.Material3Expressive.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginStart="2dp"
@@ -570,7 +580,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnReset"
-                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                    style="@style/Widget.Material3Expressive.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginStart="4dp"
@@ -834,7 +844,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnFlipCropOrientation"
-                                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                    style="@style/Widget.Material3Expressive.Button"
                                     android:layout_width="0dp"
                                     android:layout_height="40dp"
                                     android:layout_weight="1"
@@ -852,7 +862,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnResetCropFrame"
-                                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                    style="@style/Widget.Material3Expressive.Button"
                                     android:layout_width="wrap_content"
                                     android:layout_height="40dp"
                                     android:layout_marginStart="8dp"
@@ -880,7 +890,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnRotateLeft90"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
                                 android:layout_weight="1"
@@ -901,7 +911,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnRotateRight90"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
                                 android:layout_marginStart="8dp"
@@ -924,7 +934,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnFlipToggle"
-                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                            style="@style/Widget.Material3Expressive.Button"
                             android:layout_width="match_parent"
                             android:layout_height="44dp"
                             android:layout_marginTop="8dp"
@@ -1009,7 +1019,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnPipetteQuick"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="40dp"
                                 android:layout_marginStart="8dp"
@@ -1040,7 +1050,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnModeBrush"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
                                 android:layout_weight="1"
@@ -1057,7 +1067,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnModeEraser"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
                                 android:layout_marginStart="8dp"
@@ -1152,7 +1162,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnVideoMuteToggle"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
                                 android:layout_marginStart="8dp"
@@ -1178,7 +1188,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnCaptureVideoFrame"
-                                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                style="@style/Widget.Material3Expressive.Button"
                                 android:layout_width="wrap_content"
                                 android:layout_height="44dp"
                                 android:layout_marginStart="8dp"
@@ -1510,7 +1520,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCancelExport"
-                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                    style="@style/Widget.Material3Expressive.Button"
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="14dp"

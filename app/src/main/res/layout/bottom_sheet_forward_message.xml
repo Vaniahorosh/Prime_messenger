@@ -265,7 +265,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnForwardConfirm"
-            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+            style="@style/Widget.Material3Expressive.Button"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginHorizontal="16dp"

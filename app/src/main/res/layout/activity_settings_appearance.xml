@@ -7,9 +7,14 @@
     android:layout_height="match_parent"
     android:background="@color/prime_base">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
         <!-- Закреплённая живая Hero-сцена темы, акцента и навигации -->
         <FrameLayout
@@ -3048,13 +3053,18 @@
 
                                 <!-- Фоновый контент за строкой ввода: логотип Prime, текст и мини-пузырьки,
                                      выступающие выше и ниже стеклянной панели для наглядного сравнения -->
-                                <LinearLayout
+                                <eightbitlab.com.blurview.BlurTarget
+                                    android:id="@+id/blurPreviewTarget"
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
-                                    android:gravity="center"
-                                    android:orientation="vertical"
-                                    android:paddingHorizontal="16dp"
-                                    android:paddingVertical="12dp">
+                                    android:layout_height="match_parent">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="match_parent"
+                                        android:gravity="center"
+                                        android:orientation="vertical"
+                                        android:paddingHorizontal="16dp"
+                                        android:paddingVertical="12dp">
 
                                     <LinearLayout
                                         android:layout_width="match_parent"
@@ -3130,8 +3140,9 @@
                                                 android:textColor="@color/prime_text_secondary"
                                                 android:textSize="13sp" />
                                         </LinearLayout>
+                                        </LinearLayout>
                                     </LinearLayout>
-                                </LinearLayout>
+                                </eightbitlab.com.blurview.BlurTarget>
 
                                 <!-- Строка ввода поверх картинки и текста -->
                                 <eightbitlab.com.blurview.BlurView
@@ -3634,6 +3645,7 @@
             </androidx.core.widget.NestedScrollView>
         </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
+    </eightbitlab.com.blurview.BlurTarget>
 
     <include layout="@layout/include_settings_detail_toolbar" />
 

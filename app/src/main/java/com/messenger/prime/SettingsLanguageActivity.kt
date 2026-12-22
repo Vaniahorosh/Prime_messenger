@@ -60,8 +60,8 @@ class SettingsLanguageActivity : BaseSettingsDetailActivity() {
 
         val overlayColor = getDefaultBlurOverlayColor(this)
         val frameClear = window.decorView.background ?: baseColor.toDrawable()
-        b.blurLanguageHeroCard.setupBlur(
-            rootView = b.layoutLanguageHeroStage,
+        b.blurLanguageHeroCard.setupBlurTarget(
+            blurTarget = b.languageHeroBlurTarget,
             blurRadius = 22f,
             tintColor = overlayColor,
             frameClearDrawable = frameClear

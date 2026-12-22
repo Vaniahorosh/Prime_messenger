@@ -178,8 +178,6 @@ import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import eightbitlab.com.blurview.RenderEffectBlur;
-import eightbitlab.com.blurview.RenderScriptBlur;
 import kotlin.Unit;
 
 public class ChatPersonActivity extends AppCompatActivity implements BluetoothConnectionManager.ConnectionCallback, PrimeMusicManager.PlayerListener {

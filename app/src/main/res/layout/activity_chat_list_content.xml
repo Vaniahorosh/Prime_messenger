@@ -207,19 +207,25 @@
             </LinearLayout>
         </eightbitlab.com.blurview.BlurView>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recyclerViewChats"
+        <eightbitlab.com.blurview.BlurTarget
+            android:id="@id/blurTarget"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:clipToPadding="false"
-            android:paddingTop="8dp"
-            android:paddingBottom="48dp"
-            android:overScrollMode="never"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/layoutChatListMediaIsland"
-            tools:listitem="@layout/item_chat" />
+            app:layout_constraintTop_toBottomOf="@+id/layoutChatListMediaIsland">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recyclerViewChats"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingTop="8dp"
+                android:paddingBottom="48dp"
+                android:overScrollMode="never"
+                tools:listitem="@layout/item_chat" />
+        </eightbitlab.com.blurview.BlurTarget>
 
         <!-- Speed Popup Dismiss Overlay -->
         <View
@@ -467,10 +473,16 @@
         android:visibility="gone">
 
         <!-- Live Animated Wallpaper Background for Placeholder -->
-        <com.messenger.prime.MaterialShapesWallpaperView
-            android:id="@+id/vRightPaneWallpaper"
+        <eightbitlab.com.blurview.BlurTarget
+            android:id="@+id/rightPaneBlurTarget"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent">
+
+            <com.messenger.prime.MaterialShapesWallpaperView
+                android:id="@+id/vRightPaneWallpaper"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </eightbitlab.com.blurview.BlurTarget>
 
         <!-- Placeholder when no chat is open -->
         <eightbitlab.com.blurview.BlurView

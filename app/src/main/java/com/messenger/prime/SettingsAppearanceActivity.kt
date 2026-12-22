@@ -1730,8 +1730,8 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
     private fun setupBlurIntensitySection() {
         val previewClearBg = ColorDrawable(ContextCompat.getColor(this, R.color.prime_base))
-        b.blurPreviewInputBar.setupBlur(
-            rootView = b.layoutBlurPreviewStage,
+        b.blurPreviewInputBar.setupBlurTarget(
+            blurTarget = b.blurPreviewTarget,
             blurRadius = 20f,
             frameClearDrawable = previewClearBg
         )

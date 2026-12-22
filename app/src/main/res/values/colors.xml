@@ -1,22 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Базовые цвета -->
+    <!-- Base -->
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Prime Brand -->
+    <!-- Prime Brand (Light Theme) -->
     <color name="prime_brand">#154B87</color>
     <color name="prime_accent">#154B87</color>
     <color name="prime_brand_alpha_15">#26154B87</color>
     <color name="prime_brand_alpha_80">#CC154B87</color>
 
-    <!-- Semantic Colors (Light Theme) -->
-    <color name="prime_base">#F8FAFC</color> <!-- Modern light slate -->
-    <color name="prime_surface">#FFFFFF</color> <!-- Pure white -->
-    <color name="prime_search_bg">#F1F5F9</color> <!-- Slate 100 -->
-    <color name="prime_text_primary">#0F172A</color> <!-- Slate 900 -->
-    <color name="prime_text_secondary">#64748B</color> <!-- Slate 500 -->
-    <color name="prime_divider">#E2E8F0</color> <!-- Slate 200 -->
-    <color name="prime_danger">#EF4444</color>
+    <!-- M3E Tonal Accent Roles (Light Theme) -->
+    <color name="prime_primary_container">#DCE7F5</color>
+    <color name="prime_on_primary_container">#0C2E57</color>
+    <color name="prime_secondary">#475C78</color>
+    <color name="prime_on_secondary">#FFFFFFFF</color>
+    <color name="prime_secondary_container">#E6EDF5</color>
+    <color name="prime_on_secondary_container">#0F172A</color>
+    <color name="prime_tertiary">#2563EB</color>
+    <color name="prime_on_tertiary">#FFFFFFFF</color>
+    <color name="prime_tertiary_container">#DBEAFE</color>
+    <color name="prime_on_tertiary_container">#1E3A8A</color>
+
+    <!-- M3E Surface Container Ramp (Light Theme) -->
+    <color name="prime_base">#F8FAFC</color>
+    <color name="prime_surface">#FFFFFF</color>
+    <color name="prime_surface_container_lowest">#FFFFFF</color>
+    <color name="prime_surface_container_low">#F4F7FA</color>
+    <color name="prime_surface_container">#EEF2F6</color>
+    <color name="prime_surface_container_high">#E6ECF2</color>
+    <color name="prime_surface_container_highest">#DDE5EE</color>
+    <color name="prime_search_bg">#F1F5F9</color>
+    <color name="prime_text_primary">#0F172A</color>
+    <color name="prime_text_secondary">#64748B</color>
+    <color name="prime_outline">#CBD5E1</color>
+    <color name="prime_divider">#E2E8F0</color>
+    <color name="prime_danger">#DC2626</color>
+    <color name="prime_on_danger">#FFFFFFFF</color>
     <color name="prime_warning">#FFB74D</color>
     <color name="prime_success">#10B981</color>
 
@@ -27,13 +46,13 @@
     <color name="chat_bubble_outgoing_text">#FFFFFF</color>
     <color name="chat_bubble_outgoing_time">#DBEAFE</color>
     <color name="chat_island_bg">#EBFFFFFF</color>
-    <color name="chat_island_stroke">#140F172A</color>
+    <color name="chat_island_stroke">#1A0F172A</color>
     <color name="chat_date_bubble_bg">#F1F5F9</color>
 
-    <!-- Legacy / Other Prime Colors -->
-    <color name="prime_background_blue">@color/prime_brand</color> <!-- Синий фон -->
+    <!-- Legacy alias -->
+    <color name="prime_background_blue">@color/prime_brand</color>
 
-    <!-- Glassmorphism Colors (Light Theme Tints) -->
+    <!-- Frosted Glass Tints (Light Theme) -->
     <color name="glass_white_10">#0D0F172A</color>
     <color name="glass_white_20">#140F172A</color>
     <color name="glass_white_30">#1F0F172A</color>
@@ -48,8 +67,8 @@
     <color name="dialog_body_color">#475569</color>
     <color name="dialog_input_text_color">#1E293B</color>
     <color name="dialog_hint_color">#94A3B8</color>
-    <color name="dialog_box_stroke">#E2E8F0</color>
-    <color name="dialog_button_cancel_text">#64748B</color>
+    <color name="dialog_box_stroke">#CBD5E1</color>
+    <color name="dialog_button_cancel_text">#475569</color>
     <color name="dialog_button_cancel_stroke">#E2E8F0</color>
     <color name="dialog_button_save_bg">@color/prime_brand</color>
     <color name="dialog_button_save_text">@color/white</color>

@@ -7,10 +7,16 @@
     android:layout_height="match_parent"
     tools:context=".HiActivity">
 
-    <androidx.compose.ui.platform.ComposeView
-        android:id="@+id/composeBackground"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/composeBackground"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </eightbitlab.com.blurview.BlurTarget>
 
     <View
         android:id="@+id/topHeader"

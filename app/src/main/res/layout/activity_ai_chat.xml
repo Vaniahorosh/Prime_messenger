@@ -7,24 +7,30 @@
     android:layout_height="match_parent"
     android:background="@color/prime_base">
 
-    <!-- Chat Wallpaper Background -->
-    <ImageView
-        android:id="@+id/ivAiChatWallpaper"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        android:contentDescription="Обои чата" />
+        android:layout_height="match_parent">
 
-    <!-- Messages List (Extends to the bottom of the screen) -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvAiMessages"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingTop="88dp"
-        android:paddingBottom="72dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        tools:listitem="@layout/item_chat" />
+        <!-- Chat Wallpaper Background -->
+        <ImageView
+            android:id="@+id/ivAiChatWallpaper"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:contentDescription="Обои чата" />
+
+        <!-- Messages List (Extends to the bottom of the screen) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvAiMessages"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="88dp"
+            android:paddingBottom="72dp"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            tools:listitem="@layout/item_chat" />
+    </eightbitlab.com.blurview.BlurTarget>
 
     <!-- Empty State / Welcome Screen when no chats -->
     <LinearLayout
@@ -86,7 +92,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnEmptyCreateChat"
-            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+            style="@style/Widget.Material3Expressive.Button"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginTop="32dp"
@@ -102,7 +108,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnEmptySetupKey"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/Widget.Material3Expressive.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginTop="16dp"

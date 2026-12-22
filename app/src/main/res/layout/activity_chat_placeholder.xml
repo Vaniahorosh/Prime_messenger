@@ -6,10 +6,16 @@
     android:background="@color/prime_base">
 
     <!-- Live Animated Wallpaper Background for Placeholder -->
-    <com.messenger.prime.MaterialShapesWallpaperView
-        android:id="@+id/vRightPaneWallpaper"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+
+        <com.messenger.prime.MaterialShapesWallpaperView
+            android:id="@+id/vRightPaneWallpaper"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </eightbitlab.com.blurview.BlurTarget>
 
     <!-- Clickable Ai Badge (Unslopped Empty State) -->
     <eightbitlab.com.blurview.BlurView

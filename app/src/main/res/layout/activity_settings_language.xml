@@ -7,9 +7,14 @@
     android:layout_height="match_parent"
     android:background="@color/prime_base">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
         <!-- Hero-сцена языка с живым фоном и BlurView-карточкой -->
         <FrameLayout
@@ -21,11 +26,17 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <com.messenger.prime.MaterialShapesWallpaperView
-                android:id="@+id/vLanguageHeroWallpaper"
+            <eightbitlab.com.blurview.BlurTarget
+                android:id="@+id/languageHeroBlurTarget"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:alpha="0.24" />
+                android:layout_height="match_parent">
+
+                <com.messenger.prime.MaterialShapesWallpaperView
+                    android:id="@+id/vLanguageHeroWallpaper"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0.24" />
+            </eightbitlab.com.blurview.BlurTarget>
 
             <LinearLayout
                 android:id="@+id/layoutLanguageHeroOverlay"
@@ -366,6 +377,7 @@
             </androidx.core.widget.NestedScrollView>
         </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
+    </eightbitlab.com.blurview.BlurTarget>
 
     <include layout="@layout/include_settings_detail_toolbar" />
 

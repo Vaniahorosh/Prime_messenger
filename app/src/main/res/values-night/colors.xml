@@ -6,14 +6,33 @@
     <color name="prime_brand_alpha_15">#264D9FFF</color>
     <color name="prime_brand_alpha_80">#CC4D9FFF</color>
 
-    <!-- Semantic Colors (Dark Theme) -->
+    <!-- M3E Tonal Accent Roles (Dark Theme) -->
+    <color name="prime_primary_container">#1E3A5F</color>
+    <color name="prime_on_primary_container">#DBEAFE</color>
+    <color name="prime_secondary">#94A3B8</color>
+    <color name="prime_on_secondary">#0F172A</color>
+    <color name="prime_secondary_container">#263349</color>
+    <color name="prime_on_secondary_container">#E2E8F0</color>
+    <color name="prime_tertiary">#93C5FD</color>
+    <color name="prime_on_tertiary">#0B1F3A</color>
+    <color name="prime_tertiary_container">#1E3A5F</color>
+    <color name="prime_on_tertiary_container">#DBEAFE</color>
+
+    <!-- M3E Surface Container Ramp (Dark Theme) -->
     <color name="prime_base">#0F172A</color>
     <color name="prime_surface">#1E293B</color>
+    <color name="prime_surface_container_lowest">#0B1120</color>
+    <color name="prime_surface_container_low">#141E30</color>
+    <color name="prime_surface_container">#1E293B</color>
+    <color name="prime_surface_container_high">#263349</color>
+    <color name="prime_surface_container_highest">#334155</color>
     <color name="prime_search_bg">#1E293B</color>
     <color name="prime_text_primary">#E2E8F0</color>
     <color name="prime_text_secondary">#94A3B8</color>
+    <color name="prime_outline">#475569</color>
     <color name="prime_divider">#334155</color>
     <color name="prime_danger">#EF5350</color>
+    <color name="prime_on_danger">#FFFFFFFF</color>
     <color name="prime_warning">#FFA726</color>
 
     <!-- Chat Semantic Colors (Dark Theme) -->
@@ -23,7 +42,7 @@
     <color name="chat_bubble_outgoing_text">#FFFFFF</color>
     <color name="chat_bubble_outgoing_time">#D1E2FF</color>
     <color name="chat_island_bg">#D91E293B</color>
-    <color name="chat_island_stroke">#1AFFFFFF</color>
+    <color name="chat_island_stroke">#26FFFFFF</color>
     <color name="chat_date_bubble_bg">#4D000000</color>
 
     <!-- Progress Bar Brand Colors (Dark Theme) -->

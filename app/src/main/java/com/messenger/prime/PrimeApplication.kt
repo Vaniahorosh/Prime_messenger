@@ -45,6 +45,14 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
 
         PrimeLocaleManager.applySavedLocale(this)
         PrimeTransitions.applyGlobalAnimationScale(this)
+        eightbitlab.com.blurview.BlurView.setLogger { tag, message, throwable ->
+            val logTag = tag ?: "PrimeBlur"
+            if (throwable != null) {
+                android.util.Log.w(logTag, message.orEmpty(), throwable)
+            } else {
+                android.util.Log.d(logTag, message.orEmpty())
+            }
+        }
         registerActivityLifecycleCallbacks(this)
         sanitizeLocalUserProfile(this)
         val theme = WinterThemeManager.getEffectiveTheme(this)

@@ -100,7 +100,7 @@
                             android:layout_height="match_parent"
                             android:background="#1AFFFFFF"
                             android:scaleType="centerCrop"
-                            app:shapeAppearanceOverlay="@style/RoundedDialogShape" />
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.ExtraLarge" />
                     </FrameLayout>
 
                     <!-- Registration Avatar Section -->
@@ -116,7 +116,7 @@
                             android:layout_height="match_parent"
                             android:background="#1AFFFFFF"
                             android:scaleType="centerCrop"
-                            app:shapeAppearanceOverlay="@style/RoundedDialogShape" />
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.ExtraLarge" />
 
                         <TextView
                             android:id="@+id/tvSelectPhoto"
@@ -341,7 +341,7 @@
                             app:backgroundTint="?attr/colorPrimary"
                             app:elevation="0dp"
                             app:fabCustomSize="48dp"
-                            app:shapeAppearanceOverlay="@style/RoundedDialogShape"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.ExtraLarge"
                             app:srcCompat="@drawable/ic_arrow_forward"
                             app:tint="@color/white" />
                     </LinearLayout>

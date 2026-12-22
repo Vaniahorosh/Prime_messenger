@@ -9,42 +9,42 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
-    <!-- Локальные анимированные обои из Material фигур и логотипа -->
-    <com.messenger.prime.MaterialShapesWallpaperView
-        android:id="@+id/vWallpaperBackground"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="0dp"
         android:layout_height="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
 
-    <!-- Градиентный туман в области статус-бара -->
-    <View
-        android:id="@+id/vTopGradient"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:elevation="1dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <!-- Локальные анимированные обои из Material фигур и логотипа -->
+        <com.messenger.prime.MaterialShapesWallpaperView
+            android:id="@+id/vWallpaperBackground"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-    <!-- 1. Список сообщений (фоновый слой на весь экран) -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvMessages"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:paddingStart="8dp"
-        android:paddingTop="88dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="96dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <!-- Градиентный туман в области статус-бара -->
+        <View
+            android:id="@+id/vTopGradient"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_gravity="top"
+            android:elevation="1dp" />
+
+        <!-- 1. Список сообщений (фоновый слой на весь экран) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvMessages"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingStart="8dp"
+            android:paddingTop="88dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="96dp"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+    </eightbitlab.com.blurview.BlurTarget>
 
     <!-- Пустое состояние для Заметок / пустого фильтра -->
     <eightbitlab.com.blurview.BlurView

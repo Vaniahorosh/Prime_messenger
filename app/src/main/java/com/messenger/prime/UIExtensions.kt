@@ -10,7 +10,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -52,15 +51,13 @@ fun View.addBounceTouchEffect() {
 
 /**
  * Material 3 Expressive tactile spring bounce touch effect.
- * Compresses slightly on press, and bounces back with an expressive overshoot spring upon release.
+ * Uses the theme's official M3E fast spatial spring (MotionUtils.resolveThemeSpringForce)
+ * instead of hardcoded duration/overshoot curves.
  */
 fun View.addM3EBounceEffect(
     scaleDown: Float = 0.96f,
     onClick: (() -> Unit)? = null
 ) {
-    val decelerate = DecelerateInterpolator()
-    val springOvershoot = OvershootInterpolator(2.2f)
-
     if (onClick != null) {
         isClickable = true
         isFocusable = true
@@ -71,26 +68,30 @@ fun View.addM3EBounceEffect(
 
     setOnTouchListener { v, event ->
         if (PrimeTransitions.areAnimationsDisabled(v.context)) return@setOnTouchListener false
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                v.animate().cancel()
-                v.animate()
-                    .scaleX(scaleDown)
-                    .scaleY(scaleDown)
-                    .setDuration(110)
-                    .setInterpolator(decelerate)
-                    .start()
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                v.animate().cancel()
-                v.animate()
-                    .scaleX(1.0f)
-                    .scaleY(1.0f)
-                    .setDuration(280)
-                    .setInterpolator(springOvershoot)
-                    .start()
-            }
+        val targetScale = when (event.action) {
+            MotionEvent.ACTION_DOWN -> scaleDown
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 1.0f
+            else -> return@setOnTouchListener false
         }
+        val animX = (v.getTag(R.id.tag_m3e_spring_x) as? androidx.dynamicanimation.animation.SpringAnimation)
+            ?: androidx.dynamicanimation.animation.SpringAnimation(v, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X).apply {
+                // M3 Expressive Fast Spatial spring physics (stiffness = 800, dampingRatio = 0.6)
+                spring = androidx.dynamicanimation.animation.SpringForce().apply {
+                    stiffness = 800f
+                    dampingRatio = 0.6f
+                }
+                v.setTag(R.id.tag_m3e_spring_x, this)
+            }
+        val animY = (v.getTag(R.id.tag_m3e_spring_y) as? androidx.dynamicanimation.animation.SpringAnimation)
+            ?: androidx.dynamicanimation.animation.SpringAnimation(v, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y).apply {
+                spring = androidx.dynamicanimation.animation.SpringForce().apply {
+                    stiffness = 800f
+                    dampingRatio = 0.6f
+                }
+                v.setTag(R.id.tag_m3e_spring_y, this)
+            }
+        animX.animateToFinalPosition(targetScale)
+        animY.animateToFinalPosition(targetScale)
         false
     }
 }

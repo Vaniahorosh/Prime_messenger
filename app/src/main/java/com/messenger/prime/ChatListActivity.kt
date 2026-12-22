@@ -5807,7 +5807,12 @@ class ChatListActivity : AppCompatActivity() {
         val windowBg = window.decorView.background
         binding.layoutIslandHeader.islandHeaderItem.setupBlur(blurTarget, 18f, overlayColor, windowBg)
         binding.layoutBottomSelectionMode.setupBlur(blurTarget, 18f, overlayColor, windowBg)
-        binding.blurRightPaneEmpty.setupBlur(blurTarget, 18f, overlayColor, windowBg)
+        binding.blurRightPaneEmpty.setupBlurTarget(
+            blurTarget = binding.rightPaneBlurTarget,
+            blurRadius = 18f,
+            tintColor = overlayColor,
+            frameClearDrawable = windowBg
+        )
 
         binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
         binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener { openHeaderSearch() }

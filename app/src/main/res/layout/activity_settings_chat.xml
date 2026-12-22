@@ -7,7 +7,12 @@
     android:layout_height="match_parent"
     android:background="@color/prime_base">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -428,7 +433,7 @@
 
                                     <com.google.android.material.button.MaterialButton
                                         android:id="@+id/btnResetAllBubbleStyles"
-                                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                                        style="@style/Widget.Material3Expressive.Button.TextButton"
                                         android:layout_width="wrap_content"
                                         android:layout_height="40dp"
                                         android:insetTop="0dp"
@@ -623,7 +628,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnTailModeGroup"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_weight="1"
@@ -641,7 +646,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnTailModeAll"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -660,7 +665,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnTailModeNone"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -855,7 +860,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnDensityCompact"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_weight="1"
@@ -873,7 +878,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnDensityNormal"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -892,7 +897,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnDensitySpacious"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -968,7 +973,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnIncomingTintNeutral"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_weight="1"
@@ -986,7 +991,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnIncomingTintTinted"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -1005,7 +1010,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnIncomingTintTranslucent"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -1189,7 +1194,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnChatStyleBlock"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_weight="1"
@@ -1206,7 +1211,7 @@
 
                                         <com.google.android.material.button.MaterialButton
                                             android:id="@+id/btnChatStyleNoBlock"
-                                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                            style="@style/Widget.Material3Expressive.Button"
                                             android:layout_width="0dp"
                                             android:layout_height="match_parent"
                                             android:layout_marginStart="4dp"
@@ -1997,6 +2002,8 @@
             </androidx.core.widget.NestedScrollView>
         </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
+    </eightbitlab.com.blurview.BlurTarget>
+
 
     <include layout="@layout/include_settings_detail_toolbar" />
 

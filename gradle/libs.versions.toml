@@ -17,9 +17,11 @@ profileInstaller = "1.4.1"
 glide = "5.0.5"
 jsoup = "1.18.3"
 compose = "1.10.6"
-composeMaterial3 = "1.4.0"
+composeMaterial3 = "1.5.0"
 activityCompose = "1.13.0"
-blurView = "version-2.0.5"
+blurView = "version-4.0.0"
+haze = "1.7.2"
+dynamicanimation = "1.1.0"
 graphicsShapes = "1.1.0"
 media3 = "1.10.0"
 media = "1.7.0"
@@ -57,7 +59,10 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref 
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "composeMaterial3" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-dynamicanimation = { group = "androidx.dynamicanimation", name = "dynamicanimation", version.ref = "dynamicanimation" }
 blurview = { group = "com.github.Dimezis", name = "BlurView", version.ref = "blurView" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+haze-materials = { group = "dev.chrisbanes.haze", name = "haze-materials", version.ref = "haze" }
 androidx-graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphicsShapes" }
 
 # Media & Player

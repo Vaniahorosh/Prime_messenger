@@ -7,15 +7,20 @@
     android:background="@color/prime_base"
     tools:context=".SettingsActivity">
 
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/nestedScrollView"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:background="@android:color/transparent"
-        android:clipToPadding="false"
-        android:clipChildren="false"
-        android:overScrollMode="never">
+        android:layout_height="match_parent">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/nestedScrollView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:background="@android:color/transparent"
+            android:clipToPadding="false"
+            android:clipChildren="false"
+            android:overScrollMode="never">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
@@ -72,7 +77,7 @@
             <!-- Кнопка редактирования обложки (Карандашик) -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEditCover"
-                style="@style/Widget.MaterialComponents.Button.Icon"
+                style="@style/Widget.Material3.Button.Icon"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_marginTop="16dp"
@@ -243,7 +248,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnBackWP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="38dp"
                                 android:layout_height="38dp"
                                 android:minWidth="0dp"
@@ -293,7 +298,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnChangePhotoWP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="38dp"
                                 android:layout_height="38dp"
                                 android:minWidth="0dp"
@@ -343,7 +348,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnLogoutWP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="38dp"
                                 android:layout_height="38dp"
                                 android:minWidth="0dp"
@@ -392,7 +397,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnExtraSettingsWP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="38dp"
                                 android:layout_height="38dp"
                                 android:minWidth="0dp"
@@ -485,7 +490,7 @@
                             android:orientation="vertical">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnBackNP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="56dp"
                                 android:layout_height="56dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -519,7 +524,7 @@
                             android:orientation="vertical">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnChangePhotoNP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="56dp"
                                 android:layout_height="56dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -552,7 +557,7 @@
                             android:orientation="vertical">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnLogoutNP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="56dp"
                                 android:layout_height="56dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -585,7 +590,7 @@
                             android:orientation="vertical">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnExtraSettingsNP"
-                                style="@style/Widget.MaterialComponents.Button.Icon"
+                                style="@style/Widget.Material3.Button.Icon"
                                 android:layout_width="56dp"
                                 android:layout_height="56dp"
                                 android:backgroundTint="@color/glass_white_20"
@@ -1375,7 +1380,8 @@
 
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
-    </androidx.core.widget.NestedScrollView>
+        </androidx.core.widget.NestedScrollView>
+    </eightbitlab.com.blurview.BlurTarget>
 
     <!-- Included Bottom Navigation Bar -->
     <include

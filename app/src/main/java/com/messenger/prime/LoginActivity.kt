@@ -167,7 +167,15 @@ class LoginActivity : AppCompatActivity() {
                 }
             }
         }
-        rootContainer.addView(composeBackground)
+        val bgBlurTarget = eightbitlab.com.blurview.BlurTarget(this).apply {
+            id = R.id.blurTarget
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        bgBlurTarget.addView(composeBackground)
+        rootContainer.addView(bgBlurTarget)
 
         val view = layoutInflater.inflate(R.layout.activity_login_content, rootContainer, false)
         val b = ActivityLoginContentBinding.bind(view)

@@ -77,12 +77,15 @@ dependencies {
     // Startup & Compilation Optimization
     implementation(libs.androidx.profileinstaller)
 
-    // Compose & BlurView
+    // Compose, M3E Motion & Blur
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.dynamicanimation)
     implementation(libs.blurview)
+    implementation(libs.haze)
+    implementation(libs.haze.materials)
     implementation(libs.androidx.graphics.shapes)
 
     // Media3 & Playback

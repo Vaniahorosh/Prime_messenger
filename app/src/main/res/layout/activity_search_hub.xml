@@ -18,32 +18,35 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintWidth_max="640dp">
 
-        <!-- Unified Feed RecyclerView (Full-bleed so items scroll under blurred header) -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvHubContent"
+        <eightbitlab.com.blurview.BlurTarget
+            android:id="@id/blurTarget"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="148dp"
-            android:paddingBottom="96dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="parent">
 
-        <!-- Subtle Top Fog (Adapts to dark/light theme in SearchHubActivity) -->
-        <View
-            android:id="@+id/vTopFog"
-            android:layout_width="0dp"
-            android:layout_height="220dp"
-            android:background="@drawable/bg_top_fog_dark"
-            android:clickable="false"
-            android:focusable="false"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            <!-- Unified Feed RecyclerView (Full-bleed so items scroll under blurred header) -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvHubContent"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="148dp"
+                android:paddingBottom="96dp" />
+
+            <!-- Subtle Top Fog (Adapts to dark/light theme in SearchHubActivity) -->
+            <View
+                android:id="@+id/vTopFog"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:background="@drawable/bg_top_fog_dark"
+                android:clickable="false"
+                android:focusable="false" />
+        </eightbitlab.com.blurview.BlurTarget>
 
         <!-- Unified Floating Blur Search & Action Island -->
         <eightbitlab.com.blurview.BlurView

@@ -191,34 +191,7 @@ private fun getDarkPalette(): List<Color> {
 
 // --- Components ---
 
-@Composable
-fun PrimeTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val context = LocalContext.current
-    val accentColorInt = ColorAccentManager.getCurrentAccentColor(context)
-    val accentColor = Color(accentColorInt)
-
-    val colorScheme = if (darkTheme) {
-        darkColorScheme(
-            primary = accentColor,
-            background = Color(0xFF1E293B),
-            surface = Color(0xFF334155)
-        )
-    } else {
-        androidx.compose.material3.lightColorScheme(
-            primary = accentColor,
-            background = Color(0xFFF8FAFC),
-            surface = Color(0xFFFFFFFF)
-        )
-    }
-
-    androidx.compose.material3.MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
-}
+// PrimeTheme moved to PrimeTheme.kt (MaterialExpressiveTheme + MotionScheme.expressive()).
 
 @Composable
 fun AnimatedBackground(
@@ -352,9 +325,9 @@ fun GlassCard(
         modifier = modifier,
         blurRadius = blurRadius,
         tint = if (darkTheme) {
-            Color(0xFF0F172A).copy(alpha = 0.35f)
+            Color(0xFF141E30).copy(alpha = 0.42f)
         } else {
-            Color(0xFFFFFFFF).copy(alpha = 0.42f)
+            Color(0xFFF8FAFC).copy(alpha = 0.52f)
         },
         shape = RoundedCornerShape(32.dp)
     ) {

@@ -32,8 +32,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.messenger.prime.databinding.ActivityAiChatBinding
 import eightbitlab.com.blurview.BlurView
-import eightbitlab.com.blurview.RenderEffectBlur
-import eightbitlab.com.blurview.RenderScriptBlur
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection

@@ -52,17 +52,24 @@
     </eightbitlab.com.blurview.BlurView>
 
     <!-- Preview & Hint Container -->
-    <LinearLayout
-        android:id="@+id/layoutPreviewContainer"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/blurHeader"
-        app:layout_constraintBottom_toTopOf="@id/layoutBottomBar"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <LinearLayout
+            android:id="@+id/layoutPreviewContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="56dp"
+            android:paddingBottom="88dp"
         app:layout_constraintWidth_max="600dp">
 
         <com.google.android.material.card.MaterialCardView
@@ -92,6 +99,7 @@
             android:fontFamily="sans-serif"
             android:gravity="center" />
     </LinearLayout>
+    </eightbitlab.com.blurview.BlurTarget>
 
     <!-- Bottom Actions Bar -->
     <eightbitlab.com.blurview.BlurView
@@ -111,7 +119,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSelectAnother"
-                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                style="@style/Widget.Material3Expressive.Button"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -128,7 +136,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnApplyCover"
-                style="@style/Widget.MaterialComponents.Button"
+                style="@style/Widget.Material3Expressive.Button"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"

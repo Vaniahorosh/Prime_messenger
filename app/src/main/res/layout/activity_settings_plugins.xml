@@ -6,7 +6,12 @@
     android:layout_height="match_parent"
     android:background="@color/prime_base">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@id/blurTarget"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -181,7 +186,7 @@
 
                                     <com.google.android.material.button.MaterialButton
                                         android:id="@+id/btnPickPluginFile"
-                                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                        style="@style/Widget.Material3Expressive.Button"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_marginEnd="8dp"
@@ -207,7 +212,7 @@
 
                                     <com.google.android.material.button.MaterialButton
                                         android:id="@+id/btnPasteClipboardPlugin"
-                                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                        style="@style/Widget.Material3Expressive.Button"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
@@ -294,7 +299,7 @@
 
                                     <com.google.android.material.button.MaterialButton
                                         android:id="@+id/btnAddPlugin"
-                                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                                        style="@style/Widget.Material3Expressive.Button"
                                         android:layout_width="48dp"
                                         android:layout_height="48dp"
                                         android:contentDescription="@string/settings_plugins_add"
@@ -345,6 +350,8 @@
             </androidx.core.widget.NestedScrollView>
         </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
+    </eightbitlab.com.blurview.BlurTarget>
+
 
     <include layout="@layout/include_settings_detail_toolbar" />
 
