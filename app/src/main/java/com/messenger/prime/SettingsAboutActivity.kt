@@ -16,6 +16,8 @@ import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -352,12 +354,40 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
             frame.setOnClickListener { v ->
                 v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 currentShape = pickRandomShape(exclude = currentShape)
-                frame.setFrameStyle(
-                    frameKey = currentShape,
-                    strokeColor = strokeColor,
-                    strokeWidthPx = 1.5f * density,
-                    fillColor = if (person.avatarResId == null) monogramBg else Color.TRANSPARENT
-                )
+                val nextShape = currentShape
+                if (animsDisabled) {
+                    frame.setFrameStyle(
+                        frameKey = nextShape,
+                        strokeColor = strokeColor,
+                        strokeWidthPx = 2f * density,
+                        fillColor = if (person.avatarResId == null) monogramBg else Color.TRANSPARENT
+                    )
+                } else {
+                    frame.animate().cancel()
+                    frame.animate()
+                        .scaleX(0.84f)
+                        .scaleY(0.84f)
+                        .alpha(0.65f)
+                        .setDuration(110L)
+                        .setInterpolator(FastOutSlowInInterpolator())
+                        .withEndAction {
+                            if (isFinishing || isDestroyed) return@withEndAction
+                            frame.setFrameStyle(
+                                frameKey = nextShape,
+                                strokeColor = strokeColor,
+                                strokeWidthPx = if (sizeDp >= 80) 2f * density else 1.5f * density,
+                                fillColor = if (person.avatarResId == null) monogramBg else Color.TRANSPARENT
+                            )
+                            frame.animate()
+                                .scaleX(1f)
+                                .scaleY(1f)
+                                .alpha(1f)
+                                .setDuration(220L)
+                                .setInterpolator(OvershootInterpolator(1.6f))
+                                .start()
+                        }
+                        .start()
+                }
             }
 
             if (!animsDisabled) {
@@ -405,85 +435,73 @@ class SettingsAboutActivity : BaseSettingsDetailActivity() {
             )
         )
 
-        val gapPx = (8 * density).toInt()
-        for (i in coreCreators.indices step 2) {
-            val rowLayout = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
+        val gapPx = (10 * density).toInt()
+        coreCreators.forEachIndexed { idx, person ->
+            val card = MaterialCardView(this).apply {
+                radius = 24f * density
+                cardElevation = 0f
+                strokeWidth = (1 * density).toInt().coerceAtLeast(1)
+                setStrokeColor(ColorStateList.valueOf(dividerColor))
+                setCardBackgroundColor(itemSurface)
+                isClickable = person.url != null
+                isFocusable = person.url != null
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (i > 0) topMargin = gapPx
+                    if (idx > 0) topMargin = gapPx
+                }
+                if (person.url != null) {
+                    addBounceTouchEffect()
+                    setOnClickListener {
+                        AppBrowserManager.openUrl(this@SettingsAboutActivity, person.url)
+                    }
                 }
             }
 
-            for (col in 0 until 2) {
-                val person = coreCreators.getOrNull(i + col) ?: continue
-                val card = MaterialCardView(this).apply {
-                    radius = 20f * density
-                    cardElevation = 0f
-                    strokeWidth = (1 * density).toInt().coerceAtLeast(1)
-                    setStrokeColor(ColorStateList.valueOf(dividerColor))
-                    setCardBackgroundColor(itemSurface)
-                    isClickable = person.url != null
-                    isFocusable = person.url != null
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                        if (col == 1) marginStart = gapPx
-                    }
-                    if (person.url != null) {
-                        addBounceTouchEffect()
-                        setOnClickListener {
-                            AppBrowserManager.openUrl(this@SettingsAboutActivity, person.url)
-                        }
-                    }
-                }
-
-                val colInner = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding((10 * density).toInt(), (14 * density).toInt(), (10 * density).toInt(), (14 * density).toInt())
-                }
-
-                // Role on top
-                colInner.addView(TextView(this).apply {
-                    text = person.role.orEmpty()
-                    setTextColor(accentColor)
-                    textSize = 11f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    gravity = Gravity.CENTER
-                    maxLines = 2
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        bottomMargin = (10 * density).toInt()
-                    }
-                })
-
-                // Rotating M3E avatar centered in the middle
-                colInner.addView(buildRotatingAvatar(person, sizeDp = 62))
-
-                // Name/nick below the avatar
-                colInner.addView(TextView(this).apply {
-                    text = person.name
-                    setTextColor(textPrimary)
-                    textSize = 14f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    gravity = Gravity.CENTER
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = (10 * density).toInt()
-                    }
-                })
-
-                card.addView(colInner)
-                rowLayout.addView(card)
+            val colInner = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding((16 * density).toInt(), (18 * density).toInt(), (16 * density).toInt(), (18 * density).toInt())
             }
-            b.layoutCoreCredits.addView(rowLayout)
+
+            // Role on top
+            colInner.addView(TextView(this).apply {
+                text = person.role.orEmpty()
+                setTextColor(accentColor)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = (12 * density).toInt()
+                }
+            })
+
+            // Big rotating M3E avatar centered in the middle
+            colInner.addView(buildRotatingAvatar(person, sizeDp = 108))
+
+            // Name/nick below the avatar
+            colInner.addView(TextView(this).apply {
+                text = person.name
+                setTextColor(textPrimary)
+                textSize = 18f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (12 * density).toInt()
+                }
+            })
+
+            card.addView(colInner)
+            b.layoutCoreCredits.addView(card)
         }
 
         val otherCreators = listOf(
