@@ -5,19 +5,26 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.*
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PathMeasure
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
-import androidx.core.graphics.PathParser
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import android.view.animation.PathInterpolator
 import kotlin.math.PI
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Анимированный векторный логотип Prime Messenger (@drawable/ic_prime_statusbar.xml)
- * Со статичной крупной брендовой надписью "всегда будь в прайме".
+ * Lightweight hardware-accelerated splash animation for Prime Messenger.
+ * Renders the 4 canonical logo strokes from ic_prime_statusbar.xml (viewport 486x544)
+ * using reusable PathMeasure segments, staggered M3E dot pops, and a clean wordmark reveal.
+ * Zero allocations in onDraw, zero shadow layers, single ValueAnimator timeline.
  */
 class PrimeSplashView @JvmOverloads constructor(
     context: Context,
@@ -25,69 +32,125 @@ class PrimeSplashView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    // Векторные пути из ic_prime_statusbar.xml (viewport 486x544)
-    private val pathMain: Path = PathParser.createPathFromPathData(
-        "M115,13 L257,13 C268,13 277,22 277,34 C277,45 268,54 257,54 L116,54 C81,54 53,82 53,117 L53,319 L136,402 C144,410 144,423 136,432 C128,440 115,440 107,432 L17,342 C12,337 10,331 10,324 L10,117 C10,59 57,13 115,13 Z"
-    )
-    private val pathTopRight: Path = PathParser.createPathFromPathData(
-        "M302,13 L371,13 C430,13 477,59 477,117 L477,198 C477,210 468,219 456,219 C444,219 434,210 434,198 L434,117 C434,82 406,54 371,54 L302,54 C290,54 281,45 281,34 C281,22 290,13 302,13 Z"
-    )
-    private val pathBottomRight: Path = PathParser.createPathFromPathData(
-        "M443,236 C449,236 455,239 460,244 C467,251 467,262 460,270 L341,389 C333,397 321,397 313,389 C305,381 305,369 313,361 L428,246 C432,240 437,237 443,236 Z"
-    )
-    private val pathTail: Path = PathParser.createPathFromPathData(
-        "M286,389 C293,389 300,393 305,400 C313,410 313,422 305,431 L205,529 C195,538 181,531 176,526 C166,517 156,507 161,495 C163,490 166,486 170,482 L270,393 C275,390 280,389 286,389 Z"
-    )
-
-    private val isDarkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-
-    private val tealPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = if (isDarkTheme) Color.parseColor("#3CAEA3") else Color.WHITE
+    private companion object {
+        const val VIEWPORT_W = 486f
+        const val VIEWPORT_H = 544f
+        const val STROKE_WIDTH_VP = 41.5f
+        const val DOT_RADIUS_VP = 26f
+        const val DOT_Y_VP = 210f
+        const val TOTAL_DURATION_MS = 1040L
     }
 
-    private val tailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = if (isDarkTheme) Color.parseColor("#0F1B33") else Color.WHITE
+    // Centerline paths matching ic_prime_statusbar.xml geometry (drawn with round cap & join)
+    private val strokeMain = Path().apply {
+        moveTo(257f, 33.5f)
+        lineTo(116f, 33.5f)
+        cubicTo(70f, 33.5f, 31.5f, 71f, 31.5f, 117f)
+        lineTo(31.5f, 321f)
+        cubicTo(31.5f, 326.5f, 33.5f, 331.5f, 37.5f, 335.5f)
+        lineTo(121.5f, 417f)
+    }
+
+    private val strokeTopRight = Path().apply {
+        moveTo(302f, 33.5f)
+        lineTo(371f, 33.5f)
+        cubicTo(417f, 33.5f, 455.5f, 71f, 455.5f, 117f)
+        lineTo(455.5f, 198f)
+    }
+
+    private val strokeBottomRight = Path().apply {
+        moveTo(444.5f, 256.5f)
+        lineTo(327f, 375f)
+    }
+
+    private val strokeTail = Path().apply {
+        moveTo(286f, 410f)
+        lineTo(190f, 505f)
+    }
+
+    // Precomputed PathMeasures & reusable segment buffer (zero GC in onDraw)
+    private val pmMain = PathMeasure(strokeMain, false)
+    private val lenMain = pmMain.length
+
+    private val pmTopRight = PathMeasure(strokeTopRight, false)
+    private val lenTopRight = pmTopRight.length
+
+    private val pmBottomRight = PathMeasure(strokeBottomRight, false)
+    private val lenBottomRight = pmBottomRight.length
+
+    private val pmTail = PathMeasure(strokeTail, false)
+    private val lenTail = pmTail.length
+
+    private val reusableSegment = Path()
+
+    private val isDarkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    private val density = resources.displayMetrics.density
+
+    // Exact brand icon colors from ic_launcher_foreground.xml & ic_launcher_background.xml
+    private val iconTealColor = Color.parseColor("#3CAEA3")
+    private val iconNavyColor = Color.parseColor("#0F172A")
+
+    private val mainStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = STROKE_WIDTH_VP
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = iconTealColor
+    }
+
+    private val tailStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = STROKE_WIDTH_VP
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = iconTealColor
     }
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = if (isDarkTheme) Color.parseColor("#3CAEA3") else Color.WHITE
+        color = iconTealColor
     }
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (isDarkTheme) Color.parseColor("#3CAEA3") else Color.WHITE
-        textSize = 22f * resources.displayMetrics.density
+        color = if (isDarkTheme) iconTealColor else iconNavyColor
+        textSize = 20f * density
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        setShadowLayer(8f, 0f, 2f, if (isDarkTheme) Color.parseColor("#60000000") else Color.parseColor("#30000000"))
+        letterSpacing = 0.01f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    private var iconScale = 0f
-    private var iconAlpha = 0f
-    private var dot1Scale = 1f
-    private var dot2Scale = 1f
-    private var dot3Scale = 1f
+    // Animation state (updated on single ValueAnimator tick)
+    private var mainProgress = 0f
+    private var topRightProgress = 0f
+    private var bottomRightProgress = 0f
+    private var tailProgress = 0f
 
-    private val fastOutSlowIn = FastOutSlowInInterpolator()
-    private val overshootInterpolator = OvershootInterpolator(1.25f)
+    private var dot1Scale = 0f
+    private var dot2Scale = 0f
+    private var dot3Scale = 0f
+
+    private var logoSettleScale = 1f
+    private var textAlpha = 0f
+    private var textOffsetY = 12f * density
+
+    // M3E emphasized ease-out curve for crisp deceleration & soft spring pop for dots
+    private val emphasizedDecel = PathInterpolator(0.05f, 0.7f, 0.1f, 1.0f)
+    private val dotSpring = OvershootInterpolator(2.0f)
 
     private var masterAnimator: ValueAnimator? = null
     private var onAnimationFinished: (() -> Unit)? = null
+    private var animationCompleted = false
 
     fun setOnAnimationFinishedListener(listener: () -> Unit) {
-        this.onAnimationFinished = listener
-        if (PrimeTransitions.areAnimationsDisabled(context)) {
-            post {
-                this.onAnimationFinished?.invoke()
-            }
+        onAnimationFinished = listener
+        if (animationCompleted || PrimeTransitions.areAnimationsDisabled(context)) {
+            post { onAnimationFinished?.invoke() }
         }
     }
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
-        startSmoothMasterAnimation()
+        startAnimation()
     }
 
     override fun onDetachedFromWindow() {
@@ -97,65 +160,96 @@ class PrimeSplashView @JvmOverloads constructor(
         onAnimationFinished = null
     }
 
-    private fun startSmoothMasterAnimation() {
+    private fun startAnimation() {
         if (PrimeTransitions.areAnimationsDisabled(context)) {
-            iconScale = 1f
-            iconAlpha = 1f
-            dot1Scale = 1f
-            dot2Scale = 1f
-            dot3Scale = 1f
+            applyFinalState()
+            animationCompleted = true
             invalidate()
-            if (onAnimationFinished != null) {
-                post { onAnimationFinished?.invoke() }
-            }
             return
         }
 
-        val totalDurationMs = 220L
-
         masterAnimator?.cancel()
-        masterAnimator = ValueAnimator.ofFloat(0f, totalDurationMs.toFloat()).apply {
-            duration = totalDurationMs
+        masterAnimator = ValueAnimator.ofFloat(0f, TOTAL_DURATION_MS.toFloat()).apply {
+            duration = TOTAL_DURATION_MS
             interpolator = LinearInterpolator()
             addUpdateListener { anim ->
-                val timeMs = anim.animatedValue as Float
+                val t = anim.animatedValue as Float
 
-                // 1. Быстрое упругое появление иконки (0 мс .. 95 мс)
-                val iconProgress = (timeMs / 95f).coerceIn(0f, 1f)
-                iconAlpha = iconProgress
-                iconScale = overshootInterpolator.getInterpolation(iconProgress)
+                // 1. Sequential centerline stroke drawing (0ms .. 560ms)
+                mainProgress = emphasizedDecel.getInterpolation(segmentProgress(t, 0f, 380f))
+                topRightProgress = emphasizedDecel.getInterpolation(segmentProgress(t, 130f, 300f))
+                bottomRightProgress = emphasizedDecel.getInterpolation(segmentProgress(t, 260f, 220f))
+                tailProgress = emphasizedDecel.getInterpolation(segmentProgress(t, 360f, 220f))
 
-                // 2. Стремительная волна точек (65 мс на точку)
-                dot1Scale = calculateDotWaveScale(timeMs, startMs = 55f, durationMs = 65f)
-                dot2Scale = calculateDotWaveScale(timeMs, startMs = 80f, durationMs = 65f)
-                dot3Scale = calculateDotWaveScale(timeMs, startMs = 105f, durationMs = 65f)
+                // 2. Staggered M3E dot spring pops (400ms .. 730ms)
+                dot1Scale = dotSpring.getInterpolation(segmentProgress(t, 400f, 180f)).coerceAtLeast(0f)
+                dot2Scale = dotSpring.getInterpolation(segmentProgress(t, 475f, 180f)).coerceAtLeast(0f)
+                dot3Scale = dotSpring.getInterpolation(segmentProgress(t, 550f, 180f)).coerceAtLeast(0f)
+
+                // 3. Subtle confident settle pulse (580ms .. 840ms)
+                val settleT = segmentProgress(t, 580f, 260f)
+                logoSettleScale = 1f + 0.032f * sin(settleT * PI.toFloat())
+
+                // 4. Clean wordmark glide-in (520ms .. 820ms)
+                val textT = emphasizedDecel.getInterpolation(segmentProgress(t, 520f, 300f))
+                textAlpha = textT
+                textOffsetY = (1f - textT) * (12f * density)
 
                 invalidate()
             }
-        }
-
-        var isCancelled = false
-        masterAnimator?.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationCancel(animation: Animator) {
-                isCancelled = true
-            }
-
-            override fun onAnimationEnd(animation: Animator) {
-                if (!isCancelled) {
-                    onAnimationFinished?.invoke()
+            var cancelled = false
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
                 }
-            }
-        })
 
-        masterAnimator?.start()
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) {
+                        applyFinalState()
+                        animationCompleted = true
+                        invalidate()
+                        onAnimationFinished?.invoke()
+                    }
+                }
+            })
+            start()
+        }
     }
 
-    private fun calculateDotWaveScale(timeMs: Float, startMs: Float, durationMs: Float): Float {
-        if (timeMs < startMs || timeMs > (startMs + durationMs)) return 1.0f
-        val progress = (timeMs - startMs) / durationMs
-        val sineVal = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
-        val easedSine = fastOutSlowIn.getInterpolation(sineVal)
-        return 1.0f - 0.70f * easedSine
+    private fun segmentProgress(timeMs: Float, startMs: Float, durationMs: Float): Float {
+        return ((timeMs - startMs) / durationMs).coerceIn(0f, 1f)
+    }
+
+    private fun applyFinalState() {
+        mainProgress = 1f
+        topRightProgress = 1f
+        bottomRightProgress = 1f
+        tailProgress = 1f
+        dot1Scale = 1f
+        dot2Scale = 1f
+        dot3Scale = 1f
+        logoSettleScale = 1f
+        textAlpha = 1f
+        textOffsetY = 0f
+    }
+
+    private fun drawStrokeSegment(
+        canvas: Canvas,
+        fullPath: Path,
+        pm: PathMeasure,
+        totalLength: Float,
+        progress: Float,
+        paint: Paint
+    ) {
+        if (progress <= 0.001f) return
+        paint.alpha = (progress * 4.5f).coerceIn(0f, 1f).let { (it * 255f).toInt() }
+        if (progress >= 0.999f) {
+            canvas.drawPath(fullPath, paint)
+            return
+        }
+        reusableSegment.rewind()
+        pm.getSegment(0f, totalLength * progress, reusableSegment, true)
+        canvas.drawPath(reusableSegment, paint)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -163,39 +257,42 @@ class PrimeSplashView @JvmOverloads constructor(
 
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0 || h <= 0) return
+        if (w <= 0f || h <= 0f) return
 
-        val logoCenterY = h / 2f - (25f * resources.displayMetrics.density)
-        val targetWidthPx = Math.min(w, h * (486f / 544f)) * 0.40f
-        val targetHeightPx = targetWidthPx * (544f / 486f)
-        val scale = (targetWidthPx / 486f) * iconScale
+        val logoCenterY = h * 0.5f - (24f * density)
+        val targetWidthPx = min(w, h * (VIEWPORT_W / VIEWPORT_H)) * 0.36f
+        val targetHeightPx = targetWidthPx * (VIEWPORT_H / VIEWPORT_W)
+        val scale = (targetWidthPx / VIEWPORT_W) * logoSettleScale
 
-        // --- Отрисовка анимированного логотипа ---
-        if (scale > 0f) {
-            val alphaInt = (iconAlpha * 255).toInt().coerceIn(0, 255)
-            tealPaint.alpha = alphaInt
-            tailPaint.alpha = alphaInt
-            dotPaint.alpha = alphaInt
+        canvas.save()
+        canvas.translate(w * 0.5f, logoCenterY)
+        canvas.scale(scale, scale)
+        canvas.translate(-VIEWPORT_W * 0.5f, -VIEWPORT_H * 0.5f)
 
-            canvas.save()
-            canvas.translate(w / 2f, logoCenterY)
-            canvas.scale(scale, scale)
-            canvas.translate(-243f, -272f)
+        drawStrokeSegment(canvas, strokeMain, pmMain, lenMain, mainProgress, mainStrokePaint)
+        drawStrokeSegment(canvas, strokeTopRight, pmTopRight, lenTopRight, topRightProgress, mainStrokePaint)
+        drawStrokeSegment(canvas, strokeBottomRight, pmBottomRight, lenBottomRight, bottomRightProgress, mainStrokePaint)
+        drawStrokeSegment(canvas, strokeTail, pmTail, lenTail, tailProgress, tailStrokePaint)
 
-            canvas.drawPath(pathMain, tealPaint)
-            canvas.drawPath(pathTopRight, tealPaint)
-            canvas.drawPath(pathBottomRight, tealPaint)
-            canvas.drawPath(pathTail, tailPaint)
-
-            canvas.drawCircle(161f, 210f, 26f * dot1Scale, dotPaint)
-            canvas.drawCircle(243f, 210f, 26f * dot2Scale, dotPaint)
-            canvas.drawCircle(326f, 210f, 26f * dot3Scale, dotPaint)
-
-            canvas.restore()
+        if (dot1Scale > 0.001f) {
+            dotPaint.alpha = (dot1Scale * 1.4f).coerceIn(0f, 1f).let { (it * 255f).toInt() }
+            canvas.drawCircle(161f, DOT_Y_VP, DOT_RADIUS_VP * dot1Scale, dotPaint)
+        }
+        if (dot2Scale > 0.001f) {
+            dotPaint.alpha = (dot2Scale * 1.4f).coerceIn(0f, 1f).let { (it * 255f).toInt() }
+            canvas.drawCircle(243f, DOT_Y_VP, DOT_RADIUS_VP * dot2Scale, dotPaint)
+        }
+        if (dot3Scale > 0.001f) {
+            dotPaint.alpha = (dot3Scale * 1.4f).coerceIn(0f, 1f).let { (it * 255f).toInt() }
+            canvas.drawCircle(326f, DOT_Y_VP, DOT_RADIUS_VP * dot3Scale, dotPaint)
         }
 
-        // --- Отрисовка статичной крупной брендовой надписи "всегда будь в прайме" по центру ---
-        val baseTextY = logoCenterY + (targetHeightPx / 2f) + (42f * resources.displayMetrics.density)
-        canvas.drawText("всегда будь в прайме", w / 2f, baseTextY, textPaint)
+        canvas.restore()
+
+        if (textAlpha > 0.001f) {
+            textPaint.alpha = (textAlpha * 255f).toInt().coerceIn(0, 255)
+            val baseTextY = logoCenterY + (targetHeightPx * 0.5f) + (44f * density) + textOffsetY
+            canvas.drawText("всегда будь в прайме", w * 0.5f, baseTextY, textPaint)
+        }
     }
 }

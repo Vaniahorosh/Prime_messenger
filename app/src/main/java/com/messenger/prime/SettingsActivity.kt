@@ -88,6 +88,7 @@ class SettingsActivity : AppCompatActivity() {
     private var initialLanguageTag: String = ""
     private var latestBottomInset: Int = 0
     private var activePhotoPickerSheet: PhotoPickerBottomSheet? = null
+    private var headerMotionController: ProfileHeaderMotionController? = null
     private var isPickerForCover: Boolean = false
     private var cachedSearchEntries: List<SettingsSearchRegistry.ResolvedSearchEntry>? = null
     private var activeSearchQuery: String = ""
@@ -277,7 +278,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateBackCallbackState() {
         val searchFocused = binding?.etHubSearch?.hasFocus() == true
-        backCallback.isEnabled = isPhotoMenuMode.value ||
+        backCallback.isEnabled = (headerMotionController?.isInExpandedMode() == true) ||
+            isPhotoMenuMode.value ||
             isSearchImeVisible ||
             searchFocused ||
             activeSearchQuery.isNotBlank()
@@ -303,6 +305,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (headerMotionController?.onDispatchTouchEvent(ev) { cancelEv -> super.dispatchTouchEvent(cancelEv) } == true) {
+            return true
+        }
         val b = binding
         if (b != null && (isSearchImeVisible || b.etHubSearch.hasFocus())) {
             when (ev.actionMasked) {
@@ -339,6 +344,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
+            if (headerMotionController?.handleBackPressed() == true) {
+                updateBackCallbackState()
+                return
+            }
             when (
                 resolveSettingsBackAction(
                     isPhotoMenuOpen = isPhotoMenuMode.value,
@@ -540,6 +549,7 @@ class SettingsActivity : AppCompatActivity() {
 
             applyAdaptiveLayout(b, insets)
             applyBottomBarInsets(b)
+            headerMotionController?.updateWindowInsets(insets)
             insets
         }
         ViewCompat.requestApplyInsets(b.root)
@@ -553,6 +563,35 @@ class SettingsActivity : AppCompatActivity() {
 
         b.headerStaticBlock.translationZ = 4f
         b.photoCard.translationZ = 8f
+
+        headerMotionController = ProfileHeaderMotionController(
+            context = this,
+            nestedScrollView = b.nestedScrollView,
+            headerStaticBlock = b.headerStaticBlock,
+            photoCard = b.photoCard,
+            avatarPager = b.vpPhotoCard,
+            avatarCounter = b.tvAvatarCounter,
+            nameView = b.tvUserNameWP,
+            statusView = b.tvStatusWP,
+            leftButtonsColumn = b.layoutLeftColumn,
+            coverViews = listOfNotNull(b.composeHeaderBackground, b.ivProfileCover),
+            sheetBackground = b.vProfileSheetBackground,
+            contentSection = b.layoutSettingsBodyContainer,
+            editCoverButton = b.btnEditCover,
+            onExpandedLockChanged = { _ -> updateBackCallbackState() },
+            onOpenFullScreenPhoto = {
+                if (currentAvatarUri != null) {
+                    openFullPhoto()
+                }
+            },
+            isDisabled = { isPhotoMenuMode.value }
+        ).also { it.attach() }
+
+        b.nestedScrollView.setOnScrollChangeListener(
+            androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+                headerMotionController?.onScrollChanged(scrollY)
+            }
+        )
 
         onBackPressedDispatcher.addCallback(this, backCallback)
     }
@@ -1003,10 +1042,12 @@ class SettingsActivity : AppCompatActivity() {
 
         val adapter = AvatarCollageAdapter(
             onItemClick = { _, _ ->
+                if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@AvatarCollageAdapter
                 if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
                 else showAvatarChoiceDialog()
             },
             onItemLongClick = { _, _ ->
+                if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@AvatarCollageAdapter false
                 if (currentAvatarUri != null) {
                     togglePhotoMenuMode(!isPhotoMenuMode.value)
                     true
@@ -1041,10 +1082,12 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         b.photoCard.setOnClickListener {
+            if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
             if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
             else showAvatarChoiceDialog()
         }
         b.photoCard.setOnLongClickListener {
+            if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@setOnLongClickListener false
             if (currentAvatarUri != null) {
                 togglePhotoMenuMode(!isPhotoMenuMode.value)
                 true
@@ -1204,7 +1247,10 @@ class SettingsActivity : AppCompatActivity() {
 
         b.btnBackWP.setOnClickListener { handleBack() }
         b.btnBackWPLayout.setOnClickListener { b.btnBackWP.performClick() }
-        b.btnChangePhotoWP.setOnClickListener { showAvatarChoiceDialog() }
+        b.btnChangePhotoWP.setOnClickListener {
+            if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
+            showAvatarChoiceDialog()
+        }
         b.btnChangePhotoWPLayout.setOnClickListener { b.btnChangePhotoWP.performClick() }
         b.btnLogoutWP.setOnClickListener {
             if (isPhotoMenuMode.value) openFullPhoto()
@@ -1681,6 +1727,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun togglePhotoMenuMode(enable: Boolean) {
         if (isPhotoMenuMode.value == enable) return
+        if (enable && headerMotionController?.isAtDefaultState() == false) return
         isPhotoMenuMode.value = enable
 
         val b = binding ?: return
@@ -1989,6 +2036,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        headerMotionController?.detach()
+        headerMotionController = null
         btSyncHandler.removeCallbacksAndMessages(null)
         stopWobbling()
         activePhotoPickerSheet?.dismiss()

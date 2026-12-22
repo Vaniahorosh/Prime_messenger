@@ -93,6 +93,15 @@ class PersonInformationActivity : AppCompatActivity() {
     private var bottomSystemInset: Int = 0
     private var baseScrollBottomPadding: Int = 0
     private var isSelectionBarVisible: Boolean = false
+    private var headerMotionController: ProfileHeaderMotionController? = null
+
+    private val expandedHeaderBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (headerMotionController?.handleBackPressed() != true) {
+                isEnabled = false
+            }
+        }
+    }
     private var isTwoPaneActive: Boolean = false
     private var currentTwoPaneLeftWidthPx: Int = 0
     private var currentSafeWidthPx: Int = 0
@@ -114,8 +123,16 @@ class PersonInformationActivity : AppCompatActivity() {
         }
     }
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (headerMotionController?.onDispatchTouchEvent(ev) { cancelEv -> super.dispatchTouchEvent(cancelEv) } == true) {
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     private fun handleHeaderBackClick() {
         when {
+            headerMotionController?.handleBackPressed() == true -> Unit
             isSelectionBarVisible -> clearCurrentSelection()
             isFloatingModal -> dismissModalWindow()
             else -> PrimeTransitions.finishWithSwipeBack(this)
@@ -336,6 +353,7 @@ class PersonInformationActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, modalBackCallback)
         onBackPressedDispatcher.addCallback(this, selectionBackCallback)
+        onBackPressedDispatcher.addCallback(this, expandedHeaderBackCallback)
 
         if (isFloatingModal && savedInstanceState == null && !PrimeTransitions.areAnimationsDisabled(this)) {
             playModalEnterAnimation()
@@ -422,6 +440,8 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        headerMotionController?.detach()
+        headerMotionController = null
         ioExecutor.shutdownNow()
         if (::binding.isInitialized) {
             AvatarFrameHelper.stopFrameRotation(binding.avatarFramePerson)
@@ -668,6 +688,29 @@ class PersonInformationActivity : AppCompatActivity() {
 
         updateStickyHeaderData()
 
+        headerMotionController?.detach()
+        headerMotionController = ProfileHeaderMotionController(
+            context = this,
+            nestedScrollView = binding.nestedScrollView,
+            headerStaticBlock = binding.headerStaticBlock,
+            photoCard = binding.photoCard,
+            avatarPager = binding.vpPhotoCard,
+            avatarCounter = binding.tvAvatarCounter,
+            nameView = binding.tvUserNameWP,
+            statusView = binding.layoutStatusWPContainer,
+            leftButtonsColumn = binding.layoutLeftColumn,
+            coverViews = listOfNotNull(binding.composeHeaderBackground, binding.ivProfileCover),
+            sheetBackground = binding.vProfileSheetBackground,
+            contentSection = binding.layoutContentSection,
+            editCoverButton = null,
+            onExpandedLockChanged = { locked -> expandedHeaderBackCallback.isEnabled = locked },
+            onOpenFullScreenPhoto = { openAvatarInMediaPlayer() },
+            isDisabled = { isNotes || isTwoPaneActive || isSelectionBarVisible }
+        ).also { controller ->
+            controller.attach()
+            controller.updateWindowInsets(ViewCompat.getRootWindowInsets(binding.root))
+        }
+
         val setToolbarShown = { shouldShow: Boolean ->
             if (shouldShow != isToolbarVisible) {
                 isToolbarVisible = shouldShow
@@ -699,7 +742,11 @@ class PersonInformationActivity : AppCompatActivity() {
         }
 
         binding.nestedScrollView.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
-            if (isTwoPaneActive) return@OnScrollChangeListener
+            if (isTwoPaneActive) {
+                headerMotionController?.resetIfDisabled()
+                return@OnScrollChangeListener
+            }
+            headerMotionController?.onScrollChanged(scrollY)
             val photoCard = binding.photoCard
             if (!photoCard.isAttachedToWindow) return@OnScrollChangeListener
             val threshold = if (binding.personRightPaneScroll != null) 220 else 250
@@ -1482,6 +1529,7 @@ class PersonInformationActivity : AppCompatActivity() {
         updateHeaderPhoto()
         updateHeaderCover()
         updateStickyHeaderData()
+        headerMotionController?.syncCapsuleText()
     }
 
     private fun updateProfileInfoFields() {
@@ -1663,6 +1711,7 @@ class PersonInformationActivity : AppCompatActivity() {
 
         val adapter = AvatarCollageAdapter(
             onItemClick = { _, _ ->
+                if (!isTwoPaneActive && headerMotionController?.isAtDefaultState() == false) return@AvatarCollageAdapter
                 openAvatarInMediaPlayer()
             }
         )
@@ -1812,6 +1861,7 @@ class PersonInformationActivity : AppCompatActivity() {
         }
 
         updateStickyHeaderData()
+        headerMotionController?.syncCapsuleText()
     }
 
     private fun setupLeftColumnButtons() {
@@ -1884,6 +1934,7 @@ class PersonInformationActivity : AppCompatActivity() {
 
         // 2. Просмотр фото
         binding.btnViewPhoto.setOnClickListener {
+            if (!isTwoPaneActive && headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
             openAvatarInMediaPlayer()
         }
         binding.btnViewPhotoLayout.setOnClickListener {

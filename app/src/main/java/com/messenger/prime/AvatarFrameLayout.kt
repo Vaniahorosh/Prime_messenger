@@ -35,6 +35,7 @@ class AvatarFrameLayout @JvmOverloads constructor(
 
     private var frameKey: String = AvatarFrameHelper.DEFAULT_FRAME_KEY
     private var passthrough: Boolean = false
+    private var expandToSquareFraction: Float = 0f
 
     var frameRotation: Float = 0f
         set(value) {
@@ -81,6 +82,21 @@ class AvatarFrameLayout @JvmOverloads constructor(
         invalidate()
     }
 
+    /**
+     * Smoothly transitions any M3E frame shape into a full rounded square (0f = original frame,
+     * 1f = fully opened rounded square clipped by the parent photoCard outline).
+     * Zero allocations per frame.
+     */
+    fun setExpandToSquareFraction(fraction: Float) {
+        val clamped = fraction.coerceIn(0f, 1f)
+        if (expandToSquareFraction == clamped) return
+        expandToSquareFraction = clamped
+        if (!passthrough && width > 0 && height > 0 && !basePath.isEmpty) {
+            updateRotatedPath(width / 2f, height / 2f)
+        }
+        invalidate()
+    }
+
     fun setFrameStyle(
         frameKey: String,
         strokeColor: Int,
@@ -118,7 +134,7 @@ class AvatarFrameLayout @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        if (passthrough) {
+        if (passthrough || expandToSquareFraction >= 0.99f) {
             super.dispatchDraw(canvas)
             return
         }
@@ -135,8 +151,12 @@ class AvatarFrameLayout @JvmOverloads constructor(
             super.dispatchDraw(this)
         }
 
-        if (strokePaint.strokeWidth > 0f && Color.alpha(strokePaint.color) > 0) {
+        val strokeAlphaFactor = (1f - expandToSquareFraction * 1.45f).coerceIn(0f, 1f)
+        if (strokePaint.strokeWidth > 0f && Color.alpha(strokePaint.color) > 0 && strokeAlphaFactor > 0.01f) {
+            val origAlpha = strokePaint.alpha
+            strokePaint.alpha = (origAlpha * strokeAlphaFactor).toInt()
             canvas.drawPath(drawPath, strokePaint)
+            strokePaint.alpha = origAlpha
         }
     }
 
@@ -163,10 +183,15 @@ class AvatarFrameLayout @JvmOverloads constructor(
     private fun updateRotatedPath(cx: Float, cy: Float) {
         drawPath.rewind()
         if (basePath.isEmpty) return
-        if (frameRotation == 0f) {
+        val s = 1f + expandToSquareFraction * 0.55f
+        if (frameRotation == 0f && expandToSquareFraction <= 0.001f) {
             drawPath.addPath(basePath)
         } else {
-            rotMatrix.setRotate(frameRotation, cx, cy)
+            rotMatrix.reset()
+            rotMatrix.postRotate(frameRotation * (1f - expandToSquareFraction), cx, cy)
+            if (s != 1f) {
+                rotMatrix.postScale(s, s, cx, cy)
+            }
             basePath.transform(rotMatrix, drawPath)
         }
     }
