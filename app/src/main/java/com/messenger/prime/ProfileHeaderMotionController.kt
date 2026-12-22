@@ -1256,6 +1256,16 @@ class ProfileHeaderMotionController(
         val roundT = smoothStep((c / 0.56f).coerceIn(0f, 1f))
         avatarFrameLayout?.setCollapseCircleFraction(roundT)
 
+        avatarCounter?.let { counter ->
+            if (counter.visibility == View.VISIBLE) {
+                counter.animate().cancel()
+                counter.scaleX = 1f
+                counter.scaleY = 1f
+                counter.translationY = 0f
+                counter.alpha = (1f - (c / 0.28f).coerceIn(0f, 1f))
+            }
+        }
+
         if (c > 0.04f) {
             applyDropletBlur(c)
             dropletOverlay.alpha = lerp(formT * 0.25f, 0.55f, flyT)
@@ -1346,11 +1356,18 @@ class ProfileHeaderMotionController(
             suppressShadow = e < 0.999f
         )
 
-        // Keep avatar counter crisp inside expanded gallery mode
+        // Keep avatar counter at its exact default physical size (counter-scaled against photoCard zoom)
+        // and always visible when shown so it never grows huge or disappears.
         avatarCounter?.let { counter ->
-            if (e > 0.35f) {
-                counter.alpha = ((e - 0.35f) / 0.45f).coerceIn(0f, 1f)
+            if (counter.visibility == View.VISIBLE) {
+                counter.animate().cancel()
+                val invScale = if (currentScale > 0.01f) 1f / currentScale else 1f
+                counter.pivotX = counter.width * 0.5f
+                counter.pivotY = 0f
+                counter.scaleX = invScale
+                counter.scaleY = invScale
                 counter.translationY = 0f
+                counter.alpha = 1f
             }
         }
 
@@ -1524,6 +1541,15 @@ class ProfileHeaderMotionController(
 
     private fun resetViews() {
         resetButtonChildren()
+        avatarCounter?.let { counter ->
+            counter.animate().cancel()
+            counter.scaleX = 1f
+            counter.scaleY = 1f
+            counter.translationY = 0f
+            if (counter.visibility == View.VISIBLE) {
+                counter.alpha = 1f
+            }
+        }
         leftButtonsColumn.apply {
             visibility = View.VISIBLE
             translationX = 0f
