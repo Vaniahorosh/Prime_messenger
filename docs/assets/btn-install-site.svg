@@ -1,26 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="286" height="56" viewBox="0 0 286 56" role="img" aria-label="Установить с сайта">
+<svg xmlns="http://www.w3.org/2000/svg" width="244" height="56" viewBox="0 0 244 56" role="img" aria-label="Установить с сайта">
   <defs>
-    <linearGradient id="m3eBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3CAEA3" />
-      <stop offset="100%" stop-color="#22867C" />
-    </linearGradient>
-    <linearGradient id="m3eStroke" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#7EE8DD" stop-opacity="0.7" />
-      <stop offset="100%" stop-color="#175C55" stop-opacity="0.5" />
+    <linearGradient id="m3ePrimeBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#64ACFF" />
+      <stop offset="100%" stop-color="#4D9FFF" />
     </linearGradient>
   </defs>
 
-  <!-- M3E Expressive Pill Container -->
-  <rect x="1" y="1" width="284" height="54" rx="27" fill="url(#m3eBg)" stroke="url(#m3eStroke)" stroke-width="1.5" />
+  <!-- M3E Expressive Pill Container (Prime Site Accent) -->
+  <rect x="1" y="1" width="242" height="54" rx="27" fill="url(#m3ePrimeBg)" stroke="#93C5FD" stroke-opacity="0.55" stroke-width="1.5" />
 
-  <!-- Leading M3E Tonal Badge (squircle) -->
-  <rect x="10" y="10" width="36" height="36" rx="13" fill="#0F172A" fill-opacity="0.22" />
-  <!-- Download / Web Icon -->
-  <path d="M28 19v11m0 0l-4.5-4.5M28 30l4.5-4.5M21.5 34.5h13" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Leading Prime Logo Badge -->
+  <rect x="10" y="10" width="36" height="36" rx="13" fill="#0F172A" />
+  <g transform="translate(17 16) scale(0.044)">
+    <path fill="#4D9FFF" d="M115,13 L257,13 C268,13 277,22 277,34 C277,45 268,54 257,54 L116,54 C81,54 53,82 53,117 L53,319 L136,402 C144,410 144,423 136,432 C128,440 115,440 107,432 L17,342 C12,337 10,331 10,324 L10,117 C10,59 57,13 115,13 Z"/>
+    <path fill="#4D9FFF" d="M302,13 L371,13 C430,13 477,59 477,117 L477,198 C477,210 468,219 456,219 C444,219 434,210 434,198 L434,117 C434,82 406,54 371,54 L302,54 C290,54 281,45 281,34 C281,22 290,13 302,13 Z"/>
+    <path fill="#4D9FFF" d="M443,236 C449,236 455,239 460,244 C467,251 467,262 460,270 L341,389 C333,397 321,397 313,389 C305,381 305,369 313,361 L428,246 C432,240 437,237 443,236 Z"/>
+    <path fill="#4D9FFF" d="M284,389 C290,389 296,393 300,399 C307,408 307,418 300,426 L210,516 C203,523 192,523 185,516 C178,509 178,499 185,491 L275,401 C279,393 281,389 284,389 Z"/>
+  </g>
 
   <!-- Label -->
-  <text x="58" y="33.5" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="0.2">Установить с сайта</text>
-
-  <!-- Trailing Arrow -->
-  <path d="M254 28h12m0 0l-4.5-4.5M266 28l-4.5 4.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+  <text x="58" y="33.5" fill="#081222" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="0.15">Установить с сайта</text>
 </svg>
