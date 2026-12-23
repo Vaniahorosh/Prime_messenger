@@ -23,6 +23,8 @@
   --heart-bg: rgba(229, 72, 77, 0.14);
   --heart-border: rgba(229, 72, 77, 0.32);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-expressive: cubic-bezier(0.2, 1.35, 0.4, 1);
 }
 
 [data-theme="light"] {
@@ -187,8 +189,8 @@ a {
 }
 
 .version-tag {
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
   background-color: var(--accent-soft);
   color: var(--accent);
   font-family: 'JetBrains Mono', monospace;
@@ -208,9 +210,9 @@ a {
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
-  padding: 8px 12px;
-  border-radius: 8px;
-  transition: color 150ms var(--ease), background-color 150ms var(--ease);
+  padding: 8px 14px;
+  border-radius: 999px;
+  transition: color 180ms var(--ease), background-color 220ms var(--ease-spring), transform 200ms var(--ease-spring);
 }
 
 .nav-link:hover {
@@ -226,7 +228,7 @@ a {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .header-text-link {
@@ -234,13 +236,14 @@ a {
   font-size: 14px;
   font-weight: 500;
   color: var(--text-secondary);
-  padding: 8px;
-  border-radius: 8px;
-  transition: color 150ms var(--ease);
+  padding: 8px 12px;
+  border-radius: 999px;
+  transition: color 150ms var(--ease), background-color 180ms var(--ease);
 }
 
 .header-text-link:hover {
   color: var(--text-primary);
+  background-color: var(--surface-raised);
 }
 
 .menu-anchor {
@@ -248,9 +251,9 @@ a {
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background-color: var(--surface);
   color: var(--text-secondary);
@@ -258,16 +261,19 @@ a {
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: color 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease), transform 140ms var(--ease);
+  transition: color 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease), border-radius 240ms var(--ease-spring), transform 220ms var(--ease-spring);
 }
 
 .icon-btn:hover {
+  border-radius: 14px;
   color: var(--text-primary);
   border-color: var(--border-strong);
+  background-color: var(--surface-raised);
 }
 
 .icon-btn:active {
-  transform: scale(0.97);
+  border-radius: 10px;
+  transform: scale(0.93);
 }
 
 .icon-btn svg {
@@ -543,9 +549,9 @@ section[id] {
 
 .btn-primary {
   position: relative;
-  min-height: 52px;
+  min-height: 54px;
   padding: 0 28px;
-  border-radius: 12px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -555,7 +561,8 @@ section[id] {
   font-weight: 600;
   background-color: var(--accent);
   color: var(--accent-ink);
-  transition: background-color 150ms var(--ease), transform 140ms var(--ease);
+  box-shadow: 0 4px 16px -4px rgba(77, 159, 255, 0.35);
+  transition: background-color 180ms var(--ease), border-radius 280ms var(--ease-spring), transform 260ms var(--ease-spring), box-shadow 220ms var(--ease);
 }
 
 .btn-primary svg {
@@ -565,41 +572,44 @@ section[id] {
 
 .btn-primary:hover {
   background-color: var(--accent-hover);
+  transform: translateY(-1px) scale(1.015);
+  box-shadow: 0 10px 24px -6px rgba(77, 159, 255, 0.45);
 }
 
 .btn-primary:active,
 .btn-secondary:active {
-  transform: scale(0.98);
+  border-radius: 16px;
+  transform: scale(0.96);
 }
 
 .btn-secondary {
   position: relative;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
   font-size: 13px;
   font-weight: 500;
-  background-color: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  transition: color 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease), transform 140ms var(--ease);
+  background-color: var(--surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  transition: color 180ms var(--ease), border-color 180ms var(--ease), background-color 180ms var(--ease), border-radius 280ms var(--ease-spring), transform 240ms var(--ease-spring);
 }
 
 .btn-secondary:hover {
   color: var(--text-primary);
-  border-color: var(--border-strong);
-  background-color: var(--surface);
+  border-color: var(--accent);
+  background-color: var(--surface-raised);
 }
 
 .hero-warning {
   position: relative;
   margin-top: 16px;
-  padding: 12px 16px;
-  border-radius: 10px;
+  padding: 12px 18px;
+  border-radius: 20px;
   background-color: var(--warning-bg);
   border: 1px solid var(--warning-border);
   color: var(--warning);
@@ -727,21 +737,22 @@ section[id] {
 
 .card {
   position: relative;
-  border-radius: 16px;
-  padding: 20px;
+  border-radius: 26px;
+  padding: 22px;
   background-color: var(--surface);
   border: 1px solid var(--border);
+  transition: border-color 200ms var(--ease), transform 280ms var(--ease-spring), background-color 200ms var(--ease);
 }
 
-/* Filter Tabs */
+/* M3E Connected Button Group (Filter Tabs) */
 .filter-tabs {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
+  padding: 5px;
+  border-radius: 999px;
   background-color: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -752,10 +763,10 @@ section[id] {
 }
 
 .filter-tab {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 38px;
+  padding: 0 16px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -763,16 +774,33 @@ section[id] {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  transition: background-color 200ms var(--ease), color 180ms var(--ease), border-radius 300ms var(--ease-spring), transform 240ms var(--ease-spring);
+}
+
+.filter-tab:first-child {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.filter-tab:last-child {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
 }
 
 .filter-tab:hover {
   color: var(--text-primary);
+  background-color: var(--surface-raised);
+}
+
+.filter-tab:active {
+  transform: scale(0.95);
 }
 
 .filter-tab.is-active {
+  border-radius: 999px;
   background-color: var(--accent);
   color: var(--accent-ink);
+  font-weight: 600;
 }
 
 /* Features Grid */
@@ -793,6 +821,7 @@ section[id] {
 
 .feature-card:hover {
   border-color: var(--border-strong);
+  transform: translateY(-2px);
 }
 
 .feature-card[hidden] {
@@ -1448,14 +1477,14 @@ section[id] {
 }
 
 .hero-actions.is-desktop-stack .btn-portable {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-secondary);
-  border-color: var(--border);
-  background-color: transparent;
+  border-color: var(--border-strong);
+  background-color: var(--surface);
 }
 
 .hero-actions.is-desktop-stack .btn-portable:hover {
@@ -1564,9 +1593,9 @@ section[id] {
 
 .btn-portable {
   position: relative;
-  min-height: 52px;
-  padding: 0 20px;
-  border-radius: 12px;
+  min-height: 54px;
+  padding: 0 22px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1577,7 +1606,7 @@ section[id] {
   background-color: var(--surface);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 140ms var(--ease);
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), border-radius 280ms var(--ease-spring), transform 240ms var(--ease-spring);
 }
 
 .btn-portable:hover {
@@ -1586,7 +1615,8 @@ section[id] {
 }
 
 .btn-portable:active {
-  transform: scale(0.98);
+  border-radius: 16px;
+  transform: scale(0.96);
 }
 
 .btn-portable svg {
@@ -2183,5 +2213,121 @@ section[id] {
 
   .site-header {
     transition: none;
+  }
+}
+
+/* M3E Connected Button Group: Platform Switcher (Android / ПК) */
+.m3e-platform-bar {
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+}
+
+.m3e-platform-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.45);
+}
+
+.m3e-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 10px;
+  transition:
+    background-color 200ms var(--ease),
+    color 180ms var(--ease),
+    border-radius 320ms var(--ease-spring),
+    transform 260ms var(--ease-spring),
+    box-shadow 220ms var(--ease);
+}
+
+.m3e-switch-btn:first-child {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.m3e-switch-btn:last-child {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.m3e-switch-btn:hover:not(.is-active) {
+  color: var(--text-primary);
+  background-color: var(--surface-raised);
+}
+
+.m3e-switch-btn:active {
+  transform: scale(0.95);
+}
+
+.m3e-switch-btn.is-active {
+  border-radius: 999px;
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 4px 14px -3px rgba(77, 159, 255, 0.45);
+}
+
+.m3e-platform-switch--hero .m3e-switch-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.m3e-platform-switch--hero .m3e-switch-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.m3e-platform-switch--compact {
+  padding: 3px;
+  gap: 3px;
+  box-shadow: none;
+}
+
+.m3e-platform-switch--compact .m3e-switch-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+.m3e-platform-switch--compact .m3e-switch-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .m3e-platform-switch--compact .m3e-switch-btn span {
+    display: none;
+  }
+
+  .m3e-platform-switch--compact .m3e-switch-btn {
+    padding: 0 10px;
+  }
+
+  .m3e-platform-switch--hero {
+    width: 100%;
+  }
+
+  .m3e-platform-switch--hero .m3e-switch-btn {
+    flex: 1 1 0;
+    padding: 0 12px;
+    font-size: 13px;
   }
 }
