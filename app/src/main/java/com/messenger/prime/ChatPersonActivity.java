@@ -13657,12 +13657,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (currentAttachmentMode == 0 && galleryAdapter != null && galleryAdapter.getSelectedCount() > 0) {
                     int selCount = galleryAdapter.getSelectedCount();
                     if (selCount >= 2) {
-                        String previewStyle = (currentPendingAttachment != null && currentPendingAttachment.multiMediaStyle != null)
-                                ? currentPendingAttachment.multiMediaStyle
-                                : MultiMediaLayoutHelper.resolveMultiLayoutStyle(null, selCount);
-                        showMediaSendModePopup(btnConfirmAttachment, selCount, previewStyle, chosenStyle -> {
-                            setPendingAttachmentFromMediaItems(galleryAdapter.getSelectedItems(), chosenStyle, true);
-                        }, false);
+                        String defaultStyle = MultiMediaLayoutHelper.resolveMultiLayoutStyle(MultiMediaLayoutHelper.STYLE_GRID, selCount);
+                        setPendingAttachmentFromMediaItems(galleryAdapter.getSelectedItems(), defaultStyle, true);
                     } else {
                         setPendingAttachmentFromMediaItems(galleryAdapter.getSelectedItems(), null, true);
                     }
@@ -13682,6 +13678,22 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 } else {
                     closeAttachmentPanel();
                 }
+            });
+
+            btnConfirmAttachment.setOnLongClickListener(v -> {
+                if (!isConnectionActive()) return false;
+                if (currentAttachmentMode == 0 && galleryAdapter != null && galleryAdapter.getSelectedCount() >= 2) {
+                    int selCount = galleryAdapter.getSelectedCount();
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    String previewStyle = (currentPendingAttachment != null && currentPendingAttachment.multiMediaStyle != null)
+                            ? currentPendingAttachment.multiMediaStyle
+                            : MultiMediaLayoutHelper.resolveMultiLayoutStyle(MultiMediaLayoutHelper.STYLE_GRID, selCount);
+                    showMediaSendModePopup(btnConfirmAttachment, selCount, previewStyle, chosenStyle -> {
+                        setPendingAttachmentFromMediaItems(galleryAdapter.getSelectedItems(), chosenStyle, true);
+                    }, false);
+                    return true;
+                }
+                return false;
             });
         }
 
