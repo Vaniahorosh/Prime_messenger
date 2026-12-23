@@ -365,6 +365,7 @@
     const savedSnow = localStorage.getItem('prime-snow');
     let intensity = savedSnow !== null ? Number(savedSnow) : (prefersReducedMotion ? 0 : 35);
     slider.value = String(intensity);
+    slider.style.setProperty('--slider-pct', `${intensity}%`);
     if (snowVal) snowVal.textContent = `${intensity}%`;
 
     const syncSnowChips = () => {
@@ -552,6 +553,7 @@
 
     slider.addEventListener('input', () => {
       intensity = Number(slider.value);
+      slider.style.setProperty('--slider-pct', `${intensity}%`);
       localStorage.setItem('prime-snow', String(intensity));
       if (snowVal) snowVal.textContent = `${intensity}%`;
     });
