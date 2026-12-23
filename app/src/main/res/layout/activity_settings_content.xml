@@ -52,6 +52,19 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
+            <!-- Frosted glass veil over banner while scrolling (phone only) -->
+            <View
+                android:id="@+id/vBannerGlassOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                android:alpha="0"
+                android:background="@color/prime_surface"
+                android:elevation="0dp"
+                android:importantForAccessibility="no"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
             <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
             <View
                 android:id="@+id/vProfileSheetOverlapAnchor"
@@ -1384,6 +1397,27 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
         </androidx.core.widget.NestedScrollView>
     </eightbitlab.com.blurview.BlurTarget>
+
+    <!-- Status-bar top blur gradient overlay revealed when reaching search (phone only) -->
+    <com.messenger.prime.TopBlurGradientLayout
+        android:id="@+id/vSettingsTopBlurContainer"
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:layout_gravity="top"
+        android:alpha="0"
+        android:clickable="false"
+        android:elevation="12dp"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:visibility="gone">
+
+        <eightbitlab.com.blurview.BlurView
+            android:id="@+id/blurSettingsTopBar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false" />
+    </com.messenger.prime.TopBlurGradientLayout>
 
     <!-- Included Bottom Navigation Bar -->
     <include

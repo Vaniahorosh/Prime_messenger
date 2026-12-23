@@ -544,7 +544,7 @@ class ProfileHeaderMotionController(
             applyState()
             return
         }
-        if (!geometryReady && scrollY == 0) {
+        if (!geometryReady) {
             captureNeutralGeometry()
         }
         if (isExpandedLocked || dragMode == DragMode.VERTICAL_EXPAND) {
@@ -556,6 +556,30 @@ class ProfileHeaderMotionController(
         }
         collapseProgress = computeCollapseProgress(scrollY)
         applyState()
+    }
+
+    /**
+     * Re-applies the current scroll-linked header state without resetting neutral geometry.
+     * Safe to call on Activity resume after returning from a child section.
+     */
+    fun syncScrollState() {
+        if (!isAttached) return
+        if (isDisabled() || PrimeTransitions.areAnimationsDisabled(context)) {
+            resetIfDisabled()
+            return
+        }
+        nestedScrollView.post {
+            if (!isAttached || isDisabled() || PrimeTransitions.areAnimationsDisabled(context)) return@post
+            updateWindowInsets(ViewCompat.getRootWindowInsets(nestedScrollView))
+            if (!geometryReady) {
+                captureNeutralGeometry()
+            }
+            currentScrollY = nestedScrollView.scrollY
+            if (!isExpandedLocked && dragMode != DragMode.VERTICAL_EXPAND) {
+                collapseProgress = computeCollapseProgress(currentScrollY)
+            }
+            applyState()
+        }
     }
 
     fun updateWindowInsets(insets: WindowInsetsCompat?) {
@@ -683,7 +707,6 @@ class ProfileHeaderMotionController(
             geometryReady = false
             return
         }
-        if (nestedScrollView.scrollY != 0) return
 
         val prevTx = photoCard.translationX
         val prevTy = photoCard.translationY
@@ -697,10 +720,12 @@ class ProfileHeaderMotionController(
 
         val loc = IntArray(2)
         photoCard.getLocationInWindow(loc)
+        // Window Y shifts by -scrollY while scrolled; normalize back to neutral scrollY == 0.
+        val scrollOffsetY = nestedScrollView.scrollY
         baseCardWidth = photoCard.width.toFloat()
         baseCardHeight = photoCard.height.toFloat()
-        baseCardTopInWindow = loc[1].toFloat()
-        baseCardCenterYInWindow = loc[1] + baseCardHeight * 0.5f
+        baseCardTopInWindow = (loc[1] + scrollOffsetY).toFloat()
+        baseCardCenterYInWindow = (loc[1] + scrollOffsetY) + baseCardHeight * 0.5f
         baseCardCenterXInParent = photoCard.left + baseCardWidth * 0.5f
         baseCardCenterYInParent = photoCard.top + baseCardHeight * 0.5f
         val frameView = avatarFrameLayout?.takeIf { it.width > 0 && it.height > 0 }
@@ -708,7 +733,7 @@ class ProfileHeaderMotionController(
         baseShapeCenterLocalY = frameView?.shapeCenterY ?: (baseCardHeight * 0.5f)
         baseShapeCenterXInParent = photoCard.left + baseShapeCenterLocalX
         baseShapeCenterYInParent = photoCard.top + baseShapeCenterLocalY
-        baseShapeCenterYInWindow = loc[1] + baseShapeCenterLocalY
+        baseShapeCenterYInWindow = (loc[1] + scrollOffsetY) + baseShapeCenterLocalY
         baseParentWidth = (photoCard.parent as? View)?.width?.toFloat()
             ?: context.resources.displayMetrics.widthPixels.toFloat()
 

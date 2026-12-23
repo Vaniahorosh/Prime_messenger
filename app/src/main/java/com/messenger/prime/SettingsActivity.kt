@@ -10,6 +10,8 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -89,6 +91,12 @@ class SettingsActivity : AppCompatActivity() {
     private var latestBottomInset: Int = 0
     private var activePhotoPickerSheet: PhotoPickerBottomSheet? = null
     private var headerMotionController: ProfileHeaderMotionController? = null
+    private var lastHasAvatarPhoto: Boolean? = null
+    private var bannerGlassOverlay: View? = null
+    private var topBlurContainer: TopBlurGradientLayout? = null
+    private var topBlurView: BlurView? = null
+    private var topBlurInitialized = false
+    private var lastAppliedBannerBlurPx = -1f
     private var isTwoPaneHubLayout: Boolean = false
     private var isPickerForCover: Boolean = false
     private var cachedSearchEntries: List<SettingsSearchRegistry.ResolvedSearchEntry>? = null
@@ -551,11 +559,18 @@ class SettingsActivity : AppCompatActivity() {
             applyAdaptiveLayout(b, insets)
             applyBottomBarInsets(b)
             headerMotionController?.updateWindowInsets(insets)
+            updateTopBlurBarHeight(b)
+            updateSettingsScrollVisuals(b, b.nestedScrollView.scrollY)
             insets
         }
         ViewCompat.requestApplyInsets(b.root)
 
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
+
+        bannerGlassOverlay = b.root.findViewById(R.id.vBannerGlassOverlay)
+        topBlurContainer = b.root.findViewById(R.id.vSettingsTopBlurContainer)
+        topBlurView = b.root.findViewById(R.id.blurSettingsTopBar)
+        setupSettingsTopBlurBar(b)
 
         setupM3ECardsAndSections(b)
         setupHubSearch(b)
@@ -575,8 +590,9 @@ class SettingsActivity : AppCompatActivity() {
             nameView = b.tvUserNameWP,
             statusView = b.tvStatusWP,
             leftButtonsColumn = b.layoutLeftColumn,
-            coverViews = listOfNotNull(b.composeHeaderBackground, b.ivProfileCover),
-            sheetBackground = b.vProfileSheetBackground,
+            // SettingsActivity drives banner zoom/blur and sheet drop directly (phone only).
+            coverViews = emptyList(),
+            sheetBackground = null,
             contentSection = b.layoutSettingsBodyContainer,
             editCoverButton = b.btnEditCover,
             onExpandedLockChanged = { _ -> updateBackCallbackState() },
@@ -595,6 +611,7 @@ class SettingsActivity : AppCompatActivity() {
         b.nestedScrollView.setOnScrollChangeListener(
             androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
                 headerMotionController?.onScrollChanged(scrollY)
+                updateSettingsScrollVisuals(b, scrollY)
             }
         )
 
@@ -1821,7 +1838,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun applyAvatarState(avatarUri: String?) {
         val b = binding ?: return
-        if (avatarUri != null) {
+        val hasPhoto = avatarUri != null
+        if (hasPhoto) {
             b.layoutWithPhoto.visibility = View.VISIBLE
             b.layoutNoPhoto.visibility = View.GONE
             b.headerStaticBlock.minimumHeight = (320 * resources.displayMetrics.density).toInt()
@@ -1832,7 +1850,177 @@ class SettingsActivity : AppCompatActivity() {
             if (isPhotoMenuMode.value) togglePhotoMenuMode(false)
         }
         updatePhotoCardImage(b)
-        headerMotionController?.onModeChanged()
+        if (lastHasAvatarPhoto != hasPhoto) {
+            lastHasAvatarPhoto = hasPhoto
+            headerMotionController?.onModeChanged()
+        } else {
+            headerMotionController?.syncScrollState()
+        }
+        b.nestedScrollView.post {
+            binding?.let { current ->
+                updateSettingsScrollVisuals(current, current.nestedScrollView.scrollY)
+            }
+        }
+    }
+
+    private fun setupSettingsTopBlurBar(b: ActivitySettingsContentBinding) {
+        val container = topBlurContainer ?: return
+        val blur = topBlurView ?: return
+        val target = b.root.findViewById<eightbitlab.com.blurview.BlurTarget>(R.id.blurTarget) ?: return
+        if (isHeaderMotionDisabled()) {
+            container.visibility = View.GONE
+            container.alpha = 0f
+            setBlurAutoUpdateSafe(blur, false)
+            return
+        }
+        updateTopBlurBarHeight(b)
+        val overlayColor = getDefaultBlurOverlayColor(this)
+        blur.setupBlurTarget(
+            blurTarget = target,
+            blurRadius = 22f,
+            tintColor = overlayColor,
+            frameClearDrawable = window.decorView.background
+        )
+        setBlurAutoUpdateSafe(blur, false)
+        topBlurInitialized = true
+    }
+
+    private fun updateTopBlurBarHeight(b: ActivitySettingsContentBinding) {
+        val container = topBlurContainer ?: return
+        val density = resources.displayMetrics.density
+        val topInset = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight()
+        val fadeTailPx = (52f * density).toInt()
+        val targetHeight = topInset + fadeTailPx
+        container.setSolidTopHeight(topInset)
+        val lp = container.layoutParams
+        if (lp != null && lp.height != targetHeight) {
+            lp.height = targetHeight
+            container.layoutParams = lp
+        }
+    }
+
+    private fun resetSettingsScrollVisuals(b: ActivitySettingsContentBinding) {
+        b.vProfileSheetBackground.translationY = 0f
+        b.composeHeaderBackground.scaleX = 1f
+        b.composeHeaderBackground.scaleY = 1f
+        b.ivProfileCover.scaleX = 1f
+        b.ivProfileCover.scaleY = 1f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lastAppliedBannerBlurPx != 0f) {
+            b.composeHeaderBackground.setRenderEffect(null)
+            b.ivProfileCover.setRenderEffect(null)
+            lastAppliedBannerBlurPx = 0f
+        }
+        bannerGlassOverlay?.let { glass ->
+            glass.scaleX = 1f
+            glass.scaleY = 1f
+            glass.alpha = 0f
+        }
+        topBlurContainer?.let { container ->
+            container.alpha = 0f
+            container.translationY = 0f
+            container.visibility = View.GONE
+        }
+        topBlurView?.let { setBlurAutoUpdateSafe(it, false) }
+    }
+
+    private fun updateSettingsScrollVisuals(b: ActivitySettingsContentBinding, scrollY: Int) {
+        if (isHeaderMotionDisabled() || PrimeTransitions.areAnimationsDisabled(this)) {
+            resetSettingsScrollVisuals(b)
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val topInset = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight()
+        val searchTopInScroll = b.layoutSettingsBodyContainer.top + b.cardHubSearch.top
+        val sheetTopInScroll = b.vProfileSheetBackground.top
+        val bannerHeight = b.composeHeaderBackground.height.toFloat().coerceAtLeast(240f * density)
+
+        if (searchTopInScroll <= 0 || sheetTopInScroll <= 0) {
+            return
+        }
+
+        val searchReachScrollY = (searchTopInScroll - topInset).coerceAtLeast((120f * density).toInt())
+        val collapseRange = (searchReachScrollY * 0.72f).coerceIn(180f * density, 280f * density)
+        val rawCollapseT = (scrollY / collapseRange).coerceIn(0f, 1f)
+        val collapseT = rawCollapseT * rawCollapseT * (3f - 2f * rawCollapseT)
+
+        // 1. Sheet smoothly moves downward from the header toward "Поиск по настройкам"
+        val gapToSearch = (searchTopInScroll - sheetTopInScroll).coerceAtLeast(0).toFloat()
+        val maxSheetDropPx = (gapToSearch * 0.68f).coerceIn(0f, 160f * density)
+        b.vProfileSheetBackground.translationY = maxSheetDropPx * collapseT
+
+        // 2. Banner zooms in from the top edge and blurs behind frosted glass as the sheet drops
+        val neededBottom = sheetTopInScroll + maxSheetDropPx + (28f * density)
+        val targetBannerScale = (neededBottom / bannerHeight).coerceIn(1.22f, 1.75f)
+        val bannerScale = 1f + (targetBannerScale - 1f) * collapseT
+        val bannerPivotX = b.composeHeaderBackground.width * 0.5f
+
+        b.composeHeaderBackground.pivotX = bannerPivotX
+        b.composeHeaderBackground.pivotY = 0f
+        b.composeHeaderBackground.scaleX = bannerScale
+        b.composeHeaderBackground.scaleY = bannerScale
+
+        b.ivProfileCover.pivotX = bannerPivotX
+        b.ivProfileCover.pivotY = 0f
+        b.ivProfileCover.scaleX = bannerScale
+        b.ivProfileCover.scaleY = bannerScale
+
+        bannerGlassOverlay?.let { glass ->
+            glass.pivotX = bannerPivotX
+            glass.pivotY = 0f
+            glass.scaleX = bannerScale
+            glass.scaleY = bannerScale
+            val maxGlassAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else 0.58f
+            glass.alpha = maxGlassAlpha * collapseT
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val rawRadius = 20f * density * collapseT
+            val quantizedRadius = kotlin.math.round(rawRadius * 2f) / 2f
+            if (quantizedRadius != lastAppliedBannerBlurPx) {
+                lastAppliedBannerBlurPx = quantizedRadius
+                if (quantizedRadius <= 0.5f) {
+                    b.composeHeaderBackground.setRenderEffect(null)
+                    b.ivProfileCover.setRenderEffect(null)
+                } else {
+                    val effect = RenderEffect.createBlurEffect(
+                        quantizedRadius,
+                        quantizedRadius,
+                        Shader.TileMode.CLAMP
+                    )
+                    b.composeHeaderBackground.setRenderEffect(effect)
+                    b.ivProfileCover.setRenderEffect(effect)
+                }
+            }
+        }
+
+        // 3. Top status-bar blur gradient smoothly slides/fades in as scroll reaches "Поиск по настройкам"
+        val container = topBlurContainer ?: return
+        val blur = topBlurView ?: return
+        if (!topBlurInitialized) {
+            setupSettingsTopBlurBar(b)
+        }
+        val blurStartScroll = (searchReachScrollY - 96f * density).coerceAtLeast(1f)
+        val blurEndScroll = searchReachScrollY.toFloat().coerceAtLeast(blurStartScroll + 1f)
+        val rawBlurT = ((scrollY - blurStartScroll) / (blurEndScroll - blurStartScroll)).coerceIn(0f, 1f)
+        val blurT = rawBlurT * rawBlurT * (3f - 2f * rawBlurT)
+
+        if (blurT <= 0.005f) {
+            if (container.visibility != View.GONE) {
+                container.alpha = 0f
+                container.translationY = 0f
+                container.visibility = View.GONE
+                setBlurAutoUpdateSafe(blur, false)
+            }
+        } else {
+            if (container.visibility != View.VISIBLE) {
+                container.visibility = View.VISIBLE
+            }
+            setBlurAutoUpdateSafe(blur, true)
+            container.alpha = blurT
+            val slideDist = container.height.toFloat().coerceAtLeast(topInset + 52f * density) * 0.35f
+            container.translationY = -slideDist * (1f - blurT)
+        }
     }
 
     private fun openFullPhoto() {
@@ -2036,6 +2224,7 @@ class SettingsActivity : AppCompatActivity() {
         } catch (_: Exception) {}
         stopWobbling()
         binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }
+        topBlurView?.let { setBlurAutoUpdateSafe(it, false) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -2045,7 +2234,11 @@ class SettingsActivity : AppCompatActivity() {
         setupBottomNav()
         binding?.let { b ->
             ViewCompat.requestApplyInsets(b.root)
-            b.root.post { headerMotionController?.onModeChanged() }
+            b.root.post {
+                headerMotionController?.onModeChanged()
+                updateTopBlurBarHeight(b)
+                updateSettingsScrollVisuals(b, b.nestedScrollView.scrollY)
+            }
         }
     }
 
@@ -2058,6 +2251,10 @@ class SettingsActivity : AppCompatActivity() {
     override fun onDestroy() {
         headerMotionController?.detach()
         headerMotionController = null
+        topBlurView?.let { setBlurAutoUpdateSafe(it, false) }
+        topBlurView = null
+        topBlurContainer = null
+        bannerGlassOverlay = null
         btSyncHandler.removeCallbacksAndMessages(null)
         stopWobbling()
         activePhotoPickerSheet?.dismiss()
