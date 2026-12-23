@@ -1878,7 +1878,8 @@ class SettingsActivity : AppCompatActivity() {
         // Fixed intensity independent of the blur setting in Settings.
         blur.setupSystemBarFixedBlur(
             blurTarget = target,
-            blurRadius = 24f,
+            blurRadius = 25f,
+            scaleFactor = 8f,
             frameClearDrawable = window.decorView.background
         )
         setBlurAutoUpdateSafe(blur, false)
@@ -1889,7 +1890,7 @@ class SettingsActivity : AppCompatActivity() {
         val container = topBlurContainer ?: return
         val density = resources.displayMetrics.density
         val topInset = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight()
-        val fadeTailPx = (48f * density).toInt()
+        val fadeTailPx = (60f * density).toInt()
         val targetHeight = topInset + fadeTailPx
         container.setSolidEdgeHeight(topInset)
         val lp = container.layoutParams

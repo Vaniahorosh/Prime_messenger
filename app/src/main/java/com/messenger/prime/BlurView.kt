@@ -433,10 +433,10 @@ fun EightBitBlurView.setupBlurTarget(
 @JvmOverloads
 fun EightBitBlurView.setupSystemBarFixedBlur(
     blurTarget: BlurTarget,
-    blurRadius: Float = 24f,
+    blurRadius: Float = 25f,
     tintColor: Int? = null,
     frameClearDrawable: Drawable? = null,
-    scaleFactor: Float = DEFAULT_BLUR_SCALE_FACTOR
+    scaleFactor: Float = 8f
 ) {
     if (blurTarget.containsView(this)) {
         applyPureGlassBackground(this, tintColor ?: getLowRamBlurFallbackColor(context))
@@ -446,9 +446,9 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
 
     val isDark = SettingsSupport.isDarkThemeActive(context)
     val resolvedTint = tintColor ?: if (isDark) {
-        android.graphics.Color.argb(88, 18, 18, 22)
+        android.graphics.Color.argb(108, 16, 16, 20)
     } else {
-        android.graphics.Color.argb(104, 245, 245, 248)
+        android.graphics.Color.argb(128, 246, 246, 249)
     }
 
     if (isLowRamDevice(context)) {
@@ -457,7 +457,7 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
         return
     }
 
-    val setupSig = "sysbar|${System.identityHashCode(blurTarget)}|$blurRadius|$resolvedTint|$scaleFactor"
+    val setupSig = "sysbar_v2|${System.identityHashCode(blurTarget)}|$blurRadius|$resolvedTint|$scaleFactor"
     if (getTag(R.id.tag_blur_setup_sig) == setupSig && width > 0 && height > 0 && isAttachedToWindow) {
         setBlurAutoUpdateSafe(this, isVisible)
         return
@@ -468,8 +468,8 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
         if (v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
             try {
                 val safeClearDrawable = resolveSafeFrameClearDrawable(context, frameClearDrawable)
-                setupWith(blurTarget, scaleFactor, false)
-                    .setBlurRadius(blurRadius)
+                setupWith(blurTarget, scaleFactor, true)
+                    .setBlurRadius(blurRadius.coerceIn(1f, 25f))
                     .setOverlayColor(resolvedTint)
                     .setBlurAutoUpdate(isVisible)
                     .setFrameClearDrawable(safeClearDrawable)

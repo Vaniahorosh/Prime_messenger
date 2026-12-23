@@ -93,7 +93,7 @@ object SystemBarBlurHelper {
                     updateEdgeOverlayMetrics(
                         container = container,
                         solidInsetPx = topInset,
-                        fadeTailPx = (48f * density).toInt()
+                        fadeTailPx = (60f * density).toInt()
                     )
                 }
 
@@ -102,9 +102,9 @@ object SystemBarBlurHelper {
                 val navInset = systemBars?.bottom ?: 0
                 val isGestureNav = navInset in 1 until (36f * density).toInt()
                 val bottomFadeTailPx = if (isGestureNav) {
-                    (34f * density).toInt()
+                    (44f * density).toInt()
                 } else {
-                    (42f * density).toInt()
+                    (52f * density).toInt()
                 }
                 bottomContainer?.let { container ->
                     updateEdgeOverlayMetrics(
@@ -200,7 +200,8 @@ object SystemBarBlurHelper {
         if (childView is BlurView && blurTarget != null) {
             childView.setupSystemBarFixedBlur(
                 blurTarget = blurTarget,
-                blurRadius = 24f,
+                blurRadius = 25f,
+                scaleFactor = 8f,
                 frameClearDrawable = activity.window.decorView.background
             )
         }

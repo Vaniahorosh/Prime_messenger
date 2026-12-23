@@ -73,20 +73,20 @@ class TopBlurGradientLayout @JvmOverloads constructor(
         cachedSolidEdge = solidEdgeHeightPx
         cachedEdge = edge
 
-        // Smooth eased curve (no sharp plateau cutoff): starts around ~72% (185/255)
-        // at the very screen edge and feathers seamlessly to 0 at the inner edge.
-        val stop1 = (solidEdgeHeightPx / h.toFloat()).coerceIn(0.12f, 0.55f)
+        // True progressive edge blur curve (100% blurred behind system icons, smooth S-curve to 0%).
+        val stop1 = (solidEdgeHeightPx / h.toFloat()).coerceIn(0.18f, 0.52f)
         val tail = (1f - stop1).coerceAtLeast(0.01f)
         val stops = floatArrayOf(
             0f,
-            stop1 * 0.55f,
+            stop1 * 0.65f,
             stop1,
-            stop1 + tail * 0.25f,
-            stop1 + tail * 0.50f,
-            stop1 + tail * 0.75f,
+            stop1 + tail * 0.22f,
+            stop1 + tail * 0.44f,
+            stop1 + tail * 0.66f,
+            stop1 + tail * 0.85f,
             1f
         )
-        val alphas = intArrayOf(185, 174, 146, 98, 52, 18, 0)
+        val alphas = intArrayOf(255, 248, 224, 172, 112, 56, 18, 0)
 
         maskPaint.shader = if (edge == Edge.TOP) {
             LinearGradient(
