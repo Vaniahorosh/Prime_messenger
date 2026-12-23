@@ -5399,10 +5399,21 @@ class ChatListActivity : AppCompatActivity() {
         val versionBadge = UpdateChecker.getAvailableVersionBadge()
         val hasUpdate = versionBadge.isNotEmpty()
         val header = binding.layoutIslandHeader
-        header.btnHeaderDownloads.visibility = if (hasUpdate) View.GONE else View.VISIBLE
-        header.pillHeaderHubUpdate.visibility = if (hasUpdate) View.VISIBLE else View.GONE
+        header.pillHeaderHubUpdate.visibility = View.VISIBLE
         if (hasUpdate) {
+            val yellow = android.graphics.Color.parseColor("#EAB308")
+            val onYellow = android.graphics.Color.parseColor("#1A1400")
+            header.pillHeaderHubUpdate.setCardBackgroundColor(yellow)
+            header.btnHeaderDownloads.imageTintList = android.content.res.ColorStateList.valueOf(onYellow)
+            header.tvHeaderHubLabel.setTextColor(onYellow)
             header.tvHeaderHubVersion.text = versionBadge
+            header.tvHeaderHubVersion.visibility = View.VISIBLE
+        } else {
+            val primaryText = androidx.core.content.ContextCompat.getColor(this, R.color.prime_text_primary)
+            header.pillHeaderHubUpdate.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+            header.btnHeaderDownloads.imageTintList = android.content.res.ColorStateList.valueOf(primaryText)
+            header.tvHeaderHubLabel.setTextColor(primaryText)
+            header.tvHeaderHubVersion.visibility = View.GONE
         }
     }
 

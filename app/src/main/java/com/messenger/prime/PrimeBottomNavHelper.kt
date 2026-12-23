@@ -389,7 +389,7 @@ object PrimeBottomNavHelper {
             ivNavHubIcon = ivNavHubIcon,
             tvNavHubLabel = tvNavHubLabel,
             flNavHubLabelWrap = flNavHubLabelWrap,
-            showLabels = showLabels,
+            showLabels = effectiveShowLabels && !railMode,
             disableAnims = disableAnims
         )
 
@@ -1002,15 +1002,28 @@ object PrimeBottomNavHelper {
             badgeTv.visibility = View.VISIBLE
             flNavHubLabelWrap?.visibility = View.GONE
         } else {
-            // Labels ON: alternate smoothly between "Хаб" <-> "V.n" every 3 seconds with vertical rolling animation.
+            // Labels ON: alternate smoothly between "Хаб" <-> "V.n" every 3 seconds without clipping.
             existingBadge?.visibility = View.GONE
             val labelTv = tvNavHubLabel ?: return
+            val labelWrap = flNavHubLabelWrap
             val hubText = activity.getString(R.string.nav_hub)
-            flNavHubLabelWrap?.visibility = View.VISIBLE
+            if (labelWrap != null) {
+                labelWrap.visibility = View.VISIBLE
+                labelWrap.layoutParams = labelWrap.layoutParams.apply {
+                    width = ViewGroup.LayoutParams.WRAP_CONTENT
+                }
+            }
+            labelTv.ellipsize = null
+            labelTv.maxLines = 1
+            labelTv.isSingleLine = true
             labelTv.fontFeatureSettings = "tnum"
+            labelTv.layoutParams = labelTv.layoutParams.apply {
+                width = ViewGroup.LayoutParams.WRAP_CONTENT
+            }
             labelTv.text = hubText
             labelTv.translationY = 0f
             labelTv.alpha = 1f
+            labelTv.requestLayout()
 
             var showingVersion = false
             val ticker = object : Runnable {
@@ -1028,6 +1041,7 @@ object PrimeBottomNavHelper {
                     val nextText = if (showingVersion) latestBadge else hubText
                     if (disableAnims) {
                         labelTv.text = nextText
+                        labelTv.requestLayout()
                     } else {
                         val shift = 14f * density
                         labelTv.animate().cancel()
@@ -1039,6 +1053,8 @@ object PrimeBottomNavHelper {
                                 labelTv.text = nextText
                                 labelTv.translationY = shift
                                 labelTv.alpha = 0f
+                                labelTv.requestLayout()
+                                labelWrap?.requestLayout()
                                 labelTv.animate()
                                     .translationY(0f)
                                     .alpha(1f)

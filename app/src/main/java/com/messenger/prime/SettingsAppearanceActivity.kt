@@ -638,8 +638,10 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
                 currentNavStyle = style
                 sharedPrefs.edit().putString("navigation_style", style).apply()
                 updateNavStyleUi(true)
-                updateHeroAppearanceShowcase()
-                sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
+                b.root.post {
+                    updateHeroAppearanceShowcase()
+                    sendBroadcast(Intent("com.messenger.prime.NAV_STYLE_CHANGED").setPackage(packageName))
+                }
             }
         }
 

@@ -2225,7 +2225,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             private val tvTitle: TextView = itemView.findViewById(R.id.tvUpdateCardTitle)
             private val tvStatus: TextView = itemView.findViewById(R.id.tvUpdateCardStatus)
             private val btnDismiss: ImageButton = itemView.findViewById(R.id.btnUpdateCardDismiss)
-            private val pbProgress: ProgressBar = itemView.findViewById(R.id.pbUpdateCardProgress)
+            private val pbProgress: WavyLinearProgressView = itemView.findViewById(R.id.pbUpdateCardProgress)
             private val svNotes: androidx.core.widget.NestedScrollView = itemView.findViewById(R.id.svUpdateCardNotes)
             private val tvNotes: TextView = itemView.findViewById(R.id.tvUpdateCardNotes)
             private val btnPrimary: MaterialButton = itemView.findViewById(R.id.btnUpdateCardPrimary)
@@ -2235,11 +2235,13 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
             fun bind(item: HubItem.UpdateBannerItem) {
                 val context = itemView.context
                 val state = item.state
+                val density = context.resources.displayMetrics.density
                 val accentColor = ColorAccentManager.getCurrentAccentColor(context)
                 val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
                 val dangerColor = ContextCompat.getColor(context, R.color.prime_danger)
                 val primaryText = ContextCompat.getColor(context, R.color.prime_text_primary)
                 val strokeColor = ContextCompat.getColor(context, R.color.chat_island_stroke)
+                val previewNotesHeight = (84f * density).toInt()
 
                 tvTitle.text = context.getString(R.string.update_hub_title_format, state.version)
                 if (state.phase != UpdateChecker.UpdatePhase.AVAILABLE) {
@@ -2252,27 +2254,26 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                         tvTitle.text = context.getString(R.string.update_available_title_format, state.version)
                         ivIcon.setImageResource(R.drawable.ic_download)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        // Hide the short duplicate summary line under "Доступно обновление".
+                        tvStatus.visibility = View.GONE
+
                         val defaultNotes = context.getString(R.string.update_default_notes)
-                        val rawNotes = state.notes.trim().ifEmpty { defaultNotes }
-                        tvNotes.text = rawNotes
-                        val maxNotesHeight = (context.resources.displayMetrics.heightPixels * 0.24f).toInt()
-                        svNotes.post {
-                            if (svNotes.height > maxNotesHeight) {
-                                svNotes.layoutParams = svNotes.layoutParams.apply { height = maxNotesHeight }
+                        tvNotes.text = state.notes.trim().ifEmpty { defaultNotes }
+                        svNotes.visibility = View.VISIBLE
+                        svNotes.layoutParams = svNotes.layoutParams.apply {
+                            height = if (notesExpanded) ViewGroup.LayoutParams.WRAP_CONTENT else previewNotesHeight
+                        }
+                        if (notesExpanded) {
+                            val maxExpanded = (context.resources.displayMetrics.heightPixels * 0.34f).toInt()
+                            svNotes.post {
+                                if (svNotes.height > maxExpanded) {
+                                    svNotes.layoutParams = svNotes.layoutParams.apply { height = maxExpanded }
+                                }
                             }
                         }
-                        val notesSummary = state.notes
-                            .lineSequence()
-                            .map { it.trim().trimStart('#', '*', '-', '•', ' ') }
-                            .filter { it.isNotEmpty() }
-                            .joinToString(" · ")
-                        tvStatus.text = if (notesSummary.isNotBlank() && notesSummary != defaultNotes) {
-                            notesSummary
-                        } else {
-                            context.getString(R.string.update_hub_status_available)
-                        }
-                        svNotes.visibility = if (notesExpanded) View.VISIBLE else View.GONE
+
                         pbProgress.visibility = View.GONE
+                        pbProgress.isWaveActive = false
                         btnDismiss.visibility = View.VISIBLE
 
                         btnPrimary.text = context.getString(R.string.update_hub_btn_update)
@@ -2280,57 +2281,48 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                         btnPrimary.setTextColor(onAccent)
 
                         btnSecondary.visibility = View.VISIBLE
-                        btnSecondary.text = if (notesExpanded) "Скрыть" else context.getString(R.string.update_hub_btn_details)
+                        btnSecondary.text = if (notesExpanded) "Скрыть" else "Еще"
                         btnSecondary.setTextColor(primaryText)
                         btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
                     }
                     UpdateChecker.UpdatePhase.DOWNLOADING -> {
                         ivIcon.setImageResource(R.drawable.ic_download)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        tvStatus.visibility = View.VISIBLE
                         tvStatus.text = when {
                             state.totalBytes > 0L -> {
                                 val pct = state.progress.coerceIn(0, 100)
                                 val dlText = DownloadsManager.formatFileSize(state.downloadedBytes)
                                 val totText = DownloadsManager.formatFileSize(state.totalBytes)
-                                "Загрузка $pct% ($dlText / $totText) · ${state.activeMirrorLabel}"
+                                "Загрузка $pct% ($dlText / $totText)"
                             }
                             state.downloadedBytes > 0L -> {
                                 val dlText = DownloadsManager.formatFileSize(state.downloadedBytes)
-                                "Загрузка ($dlText) · ${state.activeMirrorLabel}"
+                                "Загрузка ($dlText)"
                             }
-                            else -> {
-                                context.getString(
-                                    R.string.update_hub_status_connecting_format,
-                                    state.activeMirrorLabel
-                                )
-                            }
+                            else -> "Подготовка загрузки…"
                         }
                         pbProgress.visibility = View.VISIBLE
                         pbProgress.isIndeterminate = state.totalBytes <= 0L
-                        val targetProg = state.progress.coerceIn(0, 100)
-                        if (!PrimeTransitions.areAnimationsDisabled(context)) {
-                            pbProgress.setProgress(targetProg, true)
-                        } else {
-                            pbProgress.progress = targetProg
-                        }
+                        pbProgress.progress = state.progress.coerceIn(0, 100)
                         pbProgress.progressTintList = ColorStateList.valueOf(accentColor)
-                        pbProgress.indeterminateTintList = ColorStateList.valueOf(accentColor)
+                        pbProgress.isWaveActive = true
 
-                        btnDismiss.visibility = View.GONE
-                        btnPrimary.text = context.getString(R.string.action_cancel)
+                        btnDismiss.visibility = View.VISIBLE
+                        btnPrimary.text = "Остановить"
                         btnPrimary.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(dangerColor, 28))
                         btnPrimary.setTextColor(dangerColor)
 
-                        btnSecondary.visibility = if (state.mirrors.size > 1) View.VISIBLE else View.GONE
-                        btnSecondary.text = context.getString(R.string.update_hub_btn_mirrors)
-                        btnSecondary.setTextColor(primaryText)
-                        btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
+                        // Mirrors are selected automatically; no manual mirrors button.
+                        btnSecondary.visibility = View.GONE
                     }
                     UpdateChecker.UpdatePhase.WAITING_PERMISSION -> {
                         ivIcon.setImageResource(R.drawable.ic_download)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
+                        tvStatus.visibility = View.VISIBLE
                         tvStatus.text = context.getString(R.string.update_hub_status_permission)
                         pbProgress.visibility = View.GONE
+                        pbProgress.isWaveActive = false
                         btnDismiss.visibility = View.VISIBLE
 
                         btnPrimary.text = context.getString(R.string.update_hub_btn_allow)
@@ -2346,8 +2338,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                         ivIcon.setImageResource(R.drawable.ic_done)
                         ivIcon.imageTintList = ColorStateList.valueOf(accentColor)
                         val sizeText = DownloadsManager.formatFileSize(state.totalBytes)
+                        tvStatus.visibility = View.VISIBLE
                         tvStatus.text = "Загружено 100% ($sizeText) · готово к установке"
                         pbProgress.visibility = View.GONE
+                        pbProgress.isWaveActive = false
                         btnDismiss.visibility = View.VISIBLE
 
                         btnPrimary.text = context.getString(R.string.update_hub_btn_install)
@@ -2359,23 +2353,18 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     UpdateChecker.UpdatePhase.FAILED -> {
                         ivIcon.setImageResource(R.drawable.ic_error)
                         ivIcon.imageTintList = ColorStateList.valueOf(dangerColor)
+                        tvStatus.visibility = View.VISIBLE
                         tvStatus.text = state.errorMessage?.takeIf { it.isNotBlank() }
                             ?: context.getString(R.string.update_hub_status_failed)
                         pbProgress.visibility = View.GONE
+                        pbProgress.isWaveActive = false
                         btnDismiss.visibility = View.VISIBLE
 
                         btnPrimary.text = context.getString(R.string.update_hub_btn_retry)
                         btnPrimary.backgroundTintList = ColorStateList.valueOf(accentColor)
                         btnPrimary.setTextColor(onAccent)
 
-                        btnSecondary.visibility = View.VISIBLE
-                        btnSecondary.text = if (state.mirrors.size > 1) {
-                            context.getString(R.string.update_hub_btn_mirrors)
-                        } else {
-                            context.getString(R.string.update_hub_btn_browser)
-                        }
-                        btnSecondary.setTextColor(primaryText)
-                        btnSecondary.strokeColor = ColorStateList.valueOf(strokeColor)
+                        btnSecondary.visibility = View.GONE
                     }
                     UpdateChecker.UpdatePhase.IDLE -> {}
                 }
@@ -2388,8 +2377,18 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     if (state.phase == UpdateChecker.UpdatePhase.AVAILABLE) {
                         notesExpanded = !notesExpanded
-                        svNotes.visibility = if (notesExpanded) View.VISIBLE else View.GONE
-                        btnSecondary.text = if (notesExpanded) "Скрыть" else context.getString(R.string.update_hub_btn_details)
+                        svNotes.layoutParams = svNotes.layoutParams.apply {
+                            height = if (notesExpanded) ViewGroup.LayoutParams.WRAP_CONTENT else previewNotesHeight
+                        }
+                        if (notesExpanded) {
+                            val maxExpanded = (context.resources.displayMetrics.heightPixels * 0.34f).toInt()
+                            svNotes.post {
+                                if (svNotes.height > maxExpanded) {
+                                    svNotes.layoutParams = svNotes.layoutParams.apply { height = maxExpanded }
+                                }
+                            }
+                        }
+                        btnSecondary.text = if (notesExpanded) "Скрыть" else "Еще"
                     } else {
                         item.onSecondaryAction()
                     }

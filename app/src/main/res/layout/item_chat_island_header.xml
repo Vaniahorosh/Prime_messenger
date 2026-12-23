@@ -70,31 +70,18 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageButton
-                    android:id="@+id/btnHeaderDownloads"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/nav_hub"
-                    android:padding="14dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_hub"
-                    app:tint="@color/prime_text_primary" />
-
-                <!-- Yellow update pill for Island header: "Хаб" on left, "V.n" on right -->
+                <!-- Always-visible Hub pill for Island header; turns yellow and reveals "V.n" when update is available -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/pillHeaderHubUpdate"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginEnd="6dp"
                     android:clickable="true"
                     android:focusable="true"
-                    android:visibility="gone"
-                    app:cardBackgroundColor="#EAB308"
-                    app:cardCornerRadius="17dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
-                    app:strokeWidth="0dp"
-                    tools:visibility="visible">
+                    app:strokeWidth="0dp">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -103,14 +90,26 @@
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp">
 
+                        <ImageView
+                            android:id="@+id/btnHeaderDownloads"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:contentDescription="@string/nav_hub"
+                            android:src="@drawable/ic_hub"
+                            app:tint="@color/prime_text_primary" />
+
                         <TextView
+                            android:id="@+id/tvHeaderHubLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
                             android:fontFamily="sans-serif-medium"
                             android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:singleLine="true"
                             android:text="@string/nav_hub"
-                            android:textColor="#1A1400"
-                            android:textSize="12.5sp" />
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="13sp" />
 
                         <TextView
                             android:id="@+id/tvHeaderHubVersion"
@@ -120,9 +119,13 @@
                             android:fontFamily="sans-serif-medium"
                             android:fontFeatureSettings="tnum"
                             android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:singleLine="true"
                             android:textColor="#1A1400"
                             android:textSize="12sp"
-                            tools:text="V.0.67" />
+                            android:visibility="gone"
+                            tools:text="V.0.67"
+                            tools:visibility="visible" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
