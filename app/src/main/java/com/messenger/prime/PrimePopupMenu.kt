@@ -81,12 +81,14 @@ class PrimePopupMenu private constructor(
         val itemTextColor = ContextCompat.getColor(context, R.color.prime_text_primary)
         val defaultIconColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
 
-        // Root Blur Card Container
+        // M3 Expressive Vertical Menu container with rounded 24dp corners + hairline stroke
+        val borderColor = if (isDark) Color.argb(46, 255, 255, 255) else Color.argb(28, 15, 23, 42)
         val blurCard = EightBitBlurView(context).apply {
             val bgDrawable = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 20f * density
+                cornerRadius = 24f * density
                 setColor(if (activity != null) Color.TRANSPARENT else fallbackBgColor)
+                setStroke((1f * density).toInt().coerceAtLeast(1), borderColor)
             }
             background = bgDrawable
             outlineProvider = ViewOutlineProvider.BACKGROUND
@@ -95,14 +97,30 @@ class PrimePopupMenu private constructor(
             setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
         }
 
-        // Blur setup over parent window decorView
+        // Real backdrop blur targeting the parent Activity's BlurTarget (scaleFactor=8, blue noise)
         if (activity != null) {
             try {
                 val rootView = (activity.window.decorView.findViewById<ViewGroup>(android.R.id.content))
                     ?: (activity.window.decorView as ViewGroup)
                 val windowBg = activity.window.decorView.background
-                val overlayColor = getDefaultBlurOverlayColor(activity)
-                blurCard.setupBlur(rootView, 20f, overlayColor, windowBg)
+                val overlayColor = if (isDark) {
+                    Color.argb(128, 18, 22, 32)
+                } else {
+                    Color.argb(148, 248, 250, 252)
+                }
+                val blurTarget = findBlurTarget(rootView, blurCard)
+                if (blurTarget != null) {
+                    blurCard.setupBlurTarget(
+                        blurTarget = blurTarget,
+                        blurRadius = 24f,
+                        tintColor = overlayColor,
+                        frameClearDrawable = windowBg,
+                        scaleFactor = 8f,
+                        applyNoise = true
+                    )
+                } else {
+                    blurCard.setupBlur(rootView, 24f, overlayColor, windowBg)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

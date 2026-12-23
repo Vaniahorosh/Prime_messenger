@@ -712,6 +712,7 @@ object UpdateChecker {
 
     @JvmStatic
     fun cancelActiveUpdate(context: Context) {
+        val prev = currentState
         sessionCounter.incrementAndGet()
         abortActiveConnection()
         TransferManager.removeTransfer(UPDATE_TRANSFER_ID)
@@ -719,7 +720,22 @@ object UpdateChecker {
         if (partFile.exists()) {
             partFile.delete()
         }
-        updateState(UpdateSessionState())
+        // Keep the update card visible in AVAILABLE state when stopping an active download.
+        if (prev.version.isNotBlank()) {
+            updateState(
+                prev.copy(
+                    phase = UpdatePhase.AVAILABLE,
+                    progress = 0,
+                    downloadedBytes = 0L,
+                    totalBytes = 0L,
+                    apkFilePath = null,
+                    errorMessage = null,
+                    autoInstallTriggered = false
+                )
+            )
+        } else {
+            updateState(UpdateSessionState())
+        }
     }
 
     @JvmStatic

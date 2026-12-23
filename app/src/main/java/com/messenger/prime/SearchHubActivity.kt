@@ -1127,8 +1127,7 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     val isNotesChat = effectiveUser.equals("notes_chat_item", ignoreCase = true) ||
                         devAddr.equals("notes_chat_item", ignoreCase = true) ||
                         targetUser.equals("Заметки", ignoreCase = true)
-                    val isSystemChat = isAiChat || isNotesChat
-                    if (isSystemChat && query.isEmpty()) continue
+                    // Notes and AI Agent are now shown directly inside Hub alongside regular chats.
 
                     val displayContactName = AvatarManager.getContactDisplayName(this, effectiveUser, devAddr, effectiveUser)
                     val avatarUri = AvatarManager.getContactAvatarUriOrFile(this, effectiveUser, displayContactName, devAddr)
@@ -2377,18 +2376,34 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     if (state.phase == UpdateChecker.UpdatePhase.AVAILABLE) {
                         notesExpanded = !notesExpanded
-                        svNotes.layoutParams = svNotes.layoutParams.apply {
-                            height = if (notesExpanded) ViewGroup.LayoutParams.WRAP_CONTENT else previewNotesHeight
-                        }
-                        if (notesExpanded) {
+                        btnSecondary.text = if (notesExpanded) "Скрыть" else "Еще"
+                        val startH = svNotes.height.takeIf { h -> h > 0 } ?: previewNotesHeight
+                        val targetH = if (notesExpanded) {
+                            val availW = (svNotes.width - svNotes.paddingLeft - svNotes.paddingRight).coerceAtLeast(1)
+                            tvNotes.measure(
+                                View.MeasureSpec.makeMeasureSpec(availW, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                            )
                             val maxExpanded = (context.resources.displayMetrics.heightPixels * 0.34f).toInt()
-                            svNotes.post {
-                                if (svNotes.height > maxExpanded) {
-                                    svNotes.layoutParams = svNotes.layoutParams.apply { height = maxExpanded }
+                            val measuredTotal = tvNotes.measuredHeight + svNotes.paddingTop + svNotes.paddingBottom
+                            measuredTotal.coerceIn(previewNotesHeight, maxExpanded)
+                        } else {
+                            previewNotesHeight
+                        }
+                        if (PrimeTransitions.areAnimationsDisabled(context) || startH == targetH) {
+                            svNotes.layoutParams = svNotes.layoutParams.apply { height = targetH }
+                        } else {
+                            android.animation.ValueAnimator.ofInt(startH, targetH).apply {
+                                duration = 220L
+                                interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
+                                addUpdateListener { anim ->
+                                    svNotes.layoutParams = svNotes.layoutParams.apply {
+                                        height = anim.animatedValue as Int
+                                    }
                                 }
+                                start()
                             }
                         }
-                        btnSecondary.text = if (notesExpanded) "Скрыть" else "Еще"
                     } else {
                         item.onSecondaryAction()
                     }

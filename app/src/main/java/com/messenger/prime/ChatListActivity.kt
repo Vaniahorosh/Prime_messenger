@@ -5038,6 +5038,8 @@ class ChatListActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        islandHubTickerRunnable?.let { binding.layoutIslandHeader.pillHeaderHubUpdate.removeCallbacks(it) }
+        islandHubTickerRunnable = null
         UpdateChecker.unregisterStateListener(hubUpdateStateListener)
         embeddedChatController?.onPause()
         mediaIslandController?.onPause()
@@ -5394,26 +5396,85 @@ class ChatListActivity : AppCompatActivity() {
         }
     }
 
+    private var islandHubTickerRunnable: Runnable? = null
+
     private fun updateIslandHubUpdateBadge() {
         if (!::binding.isInitialized) return
         val versionBadge = UpdateChecker.getAvailableVersionBadge()
         val hasUpdate = versionBadge.isNotEmpty()
         val header = binding.layoutIslandHeader
-        header.pillHeaderHubUpdate.visibility = View.VISIBLE
+        val pill = header.pillHeaderHubUpdate
+        val labelTv = header.tvHeaderHubLabel
+        val hubText = getString(R.string.nav_hub)
+
+        islandHubTickerRunnable?.let { pill.removeCallbacks(it) }
+        islandHubTickerRunnable = null
+        labelTv.animate().cancel()
+        labelTv.translationY = 0f
+        labelTv.alpha = 1f
+
+        pill.visibility = View.VISIBLE
+        header.tvHeaderHubVersion.visibility = View.GONE
+
         if (hasUpdate) {
             val yellow = android.graphics.Color.parseColor("#EAB308")
             val onYellow = android.graphics.Color.parseColor("#1A1400")
-            header.pillHeaderHubUpdate.setCardBackgroundColor(yellow)
+            val density = resources.displayMetrics.density
+            val disableAnims = PrimeTransitions.areAnimationsDisabled(this)
+            pill.setCardBackgroundColor(yellow)
             header.btnHeaderDownloads.imageTintList = android.content.res.ColorStateList.valueOf(onYellow)
-            header.tvHeaderHubLabel.setTextColor(onYellow)
-            header.tvHeaderHubVersion.text = versionBadge
-            header.tvHeaderHubVersion.visibility = View.VISIBLE
+            labelTv.setTextColor(onYellow)
+            labelTv.text = hubText
+
+            var showingVersion = false
+            val ticker = object : Runnable {
+                override fun run() {
+                    if (!pill.isAttachedToWindow || isFinishing || isDestroyed) {
+                        islandHubTickerRunnable = null
+                        return
+                    }
+                    val latestBadge = UpdateChecker.getAvailableVersionBadge()
+                    if (latestBadge.isEmpty()) {
+                        islandHubTickerRunnable = null
+                        return
+                    }
+                    showingVersion = !showingVersion
+                    val nextText = if (showingVersion) latestBadge else hubText
+                    if (disableAnims) {
+                        labelTv.text = nextText
+                        labelTv.requestLayout()
+                    } else {
+                        val shift = 14f * density
+                        labelTv.animate().cancel()
+                        labelTv.animate()
+                            .translationY(-shift)
+                            .alpha(0f)
+                            .setDuration(180L)
+                            .withEndAction {
+                                labelTv.text = nextText
+                                labelTv.translationY = shift
+                                labelTv.alpha = 0f
+                                labelTv.requestLayout()
+                                labelTv.animate()
+                                    .translationY(0f)
+                                    .alpha(1f)
+                                    .setDuration(220L)
+                                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                                    .start()
+                            }
+                            .start()
+                    }
+                    pill.postDelayed(this, 3000L)
+                }
+            }
+            islandHubTickerRunnable = ticker
+            pill.postDelayed(ticker, 3000L)
         } else {
             val primaryText = androidx.core.content.ContextCompat.getColor(this, R.color.prime_text_primary)
-            header.pillHeaderHubUpdate.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+            pill.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
             header.btnHeaderDownloads.imageTintList = android.content.res.ColorStateList.valueOf(primaryText)
-            header.tvHeaderHubLabel.setTextColor(primaryText)
-            header.tvHeaderHubVersion.visibility = View.GONE
+            labelTv.setTextColor(primaryText)
+            labelTv.text = hubText
         }
     }
 
