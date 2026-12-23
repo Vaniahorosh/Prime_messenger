@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Prime"
 include(":app")
+include(":wear")

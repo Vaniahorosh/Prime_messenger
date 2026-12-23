@@ -1,0 +1,126 @@
+[
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_finnish_sniper.png.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_finnish_sniper.png"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_prime_era.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_prime_era.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_zhdun.png.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_zhdun.png"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_tupeyshiy.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_tupeyshiy.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_mic.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_mic.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/mipmap-anydpi_ic_launcher.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/mipmap-anydpi/ic_launcher.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_vaniahorosh.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_vaniahorosh.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/mipmap-anydpi_ic_launcher_round.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/mipmap-anydpi/ic_launcher_round.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_note.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_note.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_prime_logo_mark.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_prime_logo_mark.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_flash.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_flash.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_palette.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_palette.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_ivan.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_ivan.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_umneyshiy.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_umneyshiy.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_arrow_back.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_arrow_back.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_chat.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_chat.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_krevetka_kruto.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_krevetka_kruto.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_storage.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_storage.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_surgut.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_surgut.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_delete.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_delete.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_edit.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_edit.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_bochka.png.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_bochka.png"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_launcher_monochrome.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_launcher_monochrome.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_info.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_info.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_grigoriy_hryunov.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_grigoriy_hryunov.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_muzhik_ivolga.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_muzhik_ivolga.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_leha_tyler.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_leha_tyler.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_credit_cello.jpg.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/credit_cello.jpg"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_launcher_background.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "com.messenger.prime.wear-debug-42:/drawable_ic_settings.xml.flat",
+        "source": "com.messenger.prime.wear-main-44:/drawable/ic_settings.xml"
+    }
+]
