@@ -81,6 +81,51 @@
                     android:src="@drawable/ic_hub"
                     app:tint="@color/prime_text_primary" />
 
+                <!-- Yellow update pill for Island header: "Хаб" on left, "V.n" on right -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/pillHeaderHubUpdate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="#EAB308"
+                    app:cardCornerRadius="17dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp"
+                    tools:visibility="visible">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:text="@string/nav_hub"
+                            android:textColor="#1A1400"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvHeaderHubVersion"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:includeFontPadding="false"
+                            android:textColor="#1A1400"
+                            android:textSize="12sp"
+                            tools:text="V.0.67" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
                 <ImageButton
                     android:id="@+id/btnHeaderSearch"
                     android:layout_width="48dp"

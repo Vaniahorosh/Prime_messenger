@@ -389,8 +389,8 @@
 
     <string name="settings_lava_preview_off">Live background is off</string>
     <string name="settings_nav_order_chats">Chats</string>
-    <string name="settings_nav_order_ai">AI Chat</string>
-    <string name="settings_nav_order_search_hub">Search &amp; Files</string>
+    <string name="settings_nav_order_ai">AI</string>
+    <string name="settings_nav_order_search_hub">Hub</string>
     <string name="settings_nav_order_profile">Profile</string>
 
     <!-- Search & Files Hub -->

@@ -979,19 +979,18 @@ object PrimeBottomNavHelper {
         tvNavHubLabel?.setTextColor(HUB_UPDATE_ON_YELLOW)
 
         if (!showLabels) {
-            // Labels OFF: show compact "V.n" on the LEFT side of the yellow Hub button.
+            // Labels OFF: show compact "V.n" on the RIGHT side of the yellow Hub button.
             val badgeTv = existingBadge ?: TextView(activity).apply {
                 tag = TAG_HUB_VERSION_BADGE
                 textSize = 11.5f
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 fontFeatureSettings = "tnum"
                 includeFontPadding = false
-                setPadding((10 * density).toInt(), 0, (2 * density).toInt(), 0)
+                setPadding((2 * density).toInt(), 0, (12 * density).toInt(), 0)
                 gravity = android.view.Gravity.CENTER_VERTICAL
             }.also { tv ->
                 indicatorGroup.addView(
                     tv,
-                    0,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.MATCH_PARENT

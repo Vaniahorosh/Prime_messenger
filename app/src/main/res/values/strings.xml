@@ -393,8 +393,8 @@
 
     <string name="settings_lava_preview_off">Живой фон выключен</string>
     <string name="settings_nav_order_chats">Чаты</string>
-    <string name="settings_nav_order_ai">AI Чат</string>
-    <string name="settings_nav_order_search_hub">Поиск и загрузки</string>
+    <string name="settings_nav_order_ai">AI</string>
+    <string name="settings_nav_order_search_hub">Хаб</string>
     <string name="settings_nav_order_profile">Профиль</string>
 
     <!-- Search & Files Hub -->

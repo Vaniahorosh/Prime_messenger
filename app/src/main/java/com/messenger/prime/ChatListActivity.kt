@@ -5038,6 +5038,7 @@ class ChatListActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        UpdateChecker.unregisterStateListener(hubUpdateStateListener)
         embeddedChatController?.onPause()
         mediaIslandController?.onPause()
         if (::binding.isInitialized) {
@@ -5138,6 +5139,7 @@ class ChatListActivity : AppCompatActivity() {
             reloadChatsFromDb()
         }
         updateNavigationStyleUi()
+        UpdateChecker.registerStateListener(hubUpdateStateListener)
         mediaIslandController?.onResume()
         handleIncomingChatIntent(intent)
         isPulling = false; isThresholdCrossed = false
@@ -5381,6 +5383,27 @@ class ChatListActivity : AppCompatActivity() {
         applyBlurIntensity(binding.layoutBottomSelectionMode, 18f)
         applyBlurIntensity(binding.blurRightPaneEmpty, 18f)
         (navView as? eightbitlab.com.blurview.BlurView)?.let { applyBlurIntensity(it, 20f) }
+        updateIslandHubUpdateBadge()
+    }
+
+    private val hubUpdateStateListener = object : UpdateChecker.UpdateStateListener {
+        override fun onUpdateStateChanged(state: UpdateChecker.UpdateSessionState) {
+            if (!::binding.isInitialized || isFinishing || isDestroyed) return
+            updateIslandHubUpdateBadge()
+            updateNavigationStyleUi()
+        }
+    }
+
+    private fun updateIslandHubUpdateBadge() {
+        if (!::binding.isInitialized) return
+        val versionBadge = UpdateChecker.getAvailableVersionBadge()
+        val hasUpdate = versionBadge.isNotEmpty()
+        val header = binding.layoutIslandHeader
+        header.btnHeaderDownloads.visibility = if (hasUpdate) View.GONE else View.VISIBLE
+        header.pillHeaderHubUpdate.visibility = if (hasUpdate) View.VISIBLE else View.GONE
+        if (hasUpdate) {
+            header.tvHeaderHubVersion.text = versionBadge
+        }
     }
 
     private var activeCategoryFilter: String = "ALL"
@@ -5815,6 +5838,7 @@ class ChatListActivity : AppCompatActivity() {
         )
 
         binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
+        binding.layoutIslandHeader.pillHeaderHubUpdate.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
         binding.layoutIslandHeader.btnHeaderSearch.visibility = View.GONE
         binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener(null)
         binding.layoutIslandHeader.btnHeaderSearchClear.setOnClickListener { closeHeaderSearch() }
