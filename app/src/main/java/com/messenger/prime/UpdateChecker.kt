@@ -328,10 +328,7 @@ object UpdateChecker {
                         mainHandler.post {
                             activityRef.get()?.let { act ->
                                 if (!act.isFinishing && !act.isDestroyed) {
-                                    PrimeNotification.show(
-                                        act,
-                                        "Доступно обновление ${parsed.version} — откройте Хаб"
-                                    )
+                                    SearchHubActivity.openForUpdate(act, highlightUpdate = true)
                                 }
                             }
                         }
@@ -585,13 +582,15 @@ object UpdateChecker {
     }
 
     @JvmStatic
+    @JvmOverloads
     fun startUpdateInHub(
         activity: Activity,
         version: String,
         notes: String,
         releaseUrl: String,
         apkUrl: String?,
-        startMirrorIndex: Int = 0
+        startMirrorIndex: Int = 0,
+        openHub: Boolean = true
     ) {
         val appContext = activity.applicationContext
         val safeReleaseUrl = releaseUrl.ifBlank { DEFAULT_RELEASES_URL }
@@ -622,7 +621,7 @@ object UpdateChecker {
                     autoInstallTriggered = false
                 )
             )
-            if (activity !is SearchHubActivity) {
+            if (openHub && activity !is SearchHubActivity) {
                 SearchHubActivity.openForUpdate(activity)
             }
             return
@@ -642,7 +641,7 @@ object UpdateChecker {
             )
         )
 
-        if (activity !is SearchHubActivity) {
+        if (openHub && activity !is SearchHubActivity) {
             SearchHubActivity.openForUpdate(activity)
         }
 

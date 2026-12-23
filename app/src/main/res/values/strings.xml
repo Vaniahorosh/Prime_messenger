@@ -308,7 +308,7 @@
     <string name="hub_section_plugins">Плагины и команды</string>
 
     <!-- About Settings -->
-    <string name="settings_about_title">О приложении</string>
+    <string name="settings_about_title">Информация</string>
     <string name="settings_about_github_title">GitHub</string>
     <string name="settings_about_update_title">Обновления</string>
     <string name="settings_about_thanks_title">Благодарности</string>

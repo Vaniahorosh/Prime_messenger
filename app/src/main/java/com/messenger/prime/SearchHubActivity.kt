@@ -166,12 +166,15 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
     companion object {
         private const val EXTRA_INITIAL_TAB = "EXTRA_INITIAL_TAB"
         private const val EXTRA_INITIAL_FILTER = "EXTRA_INITIAL_FILTER"
+        private const val EXTRA_HIGHLIGHT_UPDATE = "EXTRA_HIGHLIGHT_UPDATE"
 
         @JvmStatic
-        fun openForUpdate(activity: Activity) {
+        @JvmOverloads
+        fun openForUpdate(activity: Activity, highlightUpdate: Boolean = false) {
             val intent = Intent(activity, SearchHubActivity::class.java).apply {
                 putExtra(EXTRA_INITIAL_TAB, "files")
                 putExtra(EXTRA_INITIAL_FILTER, "UPDATES")
+                putExtra(EXTRA_HIGHLIGHT_UPDATE, highlightUpdate)
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
             PrimeTransitions.startActivityWithTransition(activity, intent)
@@ -527,6 +530,40 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         super.onStart()
         TransferManager.registerListener(this)
         UpdateChecker.registerStateListener(this)
+        if (intent?.getBooleanExtra(EXTRA_HIGHLIGHT_UPDATE, false) == true) {
+            intent?.removeExtra(EXTRA_HIGHLIGHT_UPDATE)
+            highlightUpdateBannerCard()
+        }
+    }
+
+    private fun highlightUpdateBannerCard() {
+        if (PrimeTransitions.areAnimationsDisabled(this)) return
+        rvHubContent.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            val vh = (0 until rvHubContent.childCount)
+                .map { rvHubContent.getChildAt(it) }
+                .firstOrNull { rvHubContent.getChildViewHolder(it) is HubContentAdapter.UpdateBannerViewHolder }
+                ?: return@postDelayed
+            val pulse = android.animation.ObjectAnimator.ofFloat(vh, View.ALPHA, 1f, 0.35f, 1f, 0.45f, 1f).apply {
+                duration = 900L
+                interpolator = androidx.interpolator.view.animation.FastOutSlowInInterpolator()
+            }
+            val card = vh as? com.google.android.material.card.MaterialCardView
+            if (card != null) {
+                val origStroke = card.strokeColor
+                val origWidth = card.strokeWidth
+                val density = resources.displayMetrics.density
+                card.strokeColor = android.graphics.Color.parseColor("#EAB308")
+                card.strokeWidth = (2f * density).toInt().coerceAtLeast(2)
+                pulse.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        card.strokeColor = origStroke
+                        card.strokeWidth = origWidth
+                    }
+                })
+            }
+            pulse.start()
+        }, 180L)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -1017,6 +1054,10 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
                     },
                     onDismiss = {
                         UpdateChecker.dismissUpdateCard()
+                        PrimeNotification.show(
+                            this,
+                            "Вы можете вернуть окно с предложением обновиться через «Обновить» в разделе «Информация»"
+                        )
                     }
                 )
             )

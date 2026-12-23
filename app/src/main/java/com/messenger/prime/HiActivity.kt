@@ -255,7 +255,8 @@ class HiActivity : AppCompatActivity() {
             version = state.version,
             notes = state.notes,
             releaseUrl = state.releaseUrl,
-            apkUrl = state.primaryApkUrl
+            apkUrl = state.primaryApkUrl,
+            openHub = false
         )
     }
 
@@ -321,7 +322,8 @@ class HiActivity : AppCompatActivity() {
                     version = state.version,
                     notes = state.notes,
                     releaseUrl = state.releaseUrl,
-                    apkUrl = state.primaryApkUrl
+                    apkUrl = state.primaryApkUrl,
+                    openHub = false
                 )
             }
         }
