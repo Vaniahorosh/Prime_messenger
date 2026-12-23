@@ -10,12 +10,21 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -136,21 +145,33 @@ private val OTHER_CREATORS = listOf(
     WearCredit("Ждун", avatarResId = R.drawable.credit_zhdun)
 )
 
-private enum class WearRoute {
-    Chats,
-    Notes,
-    Templates,
-    Settings,
-    EditProfile,
-    SettingsChats,
-    SettingsAppearance,
-    SettingsStorage,
-    About
+private enum class WearRoute(val depth: Int) {
+    Chats(0),
+    Notes(1),
+    Templates(2),
+    Settings(1),
+    EditProfile(2),
+    SettingsChats(2),
+    SettingsAppearance(2),
+    SettingsStorage(2),
+    About(2)
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(
+                Activity.OVERRIDE_TRANSITION_OPEN,
+                R.anim.wear_open_enter,
+                R.anim.wear_open_exit
+            )
+            overrideActivityTransition(
+                Activity.OVERRIDE_TRANSITION_CLOSE,
+                R.anim.wear_close_enter,
+                R.anim.wear_close_exit
+            )
+        }
         setContent {
             val context = LocalContext.current
             var settings by remember { mutableStateOf(WearLiteStore.loadSettings(context)) }
@@ -319,7 +340,41 @@ private fun WearLiteApp(
     val notesCount = messages.count { it.isOutgoing }
 
     AppScaffold(timeText = { TimeText() }) {
-        when (route) {
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                val isForward = targetState.depth >= initialState.depth
+                val animSpec = tween<androidx.compose.ui.unit.IntOffset>(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
+                )
+                val floatSpec = tween<Float>(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
+                )
+                if (isForward) {
+                    (slideInHorizontally(animationSpec = animSpec) { it / 3 } +
+                        scaleIn(initialScale = 0.94f, animationSpec = floatSpec) +
+                        fadeIn(animationSpec = floatSpec))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = animSpec) { -it / 4 } +
+                                scaleOut(targetScale = 0.96f, animationSpec = floatSpec) +
+                                fadeOut(animationSpec = tween(durationMillis = 160))
+                        )
+                } else {
+                    (slideInHorizontally(animationSpec = animSpec) { -it / 4 } +
+                        scaleIn(initialScale = 0.96f, animationSpec = floatSpec) +
+                        fadeIn(animationSpec = floatSpec))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = animSpec) { it / 3 } +
+                                scaleOut(targetScale = 0.94f, animationSpec = floatSpec) +
+                                fadeOut(animationSpec = tween(durationMillis = 160))
+                        )
+                }
+            },
+            label = "wear_route_transition"
+        ) { targetRoute ->
+        when (targetRoute) {
             WearRoute.Chats -> {
                 WearChatsListScreen(
                     chats = chats,
@@ -420,6 +475,7 @@ private fun WearLiteApp(
             WearRoute.About -> {
                 WearAboutScreen(onBack = { route = WearRoute.Settings })
             }
+        }
         }
     }
 }

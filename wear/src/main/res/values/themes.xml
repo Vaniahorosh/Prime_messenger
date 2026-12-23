@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="PrimeWearActivityAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/wear_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/wear_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/wear_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/wear_close_exit</item>
+    </style>
+
+    <style name="Theme.Prime.Wear" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowAnimationStyle">@style/PrimeWearActivityAnimation</item>
+    </style>
+</resources>
