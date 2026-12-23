@@ -90,6 +90,7 @@
                     android:padding="14dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_search"
+                    android:visibility="gone"
                     app:tint="@color/prime_text_primary" />
             </LinearLayout>
 

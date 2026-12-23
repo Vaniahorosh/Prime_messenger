@@ -324,16 +324,16 @@ object UpdateChecker {
                         manualCheck = manualCheck
                     )
 
-                    mainHandler.post {
-                        val act = activityRef.get() ?: return@post
-                        if (!act.isFinishing && !act.isDestroyed) {
-                            showUpdateDialog(
-                                activity = act,
-                                version = parsed.version,
-                                notes = parsed.notes,
-                                releaseUrl = parsed.releaseUrl,
-                                apkUrl = parsed.apkDownloadUrl
-                            )
+                    if (manualCheck) {
+                        mainHandler.post {
+                            activityRef.get()?.let { act ->
+                                if (!act.isFinishing && !act.isDestroyed) {
+                                    PrimeNotification.show(
+                                        act,
+                                        "Доступно обновление ${parsed.version} — откройте Хаб"
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {
@@ -410,15 +410,7 @@ object UpdateChecker {
 
     @JvmStatic
     fun showAvailableUpdateDialog(activity: Activity) {
-        val state = currentState
-        if (state.version.isBlank()) return
-        showUpdateDialog(
-            activity = activity,
-            version = state.version,
-            notes = state.notes,
-            releaseUrl = state.releaseUrl,
-            apkUrl = state.primaryApkUrl
-        )
+        // Update dialog was removed; updates and changelogs are shown inside Hub and on HiActivity.
     }
 
     @JvmStatic
@@ -580,187 +572,16 @@ object UpdateChecker {
         }
     }
 
-    private fun showUpdateDialog(
-        activity: Activity,
-        version: String,
-        notes: String,
-        releaseUrl: String,
-        apkUrl: String?
-    ) {
-        if (activity.isFinishing || activity.isDestroyed) return
+    private fun formatShortVersionBadge(version: String): String {
+        val clean = version.trim().removePrefix("v").removePrefix("V").trim()
+        return if (clean.isEmpty()) "" else "V.$clean"
+    }
 
-        val density = activity.resources.displayMetrics.density
-        val isDark = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val accentColor = ColorAccentManager.getCurrentAccentColor(activity)
-        val textPrimary = ContextCompat.getColor(activity, R.color.prime_text_primary)
-        val textSecondary = ContextCompat.getColor(activity, R.color.prime_text_secondary)
-        val mediumFont = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-
-        val container = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        val maxScrollHeight = (activity.resources.displayMetrics.heightPixels * 0.32).toInt()
-        val scrollView = NestedScrollView(activity).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            isNestedScrollingEnabled = true
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        }
-
-        val scrollContent = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, (4 * density).toInt())
-        }
-
-        val tvIntro = TextView(activity).apply {
-            text = PrimeLocaleManager.getString(activity, R.string.update_dialog_intro)
-            setTextColor(textSecondary)
-            textSize = 14f
-            setPadding(0, 0, 0, (12 * density).toInt())
-        }
-
-        val tvNotesHeader = TextView(activity).apply {
-            text = PrimeLocaleManager.getString(activity, R.string.update_whats_new_format, version)
-            setTextColor(textPrimary)
-            textSize = 14f
-            typeface = mediumFont
-            setPadding(0, (4 * density).toInt(), 0, (8 * density).toInt())
-        }
-
-        val tvNotesBody = TextView(activity).apply {
-            text = notes.trim().ifEmpty { PrimeLocaleManager.getString(activity, R.string.update_default_notes) }
-            setTextColor(textPrimary)
-            textSize = 13.5f
-            setLineSpacing(2f * density, 1.2f)
-        }
-
-        scrollContent.addView(tvIntro)
-        scrollContent.addView(tvNotesHeader)
-        scrollContent.addView(tvNotesBody)
-        scrollView.addView(scrollContent)
-
-        scrollView.post {
-            if (scrollView.height > maxScrollHeight) {
-                val params = scrollView.layoutParams
-                params.height = maxScrollHeight
-                scrollView.layoutParams = params
-            }
-        }
-
-        container.addView(scrollView)
-
-        var alertDialog: AlertDialog? = null
-
-        val btnDownload = MaterialButton(activity).apply {
-            text = PrimeLocaleManager.getString(activity, R.string.update_download_btn)
-            cornerRadius = (16 * density).toInt()
-            typeface = mediumFont
-            isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                (48 * density).toInt()
-            ).apply {
-                topMargin = (16 * density).toInt()
-            }
-            if (isDark) {
-                backgroundTintList = ColorStateList.valueOf(Color.WHITE)
-                setTextColor(Color.parseColor("#0F172A"))
-            } else {
-                backgroundTintList = ColorStateList.valueOf(accentColor)
-                setTextColor(ColorAccentManager.getOnAccentColor(accentColor))
-            }
-            setOnClickListener {
-                alertDialog?.dismiss()
-                startUpdateInHub(
-                    activity = activity,
-                    version = version,
-                    notes = notes,
-                    releaseUrl = releaseUrl,
-                    apkUrl = apkUrl
-                )
-            }
-        }
-
-        val secondaryRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = (8 * density).toInt()
-            }
-        }
-
-        val btnLater = MaterialButton(
-            activity, null, android.R.attr.borderlessButtonStyle
-        ).apply {
-            text = PrimeLocaleManager.getString(activity, R.string.update_later_btn)
-            textSize = 13f
-            typeface = mediumFont
-            isAllCaps = false
-            setTextColor(textSecondary)
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                (48 * density).toInt(),
-                1f
-            ).apply {
-                marginEnd = (4 * density).toInt()
-            }
-            setOnClickListener {
-                alertDialog?.dismiss()
-            }
-        }
-
-        val btnIgnore = MaterialButton(
-            activity, null, android.R.attr.borderlessButtonStyle
-        ).apply {
-            text = PrimeLocaleManager.getString(activity, R.string.update_ignore_btn)
-            textSize = 13f
-            typeface = mediumFont
-            isAllCaps = false
-            setTextColor(textSecondary)
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                (48 * density).toInt(),
-                1.3f
-            ).apply {
-                marginStart = (4 * density).toInt()
-            }
-            setOnClickListener {
-                val sp = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                sp.edit().putString("ignored_update_version", version).apply()
-                if (currentState.phase == UpdatePhase.AVAILABLE && currentState.version == version) {
-                    updateState(UpdateSessionState())
-                }
-                PrimeNotification.show(
-                    activity,
-                    PrimeLocaleManager.getString(activity, R.string.update_ignored_toast, version)
-                )
-                alertDialog?.dismiss()
-            }
-        }
-
-        secondaryRow.addView(btnLater)
-        secondaryRow.addView(btnIgnore)
-
-        container.addView(btnDownload)
-        container.addView(secondaryRow)
-
-        alertDialog = PrimeBlurDialog.show(
-            activity = activity,
-            title = PrimeLocaleManager.getString(activity, R.string.update_available_title_format, version),
-            customView = container,
-            positiveText = "",
-            negativeText = null,
-            iconRes = R.drawable.ic_download
-        )
+    @JvmStatic
+    fun getAvailableVersionBadge(): String {
+        val state = currentState
+        if (state.phase == UpdatePhase.IDLE || state.version.isBlank()) return ""
+        return formatShortVersionBadge(state.version)
     }
 
     @JvmStatic

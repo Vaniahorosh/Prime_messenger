@@ -3685,7 +3685,7 @@ class ChatListActivity : AppCompatActivity() {
         }
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val navStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
         val isPullToSettingsEnabled = sharedPrefs.getBoolean("island_pull_to_settings_enabled", true)
 
         if (navStyle != "island" || !isPullToSettingsEnabled) {
@@ -3857,7 +3857,7 @@ class ChatListActivity : AppCompatActivity() {
         adapter.onSelectionChanged = { selectedIds ->
             if (::binding.isInitialized) {
                 val sp = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                val navStyle = sp.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+                val navStyle = sp.getString("navigation_style", "island") ?: "island"
                 val density = resources.displayMetrics.density
 
                 val smoothEase = androidx.core.view.animation.PathInterpolatorCompat.create(0.2f, 0f, 0f, 1f)
@@ -4000,7 +4000,7 @@ class ChatListActivity : AppCompatActivity() {
                     cachedNavBarView = it
                 } ?: return
                 val navStyle = cachedNavStyle ?: getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                    .getString("navigation_style", "bottom_bar")?.also {
+                    .getString("navigation_style", "island")?.also {
                         cachedNavStyle = it
                     } ?: "bottom_bar"
                 if (navStyle != "bottom_bar") return
@@ -5315,7 +5315,7 @@ class ChatListActivity : AppCompatActivity() {
         }
         updateFoldableDualPaneLayout()
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val navStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
         cachedNavStyle = navStyle
         val navView = findViewById<View>(R.id.blurBottomNav) ?: return
         cachedNavBarView = navView
@@ -5408,7 +5408,7 @@ class ChatListActivity : AppCompatActivity() {
         if (!::binding.isInitialized) return
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val enabled = sharedPrefs.getBoolean("category_chips_enabled", true)
-        val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val navStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
         val density = resources.displayMetrics.density
 
         val targetChipsVis = if (enabled) View.VISIBLE else View.GONE
@@ -5680,7 +5680,7 @@ class ChatListActivity : AppCompatActivity() {
             PrimeBottomNavHelper.applyWindowInsetsMargins(v, systemBars, cutout, parentAlreadyAppliesCutout = true)
             if (::binding.isInitialized) {
                 val navStyle = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-                    .getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+                    .getString("navigation_style", "island") ?: "island"
                 applyPanelHorizontalMargins(navStyle, v)
             }
             insets
@@ -5815,7 +5815,8 @@ class ChatListActivity : AppCompatActivity() {
         )
 
         binding.layoutIslandHeader.btnHeaderDownloads.setOnClickListener { SearchHubActivity.openWithPermissionCheck(this, initialTab = "files") }
-        binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener { openHeaderSearch() }
+        binding.layoutIslandHeader.btnHeaderSearch.visibility = View.GONE
+        binding.layoutIslandHeader.btnHeaderSearch.setOnClickListener(null)
         binding.layoutIslandHeader.btnHeaderSearchClear.setOnClickListener { closeHeaderSearch() }
         binding.layoutIslandHeader.tvHeaderTitle.setOnLongClickListener { v ->
             if (!ArchiveManager.isArchiveEnabled(this)) return@setOnLongClickListener false
@@ -7029,7 +7030,7 @@ class ChatListActivity : AppCompatActivity() {
             .filter { !ArchiveManager.isArchived(this, it.id, it.name) }
             .toMutableList()
         val sp = getSharedPreferences("PrimeLocalDB", MODE_PRIVATE)
-        val navStyle = sp.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val navStyle = sp.getString("navigation_style", "island") ?: "island"
         val aiContactEnabled = sp.getBoolean("ai_chat_contact_enabled", true)
 
         if (navStyle == "island" && aiContactEnabled && !ArchiveManager.isArchived(this, "ai_prime_chat", "AI Prime Chat")) {

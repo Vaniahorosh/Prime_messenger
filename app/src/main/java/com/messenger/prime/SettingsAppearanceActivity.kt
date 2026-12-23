@@ -561,7 +561,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
 
     private fun setupNavStyleSection() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        var currentNavStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        var currentNavStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
 
         val updateNavStyleUi = { animate: Boolean ->
             val isIsland = currentNavStyle == "island"
@@ -848,7 +848,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
         val customTitle = ArchiveManager.getCustomTitle(this)
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val navStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
 
         b.ivArchiveMockOpenIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
         b.tvArchiveMockOpenTitle.text = "$customTitle открыт"
@@ -2089,7 +2089,7 @@ class SettingsAppearanceActivity : BaseSettingsDetailActivity() {
     private fun updateHeroAppearanceShowcase() {
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val currentTheme = WinterThemeManager.getEffectiveTheme(this)
-        val currentNavStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val currentNavStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val accentTint = ColorStateList.valueOf(accentColor)
 

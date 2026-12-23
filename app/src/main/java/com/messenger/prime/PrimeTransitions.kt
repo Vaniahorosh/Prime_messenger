@@ -28,7 +28,7 @@ object PrimeTransitions {
     @JvmStatic
     fun isBottomBarNavMode(context: android.content.Context): Boolean {
         val sp = context.getSharedPreferences("PrimeLocalDB", android.content.Context.MODE_PRIVATE)
-        return (sp.getString("navigation_style", "bottom_bar") ?: "bottom_bar") == "bottom_bar"
+        return (sp.getString("navigation_style", "island") ?: "island") == "bottom_bar"
     }
 
     @JvmStatic

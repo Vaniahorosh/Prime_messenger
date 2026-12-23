@@ -205,6 +205,128 @@ class HiActivity : AppCompatActivity() {
         binding.btnExit.setOnClickListener {
             finishAffinity()
         }
+
+        setupHiUpdateCapsule()
+    }
+
+    private var pendingHiUpdateAfterPermission = false
+    private val hiUpdateStateListener = object : UpdateChecker.UpdateStateListener {
+        override fun onUpdateStateChanged(state: UpdateChecker.UpdateSessionState) {
+            if (!::binding.isInitialized || isFinishing || isDestroyed) return
+            renderHiUpdateState(state)
+        }
+    }
+
+    private fun setupHiUpdateCapsule() {
+        binding.pbHiUpdateWavy?.progressTintList = ColorStateList.valueOf(Color.parseColor("#1A1400"))
+        binding.cardHiUpdate?.setOnClickListener {
+            val state = UpdateChecker.getSessionState()
+            when (state.phase) {
+                UpdateChecker.UpdatePhase.AVAILABLE,
+                UpdateChecker.UpdatePhase.FAILED -> startOrRequestPermissionForHiUpdate(state)
+                UpdateChecker.UpdatePhase.WAITING_PERMISSION -> {
+                    pendingHiUpdateAfterPermission = true
+                    UpdateChecker.openUnknownSourcesSettings(this)
+                }
+                UpdateChecker.UpdatePhase.READY_TO_INSTALL -> {
+                    UpdateChecker.continuePendingInstall(this, forceLaunch = true)
+                }
+                UpdateChecker.UpdatePhase.DOWNLOADING,
+                UpdateChecker.UpdatePhase.IDLE -> Unit
+            }
+        }
+        binding.btnHiUpdateCancel?.setOnClickListener {
+            pendingHiUpdateAfterPermission = false
+            UpdateChecker.cancelActiveUpdate(this)
+        }
+        UpdateChecker.registerStateListener(hiUpdateStateListener)
+    }
+
+    private fun startOrRequestPermissionForHiUpdate(state: UpdateChecker.UpdateSessionState) {
+        if (!UpdateChecker.canInstallPackages(this)) {
+            pendingHiUpdateAfterPermission = true
+            PrimeNotification.show(this, "Разрешите установку обновлений из этого приложения")
+            UpdateChecker.openUnknownSourcesSettings(this)
+            return
+        }
+        pendingHiUpdateAfterPermission = false
+        UpdateChecker.startUpdateInHub(
+            activity = this,
+            version = state.version,
+            notes = state.notes,
+            releaseUrl = state.releaseUrl,
+            apkUrl = state.primaryApkUrl
+        )
+    }
+
+    private fun renderHiUpdateState(state: UpdateChecker.UpdateSessionState) {
+        when (state.phase) {
+            UpdateChecker.UpdatePhase.IDLE -> {
+                binding.cardHiUpdate?.visibility = View.GONE
+                binding.pbHiUpdateWavy?.isWaveActive = false
+            }
+            UpdateChecker.UpdatePhase.AVAILABLE -> {
+                binding.cardHiUpdate?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.text = "Доступно обновление!"
+                binding.layoutHiUpdateProgress?.visibility = View.GONE
+                binding.pbHiUpdateWavy?.isWaveActive = false
+            }
+            UpdateChecker.UpdatePhase.WAITING_PERMISSION -> {
+                binding.cardHiUpdate?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.text = "Разрешить установку"
+                binding.layoutHiUpdateProgress?.visibility = View.GONE
+                binding.pbHiUpdateWavy?.isWaveActive = false
+            }
+            UpdateChecker.UpdatePhase.DOWNLOADING -> {
+                binding.cardHiUpdate?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.visibility = View.GONE
+                binding.layoutHiUpdateProgress?.visibility = View.VISIBLE
+                val pct = state.progress.coerceIn(0, 100)
+                binding.tvHiUpdateTitle?.text = "Обновление"
+                binding.tvHiUpdatePercent?.text = if (state.totalBytes > 0L) "$pct%" else "…"
+                binding.pbHiUpdateWavy?.isIndeterminate = state.totalBytes <= 0L
+                binding.pbHiUpdateWavy?.progress = pct
+                binding.pbHiUpdateWavy?.isWaveActive = true
+            }
+            UpdateChecker.UpdatePhase.READY_TO_INSTALL -> {
+                binding.cardHiUpdate?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.text = "Установить обновление"
+                binding.layoutHiUpdateProgress?.visibility = View.GONE
+                binding.pbHiUpdateWavy?.isWaveActive = false
+            }
+            UpdateChecker.UpdatePhase.FAILED -> {
+                binding.cardHiUpdate?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.visibility = View.VISIBLE
+                binding.tvHiUpdateAvailable?.text = "Повторить загрузку"
+                binding.layoutHiUpdateProgress?.visibility = View.GONE
+                binding.pbHiUpdateWavy?.isWaveActive = false
+            }
+        }
+    }
+
+    private fun handleHiUpdateOnResume() {
+        if (!::binding.isInitialized) return
+        if (pendingHiUpdateAfterPermission && UpdateChecker.canInstallPackages(this)) {
+            val state = UpdateChecker.getSessionState()
+            pendingHiUpdateAfterPermission = false
+            if (state.phase == UpdateChecker.UpdatePhase.AVAILABLE ||
+                state.phase == UpdateChecker.UpdatePhase.FAILED ||
+                state.phase == UpdateChecker.UpdatePhase.WAITING_PERMISSION
+            ) {
+                UpdateChecker.startUpdateInHub(
+                    activity = this,
+                    version = state.version,
+                    notes = state.notes,
+                    releaseUrl = state.releaseUrl,
+                    apkUrl = state.primaryApkUrl
+                )
+            }
+        }
+        UpdateChecker.syncPermissionAndMaybeInstall(this)
+        renderHiUpdateState(UpdateChecker.getSessionState())
     }
 
     private fun getAllRequiredPermissions(): Array<String> {
@@ -591,6 +713,7 @@ class HiActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        handleHiUpdateOnResume()
         LavaBackgroundState.onActivityResumed()
         if (::binding.isInitialized) {
             ColorAccentManager.tintViewTree(binding.root, ColorAccentManager.getCurrentAccentColor(this))
@@ -617,6 +740,7 @@ class HiActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        UpdateChecker.unregisterStateListener(hiUpdateStateListener)
         stopDynamicSequence()
         handler.removeCallbacksAndMessages(null)
         activePermissionsDialog?.dismiss()

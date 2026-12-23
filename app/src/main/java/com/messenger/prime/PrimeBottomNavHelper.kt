@@ -76,7 +76,7 @@ object PrimeBottomNavHelper {
 
     fun isBottomBarEnabled(activity: Activity, hideOnTabletOrEmbedded: Boolean = false): Boolean {
         val sharedPrefs = activity.getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-        val navStyle = sharedPrefs.getString("navigation_style", "bottom_bar") ?: "bottom_bar"
+        val navStyle = sharedPrefs.getString("navigation_style", "island") ?: "island"
         if (navStyle != "bottom_bar") return false
         if (!hideOnTabletOrEmbedded) return true
 
@@ -381,6 +381,17 @@ object PrimeBottomNavHelper {
         updateTabState(activity, activeTab == NavTab.AI, vNavAiIndicator, ivNavAiIcon, tvNavAiLabel, pillColors, accentColor, isDark, railMode, disableAnims)
         updateTabState(activity, activeTab == NavTab.HUB, vNavHubIndicator, ivNavHubIcon, tvNavHubLabel, pillColors, accentColor, isDark, railMode, disableAnims)
         updateTabState(activity, activeTab == NavTab.PROFILE, vNavProfileIndicator, null, tvNavProfileLabel, pillColors, accentColor, isDark, railMode, disableAnims)
+
+        applyHubUpdateBadge(
+            activity = activity,
+            navView = navView,
+            vNavHubIndicator = vNavHubIndicator,
+            ivNavHubIcon = ivNavHubIcon,
+            tvNavHubLabel = tvNavHubLabel,
+            flNavHubLabelWrap = flNavHubLabelWrap,
+            showLabels = showLabels,
+            disableAnims = disableAnims
+        )
 
         val profileAvatarIv = navView.findViewById<ImageView>(R.id.ivNavProfileAvatar)
         if (profileAvatarIv != null) {
@@ -920,6 +931,129 @@ object PrimeBottomNavHelper {
             iconView?.scaleY = 1.0f
             iconView?.setColorFilter(inactiveColor)
             labelView?.setTextColor(if (isDark) Color.parseColor("#CBD5E1") else inactiveColor)
+        }
+    }
+
+    private val HUB_UPDATE_YELLOW = Color.parseColor("#EAB308")
+    private val HUB_UPDATE_ON_YELLOW = Color.parseColor("#1A1400")
+    private const val TAG_HUB_VERSION_BADGE = "prime_nav_hub_version_badge"
+    private val hubTickers = java.util.WeakHashMap<View, Runnable>()
+
+    private fun applyHubUpdateBadge(
+        activity: Activity,
+        navView: View,
+        vNavHubIndicator: View?,
+        ivNavHubIcon: ImageView?,
+        tvNavHubLabel: TextView?,
+        flNavHubLabelWrap: View?,
+        showLabels: Boolean,
+        disableAnims: Boolean
+    ) {
+        val indicatorGroup = vNavHubIndicator as? ViewGroup ?: return
+        val versionBadge = UpdateChecker.getAvailableVersionBadge()
+        val hasUpdate = versionBadge.isNotEmpty()
+        val density = activity.resources.displayMetrics.density
+
+        hubTickers.remove(navView)?.let { navView.removeCallbacks(it) }
+
+        val existingBadge = indicatorGroup.findViewWithTag<TextView>(TAG_HUB_VERSION_BADGE)
+        if (!hasUpdate) {
+            existingBadge?.visibility = View.GONE
+            if (showLabels && tvNavHubLabel != null) {
+                tvNavHubLabel.animate().cancel()
+                tvNavHubLabel.translationY = 0f
+                tvNavHubLabel.alpha = 1f
+                tvNavHubLabel.text = activity.getString(R.string.nav_hub)
+            }
+            return
+        }
+
+        // Yellow styling on Hub indicator/icon/label when an update is available.
+        val yellowBg = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 20f * density
+            setColor(HUB_UPDATE_YELLOW)
+        }
+        indicatorGroup.background = yellowBg
+        ivNavHubIcon?.imageTintList = ColorStateList.valueOf(HUB_UPDATE_ON_YELLOW)
+        tvNavHubLabel?.setTextColor(HUB_UPDATE_ON_YELLOW)
+
+        if (!showLabels) {
+            // Labels OFF: show compact "V.n" on the LEFT side of the yellow Hub button.
+            val badgeTv = existingBadge ?: TextView(activity).apply {
+                tag = TAG_HUB_VERSION_BADGE
+                textSize = 11.5f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
+                includeFontPadding = false
+                setPadding((10 * density).toInt(), 0, (2 * density).toInt(), 0)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }.also { tv ->
+                indicatorGroup.addView(
+                    tv,
+                    0,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+            badgeTv.text = versionBadge
+            badgeTv.setTextColor(HUB_UPDATE_ON_YELLOW)
+            badgeTv.visibility = View.VISIBLE
+            flNavHubLabelWrap?.visibility = View.GONE
+        } else {
+            // Labels ON: alternate smoothly between "Хаб" <-> "V.n" every 3 seconds with vertical rolling animation.
+            existingBadge?.visibility = View.GONE
+            val labelTv = tvNavHubLabel ?: return
+            val hubText = activity.getString(R.string.nav_hub)
+            flNavHubLabelWrap?.visibility = View.VISIBLE
+            labelTv.fontFeatureSettings = "tnum"
+            labelTv.text = hubText
+            labelTv.translationY = 0f
+            labelTv.alpha = 1f
+
+            var showingVersion = false
+            val ticker = object : Runnable {
+                override fun run() {
+                    if (!navView.isAttachedToWindow || activity.isFinishing || activity.isDestroyed) {
+                        hubTickers.remove(navView)
+                        return
+                    }
+                    val latestBadge = UpdateChecker.getAvailableVersionBadge()
+                    if (latestBadge.isEmpty()) {
+                        hubTickers.remove(navView)
+                        return
+                    }
+                    showingVersion = !showingVersion
+                    val nextText = if (showingVersion) latestBadge else hubText
+                    if (disableAnims) {
+                        labelTv.text = nextText
+                    } else {
+                        val shift = 14f * density
+                        labelTv.animate().cancel()
+                        labelTv.animate()
+                            .translationY(-shift)
+                            .alpha(0f)
+                            .setDuration(180L)
+                            .withEndAction {
+                                labelTv.text = nextText
+                                labelTv.translationY = shift
+                                labelTv.alpha = 0f
+                                labelTv.animate()
+                                    .translationY(0f)
+                                    .alpha(1f)
+                                    .setDuration(220L)
+                                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                                    .start()
+                            }
+                            .start()
+                    }
+                    navView.postDelayed(this, 3000L)
+                }
+            }
+            hubTickers[navView] = ticker
+            navView.postDelayed(ticker, 3000L)
         }
     }
 }
