@@ -446,9 +446,9 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
 
     val isDark = SettingsSupport.isDarkThemeActive(context)
     val resolvedTint = tintColor ?: if (isDark) {
-        android.graphics.Color.argb(118, 18, 18, 22)
+        android.graphics.Color.argb(88, 18, 18, 22)
     } else {
-        android.graphics.Color.argb(138, 245, 245, 248)
+        android.graphics.Color.argb(104, 245, 245, 248)
     }
 
     if (isLowRamDevice(context)) {

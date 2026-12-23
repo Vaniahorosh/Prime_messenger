@@ -97,6 +97,7 @@ class SettingsActivity : AppCompatActivity() {
     private var topBlurView: BlurView? = null
     private var topBlurInitialized = false
     private var lastAppliedBannerBlurPx = -1f
+    private var currentAvatarExpandProgress = 0f
     private var isTwoPaneHubLayout: Boolean = false
     private var isPickerForCover: Boolean = false
     private var cachedSearchEntries: List<SettingsSearchRegistry.ResolvedSearchEntry>? = null
@@ -596,6 +597,12 @@ class SettingsActivity : AppCompatActivity() {
             contentSection = b.layoutSettingsBodyContainer,
             editCoverButton = b.btnEditCover,
             onExpandedLockChanged = { _ -> updateBackCallbackState() },
+            onExpandProgressChanged = { expand ->
+                currentAvatarExpandProgress = expand
+                binding?.let { current ->
+                    updateSettingsScrollVisuals(current, current.nestedScrollView.scrollY)
+                }
+            },
             onOpenFullScreenPhoto = {
                 if (currentAvatarUri != null) {
                     openFullPhoto()
@@ -1882,7 +1889,7 @@ class SettingsActivity : AppCompatActivity() {
         val container = topBlurContainer ?: return
         val density = resources.displayMetrics.density
         val topInset = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight()
-        val fadeTailPx = (28f * density).toInt()
+        val fadeTailPx = (48f * density).toInt()
         val targetHeight = topInset + fadeTailPx
         container.setSolidEdgeHeight(topInset)
         val lp = container.layoutParams
@@ -1967,17 +1974,18 @@ class SettingsActivity : AppCompatActivity() {
         b.ivProfileCover.scaleX = bannerScale
         b.ivProfileCover.scaleY = bannerScale
 
+        val bannerBlurT = maxOf(collapseT, currentAvatarExpandProgress.coerceIn(0f, 1f))
         bannerGlassOverlay?.let { glass ->
             glass.pivotX = bannerPivotX
             glass.pivotY = 0f
             glass.scaleX = bannerScale
             glass.scaleY = bannerScale
             val maxGlassAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else 0.58f
-            glass.alpha = maxGlassAlpha * collapseT
+            glass.alpha = maxGlassAlpha * bannerBlurT
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val rawRadius = 20f * density * collapseT
+            val rawRadius = 20f * density * bannerBlurT
             val quantizedRadius = kotlin.math.round(rawRadius * 2f) / 2f
             if (quantizedRadius != lastAppliedBannerBlurPx) {
                 lastAppliedBannerBlurPx = quantizedRadius

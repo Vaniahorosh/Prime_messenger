@@ -73,15 +73,20 @@ class TopBlurGradientLayout @JvmOverloads constructor(
         cachedSolidEdge = solidEdgeHeightPx
         cachedEdge = edge
 
-        val solidStop = (solidEdgeHeightPx / h.toFloat()).coerceIn(0.20f, 0.78f)
-        val midStop = solidStop + (1f - solidStop) * 0.45f
-        val lateStop = solidStop + (1f - solidStop) * 0.78f
-
-        // Peak blur intensity ~84% (215/255) for clear visibility, tapering smoothly to ~7% (18/255).
-        val peakAlpha = 215
-        val midAlpha = 148
-        val lateAlpha = 64
-        val tailAlpha = 18
+        // Smooth eased curve (no sharp plateau cutoff): starts around ~72% (185/255)
+        // at the very screen edge and feathers seamlessly to 0 at the inner edge.
+        val stop1 = (solidEdgeHeightPx / h.toFloat()).coerceIn(0.12f, 0.55f)
+        val tail = (1f - stop1).coerceAtLeast(0.01f)
+        val stops = floatArrayOf(
+            0f,
+            stop1 * 0.55f,
+            stop1,
+            stop1 + tail * 0.25f,
+            stop1 + tail * 0.50f,
+            stop1 + tail * 0.75f,
+            1f
+        )
+        val alphas = intArrayOf(185, 174, 146, 98, 52, 18, 0)
 
         maskPaint.shader = if (edge == Edge.TOP) {
             LinearGradient(
@@ -89,33 +94,19 @@ class TopBlurGradientLayout @JvmOverloads constructor(
                 0f,
                 0f,
                 h.toFloat(),
-                intArrayOf(
-                    Color.argb(peakAlpha, 0, 0, 0),
-                    Color.argb(peakAlpha, 0, 0, 0),
-                    Color.argb(midAlpha, 0, 0, 0),
-                    Color.argb(lateAlpha, 0, 0, 0),
-                    Color.argb(tailAlpha, 0, 0, 0)
-                ),
-                floatArrayOf(0f, solidStop, midStop, lateStop, 1f),
+                IntArray(alphas.size) { i -> Color.argb(alphas[i], 0, 0, 0) },
+                stops,
                 Shader.TileMode.CLAMP
             )
         } else {
-            val bSolid = 1f - solidStop
-            val bMid = 1f - midStop
-            val bLate = 1f - lateStop
+            val count = stops.size
             LinearGradient(
                 0f,
                 0f,
                 0f,
                 h.toFloat(),
-                intArrayOf(
-                    Color.argb(tailAlpha, 0, 0, 0),
-                    Color.argb(lateAlpha, 0, 0, 0),
-                    Color.argb(midAlpha, 0, 0, 0),
-                    Color.argb(peakAlpha, 0, 0, 0),
-                    Color.argb(peakAlpha, 0, 0, 0)
-                ),
-                floatArrayOf(0f, bLate, bMid, bSolid, 1f),
+                IntArray(count) { i -> Color.argb(alphas[count - 1 - i], 0, 0, 0) },
+                FloatArray(count) { i -> 1f - stops[count - 1 - i] },
                 Shader.TileMode.CLAMP
             )
         }

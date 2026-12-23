@@ -93,7 +93,7 @@ object SystemBarBlurHelper {
                     updateEdgeOverlayMetrics(
                         container = container,
                         solidInsetPx = topInset,
-                        fadeTailPx = (28f * density).toInt()
+                        fadeTailPx = (48f * density).toInt()
                     )
                 }
 
@@ -102,9 +102,9 @@ object SystemBarBlurHelper {
                 val navInset = systemBars?.bottom ?: 0
                 val isGestureNav = navInset in 1 until (36f * density).toInt()
                 val bottomFadeTailPx = if (isGestureNav) {
-                    (18f * density).toInt()
+                    (34f * density).toInt()
                 } else {
-                    (22f * density).toInt()
+                    (42f * density).toInt()
                 }
                 bottomContainer?.let { container ->
                     updateEdgeOverlayMetrics(

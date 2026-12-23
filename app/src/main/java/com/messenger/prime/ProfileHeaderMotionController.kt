@@ -65,6 +65,7 @@ class ProfileHeaderMotionController(
     private val contentSection: View? = null,
     private val editCoverButton: View? = null,
     private val onExpandedLockChanged: ((Boolean) -> Unit)? = null,
+    private val onExpandProgressChanged: ((Float) -> Unit)? = null,
     private val onOpenFullScreenPhoto: (() -> Unit)? = null,
     private val isDisabled: () -> Boolean = { false },
     private val noPhotoLayout: View? = null,
@@ -986,6 +987,7 @@ class ProfileHeaderMotionController(
         if (!isAttached || isDisabled() || !geometryReady) return
         if (isNoPhotoModeActive) {
             // No avatar => no pull-to-expand / zoom; only the collapse droplet runs.
+            onExpandProgressChanged?.invoke(0f)
             applyNoPhotoCollapseState(collapseProgress.coerceIn(0f, 1f))
             return
         }
@@ -993,6 +995,7 @@ class ProfileHeaderMotionController(
 
         val eRaw = expandProgress
         val e = eRaw.coerceIn(0f, 1f)
+        onExpandProgressChanged?.invoke(e)
         if (e > 0.001f) {
             applyExpandState(eRaw, e)
         } else {

@@ -103,6 +103,7 @@ class PersonInformationActivity : AppCompatActivity() {
     private var headerMotionController: ProfileHeaderMotionController? = null
     private var bannerGlassOverlay: View? = null
     private var lastAppliedBannerBlurPx = -1f
+    private var currentAvatarExpandProgress = 0f
 
     private val expandedHeaderBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -955,6 +956,12 @@ class PersonInformationActivity : AppCompatActivity() {
             contentSection = binding.layoutContentSection,
             editCoverButton = null,
             onExpandedLockChanged = { locked -> expandedHeaderBackCallback.isEnabled = locked },
+            onExpandProgressChanged = { expand ->
+                currentAvatarExpandProgress = expand
+                if (::binding.isInitialized && !isFinishing && !isDestroyed) {
+                    updatePersonScrollVisuals(binding.nestedScrollView.scrollY)
+                }
+            },
             onOpenFullScreenPhoto = { openAvatarInMediaPlayer() },
             isDisabled = { isHeaderMotionDisabled() }
         ).also { controller ->
@@ -1096,17 +1103,18 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.ivProfileCover.scaleX = bannerScale
         binding.ivProfileCover.scaleY = bannerScale
 
+        val bannerBlurT = maxOf(t, currentAvatarExpandProgress.coerceIn(0f, 1f))
         bannerGlassOverlay?.let { glass ->
             glass.pivotX = bannerPivotX
             glass.pivotY = 0f
             glass.scaleX = bannerScale
             glass.scaleY = bannerScale
             val maxGlassAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else 0.58f
-            glass.alpha = maxGlassAlpha * t
+            glass.alpha = maxGlassAlpha * bannerBlurT
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val rawRadius = 20f * density * t
+            val rawRadius = 20f * density * bannerBlurT
             val quantizedRadius = kotlin.math.round(rawRadius * 2f) / 2f
             if (quantizedRadius != lastAppliedBannerBlurPx) {
                 lastAppliedBannerBlurPx = quantizedRadius
