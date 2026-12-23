@@ -1276,9 +1276,11 @@
     currentPlatform = nextPlatform;
     const cfg = PLATFORM_CONFIG[nextPlatform];
 
-    try {
-      localStorage.setItem('prime-platform', nextPlatform);
-    } catch {}
+    if (updateUrl) {
+      try {
+        localStorage.setItem('prime-platform', nextPlatform);
+      } catch {}
+    }
 
     if (updateUrl && window.history && window.history.replaceState) {
       const url = new URL(window.location.href);
@@ -1371,13 +1373,38 @@
     });
   });
 
+  const detectDevicePlatform = () => {
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') {
+      return navigator.userAgentData.mobile ? 'android' : 'desktop';
+    }
+    const ua = navigator.userAgent || '';
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS/i.test(ua)) {
+      return 'android';
+    }
+    if (/Windows|Macintosh|Mac OS X|Linux|X11|CrOS/i.test(ua)) {
+      return 'desktop';
+    }
+    return window.innerWidth <= 900 ? 'android' : 'desktop';
+  };
+
   const urlParams = new URLSearchParams(window.location.search);
   const paramPlatform = (urlParams.get('platform') || '').toLowerCase();
   const hashPlatform = (window.location.hash || '').toLowerCase();
-  const initialPlatform =
-    paramPlatform === 'desktop' || paramPlatform === 'pc' || hashPlatform === '#desktop' || hashPlatform === '#pc'
-      ? 'desktop'
-      : 'android';
+  let savedPlatform = '';
+  try {
+    savedPlatform = localStorage.getItem('prime-platform') || '';
+  } catch {}
+
+  let initialPlatform = '';
+  if (paramPlatform === 'desktop' || paramPlatform === 'pc' || hashPlatform === '#desktop' || hashPlatform === '#pc') {
+    initialPlatform = 'desktop';
+  } else if (paramPlatform === 'android' || paramPlatform === 'phone' || hashPlatform === '#android' || hashPlatform === '#phone') {
+    initialPlatform = 'android';
+  } else if (savedPlatform === 'desktop' || savedPlatform === 'android') {
+    initialPlatform = savedPlatform;
+  } else {
+    initialPlatform = detectDevicePlatform();
+  }
 
   applyPlatformUi(initialPlatform, false);
   if (refreshBtn) {

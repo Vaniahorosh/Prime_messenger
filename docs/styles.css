@@ -215,6 +215,7 @@ a {
   font-size: 13.5px;
   font-weight: 500;
   padding: 7px 14px;
+  white-space: nowrap;
   border-radius: 10px;
   transition: color 180ms var(--ease), background-color 220ms var(--ease), border-radius 300ms var(--ease-spring), transform 220ms var(--ease-spring);
 }
@@ -2206,6 +2207,17 @@ section[id] {
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+
+@media (max-width: 1080px) {
+  .nav-link {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .header-text-link {
+    display: none;
+  }
 }
 
 @media (max-width: 1040px) {
