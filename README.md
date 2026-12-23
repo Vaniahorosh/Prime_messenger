@@ -8,7 +8,7 @@
   </p>
   <p>
     <a href="https://vaniahorosh.github.io/Prime_messenger/">
-      <img src="docs/assets/btn-install-site.svg" alt="Установить с сайта" height="56" />
+      <img src="docs/assets/btn-install-site-m3e.svg" alt="Установить с сайта" height="56" />
     </a>
   </p>
 </div>
