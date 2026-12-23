@@ -2536,20 +2536,6 @@ class ChatListActivity : AppCompatActivity() {
                     activity.getSystemNavigationBarHeight(activity)
                 )
 
-                b.vTopGradient.visibility = View.VISIBLE
-                val topGradLp = b.vTopGradient.layoutParams
-                if (topGradLp != null) {
-                    topGradLp.height = statusBarTop + (56 * density).toInt()
-                    b.vTopGradient.layoutParams = topGradLp
-                }
-
-                b.vBottomGradient.visibility = View.VISIBLE
-                val bottomGradLp = b.vBottomGradient.layoutParams
-                if (bottomGradLp != null) {
-                    bottomGradLp.height = navBarBottom + (36 * density).toInt()
-                    b.vBottomGradient.layoutParams = bottomGradLp
-                }
-
                 val headerLp = b.layoutHeader.layoutParams as? ViewGroup.MarginLayoutParams
                 if (headerLp != null) {
                     val targetHeaderTop = statusBarTop + (8 * density).toInt()

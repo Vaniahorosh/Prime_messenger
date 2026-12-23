@@ -140,8 +140,21 @@ fun View.applyM3EPathProvider(pathProvider: (width: Float, height: Float) -> Pat
 const val PREF_BLUR_INTENSITY = "settings_blur_intensity"
 const val DEFAULT_BLUR_INTENSITY = 100
 private const val DEFAULT_BLUR_SCALE_FACTOR = 4f
+private const val LIGHT_BLUR_SCALE_FACTOR = 8f
 private const val DEFAULT_APPLY_NOISE = true
 private const val FROSTED_NOISE_FACTOR = 0.08f
+
+private fun resolveOptimalBlurScaleFactor(requested: Float): Float {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        requested
+    } else {
+        maxOf(requested, LIGHT_BLUR_SCALE_FACTOR)
+    }
+}
+
+private fun resolveOptimalNoise(requested: Boolean): Boolean {
+    return requested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+}
 
 fun getBlurIntensity(context: Context): Int {
     return try {
@@ -400,7 +413,9 @@ fun EightBitBlurView.setupBlurTarget(
             val effectiveBlurRadius = resolveGlassBlurRadius(blurRadius, currentLevel.coerceAtLeast(1))
             try {
                 val safeClearDrawable = resolveSafeFrameClearDrawable(context, frameClearDrawable)
-                setupWith(blurTarget, scaleFactor, applyNoise)
+                val optimalScale = resolveOptimalBlurScaleFactor(scaleFactor)
+                val optimalNoise = resolveOptimalNoise(applyNoise)
+                setupWith(blurTarget, optimalScale, optimalNoise)
                     .setBlurRadius(effectiveBlurRadius)
                     .setOverlayColor(currentTintColor)
                     .setBlurAutoUpdate(isVisible)
@@ -662,12 +677,13 @@ fun Modifier.primeFrostedGlass(
 
     if (hazeState != null && !lowRam && blurLevel > 0) {
         val effectiveRadius = resolveGlassBlurRadius(blurRadius.value, blurLevel).dp
-        val blurStyle = remember(effectiveRadius, resolvedTint) {
+        val effectiveNoise = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) FROSTED_NOISE_FACTOR else 0f
+        val blurStyle = remember(effectiveRadius, resolvedTint, effectiveNoise) {
             HazeStyle(
                 backgroundColor = resolvedTint,
                 tint = HazeTint(resolvedTint, BlendMode.SrcOver),
                 blurRadius = effectiveRadius,
-                noiseFactor = FROSTED_NOISE_FACTOR,
+                noiseFactor = effectiveNoise,
                 fallbackTint = HazeTint(resolvedTint.copy(alpha = 0.90f), BlendMode.SrcOver)
             )
         }
@@ -685,6 +701,24 @@ fun Modifier.primeFrostedGlass(
             .then(borderMod)
     }
 }
+
+/**
+ * Lightweight M3E + Haze frosted modifier intended for floating chat bars and headers.
+ * Uses Haze when available on capable hardware, and falls back to a calm translucent
+ * surface with a subtle hairline border on low-RAM devices or when blur is disabled.
+ */
+fun Modifier.primeM3EHazeBar(
+    hazeState: HazeState?,
+    shape: Shape,
+    blurRadius: Dp = 20.dp,
+    tint: Color = Color.Unspecified
+): Modifier = primeFrostedGlass(
+    hazeState = hazeState,
+    blurRadius = blurRadius,
+    tint = tint,
+    shape = shape,
+    showBorder = true
+)
 
 /**
  * Unified Compose frosted glass container:

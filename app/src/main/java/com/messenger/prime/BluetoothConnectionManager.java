@@ -455,10 +455,20 @@ public class BluetoothConnectionManager {
                     return;
                 }
                 if (!isConnected(dev.getAddress())) {
-                    Log.d(TAG, "Server wait timeout fallback: forcing client connection to " + dev.getAddress());
-                    ConnectThread ct = new ConnectThread(adp, dev, uuid);
-                    connectingThreads.put(dev.getAddress(), ct);
-                    ct.start();
+                    synchronized (BluetoothConnectionManager.this) {
+                        ConnectThread existing = connectingThreads.get(dev.getAddress());
+                        if (existing != null && existing.isRecentAndAlive()) {
+                            Log.d(TAG, "Server wait timeout fallback: reusing active ConnectThread for " + dev.getAddress());
+                            return;
+                        }
+                        if (existing != null && existing.isAlive()) {
+                            existing.cancel();
+                        }
+                        Log.d(TAG, "Server wait timeout fallback: forcing client connection to " + dev.getAddress());
+                        ConnectThread ct = new ConnectThread(adp, dev, uuid);
+                        connectingThreads.put(dev.getAddress(), ct);
+                        ct.start();
+                    }
                     setState(dev.getAddress(), ConnectionState.CONNECTING, dev.getName());
                 }
             }, 1200L);

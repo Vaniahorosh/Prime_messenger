@@ -73,14 +73,14 @@ object ChatAnimationHelper {
                 decorView.addView(reactionTv)
 
                 reactionTv.animate()
-                    .scaleX(1.15f)
-                    .scaleY(1.15f)
-                    .translationY(-56f * density)
+                    .scaleX(1.12f)
+                    .scaleY(1.12f)
+                    .translationY(-48f * density)
                     .alpha(0.0f)
-                    .setDuration(260)
+                    .setDuration(220)
                     .setInterpolator(fastOutSlowIn)
                     .withEndAction {
-                        decorView.removeView(reactionTv)
+                        (reactionTv.parent as? ViewGroup)?.removeView(reactionTv)
                     }
                     .start()
             } catch (e: Exception) {

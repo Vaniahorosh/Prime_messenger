@@ -24,14 +24,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <!-- Градиентный туман в области статус-бара -->
-        <View
-            android:id="@+id/vTopGradient"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_gravity="top"
-            android:elevation="1dp" />
-
         <!-- 1. Список сообщений (фоновый слой на весь экран) -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvMessages"
@@ -232,16 +224,6 @@
                 android:visibility="gone" />
         </LinearLayout>
     </eightbitlab.com.blurview.BlurView>
-
-    <!-- Градиентный туман в области системной навигации -->
-    <View
-        android:id="@+id/vBottomGradient"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:elevation="1dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
 
     <!-- Индикатор перетягивания вниз для открытия профиля -->
     <LinearLayout

@@ -1419,18 +1419,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 }
                 applyAdaptiveTabletChatLayout(v);
 
-                View vTopGradient = findViewById(R.id.vTopGradient);
-                if (vTopGradient != null) {
-                    vTopGradient.setBackground(null);
-                    vTopGradient.setVisibility(View.GONE);
-                }
-
-                View vBottomGradient = findViewById(R.id.vBottomGradient);
-                if (vBottomGradient != null) {
-                    vBottomGradient.setBackground(null);
-                    vBottomGradient.setVisibility(View.GONE);
-                }
-
                 View layoutHeader = findViewById(R.id.layoutHeader);
                 if (layoutHeader != null) {
                     ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) layoutHeader.getLayoutParams();
@@ -4018,21 +4006,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         eightbitlab.com.blurview.BlurView layoutHeaderBack = findViewById(R.id.layoutHeaderBackIsland);
         eightbitlab.com.blurview.BlurView layoutHeaderInfo = findViewById(R.id.layoutHeaderInfoIsland);
         eightbitlab.com.blurview.BlurView layoutHeaderNotes = findViewById(R.id.layoutHeaderNotesIsland);
-        View vTopGradient = findViewById(R.id.vTopGradient);
-
-        if (vTopGradient != null) {
-            vTopGradient.setElevation(1f * density);
-            ViewGroup.LayoutParams lp = vTopGradient.getLayoutParams();
-            if (lp != null) {
-                int statusBarTop = getStatusBarHeight();
-                int extraHeight = isNoBlock ? (int) (96 * density) : (int) (52 * density);
-                int targetHeight = statusBarTop + extraHeight;
-                if (lp.height != targetHeight) {
-                    lp.height = targetHeight;
-                    vTopGradient.setLayoutParams(lp);
-                }
-            }
-        }
 
         boolean m3eChatShapesEnabled = sp.getBoolean("m3e_shapes_chat_enabled", true);
 
@@ -11263,6 +11236,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         });
     }
 
+    private Boolean lastSyncedConnectionActive = null;
     private final Handler connectionCheckHandler = new Handler(Looper.getMainLooper());
     private final Runnable connectionCheckRunnable = new Runnable() {
         @Override
@@ -11276,15 +11250,46 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         layoutInput.setTranslationY(0f);
                     }
                     closeAttachmentPanel();
-                    updateConnectionStateInAdapter();
-                    connectionCheckHandler.postDelayed(this, 1500);
+                    if (lastSyncedConnectionActive == null || lastSyncedConnectionActive != active) {
+                        lastSyncedConnectionActive = active;
+                        updateConnectionStateInAdapter();
+                    }
+                    connectionCheckHandler.postDelayed(this, 4000);
                     return;
                 }
-                if (btnAttach != null) {
-                    btnAttach.setEnabled(active);
-                    btnAttach.setClickable(active);
-                    btnAttach.setAlpha(active ? 1.0f : 0.4f);
-                    if (!active) closeAttachmentPanel();
+                boolean stateChanged = lastSyncedConnectionActive == null || lastSyncedConnectionActive != active;
+                if (stateChanged) {
+                    lastSyncedConnectionActive = active;
+                    if (btnAttach != null) {
+                        btnAttach.setEnabled(active);
+                        btnAttach.setClickable(active);
+                        btnAttach.setAlpha(active ? 1.0f : 0.4f);
+                        if (!active) closeAttachmentPanel();
+                    }
+                    if (btnFormat != null) {
+                        btnFormat.setEnabled(active);
+                        btnFormat.setClickable(active);
+                        if (btnFormat.getVisibility() == View.VISIBLE && btnFormat.getTag() == null) {
+                            btnFormat.setAlpha(active ? 1.0f : 0.4f);
+                        }
+                    }
+                    if (etMessage != null) {
+                        etMessage.setEnabled(active);
+                        etMessage.setFocusable(active);
+                        etMessage.setFocusableInTouchMode(active);
+                        if (active) {
+                            if (isNotesChat()) {
+                                etMessage.setHint("Создать заметку...");
+                            } else if ("Не в сети".equals(String.valueOf(etMessage.getHint()))) {
+                                etMessage.setHint("Сообщение...");
+                            }
+                            etMessage.setAlpha(1.0f);
+                        } else {
+                            etMessage.setHint("Не в сети");
+                            etMessage.setAlpha(0.5f);
+                        }
+                    }
+                    updateConnectionStateInAdapter();
                 }
                 boolean hasText = etMessage != null && etMessage.getText() != null && etMessage.getText().toString().trim().length() > 0;
                 boolean hasAttachment = currentPendingAttachment != null && currentPendingAttachment.items != null && !currentPendingAttachment.items.isEmpty();
@@ -11296,41 +11301,19 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         updateActionButtonsVisibility(false);
                     }
                 }
-                if (btnSend != null && shouldShowSend) {
-                    btnSend.setEnabled(active);
-                    btnSend.setClickable(active);
-                    if (!inTransition) btnSend.setAlpha(active ? 1.0f : 0.4f);
-                }
-                if (btnVoiceVideoNote != null && !shouldShowSend) {
-                    btnVoiceVideoNote.setEnabled(active);
-                    btnVoiceVideoNote.setClickable(active);
-                    if (!inTransition) btnVoiceVideoNote.setAlpha(active ? 1.0f : 0.4f);
-                }
-                if (btnFormat != null) {
-                    btnFormat.setEnabled(active);
-                    btnFormat.setClickable(active);
-                    if (btnFormat.getVisibility() == View.VISIBLE && btnFormat.getTag() == null) {
-                        btnFormat.setAlpha(active ? 1.0f : 0.4f);
+                if (stateChanged) {
+                    if (btnSend != null && shouldShowSend) {
+                        btnSend.setEnabled(active);
+                        btnSend.setClickable(active);
+                        if (!inTransition) btnSend.setAlpha(active ? 1.0f : 0.4f);
+                    }
+                    if (btnVoiceVideoNote != null && !shouldShowSend) {
+                        btnVoiceVideoNote.setEnabled(active);
+                        btnVoiceVideoNote.setClickable(active);
+                        if (!inTransition) btnVoiceVideoNote.setAlpha(active ? 1.0f : 0.4f);
                     }
                 }
-                if (etMessage != null) {
-                    etMessage.setEnabled(active);
-                    etMessage.setFocusable(active);
-                    etMessage.setFocusableInTouchMode(active);
-                    if (active) {
-                        if (isNotesChat()) {
-                            etMessage.setHint("Создать заметку...");
-                        } else if ("Не в сети".equals(String.valueOf(etMessage.getHint()))) {
-                            etMessage.setHint("Сообщение...");
-                        }
-                        etMessage.setAlpha(1.0f);
-                    } else {
-                        etMessage.setHint("Не в сети");
-                        etMessage.setAlpha(0.5f);
-                    }
-                }
-                updateConnectionStateInAdapter();
-                connectionCheckHandler.postDelayed(this, 1500);
+                connectionCheckHandler.postDelayed(this, 4000);
             }
         }
     };
@@ -13928,7 +13911,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         int myVersion = getAppVersionCode(this);
         if (remoteVersionCode > 0 && remoteVersionCode < myVersion) {
             if (layoutVersionInfo != null && tvVersionInfoText != null) {
-                tvVersionInfoText.setText("У собеседника устаревшая версия клиента. Попросите обновить приложение!");
+                tvVersionInfoText.setText("У собеседника более старая версия приложения");
                 layoutVersionInfo.setVisibility(View.VISIBLE);
             }
         } else if (remoteVersionCode > myVersion) {
