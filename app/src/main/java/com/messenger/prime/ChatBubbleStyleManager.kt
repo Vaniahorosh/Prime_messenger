@@ -361,20 +361,24 @@ object ChatBubbleStyleManager {
     @JvmStatic
     fun computeBubblePaddingDp(density: BubbleDensity): IntArray {
         return when (density) {
-            BubbleDensity.COMPACT -> intArrayOf(10, 8)
-            BubbleDensity.NORMAL -> intArrayOf(12, 10)
-            BubbleDensity.SPACIOUS -> intArrayOf(14, 12)
+            BubbleDensity.COMPACT -> intArrayOf(12, 8)
+            BubbleDensity.NORMAL -> intArrayOf(14, 10)
+            BubbleDensity.SPACIOUS -> intArrayOf(16, 12)
         }
     }
 
     @JvmStatic
     fun computeRowVerticalPaddingDp(density: BubbleDensity, groupPos: GroupPosition): IntArray {
         val outerGap = when (density) {
-            BubbleDensity.COMPACT -> 3
-            BubbleDensity.NORMAL -> 4
-            BubbleDensity.SPACIOUS -> 6
+            BubbleDensity.COMPACT -> 4
+            BubbleDensity.NORMAL -> 6
+            BubbleDensity.SPACIOUS -> 8
         }
-        val innerGap = if (density == BubbleDensity.SPACIOUS) 2 else 1
+        val innerGap = when (density) {
+            BubbleDensity.COMPACT -> 2
+            BubbleDensity.NORMAL -> 3
+            BubbleDensity.SPACIOUS -> 4
+        }
         val topDp = if (groupPos == GroupPosition.MIDDLE || groupPos == GroupPosition.LAST) innerGap else outerGap
         val bottomDp = if (groupPos == GroupPosition.FIRST || groupPos == GroupPosition.MIDDLE) innerGap else outerGap
         return intArrayOf(topDp, bottomDp)
@@ -415,6 +419,32 @@ object ChatBubbleStyleManager {
         density: Float,
         isOutgoing: Boolean
     ): BubblePalette {
+        val defaultSurface = if (isDark) Color.parseColor("#1E293B") else Color.WHITE
+        val defaultTextPrimary = if (isDark) Color.parseColor("#F1F5F9") else Color.parseColor("#1E293B")
+        val defaultTextSecondary = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#64748B")
+        return resolveBubblePalette(
+            config = config,
+            accentColor = accentColor,
+            isDark = isDark,
+            density = density,
+            isOutgoing = isOutgoing,
+            themeSurface = defaultSurface,
+            themeTextPrimary = defaultTextPrimary,
+            themeTextSecondary = defaultTextSecondary
+        )
+    }
+
+    @JvmStatic
+    fun resolveBubblePalette(
+        config: BubbleStyleConfig,
+        @ColorInt accentColor: Int,
+        isDark: Boolean,
+        density: Float,
+        isOutgoing: Boolean,
+        @ColorInt themeSurface: Int,
+        @ColorInt themeTextPrimary: Int,
+        @ColorInt themeTextSecondary: Int
+    ): BubblePalette {
         val effectiveAccent = if (config.outgoingColorOverride != 0) config.outgoingColorOverride else accentColor
         val glassAlpha = ((clampGlassOpacity(config.glassOpacityPercent) / 100f) * 255f).roundToInt().coerceIn(85, 244)
         val hairlinePx = (1f * density).roundToInt().coerceAtLeast(1)
@@ -422,20 +452,22 @@ object ChatBubbleStyleManager {
 
         if (isOutgoing) {
             val onAccent = if (isLightColor(effectiveAccent)) Color.parseColor("#0F172A") else Color.WHITE
-            val onAccentSecondary = ColorUtils.setAlphaComponent(onAccent, 192)
-            val onAccentOverlay = ColorUtils.setAlphaComponent(onAccent, 38)
+            val onAccentSecondary = ColorUtils.setAlphaComponent(onAccent, 198)
+            val onAccentOverlay = ColorUtils.setAlphaComponent(onAccent, 36)
             val onAccentCardStroke = ColorUtils.setAlphaComponent(onAccent, 56)
 
             return when (config.style) {
                 BubbleStyle.CLASSIC -> {
                     val strokeColor = if (config.borderEnabled) {
-                        ColorUtils.setAlphaComponent(onAccent, 64)
-                    } else Color.TRANSPARENT
+                        ColorUtils.setAlphaComponent(onAccent, 72)
+                    } else {
+                        ColorUtils.setAlphaComponent(onAccent, 26)
+                    }
                     BubblePalette(
                         backgroundStart = effectiveAccent,
                         backgroundEnd = effectiveAccent,
                         strokeColor = strokeColor,
-                        strokeWidthPx = if (config.borderEnabled) hairlinePx else 0,
+                        strokeWidthPx = hairlinePx,
                         textPrimary = onAccent,
                         textSecondary = onAccentSecondary,
                         cardOverlayBg = onAccentOverlay,
@@ -446,14 +478,14 @@ object ChatBubbleStyleManager {
                 }
                 BubbleStyle.GLASS -> {
                     val baseMix = blendColors(
-                        if (isDark) Color.parseColor("#0F172A") else Color.WHITE,
+                        themeSurface,
                         effectiveAccent,
-                        if (isDark) 0.72f else 0.80f
+                        if (isDark) 0.70f else 0.78f
                     )
                     val glassFill = ColorUtils.setAlphaComponent(baseMix, glassAlpha)
                     val glassBorder = ColorUtils.setAlphaComponent(
-                        blendColors(effectiveAccent, Color.WHITE, if (isDark) 0.35f else 0.45f),
-                        if (config.borderEnabled) 150 else 108
+                        blendColors(effectiveAccent, Color.WHITE, if (isDark) 0.30f else 0.40f),
+                        if (config.borderEnabled) 156 else 104
                     )
                     val glassText = if (isLightColor(baseMix)) Color.parseColor("#0F172A") else Color.WHITE
                     BubblePalette(
@@ -462,7 +494,7 @@ object ChatBubbleStyleManager {
                         strokeColor = glassBorder,
                         strokeWidthPx = hairlinePx,
                         textPrimary = glassText,
-                        textSecondary = ColorUtils.setAlphaComponent(glassText, 192),
+                        textSecondary = ColorUtils.setAlphaComponent(glassText, 196),
                         cardOverlayBg = ColorUtils.setAlphaComponent(glassText, 36),
                         cardStrokeColor = ColorUtils.setAlphaComponent(glassText, 56),
                         accentHighlight = glassText,
@@ -470,16 +502,18 @@ object ChatBubbleStyleManager {
                     )
                 }
                 BubbleStyle.GRADIENT -> {
-                    val startCol = blendColors(effectiveAccent, Color.WHITE, if (isDark) 0.14f else 0.12f)
-                    val endCol = blendColors(effectiveAccent, Color.BLACK, if (isDark) 0.18f else 0.14f)
+                    val startCol = blendColors(effectiveAccent, Color.WHITE, if (isDark) 0.10f else 0.08f)
+                    val endCol = blendColors(effectiveAccent, Color.BLACK, if (isDark) 0.12f else 0.10f)
                     val strokeColor = if (config.borderEnabled) {
-                        ColorUtils.setAlphaComponent(onAccent, 64)
-                    } else Color.TRANSPARENT
+                        ColorUtils.setAlphaComponent(onAccent, 72)
+                    } else {
+                        ColorUtils.setAlphaComponent(onAccent, 26)
+                    }
                     BubblePalette(
                         backgroundStart = startCol,
                         backgroundEnd = endCol,
                         strokeColor = strokeColor,
-                        strokeWidthPx = if (config.borderEnabled) hairlinePx else 0,
+                        strokeWidthPx = hairlinePx,
                         textPrimary = onAccent,
                         textSecondary = onAccentSecondary,
                         cardOverlayBg = onAccentOverlay,
@@ -489,21 +523,18 @@ object ChatBubbleStyleManager {
                     )
                 }
                 BubbleStyle.OUTLINED -> {
-                    val baseSurface = if (isDark) Color.parseColor("#131D2E") else Color.WHITE
                     val fillCol = ColorUtils.setAlphaComponent(
-                        blendColors(baseSurface, effectiveAccent, if (isDark) 0.22f else 0.10f),
-                        if (isDark) 232 else 242
+                        blendColors(themeSurface, effectiveAccent, if (isDark) 0.20f else 0.09f),
+                        if (isDark) 232 else 244
                     )
-                    val textPrimary = if (isDark) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A")
-                    val textSecondary = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
                     val highlight = if (isDark) blendColors(effectiveAccent, Color.WHITE, 0.2f) else effectiveAccent
                     BubblePalette(
                         backgroundStart = fillCol,
                         backgroundEnd = fillCol,
                         strokeColor = ColorUtils.setAlphaComponent(effectiveAccent, 215),
                         strokeWidthPx = outlinedPx,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
+                        textPrimary = themeTextPrimary,
+                        textSecondary = themeTextSecondary,
                         cardOverlayBg = ColorUtils.setAlphaComponent(effectiveAccent, if (isDark) 42 else 22),
                         cardStrokeColor = ColorUtils.setAlphaComponent(effectiveAccent, 72),
                         accentHighlight = highlight,
@@ -512,29 +543,31 @@ object ChatBubbleStyleManager {
                 }
             }
         } else {
-            val baseNeutral = if (isDark) Color.parseColor("#1E293B") else Color.WHITE
-            val textPrimary = if (isDark) Color.parseColor("#F1F5F9") else Color.parseColor("#1E293B")
-            val textSecondary = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#64748B")
-            val cardBg = if (isDark) Color.parseColor("#1AFFFFFF") else Color.parseColor("#F1F5F9")
+            val baseNeutral = themeSurface
+            val textPrimary = themeTextPrimary
+            val textSecondary = themeTextSecondary
+            val cardBg = if (isDark) ColorUtils.setAlphaComponent(Color.WHITE, 22) else ColorUtils.setAlphaComponent(themeTextPrimary, 12)
             val cardStroke = ColorUtils.setAlphaComponent(accentColor, 42)
 
             val tintedBase = when (config.incomingTint) {
                 IncomingBubbleTint.NEUTRAL -> baseNeutral
-                IncomingBubbleTint.TINTED -> blendColors(baseNeutral, accentColor, if (isDark) 0.16f else 0.08f)
+                IncomingBubbleTint.TINTED -> blendColors(baseNeutral, accentColor, if (isDark) 0.14f else 0.07f)
                 IncomingBubbleTint.TRANSLUCENT -> ColorUtils.setAlphaComponent(baseNeutral, glassAlpha)
+            }
+
+            val subtleIncomingStroke = if (isDark) {
+                ColorUtils.setAlphaComponent(Color.WHITE, if (config.borderEnabled) 56 else 26)
+            } else {
+                ColorUtils.setAlphaComponent(themeTextPrimary, if (config.borderEnabled) 38 else 18)
             }
 
             return when (config.style) {
                 BubbleStyle.CLASSIC -> {
-                    val stroke = if (config.borderEnabled) {
-                        if (isDark) ColorUtils.setAlphaComponent(Color.WHITE, 34)
-                        else ColorUtils.setAlphaComponent(Color.parseColor("#0F172A"), 24)
-                    } else Color.TRANSPARENT
                     BubblePalette(
                         backgroundStart = tintedBase,
                         backgroundEnd = tintedBase,
-                        strokeColor = stroke,
-                        strokeWidthPx = if (config.borderEnabled) hairlinePx else 0,
+                        strokeColor = subtleIncomingStroke,
+                        strokeWidthPx = hairlinePx,
                         textPrimary = textPrimary,
                         textSecondary = textSecondary,
                         cardOverlayBg = cardBg,
@@ -636,7 +669,19 @@ object ChatBubbleStyleManager {
         val tailRadiusPx = ColorAccentManager.getBubbleTailRadiusPx(context, baseRadiusPx)
         val innerRadiusPx = computeInnerRadiusPx(baseRadiusPx, tailRadiusPx, density)
         val radii = computeCornerRadiiPx(baseRadiusPx, tailRadiusPx, innerRadiusPx, isOutgoing, groupPos, config.tailMode)
-        val palette = resolveBubblePalette(config, accentColor, isDark, density, isOutgoing)
+        val themeSurface = androidx.core.content.ContextCompat.getColor(context, R.color.chat_bubble_incoming_bg)
+        val themeTextPrimary = androidx.core.content.ContextCompat.getColor(context, R.color.prime_text_primary)
+        val themeTextSecondary = androidx.core.content.ContextCompat.getColor(context, R.color.prime_text_secondary)
+        val palette = resolveBubblePalette(
+            config = config,
+            accentColor = accentColor,
+            isDark = isDark,
+            density = density,
+            isOutgoing = isOutgoing,
+            themeSurface = themeSurface,
+            themeTextPrimary = themeTextPrimary,
+            themeTextSecondary = themeTextSecondary
+        )
 
         return applyPaletteToDrawable(null, palette, radii)
     }

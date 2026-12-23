@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/chat_bubble_incoming_bg" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/prime_divider" />
     <corners
-        android:topLeftRadius="22dp"
-        android:topRightRadius="22dp"
-        android:bottomRightRadius="22dp"
+        android:topLeftRadius="20dp"
+        android:topRightRadius="20dp"
+        android:bottomRightRadius="20dp"
         android:bottomLeftRadius="6dp" />
 </shape>

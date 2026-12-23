@@ -729,8 +729,18 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         cachedTailRadiusPx = ColorAccentManager.getBubbleTailRadiusPx(context, cachedBubbleRadiusPx);
         cachedAccentColor = ColorAccentManager.getCurrentAccentColor(context);
 
-        cachedOutgoingPalette = ChatBubbleStyleManager.resolveBubblePalette(config, cachedAccentColor, isDark, density, true);
-        cachedIncomingPalette = ChatBubbleStyleManager.resolveBubblePalette(config, cachedAccentColor, isDark, density, false);
+        int themeBubbleSurface = androidx.core.content.ContextCompat.getColor(context, R.color.chat_bubble_incoming_bg);
+        int themeTextPrimary = androidx.core.content.ContextCompat.getColor(context, R.color.prime_text_primary);
+        int themeTextSecondary = androidx.core.content.ContextCompat.getColor(context, R.color.prime_text_secondary);
+
+        cachedOutgoingPalette = ChatBubbleStyleManager.resolveBubblePalette(
+                config, cachedAccentColor, isDark, density, true,
+                themeBubbleSurface, themeTextPrimary, themeTextSecondary
+        );
+        cachedIncomingPalette = ChatBubbleStyleManager.resolveBubblePalette(
+                config, cachedAccentColor, isDark, density, false,
+                themeBubbleSurface, themeTextPrimary, themeTextSecondary
+        );
 
         cachedOnAccentColor = cachedOutgoingPalette.getTextPrimary();
         cachedOnAccentSecondary = cachedOutgoingPalette.getTextSecondary();

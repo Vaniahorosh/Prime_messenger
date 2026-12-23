@@ -189,26 +189,26 @@ class ChatBubbleStyleManagerTest {
 
     @Test
     fun paddingAndDensityCalculations_matchSpec() {
-        assertArrayEquals(intArrayOf(10, 8), ChatBubbleStyleManager.computeBubblePaddingDp(ChatBubbleStyleManager.BubbleDensity.COMPACT))
-        assertArrayEquals(intArrayOf(12, 10), ChatBubbleStyleManager.computeBubblePaddingDp(ChatBubbleStyleManager.BubbleDensity.NORMAL))
-        assertArrayEquals(intArrayOf(14, 12), ChatBubbleStyleManager.computeBubblePaddingDp(ChatBubbleStyleManager.BubbleDensity.SPACIOUS))
+        assertArrayEquals(intArrayOf(12, 8), ChatBubbleStyleManager.computeBubblePaddingDp(ChatBubbleStyleManager.BubbleDensity.COMPACT))
+        assertArrayEquals(intArrayOf(14, 10), ChatBubbleStyleManager.computeBubblePaddingDp(ChatBubbleStyleManager.BubbleDensity.NORMAL))
+        assertArrayEquals(intArrayOf(16, 12), ChatBubbleStyleManager.computeBubblePaddingDp(ChatBubbleStyleManager.BubbleDensity.SPACIOUS))
 
         assertArrayEquals(
-            intArrayOf(4, 4),
+            intArrayOf(6, 6),
             ChatBubbleStyleManager.computeRowVerticalPaddingDp(
                 ChatBubbleStyleManager.BubbleDensity.NORMAL,
                 ChatBubbleStyleManager.GroupPosition.SINGLE
             )
         )
         assertArrayEquals(
-            intArrayOf(1, 1),
+            intArrayOf(3, 3),
             ChatBubbleStyleManager.computeRowVerticalPaddingDp(
                 ChatBubbleStyleManager.BubbleDensity.NORMAL,
                 ChatBubbleStyleManager.GroupPosition.MIDDLE
             )
         )
         assertArrayEquals(
-            intArrayOf(2, 6),
+            intArrayOf(4, 8),
             ChatBubbleStyleManager.computeRowVerticalPaddingDp(
                 ChatBubbleStyleManager.BubbleDensity.SPACIOUS,
                 ChatBubbleStyleManager.GroupPosition.LAST
