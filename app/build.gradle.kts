@@ -83,7 +83,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.wear.compose.material3)
     implementation(libs.androidx.wear.compose.foundation)
-    debugImplementation(libs.androidx.wear.compose.ui.tooling)
+    implementation(libs.androidx.wear.compose.ui.tooling)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.blurview)
