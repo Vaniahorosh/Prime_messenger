@@ -264,7 +264,8 @@ class SearchHubActivity : AppCompatActivity(), TransferListener, UpdateChecker.U
         tvEmptyTitle = findViewById(R.id.tvEmptyTitle)
         tvEmptySubtitle = findViewById(R.id.tvEmptySubtitle)
 
-        vTopFog.setBackgroundResource(if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light)
+        vTopFog.background = null
+        vTopFog.visibility = View.GONE
 
         val prefs = hubPrefs()
         isGridMode = prefs.getBoolean("hub_grid_mode", false)

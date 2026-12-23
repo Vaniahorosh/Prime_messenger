@@ -1196,7 +1196,8 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
 
         val onAccent = ColorAccentManager.getOnAccentColor(accentColor)
 
-        b.vPreviewTopFog.setBackgroundResource(if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light)
+        b.vPreviewTopFog.background = null
+        b.vPreviewTopFog.visibility = View.GONE
         b.btnChatStyleBlock.tag = "do_not_tint"
         b.btnChatStyleNoBlock.tag = "do_not_tint"
 

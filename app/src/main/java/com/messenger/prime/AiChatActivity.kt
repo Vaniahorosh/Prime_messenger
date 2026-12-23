@@ -338,8 +338,10 @@ class AiChatActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-        binding.vTopFog.setBackgroundResource(if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light)
-        binding.vBottomFog.setBackgroundResource(if (isDark) R.drawable.bg_bottom_fog_dark else R.drawable.bg_bottom_fog_light)
+        binding.vTopFog.background = null
+        binding.vTopFog.visibility = View.GONE
+        binding.vBottomFog.background = null
+        binding.vBottomFog.visibility = View.GONE
 
         val fallbackTop = getFallbackStatusBarHeight()
         (binding.topHeaderBar.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->

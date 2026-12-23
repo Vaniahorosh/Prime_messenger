@@ -12,9 +12,8 @@ import android.util.AttributeSet
 import android.widget.FrameLayout
 
 /**
- * Masks its children (e.g. a top status-bar BlurView) with a smooth vertical gradient:
- * 100% opaque across the status bar / top region, fading smoothly down so ~5% blur
- * remains at the bottom edge.
+ * Masks its children (e.g. a status-bar or navigation-bar BlurView) with a smooth vertical gradient:
+ * 60% opacity across the system bar area, fading smoothly down/up so ~5% blur remains at the far edge.
  */
 class TopBlurGradientLayout @JvmOverloads constructor(
     context: Context,
@@ -22,23 +21,39 @@ class TopBlurGradientLayout @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
+    enum class Edge { TOP, BOTTOM }
+
     private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
 
-    private var solidTopHeightPx: Float = 0f
+    private var edge: Edge = Edge.TOP
+    private var solidEdgeHeightPx: Float = 0f
     private var cachedWidth: Int = -1
     private var cachedHeight: Int = -1
-    private var cachedSolidTop: Float = -1f
+    private var cachedSolidEdge: Float = -1f
+    private var cachedEdge: Edge? = null
+
+    fun setEdge(edge: Edge) {
+        if (this.edge != edge) {
+            this.edge = edge
+            cachedEdge = null
+            invalidate()
+        }
+    }
 
     /**
-     * Sets the height (typically the status bar / cutout top inset) that should remain
-     * at full 100% opacity before fading smoothly down to ~5% at the bottom edge.
+     * Sets the height (typically the status bar or system navigation bar inset) that should remain
+     * at 60% peak blur intensity before fading smoothly to ~5% at the far edge.
      */
     fun setSolidTopHeight(px: Int) {
+        setSolidEdgeHeight(px)
+    }
+
+    fun setSolidEdgeHeight(px: Int) {
         val clamped = px.coerceAtLeast(0).toFloat()
-        if (clamped != solidTopHeightPx) {
-            solidTopHeightPx = clamped
+        if (clamped != solidEdgeHeightPx) {
+            solidEdgeHeightPx = clamped
             cachedHeight = -1
             invalidate()
         }
@@ -46,30 +61,64 @@ class TopBlurGradientLayout @JvmOverloads constructor(
 
     private fun ensureMaskShader(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
-        if (cachedWidth == w && cachedHeight == h && cachedSolidTop == solidTopHeightPx) return
+        if (cachedWidth == w &&
+            cachedHeight == h &&
+            cachedSolidEdge == solidEdgeHeightPx &&
+            cachedEdge == edge
+        ) {
+            return
+        }
         cachedWidth = w
         cachedHeight = h
-        cachedSolidTop = solidTopHeightPx
+        cachedSolidEdge = solidEdgeHeightPx
+        cachedEdge = edge
 
-        val solidStop = (solidTopHeightPx / h.toFloat()).coerceIn(0.18f, 0.72f)
+        val solidStop = (solidEdgeHeightPx / h.toFloat()).coerceIn(0.20f, 0.78f)
         val midStop = solidStop + (1f - solidStop) * 0.45f
         val lateStop = solidStop + (1f - solidStop) * 0.78f
 
-        maskPaint.shader = LinearGradient(
-            0f,
-            0f,
-            0f,
-            h.toFloat(),
-            intArrayOf(
-                Color.argb(255, 0, 0, 0),
-                Color.argb(255, 0, 0, 0),
-                Color.argb(156, 0, 0, 0),
-                Color.argb(56, 0, 0, 0),
-                Color.argb(13, 0, 0, 0) // ~5% residual blur at bottom edge
-            ),
-            floatArrayOf(0f, solidStop, midStop, lateStop, 1f),
-            Shader.TileMode.CLAMP
-        )
+        // Peak blur intensity capped at 60% (153/255), tapering to ~5% (13/255) at the far edge.
+        val peakAlpha = 153
+        val midAlpha = 94
+        val lateAlpha = 34
+        val tailAlpha = 13
+
+        maskPaint.shader = if (edge == Edge.TOP) {
+            LinearGradient(
+                0f,
+                0f,
+                0f,
+                h.toFloat(),
+                intArrayOf(
+                    Color.argb(peakAlpha, 0, 0, 0),
+                    Color.argb(peakAlpha, 0, 0, 0),
+                    Color.argb(midAlpha, 0, 0, 0),
+                    Color.argb(lateAlpha, 0, 0, 0),
+                    Color.argb(tailAlpha, 0, 0, 0)
+                ),
+                floatArrayOf(0f, solidStop, midStop, lateStop, 1f),
+                Shader.TileMode.CLAMP
+            )
+        } else {
+            val bSolid = 1f - solidStop
+            val bMid = 1f - midStop
+            val bLate = 1f - lateStop
+            LinearGradient(
+                0f,
+                0f,
+                0f,
+                h.toFloat(),
+                intArrayOf(
+                    Color.argb(tailAlpha, 0, 0, 0),
+                    Color.argb(lateAlpha, 0, 0, 0),
+                    Color.argb(midAlpha, 0, 0, 0),
+                    Color.argb(peakAlpha, 0, 0, 0),
+                    Color.argb(peakAlpha, 0, 0, 0)
+                ),
+                floatArrayOf(0f, bLate, bMid, bSolid, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
     }
 
     override fun dispatchDraw(canvas: Canvas) {

@@ -426,6 +426,68 @@ fun EightBitBlurView.setupBlurTarget(
 }
 
 /**
+ * Sets up a fixed-intensity BlurView for system bars (status bar / navigation bar).
+ * Intentionally ignores the user's blur-intensity preference in Settings so system bars
+ * always remain cleanly blurred on both phones and tablets.
+ */
+@JvmOverloads
+fun EightBitBlurView.setupSystemBarFixedBlur(
+    blurTarget: BlurTarget,
+    blurRadius: Float = 18f,
+    tintColor: Int? = null,
+    frameClearDrawable: Drawable? = null,
+    scaleFactor: Float = DEFAULT_BLUR_SCALE_FACTOR
+) {
+    if (blurTarget.containsView(this)) {
+        applyPureGlassBackground(this, tintColor ?: getLowRamBlurFallbackColor(context))
+        setBlurEnabled(false)
+        return
+    }
+
+    val isDark = SettingsSupport.isDarkThemeActive(context)
+    val resolvedTint = tintColor ?: if (isDark) {
+        android.graphics.Color.argb(92, 18, 18, 22)
+    } else {
+        android.graphics.Color.argb(112, 245, 245, 248)
+    }
+
+    if (isLowRamDevice(context)) {
+        applyPureGlassBackground(this, resolvedTint)
+        setBlurEnabled(false)
+        return
+    }
+
+    val setupSig = "sysbar|${System.identityHashCode(blurTarget)}|$blurRadius|$resolvedTint|$scaleFactor"
+    if (getTag(R.id.tag_blur_setup_sig) == setupSig && width > 0 && height > 0 && isAttachedToWindow) {
+        setBlurAutoUpdateSafe(this, isVisible)
+        return
+    }
+
+    syncGlassBackgroundForBlur(this)
+    val initBlur: (View) -> Unit = { v ->
+        if (v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
+            try {
+                val safeClearDrawable = resolveSafeFrameClearDrawable(context, frameClearDrawable)
+                setupWith(blurTarget, scaleFactor, false)
+                    .setBlurRadius(blurRadius)
+                    .setOverlayColor(resolvedTint)
+                    .setBlurAutoUpdate(isVisible)
+                    .setFrameClearDrawable(safeClearDrawable)
+                syncGlassBackgroundForBlur(v)
+                setBlurEnabled(true)
+                setBlurAutoUpdate(isVisible)
+                invalidate()
+                v.setTag(R.id.tag_blur_setup_sig, setupSig)
+            } catch (_: Throwable) {
+                applyPureGlassBackground(v, resolvedTint)
+            }
+        }
+    }
+
+    scheduleBlurInit(initBlur)
+}
+
+/**
  * Compatibility entry point that resolves the nearest BlurTarget inside [rootView]
  * (or the host Activity's decorView) and initializes BlurView 4.0.0.
  * If no BlurTarget exists yet for a view tree, applies calibrated translucent frosted glass fallback.

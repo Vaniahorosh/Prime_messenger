@@ -327,12 +327,17 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
             WinterThemeManager.attachOrUpdateNewYearCelebration(activity)
         } catch (_: Exception) {}
         try {
+            SystemBarBlurHelper.attachIfNeeded(activity)
+            SystemBarBlurHelper.setPaused(activity, false)
+        } catch (_: Exception) {}
+        try {
             PluginRuntime.syncOverlaysForActivity(activity)
             PluginRuntime.dispatchScreenOpen(activity, activity.javaClass.simpleName)
         } catch (_: Exception) {}
     }
     override fun onActivityPaused(activity: Activity) {
         try {
+            SystemBarBlurHelper.setPaused(activity, true)
             WinterThemeManager.pauseOverlay(activity)
             WinterThemeManager.pauseNewYearCelebration(activity)
             PluginRuntime.detachOverlaysFromActivity(activity)

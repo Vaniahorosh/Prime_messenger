@@ -1421,30 +1421,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
                 View vTopGradient = findViewById(R.id.vTopGradient);
                 if (vTopGradient != null) {
-                    ViewGroup.LayoutParams lp = vTopGradient.getLayoutParams();
-                    if (lp != null) {
-                        boolean isNoBlock = "no_block".equals(cachedHeaderStyle);
-                        int extraHeight = isNoBlock ? (int) (96 * density) : (int) (52 * density);
-                        int targetHeight = statusBarTop + extraHeight;
-                        if (lp.height != targetHeight) {
-                            lp.height = targetHeight;
-                            vTopGradient.setLayoutParams(lp);
-                        }
-                    }
-                    vTopGradient.setBackgroundResource(isDarkTheme ? R.drawable.bg_top_fog_dark : R.drawable.bg_top_fog_light);
+                    vTopGradient.setBackground(null);
+                    vTopGradient.setVisibility(View.GONE);
                 }
 
                 View vBottomGradient = findViewById(R.id.vBottomGradient);
                 if (vBottomGradient != null) {
-                    ViewGroup.LayoutParams lp = vBottomGradient.getLayoutParams();
-                    if (lp != null) {
-                        int targetBottomHeight = systemBars.bottom + (int) (36 * density);
-                        if (lp.height != targetBottomHeight) {
-                            lp.height = targetBottomHeight;
-                            vBottomGradient.setLayoutParams(lp);
-                        }
-                    }
-                    vBottomGradient.setBackgroundResource(isDarkTheme ? R.drawable.bg_bottom_fog_dark : R.drawable.bg_bottom_fog_light);
+                    vBottomGradient.setBackground(null);
+                    vBottomGradient.setVisibility(View.GONE);
                 }
 
                 View layoutHeader = findViewById(R.id.layoutHeader);

@@ -1867,18 +1867,11 @@ class SettingsActivity : AppCompatActivity() {
         val container = topBlurContainer ?: return
         val blur = topBlurView ?: return
         val target = b.root.findViewById<eightbitlab.com.blurview.BlurTarget>(R.id.blurTarget) ?: return
-        if (isHeaderMotionDisabled()) {
-            container.visibility = View.GONE
-            container.alpha = 0f
-            setBlurAutoUpdateSafe(blur, false)
-            return
-        }
         updateTopBlurBarHeight(b)
-        val overlayColor = getDefaultBlurOverlayColor(this)
-        blur.setupBlurTarget(
+        // Fixed intensity independent of the blur setting in Settings.
+        blur.setupSystemBarFixedBlur(
             blurTarget = target,
-            blurRadius = 22f,
-            tintColor = overlayColor,
+            blurRadius = 18f,
             frameClearDrawable = window.decorView.background
         )
         setBlurAutoUpdateSafe(blur, false)
@@ -1889,9 +1882,9 @@ class SettingsActivity : AppCompatActivity() {
         val container = topBlurContainer ?: return
         val density = resources.displayMetrics.density
         val topInset = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight()
-        val fadeTailPx = (52f * density).toInt()
+        val fadeTailPx = (28f * density).toInt()
         val targetHeight = topInset + fadeTailPx
-        container.setSolidTopHeight(topInset)
+        container.setSolidEdgeHeight(topInset)
         val lp = container.layoutParams
         if (lp != null && lp.height != targetHeight) {
             lp.height = targetHeight
@@ -2003,15 +1996,17 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        // 3. Top status-bar blur gradient smoothly slides/fades in as scroll reaches "Поиск по настройкам"
+        // 3. Top status-bar blur gradient smoothly appears when the sheet enters under the status bar.
         val container = topBlurContainer ?: return
         val blur = topBlurView ?: return
         if (!topBlurInitialized) {
             setupSettingsTopBlurBar(b)
         }
-        val blurStartScroll = (searchReachScrollY - 96f * density).coerceAtLeast(1f)
-        val blurEndScroll = searchReachScrollY.toFloat().coerceAtLeast(blurStartScroll + 1f)
-        val rawBlurT = ((scrollY - blurStartScroll) / (blurEndScroll - blurStartScroll)).coerceIn(0f, 1f)
+        val liveSheetTopInViewport = (sheetTopInScroll + sheetTranslationY) - scrollY
+        val revealStartPx = topInset + (24f * density)
+        val revealEndPx = topInset.toFloat()
+        val rawBlurT = ((revealStartPx - liveSheetTopInViewport) / (revealStartPx - revealEndPx).coerceAtLeast(1f))
+            .coerceIn(0f, 1f)
         val blurT = rawBlurT * rawBlurT * (3f - 2f * rawBlurT)
 
         if (blurT <= 0.005f) {
@@ -2027,7 +2022,7 @@ class SettingsActivity : AppCompatActivity() {
             }
             setBlurAutoUpdateSafe(blur, true)
             container.alpha = blurT
-            val slideDist = container.height.toFloat().coerceAtLeast(topInset + 52f * density) * 0.35f
+            val slideDist = container.height.toFloat().coerceAtLeast(topInset + 28f * density) * 0.35f
             container.translationY = -slideDist * (1f - blurT)
         }
     }

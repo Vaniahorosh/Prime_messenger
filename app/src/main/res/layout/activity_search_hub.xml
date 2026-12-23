@@ -43,7 +43,7 @@
                 android:id="@+id/vTopFog"
                 android:layout_width="match_parent"
                 android:layout_height="220dp"
-                android:background="@drawable/bg_top_fog_dark"
+                android:visibility="gone"
                 android:clickable="false"
                 android:focusable="false" />
         </eightbitlab.com.blurview.BlurTarget>

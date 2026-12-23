@@ -129,7 +129,7 @@
         android:layout_width="match_parent"
         android:layout_height="128dp"
         android:layout_gravity="top"
-        android:background="@drawable/bg_top_fog_dark"
+        android:visibility="gone"
         android:clickable="false"
         android:focusable="false" />
 
@@ -139,7 +139,7 @@
         android:layout_width="match_parent"
         android:layout_height="64dp"
         android:layout_gravity="bottom"
-        android:background="@drawable/bg_bottom_fog_dark"
+        android:visibility="gone"
         android:clickable="false"
         android:focusable="false" />
 

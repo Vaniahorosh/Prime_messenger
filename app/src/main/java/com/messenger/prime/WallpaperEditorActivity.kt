@@ -374,12 +374,10 @@ class WallpaperEditorActivity : androidx.appcompat.app.AppCompatActivity() {
         val topRadiusPx = sp.getInt("settings_top_bar_radius_dp", 24) * density
         val bottomRadiusPx = sp.getInt("settings_bottom_bar_radius_dp", 24) * density
 
-        binding.vPreviewTopGradient.setBackgroundResource(
-            if (isDark) R.drawable.bg_top_fog_dark else R.drawable.bg_top_fog_light
-        )
-        binding.vPreviewBottomGradient.setBackgroundResource(
-            if (isDark) R.drawable.bg_bottom_fog_dark else R.drawable.bg_bottom_fog_light
-        )
+        binding.vPreviewTopGradient.background = null
+        binding.vPreviewTopGradient.visibility = View.GONE
+        binding.vPreviewBottomGradient.background = null
+        binding.vPreviewBottomGradient.visibility = View.GONE
 
         // Bubbles matching ChatAdapter + ColorAccentManager
         binding.bubblePreviewIncoming.background = ColorAccentManager.createIncomingBubbleDrawable(this)
