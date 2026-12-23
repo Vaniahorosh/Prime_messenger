@@ -433,7 +433,7 @@ fun EightBitBlurView.setupBlurTarget(
 @JvmOverloads
 fun EightBitBlurView.setupSystemBarFixedBlur(
     blurTarget: BlurTarget,
-    blurRadius: Float = 18f,
+    blurRadius: Float = 24f,
     tintColor: Int? = null,
     frameClearDrawable: Drawable? = null,
     scaleFactor: Float = DEFAULT_BLUR_SCALE_FACTOR
@@ -446,9 +446,9 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
 
     val isDark = SettingsSupport.isDarkThemeActive(context)
     val resolvedTint = tintColor ?: if (isDark) {
-        android.graphics.Color.argb(92, 18, 18, 22)
+        android.graphics.Color.argb(118, 18, 18, 22)
     } else {
-        android.graphics.Color.argb(112, 245, 245, 248)
+        android.graphics.Color.argb(138, 245, 245, 248)
     }
 
     if (isLowRamDevice(context)) {

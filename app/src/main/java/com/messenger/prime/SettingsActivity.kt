@@ -1871,7 +1871,7 @@ class SettingsActivity : AppCompatActivity() {
         // Fixed intensity independent of the blur setting in Settings.
         blur.setupSystemBarFixedBlur(
             blurTarget = target,
-            blurRadius = 18f,
+            blurRadius = 24f,
             frameClearDrawable = window.decorView.background
         )
         setBlurAutoUpdateSafe(blur, false)

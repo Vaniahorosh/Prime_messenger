@@ -77,11 +77,11 @@ class TopBlurGradientLayout @JvmOverloads constructor(
         val midStop = solidStop + (1f - solidStop) * 0.45f
         val lateStop = solidStop + (1f - solidStop) * 0.78f
 
-        // Peak blur intensity capped at 60% (153/255), tapering to ~5% (13/255) at the far edge.
-        val peakAlpha = 153
-        val midAlpha = 94
-        val lateAlpha = 34
-        val tailAlpha = 13
+        // Peak blur intensity ~84% (215/255) for clear visibility, tapering smoothly to ~7% (18/255).
+        val peakAlpha = 215
+        val midAlpha = 148
+        val lateAlpha = 64
+        val tailAlpha = 18
 
         maskPaint.shader = if (edge == Edge.TOP) {
             LinearGradient(

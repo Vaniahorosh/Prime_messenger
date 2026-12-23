@@ -200,7 +200,7 @@ object SystemBarBlurHelper {
         if (childView is BlurView && blurTarget != null) {
             childView.setupSystemBarFixedBlur(
                 blurTarget = blurTarget,
-                blurRadius = 18f,
+                blurRadius = 24f,
                 frameClearDrawable = activity.window.decorView.background
             )
         }
