@@ -7,16 +7,9 @@
     личные заметки офлайн, голосовые, видеокружки 60 FPS, встроенный браузер, темы оформления и ИИ-чат.
   </p>
   <p>
-    <strong><a href="https://vaniahorosh.github.io/Prime_messenger/">🌐 Открыть официальный сайт Prime Messenger</a></strong>
-  </p>
-  <p>
-    <a href="https://vaniahorosh.github.io/Prime_messenger/?platform=android">Android на сайте</a>
-    ·
-    <a href="https://vaniahorosh.github.io/Prime_messenger/?platform=desktop">ПК (Windows) на сайте</a>
-    ·
-    <a href="https://github.com/Vaniahorosh/Prime_messenger/releases">Релизы на GitHub</a>
-    ·
-    <a href="https://github.com/Vaniahorosh/Prime_messenger_Desktop">GitHub для ПК</a>
+    <a href="https://vaniahorosh.github.io/Prime_messenger/">
+      <img src="docs/assets/btn-install-site.svg" alt="Установить с сайта" height="56" />
+    </a>
   </p>
 </div>
 
@@ -35,19 +28,6 @@ Prime Messenger создан для прямой переписки без уд�
   <img src="docs/assets/screen-chat.jpg" alt="Экран чата Prime Messenger" width="240" />
   <img src="docs/assets/screen-profile.jpg" alt="Экран профиля и настроек Prime Messenger" width="240" />
 </p>
-
----
-
-## Сайт и загрузка
-
-Актуальную версию приложения, скриншоты, описание возможностей и сборки для **Android** и **Windows** удобнее всего смотреть и скачивать на официальном сайте:
-
-- **Официальный сайт:** [vaniahorosh.github.io/Prime_messenger](https://vaniahorosh.github.io/Prime_messenger/)
-- **Страница Android:** [vaniahorosh.github.io/Prime_messenger/?platform=android](https://vaniahorosh.github.io/Prime_messenger/?platform=android)
-- **Страница ПК (Windows):** [vaniahorosh.github.io/Prime_messenger/?platform=desktop](https://vaniahorosh.github.io/Prime_messenger/?platform=desktop)
-
-> [!TIP]
-> Репозиторий на GitHub используется для исходного кода и архива релизов. Если вам нужна конкретная сборка напрямую — актуальный релиз **0.66** и предыдущие версии находятся в разделе [GitHub Releases](https://github.com/Vaniahorosh/Prime_messenger/releases).
 
 ---
 

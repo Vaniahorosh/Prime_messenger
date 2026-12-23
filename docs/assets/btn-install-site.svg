@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="286" height="56" viewBox="0 0 286 56" role="img" aria-label="Установить с сайта">
+  <defs>
+    <linearGradient id="m3eBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3CAEA3" />
+      <stop offset="100%" stop-color="#22867C" />
+    </linearGradient>
+    <linearGradient id="m3eStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7EE8DD" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#175C55" stop-opacity="0.5" />
+    </linearGradient>
+  </defs>
+
+  <!-- M3E Expressive Pill Container -->
+  <rect x="1" y="1" width="284" height="54" rx="27" fill="url(#m3eBg)" stroke="url(#m3eStroke)" stroke-width="1.5" />
+
+  <!-- Leading M3E Tonal Badge (squircle) -->
+  <rect x="10" y="10" width="36" height="36" rx="13" fill="#0F172A" fill-opacity="0.22" />
+  <!-- Download / Web Icon -->
+  <path d="M28 19v11m0 0l-4.5-4.5M28 30l4.5-4.5M21.5 34.5h13" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Label -->
+  <text x="58" y="33.5" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="0.2">Установить с сайта</text>
+
+  <!-- Trailing Arrow -->
+  <path d="M254 28h12m0 0l-4.5-4.5M266 28l-4.5 4.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+</svg>
