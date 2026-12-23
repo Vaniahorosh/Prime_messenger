@@ -52,6 +52,19 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
+            <!-- Frosted glass veil over banner while scrolling (phone only) -->
+            <View
+                android:id="@+id/vBannerGlassOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                android:alpha="0"
+                android:background="@color/prime_surface"
+                android:elevation="0dp"
+                android:importantForAccessibility="no"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
             <!-- Якорь для плавного нахлёста скруглённого блока на нижние 24dp обложки -->
             <View
                 android:id="@+id/vProfileSheetOverlapAnchor"

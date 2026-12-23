@@ -1931,28 +1931,37 @@ class SettingsActivity : AppCompatActivity() {
 
         val density = resources.displayMetrics.density
         val topInset = latestTopInset.takeIf { it > 0 } ?: getStatusBarHeight()
-        val searchTopInScroll = b.layoutSettingsBodyContainer.top + b.cardHubSearch.top
-        val sheetTopInScroll = b.vProfileSheetBackground.top
+        val rawSearchTopInScroll = b.layoutSettingsBodyContainer.top + b.cardHubSearch.top
+        val liveSearchTopInScroll =
+            b.layoutSettingsBodyContainer.top +
+                b.layoutSettingsBodyContainer.translationY +
+                b.cardHubSearch.top
+        val sheetTopInScroll = b.vProfileSheetBackground.top.toFloat()
         val bannerHeight = b.composeHeaderBackground.height.toFloat().coerceAtLeast(240f * density)
 
-        if (searchTopInScroll <= 0 || sheetTopInScroll <= 0) {
+        if (rawSearchTopInScroll <= 0 || sheetTopInScroll <= 0f) {
             return
         }
 
-        val searchReachScrollY = (searchTopInScroll - topInset).coerceAtLeast((120f * density).toInt())
+        val searchReachScrollY = (rawSearchTopInScroll - topInset).coerceAtLeast((120f * density).toInt())
         val collapseRange = (searchReachScrollY * 0.72f).coerceIn(180f * density, 280f * density)
         val rawCollapseT = (scrollY / collapseRange).coerceIn(0f, 1f)
         val collapseT = rawCollapseT * rawCollapseT * (3f - 2f * rawCollapseT)
 
-        // 1. Sheet smoothly moves downward from the header toward "Поиск по настройкам"
-        val gapToSearch = (searchTopInScroll - sheetTopInScroll).coerceAtLeast(0).toFloat()
-        val maxSheetDropPx = (gapToSearch * 0.68f).coerceIn(0f, 160f * density)
-        b.vProfileSheetBackground.translationY = maxSheetDropPx * collapseT
+        // 1. Sheet strictly follows the live visual position of "Поиск по настройкам"
+        // (including layoutSettingsBodyContainer.translationY applied by ProfileHeaderMotionController).
+        val desiredGapAboveSearch = 16f * density
+        val maxDropToLiveSearch = (liveSearchTopInScroll - desiredGapAboveSearch - sheetTopInScroll)
+            .coerceAtLeast(0f)
+        val sheetTranslationY = (maxDropToLiveSearch * collapseT).coerceIn(0f, maxDropToLiveSearch)
+        b.vProfileSheetBackground.translationY = sheetTranslationY
 
         // 2. Banner zooms in from the top edge and blurs behind frosted glass as the sheet drops
-        val neededBottom = sheetTopInScroll + maxSheetDropPx + (28f * density)
-        val targetBannerScale = (neededBottom / bannerHeight).coerceIn(1.22f, 1.75f)
-        val bannerScale = 1f + (targetBannerScale - 1f) * collapseT
+        val neededBottom = sheetTopInScroll + sheetTranslationY + (28f * density)
+        val bannerScale = maxOf(
+            1f + 0.24f * collapseT,
+            neededBottom / bannerHeight
+        ).coerceIn(1f, 1.75f)
         val bannerPivotX = b.composeHeaderBackground.width * 0.5f
 
         b.composeHeaderBackground.pivotX = bannerPivotX

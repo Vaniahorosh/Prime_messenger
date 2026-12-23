@@ -13,6 +13,8 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -99,6 +101,8 @@ class PersonInformationActivity : AppCompatActivity() {
     private var baseScrollBottomPadding: Int = 0
     private var isSelectionBarVisible: Boolean = false
     private var headerMotionController: ProfileHeaderMotionController? = null
+    private var bannerGlassOverlay: View? = null
+    private var lastAppliedBannerBlurPx = -1f
 
     private val expandedHeaderBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -438,6 +442,12 @@ class PersonInformationActivity : AppCompatActivity() {
             ColorAccentManager.tintViewTree(binding.root, ColorAccentManager.getCurrentAccentColor(this))
             setBlurAutoUpdateSafe(binding.blurStickyToolbar, isToolbarVisible || isNotes)
             setBlurAutoUpdateSafe(binding.layoutPersonSelectionBar, isSelectionBarVisible)
+            headerMotionController?.syncScrollState()
+            binding.nestedScrollView.post {
+                if (::binding.isInitialized && !isFinishing && !isDestroyed) {
+                    updatePersonScrollVisuals(binding.nestedScrollView.scrollY)
+                }
+            }
         }
         setupHeaderUi()
         updateLiveStatus()
@@ -458,6 +468,7 @@ class PersonInformationActivity : AppCompatActivity() {
     override fun onDestroy() {
         headerMotionController?.detach()
         headerMotionController = null
+        bannerGlassOverlay = null
         ioExecutor.shutdownNow()
         if (::binding.isInitialized) {
             AvatarFrameHelper.stopFrameRotation(binding.avatarFramePerson)
@@ -925,6 +936,8 @@ class PersonInformationActivity : AppCompatActivity() {
 
         updateStickyHeaderData()
 
+        bannerGlassOverlay = binding.root.findViewById(R.id.vBannerGlassOverlay)
+
         headerMotionController?.detach()
         headerMotionController = ProfileHeaderMotionController(
             context = this,
@@ -936,8 +949,9 @@ class PersonInformationActivity : AppCompatActivity() {
             nameView = binding.tvUserNameWP,
             statusView = binding.layoutStatusWPContainer,
             leftButtonsColumn = binding.layoutLeftColumn,
-            coverViews = listOfNotNull(binding.composeHeaderBackground, binding.ivProfileCover),
-            sheetBackground = binding.vProfileSheetBackground,
+            // PersonInformationActivity drives banner zoom/blur and strict sheet tracking directly (phone only).
+            coverViews = emptyList(),
+            sheetBackground = null,
             contentSection = binding.layoutContentSection,
             editCoverButton = null,
             onExpandedLockChanged = { locked -> expandedHeaderBackCallback.isEnabled = locked },
@@ -982,9 +996,11 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.nestedScrollView.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
             if (isTwoPaneActive) {
                 headerMotionController?.resetIfDisabled()
+                resetPersonScrollVisuals()
                 return@OnScrollChangeListener
             }
             headerMotionController?.onScrollChanged(scrollY)
+            updatePersonScrollVisuals(scrollY)
             val photoCard = binding.photoCard
             if (!photoCard.isAttachedToWindow) return@OnScrollChangeListener
             if (!isNotes && !isFloatingModal && !isHeaderMotionDisabled()) {
@@ -999,6 +1015,115 @@ class PersonInformationActivity : AppCompatActivity() {
             if (!isTwoPaneActive) return@OnScrollChangeListener
             setToolbarShown(hasAnySharedMedia && scrollY > 40)
         })
+    }
+
+    private fun computeViewTopInScroll(target: View, scrollChild: View?): Float {
+        if (scrollChild == null) return 0f
+        var y = 0f
+        var current: View? = target
+        while (current != null && current !== scrollChild) {
+            y += current.top + current.translationY
+            current = current.parent as? View
+        }
+        return if (current === scrollChild) y else 0f
+    }
+
+    private fun resetPersonScrollVisuals() {
+        val sheet = binding.vProfileSheetBackground ?: return
+        sheet.translationY = 0f
+        binding.composeHeaderBackground.scaleX = 1f
+        binding.composeHeaderBackground.scaleY = 1f
+        binding.ivProfileCover.scaleX = 1f
+        binding.ivProfileCover.scaleY = 1f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lastAppliedBannerBlurPx != 0f) {
+            binding.composeHeaderBackground.setRenderEffect(null)
+            binding.ivProfileCover.setRenderEffect(null)
+            lastAppliedBannerBlurPx = 0f
+        }
+        bannerGlassOverlay?.let { glass ->
+            glass.scaleX = 1f
+            glass.scaleY = 1f
+            glass.alpha = 0f
+        }
+    }
+
+    private fun updatePersonScrollVisuals(scrollY: Int) {
+        if (isNotes || isFloatingModal || isTwoPaneActive || isHeaderMotionDisabled() ||
+            PrimeTransitions.areAnimationsDisabled(this)
+        ) {
+            resetPersonScrollVisuals()
+            return
+        }
+        val sheet = binding.vProfileSheetBackground ?: return
+        val scrollChild = binding.nestedScrollView.getChildAt(0) ?: return
+        val density = resources.displayMetrics.density
+        val sheetTopInScroll = sheet.top.toFloat()
+        if (sheetTopInScroll <= 0f) return
+
+        val anchorView: View = when {
+            binding.cardPersonUsername.visibility == View.VISIBLE -> binding.cardPersonUsername
+            binding.layoutProfileInfoBlocks.visibility == View.VISIBLE -> binding.layoutProfileInfoBlocks
+            else -> binding.layoutContentSection
+        }
+        val liveAnchorTop = computeViewTopInScroll(anchorView, scrollChild)
+        val rawAnchorTop = liveAnchorTop - (binding.layoutContentSection.translationY)
+        if (rawAnchorTop <= 0f) return
+
+        val anchorReachScrollY = (rawAnchorTop - topSystemInset).coerceAtLeast(120f * density)
+        val collapseRange = (anchorReachScrollY * 0.72f).coerceIn(180f * density, 280f * density)
+        val rawT = (scrollY / collapseRange).coerceIn(0f, 1f)
+        val t = rawT * rawT * (3f - 2f * rawT)
+
+        // Sheet strictly follows the live visual position of the username block (no top fog added here).
+        val desiredGap = 16f * density
+        val maxDrop = (liveAnchorTop - desiredGap - sheetTopInScroll).coerceAtLeast(0f)
+        val sheetTranslationY = (maxDrop * t).coerceIn(0f, maxDrop)
+        sheet.translationY = sheetTranslationY
+
+        // Banner zooms from top edge and blurs behind frosted glass as the sheet drops.
+        val bannerHeight = binding.composeHeaderBackground.height.toFloat().coerceAtLeast(240f * density)
+        val neededBottom = sheetTopInScroll + sheetTranslationY + (28f * density)
+        val bannerScale = maxOf(1f + 0.24f * t, neededBottom / bannerHeight).coerceIn(1f, 1.75f)
+        val bannerPivotX = binding.composeHeaderBackground.width * 0.5f
+
+        binding.composeHeaderBackground.pivotX = bannerPivotX
+        binding.composeHeaderBackground.pivotY = 0f
+        binding.composeHeaderBackground.scaleX = bannerScale
+        binding.composeHeaderBackground.scaleY = bannerScale
+
+        binding.ivProfileCover.pivotX = bannerPivotX
+        binding.ivProfileCover.pivotY = 0f
+        binding.ivProfileCover.scaleX = bannerScale
+        binding.ivProfileCover.scaleY = bannerScale
+
+        bannerGlassOverlay?.let { glass ->
+            glass.pivotX = bannerPivotX
+            glass.pivotY = 0f
+            glass.scaleX = bannerScale
+            glass.scaleY = bannerScale
+            val maxGlassAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else 0.58f
+            glass.alpha = maxGlassAlpha * t
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val rawRadius = 20f * density * t
+            val quantizedRadius = kotlin.math.round(rawRadius * 2f) / 2f
+            if (quantizedRadius != lastAppliedBannerBlurPx) {
+                lastAppliedBannerBlurPx = quantizedRadius
+                if (quantizedRadius <= 0.5f) {
+                    binding.composeHeaderBackground.setRenderEffect(null)
+                    binding.ivProfileCover.setRenderEffect(null)
+                } else {
+                    val effect = RenderEffect.createBlurEffect(
+                        quantizedRadius,
+                        quantizedRadius,
+                        Shader.TileMode.CLAMP
+                    )
+                    binding.composeHeaderBackground.setRenderEffect(effect)
+                    binding.ivProfileCover.setRenderEffect(effect)
+                }
+            }
+        }
     }
 
     private fun applyAdaptiveLayout(insets: WindowInsetsCompat) {
