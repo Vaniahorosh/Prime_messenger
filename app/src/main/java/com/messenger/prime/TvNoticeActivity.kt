@@ -86,6 +86,7 @@ class TvNoticeActivity : AppCompatActivity() {
                 ) {
                     val intent = Intent(this, SplashActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        putExtra(EXTRA_SKIP_TV_NOTICE, true)
                     }
                     startActivity(intent)
                     PrimeTransitions.applyOpenTransition(this)
@@ -93,6 +94,10 @@ class TvNoticeActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_SKIP_TV_NOTICE = "extra_skip_tv_notice"
     }
 }
 
