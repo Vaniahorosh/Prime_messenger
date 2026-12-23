@@ -653,4 +653,32 @@
     <string name="settings_search_bubble_text_size_sub">Text scale and padding density inside bubbles</string>
     <string name="settings_search_bubble_color_title">Outgoing &amp; incoming bubble color</string>
     <string name="settings_search_bubble_color_sub">Custom outgoing color and incoming bubble tint</string>
+
+    <!-- Android TV Notice -->
+    <string name="tv_notice_title">We appreciate your enthusiasm, but...</string>
+    <string name="tv_notice_body">We are working to make Prime accessible to everyone — TV support is coming, just a bit later. Stay tuned for news on our website and GitHub project. You can still continue now, though the TV version is not finished yet.</string>
+    <string name="tv_notice_qr_github">Project GitHub</string>
+    <string name="tv_notice_qr_github_hint">github.com/Vaniahorosh/Prime_messenger</string>
+    <string name="tv_notice_qr_website">Website (mobile version)</string>
+    <string name="tv_notice_qr_website_hint">vaniahorosh.github.io/Prime_messenger</string>
+    <string name="tv_notice_exit">See you soon!</string>
+    <string name="tv_notice_continue">I understand the risks</string>
+
+    <!-- Wear OS -->
+    <string name="wear_title_chats">Prime</string>
+    <string name="wear_empty_chats">No chats yet</string>
+    <string name="wear_empty_messages">No messages yet</string>
+    <string name="wear_login_title">Sign in to Prime</string>
+    <string name="wear_login_body">Open the full app on your watch to sign in to your account.</string>
+    <string name="wear_open_full_app">Full version</string>
+    <string name="wear_refresh">Refresh</string>
+    <string name="wear_status_online">Connected</string>
+    <string name="wear_status_offline">Offline</string>
+    <string name="wear_reply_voice">Voice reply</string>
+    <string name="wear_quick_replies">Quick replies</string>
+    <string name="wear_sent">Sent</string>
+    <string name="wear_not_connected">Not connected</string>
+    <string name="wear_send_failed">Failed to send</string>
+    <string name="wear_voice_unavailable">Voice input unavailable</string>
+    <string name="wear_back">Back</string>
 </resources>

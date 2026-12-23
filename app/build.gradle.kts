@@ -81,6 +81,9 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.wear.compose.material3)
+    implementation(libs.androidx.wear.compose.foundation)
+    debugImplementation(libs.androidx.wear.compose.ui.tooling)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.blurview)
@@ -113,6 +116,7 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.luaj.jse)
     implementation(libs.bsh)
+    implementation(libs.zxing.core)
 
     // Testing
     testImplementation(libs.junit)

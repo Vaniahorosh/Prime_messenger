@@ -21,6 +21,16 @@ class SplashActivity : AppCompatActivity() {
 
         setupEdgeToEdge()
 
+        if (WatchDeviceHelper.isWatch(this)) {
+            startActivity(
+                Intent(this, com.messenger.prime.wear.WearPrimeActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+            )
+            finish()
+            return
+        }
+
         // Pre-warm SharedPreferences, chat list JSON, notes history, and plugin hook cache while splash runs
         val appCtx = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {

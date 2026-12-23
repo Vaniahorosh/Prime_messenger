@@ -657,4 +657,32 @@
     <string name="settings_search_bubble_text_size_sub">Кегль текста и плотность отступов в пузырях</string>
     <string name="settings_search_bubble_color_title">Цвет исходящих и входящих пузырей</string>
     <string name="settings_search_bubble_color_sub">Оттенок исходящих и тон входящих сообщений</string>
+
+    <!-- Android TV Notice -->
+    <string name="tv_notice_title">Мы ценим ваш энтузиазм, но...</string>
+    <string name="tv_notice_body">Мы стараемся делать мессенджер доступнее для всех — поддержка телевизоров появится в Prime, но чуть позже. Следите за новостями на нашем сайте и в GitHub проекта. Вы можете продолжить и сейчас, но версия для ТВ ещё не завершена.</string>
+    <string name="tv_notice_qr_github">GitHub проекта</string>
+    <string name="tv_notice_qr_github_hint">github.com/Vaniahorosh/Prime_messenger</string>
+    <string name="tv_notice_qr_website">Сайт (мобильная версия)</string>
+    <string name="tv_notice_qr_website_hint">vaniahorosh.github.io/Prime_messenger</string>
+    <string name="tv_notice_exit">До встречи!</string>
+    <string name="tv_notice_continue">Я понимаю риски</string>
+
+    <!-- Wear OS -->
+    <string name="wear_title_chats">Prime</string>
+    <string name="wear_empty_chats">Чатов пока нет</string>
+    <string name="wear_empty_messages">Сообщений пока нет</string>
+    <string name="wear_login_title">Войдите в Prime</string>
+    <string name="wear_login_body">Откройте полную версию приложения на часах, чтобы войти в аккаунт.</string>
+    <string name="wear_open_full_app">Полная версия</string>
+    <string name="wear_refresh">Обновить</string>
+    <string name="wear_status_online">В сети</string>
+    <string name="wear_status_offline">Нет связи</string>
+    <string name="wear_reply_voice">Ответить голосом</string>
+    <string name="wear_quick_replies">Быстрые ответы</string>
+    <string name="wear_sent">Отправлено</string>
+    <string name="wear_not_connected">Нет подключения</string>
+    <string name="wear_send_failed">Не удалось отправить</string>
+    <string name="wear_voice_unavailable">Голосовой ввод недоступен</string>
+    <string name="wear_back">Назад</string>
 </resources>

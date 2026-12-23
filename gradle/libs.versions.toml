@@ -18,6 +18,7 @@ glide = "5.0.5"
 jsoup = "1.18.3"
 compose = "1.10.6"
 composeMaterial3 = "1.5.0"
+wearCompose = "1.7.2"
 activityCompose = "1.13.0"
 blurView = "version-4.0.0"
 haze = "1.7.2"
@@ -32,6 +33,7 @@ webkit = "1.15.0"
 gson = "2.13.2"
 luaj = "3.0.1"
 bsh = "2.0b6"
+zxingCore = "3.6.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -58,6 +60,9 @@ androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profi
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "compose" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "composeMaterial3" }
+androidx-wear-compose-material3 = { group = "androidx.wear.compose", name = "compose-material3", version.ref = "wearCompose" }
+androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }
+androidx-wear-compose-ui-tooling = { group = "androidx.wear.compose", name = "compose-ui-tooling", version.ref = "wearCompose" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-dynamicanimation = { group = "androidx.dynamicanimation", name = "dynamicanimation", version.ref = "dynamicanimation" }
 blurview = { group = "com.github.Dimezis", name = "BlurView", version.ref = "blurView" }
@@ -88,6 +93,7 @@ androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "w
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 luaj-jse = { group = "org.luaj", name = "luaj-jse", version.ref = "luaj" }
 bsh = { group = "org.apache-extras.beanshell", name = "bsh", version.ref = "bsh" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

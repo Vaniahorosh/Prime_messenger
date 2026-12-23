@@ -700,9 +700,18 @@ object PrimeNotification {
                 senderPerson
             )
 
-            // 1. Прямой ответ (Direct Reply)
+            // 1. Прямой ответ (Direct Reply) с быстрыми ответами для часов (Wear OS)
+            val quickReplyChoices = arrayOf<CharSequence>(
+                "ОК",
+                "Да",
+                "Нет",
+                "Скоро буду",
+                "Позже",
+                "Спасибо"
+            )
             val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_TEXT_REPLY)
                 .setLabel("Ответить...")
+                .setChoices(quickReplyChoices)
                 .build()
 
             val replyIntent = Intent(context, NotificationActionReceiver::class.java).apply {
