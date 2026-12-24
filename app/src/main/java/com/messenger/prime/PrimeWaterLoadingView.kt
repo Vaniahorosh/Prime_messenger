@@ -561,9 +561,8 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
             postInvalidateOnAnimation()
         }
 
-        val showDeterminateRing = !isIndeterminate && max > 0
         val minDim = min(w, h)
-        val shapeRadius = minDim * (if (showDeterminateRing) 0.31f else 0.42f)
+        val shapeRadius = minDim * 0.42f
 
         reusableNativePath.rewind()
         val cubics = activeMorph.asCubics(easedMorph)
@@ -583,16 +582,6 @@ class PrimeWaterLoadingView @JvmOverloads constructor(
 
         val cx = w / 2f
         val cy = h / 2f
-
-        if (showDeterminateRing) {
-            val ringRadius = (minDim / 2f) - 2.2f * density
-            arcRect.set(cx - ringRadius, cy - ringRadius, cx + ringRadius, cy + ringRadius)
-            canvas.drawOval(arcRect, m3eDeterminateTrackPaint)
-            val sweep = 360f * (progress.toFloat() / max.toFloat()).coerceIn(0f, 1f)
-            if (sweep > 0.5f) {
-                canvas.drawArc(arcRect, -90f, sweep, false, m3eDeterminateActivePaint)
-            }
-        }
 
         canvas.save()
         canvas.translate(cx, cy)
