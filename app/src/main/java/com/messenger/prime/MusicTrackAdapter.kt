@@ -35,7 +35,6 @@ class MusicTrackAdapter @JvmOverloads constructor(
         if (isQueueMode) return false
         val track = tracks.getOrNull(position) ?: return false
         val changed = if (selected) {
-            if (selectedTracks.size >= 20 && !selectedTracks.contains(track.path)) return false
             selectedTracks.add(track.path)
         } else {
             selectedTracks.remove(track.path)

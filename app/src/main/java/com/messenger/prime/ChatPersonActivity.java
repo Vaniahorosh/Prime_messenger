@@ -449,7 +449,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private ValueAnimator handoffDropAnimator = null;
 
     private final ActivityResultLauncher<PickVisualMediaRequest> pickMultipleStickersLauncher =
-            registerForActivityResult(new ActivityResultContracts.PickMultipleVisualMedia(30), uris -> {
+            registerForActivityResult(new ActivityResultContracts.PickMultipleVisualMedia(), uris -> {
                 if (uris != null && !uris.isEmpty() && pendingStickerPackId != null) {
                     final String packId = pendingStickerPackId;
                     runOnIoThread(() -> {
@@ -825,6 +825,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
     };
 
+    private static String sanitizeMsgIdPrefix(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "u";
+        String cleaned = raw.trim().replace(":::", "_").replaceAll("\\s+", "_");
+        return cleaned.length() > 32 ? cleaned.substring(0, 32) : cleaned;
+    }
+
     public static class ParsedMessagePayload {
         public String msgId = null;
         public String realText = "";
@@ -855,12 +861,18 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 }
                 boolean looksLikeTimestampId = false;
                 if (hasWhitespace && !hasLineBreak) {
-                    int us = candidateId.lastIndexOf('_');
-                    if (us >= 0 && candidateId.length() - us - 1 >= 10) {
-                        looksLikeTimestampId = true;
-                        for (int i = us + 1; i < candidateId.length(); i++) {
-                            if (!Character.isDigit(candidateId.charAt(i))) {
-                                looksLikeTimestampId = false;
+                    int runDigits = 0;
+                    for (int i = 0; i < candidateId.length(); i++) {
+                        char ch = candidateId.charAt(i);
+                        if (ch == '_') {
+                            runDigits = 0;
+                            int j = i + 1;
+                            while (j < candidateId.length() && Character.isDigit(candidateId.charAt(j))) {
+                                runDigits++;
+                                j++;
+                            }
+                            if (runDigits >= 10 && (j == candidateId.length() || candidateId.charAt(j) == '_')) {
+                                looksLikeTimestampId = true;
                                 break;
                             }
                         }
@@ -991,7 +1003,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     }
 
     private final ActivityResultLauncher<PickVisualMediaRequest> pickSystemGalleryLauncher =
-            registerForActivityResult(new ActivityResultContracts.PickMultipleVisualMedia(20), uris -> {
+            registerForActivityResult(new ActivityResultContracts.PickMultipleVisualMedia(), uris -> {
                 if (uris != null && !uris.isEmpty()) {
                     for (Uri u : uris) {
                         try {
@@ -1051,7 +1063,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             pending.multiMediaStyle = currentPendingAttachment.multiMediaStyle;
                         }
                         for (int i = 0; i < resultUris.size(); i++) {
-                            if (pending.items.size() >= 20) break;
                             String uriStr = resultUris.get(i);
                             if (uriStr == null || uriStr.isEmpty()) continue;
                             Uri u = Uri.parse(uriStr);
@@ -7758,7 +7769,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private void sendUpdateTextToRecipient() {
         try {
             long timestamp = System.currentTimeMillis();
-            String msgId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
+            String msgId = sanitizeMsgIdPrefix(localUsername) + "_" + timestamp + "_" + UUID.randomUUID().toString();
             String updateText = "Это сообщение доступно в более свежей версии приложения Prime. Пожалуйста, обновите приложение до последней версии в настройках или по ссылке https://github.com/Vaniahorosh/Prime_messenger/releases";
             String packetContent = msgId + ":::" + updateText;
             sendPacket(TYPE_TEXT, packetContent.getBytes(StandardCharsets.UTF_8));
@@ -9588,7 +9599,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         sendActivityState("IDLE");
         long timestamp = System.currentTimeMillis();
         String time = TIME_FORMATTER.get().format(new Date(timestamp));
-        String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString().substring(0, 8);
+        String messageId = sanitizeMsgIdPrefix(localUsername) + "_" + timestamp + "_" + UUID.randomUUID().toString().substring(0, 8);
         ChatMessage message = new ChatMessage(text, time, localUsername, true, null, timestamp, null, messageId);
         
         if (replyingToMessage != null) {
@@ -9646,7 +9657,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             try {
                 long timestamp = System.currentTimeMillis();
                 String time = TIME_FORMATTER.get().format(new Date(timestamp));
-                String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
+                String messageId = sanitizeMsgIdPrefix(localUsername) + "_" + timestamp + "_" + UUID.randomUUID().toString();
 
                 if (!isNotes) {
                     currentSendingMessageId = messageId;
@@ -9907,7 +9918,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (photoBytes != null && photoBytes.length > 0) {
                     long timestamp = System.currentTimeMillis();
                     String time = TIME_FORMATTER.get().format(new Date(timestamp));
-                    String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
+                    String messageId = sanitizeMsgIdPrefix(localUsername) + "_" + timestamp + "_" + UUID.randomUUID().toString();
 
                     String ext = detectImageExtension(photoBytes);
                     String filePrefix = isStickerPayload ? "sent_sticker_" : "sent_photo_";
@@ -12893,7 +12904,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             try {
                 long timestamp = System.currentTimeMillis();
                 String time = TIME_FORMATTER.get().format(new Date(timestamp));
-                String messageId = localUsername + "_" + timestamp + "_" + UUID.randomUUID().toString();
+                String messageId = sanitizeMsgIdPrefix(localUsername) + "_" + timestamp + "_" + UUID.randomUUID().toString();
 
                 String mimeType = null;
                 try {
@@ -14832,7 +14843,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     break;
                 }
             }
-            if (!alreadyAdded && pending.items.size() < 20) {
+            if (!alreadyAdded) {
                 pending.items.add(item);
             }
         } else {
@@ -14879,7 +14890,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 ? this.currentPendingAttachment
                 : new PendingAttachment();
         for (MediaItem mi : items) {
-            if (pending.items.size() >= 20) break;
             String itemPath = mi.path != null ? mi.path : (mi.uri != null ? mi.uri.toString() : "");
             boolean alreadyAdded = false;
             for (PendingAttachmentItem existing : pending.items) {
@@ -14950,7 +14960,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 ? this.currentPendingAttachment
                 : new PendingAttachment();
         for (FileItem fi : items) {
-            if (pending.items.size() >= 20) break;
             String itemPath = fi.path != null ? fi.path : (fi.uri != null ? fi.uri.toString() : "");
             boolean alreadyAdded = false;
             for (PendingAttachmentItem existing : pending.items) {
@@ -16133,7 +16142,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         String candUri = candidate.uri != null ? candidate.uri.toString()
                                 : (candidate.path != null ? Uri.fromFile(new File(candidate.path)).toString() : "");
                         if (uStr.equals(candUri) || uStr.equals(candidate.path)) {
-                            if (!selectedItems.contains(candidate) && selectedItems.size() < 20) {
+                            if (!selectedItems.contains(candidate)) {
                                 selectedItems.add(candidate);
                             }
                             break;
