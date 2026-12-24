@@ -386,6 +386,19 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private eightbitlab.com.blurview.BlurView fabScrollToBottom;
     private View btnCancelPending;
     private String currentSendingMessageId = null;
+    private final Handler sendingProgressWatchdogHandler = new Handler(Looper.getMainLooper());
+    private final Runnable sendingProgressWatchdogRunnable = () -> {
+        if (isFinishing() || isDestroyed()) return;
+        String activeId = currentSendingMessageId != null ? currentSendingMessageId : activeSendingMessageId;
+        if (activeId == null) {
+            hideSendingProgressUi();
+            return;
+        }
+        ChatMessage m = chatAdapter != null ? chatAdapter.findMessageById(activeId) : null;
+        if (m == null || m.getMessageStatus() == MessageStatus.SENT || m.getMessageStatus() == MessageStatus.READ || !isConnectionActive()) {
+            hideSendingProgressUi();
+        }
+    };
     private String currentSendingTitle = "Отправка файла";
 
     // Attachment Panel Modes UI
@@ -3441,10 +3454,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         if (chatAdapter != null && targetMsgId != null) {
                             chatAdapter.updateMessageSendingProgress(targetMsgId, sendProg);
                             showSendingProgressUi(sendProg);
-                            if (sendProg >= 100) {
+                            if (sendProg >= 100 || sendProg < 0) {
                                 String msgIdFinished = targetMsgId;
-                                chatAdapter.updateMessageStatusById(msgIdFinished, MessageStatus.SENT);
-                                ChatHistoryManager.updateMessageStatus(ChatPersonActivity.this, targetUsername, msgIdFinished, MessageStatus.SENT);
+                                if (sendProg >= 100) {
+                                    chatAdapter.updateMessageStatusById(msgIdFinished, MessageStatus.SENT);
+                                    ChatHistoryManager.updateMessageStatus(ChatPersonActivity.this, targetUsername, msgIdFinished, MessageStatus.SENT);
+                                }
                                 if (Objects.equals(currentSendingMessageId, msgIdFinished)) {
                                     currentSendingMessageId = null;
                                 }
@@ -11577,6 +11592,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (typingResetHandler != null) typingResetHandler.removeCallbacksAndMessages(null);
         if (dateHideHandler != null) dateHideHandler.removeCallbacksAndMessages(null);
         if (connectTimeoutHandler != null) connectTimeoutHandler.removeCallbacksAndMessages(null);
+        sendingProgressWatchdogHandler.removeCallbacksAndMessages(null);
         if (deletionHandler != null) deletionHandler.removeCallbacksAndMessages(null);
         if (statusAnimHandler != null) statusAnimHandler.removeCallbacksAndMessages(null);
         if (galleryThumbnailExecutor != null) {
@@ -15325,6 +15341,19 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             return;
         }
         String activeId = currentSendingMessageId != null ? currentSendingMessageId : activeSendingMessageId;
+        if (progress < 0 || progress >= 100 || activeId == null) {
+            hideSendingProgressUi();
+            return;
+        }
+        if (chatAdapter != null) {
+            ChatMessage activeMsg = chatAdapter.findMessageById(activeId);
+            if (activeMsg != null && (activeMsg.getMessageStatus() == MessageStatus.SENT || activeMsg.getMessageStatus() == MessageStatus.READ)) {
+                hideSendingProgressUi();
+                return;
+            }
+        }
+        sendingProgressWatchdogHandler.removeCallbacks(sendingProgressWatchdogRunnable);
+        sendingProgressWatchdogHandler.postDelayed(sendingProgressWatchdogRunnable, 6000L);
         String myUser = DownloadsManager.getCurrentUser(this);
         if (activeId != null && progress >= 0 && progress < 100) {
             TransferManager.updateTransferProgress(
@@ -15400,6 +15429,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     }
 
     private void hideSendingProgressUi() {
+        sendingProgressWatchdogHandler.removeCallbacks(sendingProgressWatchdogRunnable);
         if (activeSendingMessageId != null) {
             TransferManager.removeTransfer(activeSendingMessageId);
         }
