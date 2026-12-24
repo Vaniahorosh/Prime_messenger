@@ -2798,11 +2798,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 super.onScrollStateChanged(recyclerView, newState);
                 boolean scrolling = newState != RecyclerView.SCROLL_STATE_IDLE;
-                if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
-                    setChatBlurAutoUpdate(false);
-                } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    setChatBlurAutoUpdate(true);
-                }
                 if (chatAdapter != null) {
                     chatAdapter.setScrolling(scrolling);
                     if (!scrolling) {
@@ -14272,16 +14267,31 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
     private void attachExpandableSheetScrollListener(RecyclerView recyclerView) {
         if (recyclerView == null) return;
-        final int collapseUpThresholdPx = (int) (140f * getResources().getDisplayMetrics().density);
+        final int collapseUpThresholdPx = (int) (100f * getResources().getDisplayMetrics().density);
+        if (layoutAttachmentPanel != null) {
+            View dragHandle = layoutAttachmentPanel.findViewById(R.id.vAttachmentDragHandle);
+            if (dragHandle != null) {
+                dragHandle.setOnClickListener(v -> {
+                    int baseHeight = computeAttachmentSheetBaseHeightPx();
+                    int maxHeight = computeAttachmentSheetMaxHeightPx();
+                    if (maxHeight <= baseHeight) return;
+                    if (attachmentExpandProgress >= 0.5f) {
+                        animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
+                    } else {
+                        animateAttachmentSheetToHeight(maxHeight, baseHeight, maxHeight);
+                    }
+                });
+            }
+        }
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             private int cumulativeScrollUpPx = 0;
 
             @Override
             public void onScrolled(@androidx.annotation.NonNull RecyclerView rv, int dx, int dy) {
                 if (!isAttachmentPanelOpen || layoutSectionsContainer == null || layoutAttachmentPanel == null) return;
+                if (rv.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING) return;
                 if (attachmentExpandAnimator != null && attachmentExpandAnimator.isRunning()) {
-                    attachmentExpandAnimator.cancel();
-                    attachmentExpandAnimator = null;
+                    return;
                 }
                 int baseHeight = computeAttachmentSheetBaseHeightPx();
                 int maxHeight = computeAttachmentSheetMaxHeightPx();
@@ -14294,16 +14304,19 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 if (dy > 0) {
                     cumulativeScrollUpPx = 0;
                     if (currentHeight < maxHeight) {
-                        applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                        int step = Math.min(dy, (int) (48f * getResources().getDisplayMetrics().density));
+                        applyAttachmentSheetHeight(currentHeight + step, baseHeight, maxHeight);
                     }
                 } else if (dy < 0 && currentHeight > baseHeight) {
                     if (!rv.canScrollVertically(-1)) {
                         cumulativeScrollUpPx = 0;
-                        applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                        int step = Math.max(dy, (int) (-48f * getResources().getDisplayMetrics().density));
+                        applyAttachmentSheetHeight(currentHeight + step, baseHeight, maxHeight);
                     } else {
                         cumulativeScrollUpPx += Math.abs(dy);
                         if (cumulativeScrollUpPx >= collapseUpThresholdPx) {
-                            applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                            int step = Math.max(dy, (int) (-48f * getResources().getDisplayMetrics().density));
+                            applyAttachmentSheetHeight(currentHeight + step, baseHeight, maxHeight);
                         }
                     }
                 }
@@ -14321,7 +14334,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 int currentHeight = layoutSectionsContainer.getHeight();
                 if (currentHeight <= baseHeight || currentHeight >= maxHeight) return;
 
-                if (!rv.canScrollVertically(-1) || attachmentExpandProgress < 0.55f) {
+                if (!rv.canScrollVertically(-1) || attachmentExpandProgress < 0.50f) {
                     animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
                 } else {
                     animateAttachmentSheetToHeight(maxHeight, baseHeight, maxHeight);
@@ -18048,16 +18061,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
             boolean selected = filter == activeNotesFilter;
             Integer initialTint = selected ? ColorUtils.setAlphaComponent(accentColor, 204) : null;
-            BlurViewKt.setupBlur(chipBlur, rootView, 18f, initialTint, windowBg);
-            chipBlur.setClipToOutline(true);
-            chipBlur.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, android.graphics.Outline outline) {
-                    if (view.getWidth() > 0 && view.getHeight() > 0) {
-                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
-                    }
-                }
-            });
+            chipBlur.setBlurAutoUpdate(false);
+            chipBlur.setBlurEnabled(false);
+            bg.setColor(initialTint != null ? initialTint : BlurViewKt.getLowRamBlurFallbackColor(this));
+            chipBlur.setBackground(bg);
 
             notesFilterBlurViews.put(filter, chipBlur);
             notesFilterChipViews.put(filter, chipText);
@@ -18120,28 +18127,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 chipBlur.setBackground(bg);
 
                 Integer desiredTint = selected ? ColorUtils.setAlphaComponent(accentColor, 204) : null;
-                if (BlurViewKt.isLowEndDevice(this)) {
-                    chipBlur.setBlurAutoUpdate(false);
-                    chipBlur.setBlurEnabled(false);
-                    bg.setColor(desiredTint != null ? desiredTint : BlurViewKt.getLowRamBlurFallbackColor(this));
-                    chipBlur.setBackground(bg);
-                } else {
-                    if (chipBlur.getTag(R.id.tag_blur_setup_sig) == null || chipBlur.getWidth() == 0) {
-                        BlurViewKt.setupBlur(chipBlur, rootView, 18f, desiredTint, windowBg);
-                        chipBlur.setClipToOutline(true);
-                        chipBlur.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                            @Override
-                            public void getOutline(View view, android.graphics.Outline outline) {
-                                if (view.getWidth() > 0 && view.getHeight() > 0) {
-                                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
-                                }
-                            }
-                        });
-                    } else {
-                        BlurViewKt.applyBlurIntensity(chipBlur, 18f, blurLevel, desiredTint);
-                    }
-                    BlurViewKt.setBlurAutoUpdateSafe(chipBlur, isNotesChat());
-                }
+                chipBlur.setBlurAutoUpdate(false);
+                chipBlur.setBlurEnabled(false);
+                bg.setColor(desiredTint != null ? desiredTint : BlurViewKt.getLowRamBlurFallbackColor(this));
+                chipBlur.setBackground(bg);
             }
         }
     }

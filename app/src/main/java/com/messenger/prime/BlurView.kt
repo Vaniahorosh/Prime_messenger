@@ -139,21 +139,18 @@ fun View.applyM3EPathProvider(pathProvider: (width: Float, height: Float) -> Pat
 
 const val PREF_BLUR_INTENSITY = "settings_blur_intensity"
 const val DEFAULT_BLUR_INTENSITY = 100
-private const val DEFAULT_BLUR_SCALE_FACTOR = 4f
+private const val DEFAULT_BLUR_SCALE_FACTOR = 8f
 private const val LIGHT_BLUR_SCALE_FACTOR = 8f
-private const val DEFAULT_APPLY_NOISE = true
-private const val FROSTED_NOISE_FACTOR = 0.08f
+private const val DEFAULT_APPLY_NOISE = false
+private const val FROSTED_NOISE_FACTOR = 0.0f
 
 private fun resolveOptimalBlurScaleFactor(requested: Float): Float {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        requested
-    } else {
-        maxOf(requested, LIGHT_BLUR_SCALE_FACTOR)
-    }
+    return maxOf(requested, LIGHT_BLUR_SCALE_FACTOR)
 }
 
+@Suppress("UNUSED_PARAMETER")
 private fun resolveOptimalNoise(requested: Boolean): Boolean {
-    return requested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    return false
 }
 
 fun getBlurIntensity(context: Context): Int {
