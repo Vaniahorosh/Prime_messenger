@@ -123,6 +123,54 @@ object SettingsSupport {
         activity.finishAffinity()
     }
 
+    @JvmStatic
+    fun encodeHighQualityAvatarBytes(context: Context, uri: Uri): ByteArray? {
+        return try {
+            val maxDim = 640
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            var inSampleSize = 1
+            val srcW = bounds.outWidth
+            val srcH = bounds.outHeight
+            if (srcW > maxDim || srcH > maxDim) {
+                val halfW = srcW / 2
+                val halfH = srcH / 2
+                while ((halfW / inSampleSize) >= maxDim && (halfH / inSampleSize) >= maxDim) {
+                    inSampleSize *= 2
+                }
+            }
+            val decodeOpts = BitmapFactory.Options().apply {
+                this.inSampleSize = inSampleSize
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            }
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            } ?: return null
+            val w = bitmap.width
+            val h = bitmap.height
+            val scaled = if (w > maxDim || h > maxDim) {
+                val ratio = minOf(maxDim.toFloat() / w, maxDim.toFloat() / h)
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (w * ratio).toInt().coerceAtLeast(1),
+                    (h * ratio).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else {
+                bitmap
+            }
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 90, baos)
+            if (scaled !== bitmap) scaled.recycle()
+            bitmap.recycle()
+            baos.toByteArray()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     fun sendProfileUpdateOverBluetooth(context: Context) {
         try {
             val localAvatarUri = AvatarManager.getMyAvatarUri(context)
@@ -153,16 +201,20 @@ object SettingsSupport {
                     } else {
                         Uri.fromFile(File(localAvatarUri))
                     }
-                    context.contentResolver.openInputStream(uri)?.use { isStream ->
-                        val bitmap = BitmapFactory.decodeStream(isStream)
-                        if (bitmap != null) {
-                            val scaled = Bitmap.createScaledBitmap(bitmap, 96, 96, false)
-                            val baos = ByteArrayOutputStream()
-                            scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos)
+                    val isGif = localAvatarUri.lowercase().endsWith(".gif") || localAvatarUri.lowercase().contains("gif")
+                    if (isGif) {
+                        context.contentResolver.openInputStream(uri)?.use { isStream ->
+                            val bytes = isStream.readBytes()
+                            if (bytes.isNotEmpty()) {
+                                BluetoothConnectionManager.getInstance()
+                                    .broadcastPacket(0x07.toByte(), bytes)
+                            }
+                        }
+                    } else {
+                        val avatarBytes = encodeHighQualityAvatarBytes(context, uri)
+                        if (avatarBytes != null && avatarBytes.isNotEmpty()) {
                             BluetoothConnectionManager.getInstance()
-                                .broadcastPacket(0x07.toByte(), baos.toByteArray())
-                            if (scaled != bitmap) scaled.recycle()
-                            bitmap.recycle()
+                                .broadcastPacket(0x07.toByte(), avatarBytes)
                         }
                     }
                 } catch (e: Exception) {

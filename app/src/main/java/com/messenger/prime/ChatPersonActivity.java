@@ -4178,39 +4178,49 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 isManuallyDisconnected = true;
                 disconnectCurrentChat();
             } else if ("com.messenger.prime.AVATAR_CHANGED".equals(action) || AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED.equals(action) || "com.messenger.prime.ANIMATIONS_TOGGLED".equals(action) || "com.messenger.prime.NAME_CHANGED".equals(action) || "com.messenger.prime.ACCENT_CHANGED".equals(action) || "com.messenger.prime.THEME_CHANGED".equals(action) || ChatBubbleStyleManager.ACTION_BUBBLE_RADIUS_CHANGED.equals(action) || ChatBubbleStyleManager.ACTION_BUBBLE_STYLE_CHANGED.equals(action) || "com.messenger.prime.AVATAR_RADIUS_CHANGED".equals(action) || "com.messenger.prime.WALLPAPER_CHANGED".equals(action) || "com.messenger.prime.CHAT_UI_RADIUS_CHANGED".equals(action) || "com.messenger.prime.NAV_STYLE_CHANGED".equals(action)) {
-                applyChatUiCornerRadius();
-                reloadLocalProfileFromSettings();
-        if (isNotesChat()) {
-            String updatedName = NotesHelper.NOTES_CANONICAL_NAME;
-            targetUsername = updatedName;
-            if (tvChatName != null) tvChatName.setText(formatDisplayName(targetUsername));
-        } else {
-            String updatedName = AvatarManager.getContactDisplayName(ChatPersonActivity.this, targetUsername, deviceAddress, targetUsername);
-            if (!updatedName.isEmpty()) {
-                targetUsername = updatedName;
-                if (tvChatName != null) tvChatName.setText(formatDisplayName(targetUsername));
-            }
-        }
-        String contactAvatar = AvatarManager.getContactAvatarUriOrFile(ChatPersonActivity.this, targetUsername, targetUsername, deviceAddress);
-        if (contactAvatar == null) contactAvatar = remoteAvatarUri;
-        updateAvatarUi(contactAvatar, targetUsername);
+                boolean isAvatarChange = "com.messenger.prime.AVATAR_CHANGED".equals(action);
+                boolean isAvatarFrameChange = AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED.equals(action);
+                boolean isNameChange = "com.messenger.prime.NAME_CHANGED".equals(action);
+                boolean isAppearanceChange = !isAvatarChange && !isAvatarFrameChange && !isNameChange;
 
-        if (isNotesChat() && !isMultiSelectionModeActive()) {
-            View layoutHeaderInfo = findViewById(R.id.layoutHeaderInfoIsland);
-            if (layoutHeaderInfo != null) {
-                layoutHeaderInfo.setVisibility(View.GONE);
-            }
-        }
-                MaterialShapesWallpaperView wallpaperView = findViewById(R.id.vWallpaperBackground);
-                if (wallpaperView != null) {
-                    wallpaperView.setContactKey(targetUsername);
-                    wallpaperView.refreshWallpaper();
+                if (isAppearanceChange) {
+                    applyChatUiCornerRadius();
                 }
-                applyAccentToChatUi();
+                reloadLocalProfileFromSettings();
+                if (isNotesChat()) {
+                    String updatedName = NotesHelper.NOTES_CANONICAL_NAME;
+                    targetUsername = updatedName;
+                    if (tvChatName != null) tvChatName.setText(formatDisplayName(targetUsername));
+                } else {
+                    String updatedName = AvatarManager.getContactDisplayName(ChatPersonActivity.this, targetUsername, deviceAddress, targetUsername);
+                    if (!updatedName.isEmpty()) {
+                        targetUsername = updatedName;
+                        if (tvChatName != null) tvChatName.setText(formatDisplayName(targetUsername));
+                    }
+                }
+                if (isAvatarChange || isAvatarFrameChange || isAppearanceChange) {
+                    String contactAvatar = AvatarManager.getContactAvatarUriOrFile(ChatPersonActivity.this, targetUsername, targetUsername, deviceAddress);
+                    if (contactAvatar == null) contactAvatar = remoteAvatarUri;
+                    updateAvatarUi(contactAvatar, targetUsername);
+                }
+
+                if (isNotesChat() && !isMultiSelectionModeActive()) {
+                    View layoutHeaderInfo = findViewById(R.id.layoutHeaderInfoIsland);
+                    if (layoutHeaderInfo != null) {
+                        layoutHeaderInfo.setVisibility(View.GONE);
+                    }
+                }
+                if (isAppearanceChange) {
+                    MaterialShapesWallpaperView wallpaperView = findViewById(R.id.vWallpaperBackground);
+                    if (wallpaperView != null) {
+                        wallpaperView.setContactKey(targetUsername);
+                        wallpaperView.refreshWallpaper();
+                    }
+                    applyAccentToChatUi();
+                }
                 if (chatAdapter != null) {
-                    boolean isAvatarChange = "com.messenger.prime.AVATAR_CHANGED".equals(action);
                     chatAdapter.invalidateAppearanceCache(isAvatarChange);
-                    if (!isAvatarChange && !"com.messenger.prime.NAME_CHANGED".equals(action) && chatAdapter.getItemCount() > 0) {
+                    if (isAppearanceChange && chatAdapter.getItemCount() > 0) {
                         chatAdapter.notifyItemRangeChanged(0, chatAdapter.getItemCount(), "APPEARANCE_UPDATE");
                     }
                 }
@@ -10107,13 +10117,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             }
                         }
                     } else {
-                        Bitmap bitmap = decodeSampledBitmapFromUri(uri, 256, 256);
-                        if (bitmap != null) {
-                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, baos);
-                            avatarBytes = baos.toByteArray();
-                            bitmap.recycle();
-                        }
+                        avatarBytes = SettingsSupport.encodeHighQualityAvatarBytes(this, uri);
                     }
 
                     if (avatarBytes != null && avatarBytes.length > 0) {
@@ -10446,20 +10450,29 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         return false;
     }
 
+    private String lastReportedSendingMsgId = null;
+    private int lastReportedSendingProgress = -1;
+
     @Override
     public void onSendProgress(String deviceAddress, int progress) {
         if (!isMatchingDevice(deviceAddress)) return;
         runOnUiThread(() -> {
             String activeId = currentSendingMessageId != null ? currentSendingMessageId : activeSendingMessageId;
             if (progress >= 0 && progress < 100) {
-                if (chatAdapter != null && activeId != null) {
-                    chatAdapter.updateMessageSendingProgress(activeId, progress);
+                boolean sameMsg = activeId != null && activeId.equals(lastReportedSendingMsgId);
+                if (!sameMsg || progress == 0 || Math.abs(progress - lastReportedSendingProgress) >= 2) {
+                    lastReportedSendingMsgId = activeId;
+                    lastReportedSendingProgress = progress;
+                    if (chatAdapter != null && activeId != null) {
+                        chatAdapter.updateMessageSendingProgress(activeId, progress);
+                    }
                 }
                 showSendingProgressUi(progress);
             } else {
+                lastReportedSendingMsgId = null;
+                lastReportedSendingProgress = -1;
                 if (chatAdapter != null && activeId != null) {
                     chatAdapter.updateMessageSendingProgress(activeId, 100);
-                    chatAdapter.updateMessageStatusById(activeId, MessageStatus.SENT);
                     ChatHistoryManager.updateMessageStatus(ChatPersonActivity.this, targetUsername, activeId, MessageStatus.SENT);
                     ChatMessage sentMsg = chatAdapter.findMessageById(activeId);
                     String summaryStr = "Медиафайл";
