@@ -67,10 +67,11 @@ class MultiMediaGridAndReplyTest {
     }
 
     @Test
-    fun resolveMultiLayoutStyle_enforces10ItemGridCapAndPreservesExplicitChoices() {
+    fun resolveMultiLayoutStyle_allowsUnlimitedGridAndPreservesExplicitChoices() {
         assertEquals(MultiMediaLayoutHelper.STYLE_GRID, MultiMediaLayoutHelper.resolveMultiLayoutStyle("grid", 2))
         assertEquals(MultiMediaLayoutHelper.STYLE_GRID, MultiMediaLayoutHelper.resolveMultiLayoutStyle("grid", 10))
-        assertEquals(MultiMediaLayoutHelper.STYLE_COLLAGE, MultiMediaLayoutHelper.resolveMultiLayoutStyle("grid", 11))
+        assertEquals(MultiMediaLayoutHelper.STYLE_GRID, MultiMediaLayoutHelper.resolveMultiLayoutStyle("grid", 11))
+        assertEquals(MultiMediaLayoutHelper.STYLE_GRID, MultiMediaLayoutHelper.resolveMultiLayoutStyle("grid", 25))
         assertEquals(MultiMediaLayoutHelper.STYLE_COLLAGE, MultiMediaLayoutHelper.resolveMultiLayoutStyle("collage", 4))
         // Legacy fallback when explicit style is null
         assertEquals(MultiMediaLayoutHelper.STYLE_GRID, MultiMediaLayoutHelper.resolveMultiLayoutStyle(null, 2))

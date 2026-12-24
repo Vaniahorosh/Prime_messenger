@@ -67,9 +67,9 @@ public class AdaptiveMediaGridView extends ViewGroup {
         }
     }
 
-    private final TileSlot[] slots = new TileSlot[MAX_TILES];
-    private final MultiMediaLayoutHelper.TileLayout[] tileLayouts = new MultiMediaLayoutHelper.TileLayout[MAX_TILES];
-    private final float[] aspects = new float[MAX_TILES];
+    private TileSlot[] slots = new TileSlot[0];
+    private MultiMediaLayoutHelper.TileLayout[] tileLayouts = new MultiMediaLayoutHelper.TileLayout[0];
+    private float[] aspects = new float[0];
 
     private int activeCount = 0;
     private int gapPx;
@@ -130,6 +130,16 @@ public class AdaptiveMediaGridView extends ViewGroup {
         seamRadiusPx = 3f * density;
         topOuterRadiusPx = 14f * density;
         bottomOuterRadiusPx = 14f * density;
+    }
+
+    private void ensureCapacity(int requiredCount) {
+        if (requiredCount <= slots.length) return;
+        Context context = getContext();
+        int oldLen = slots.length;
+        int newLen = Math.max(requiredCount, oldLen + 4);
+        slots = java.util.Arrays.copyOf(slots, newLen);
+        tileLayouts = java.util.Arrays.copyOf(tileLayouts, newLen);
+        aspects = java.util.Arrays.copyOf(aspects, newLen);
 
         int playSize = Math.round(30 * density);
         int playPad = Math.round(6 * density);
@@ -140,8 +150,9 @@ public class AdaptiveMediaGridView extends ViewGroup {
         int checkMargin = Math.round(6 * density);
         int checkPad = Math.round(4.5f * density);
 
-        for (int i = 0; i < MAX_TILES; i++) {
+        for (int i = oldLen; i < newLen; i++) {
             tileLayouts[i] = new MultiMediaLayoutHelper.TileLayout();
+            aspects[i] = 1f;
 
             FrameLayout tile = new FrameLayout(context);
             tile.setVisibility(GONE);
@@ -203,17 +214,19 @@ public class AdaptiveMediaGridView extends ViewGroup {
     }
 
     public TileSlot getSlot(int index) {
-        if (index < 0 || index >= MAX_TILES) return null;
+        if (index < 0) return null;
+        ensureCapacity(index + 1);
         return slots[index];
     }
 
     public MultiMediaLayoutHelper.TileLayout getTileLayout(int index) {
-        if (index < 0 || index >= activeCount) return null;
+        if (index < 0 || index >= activeCount || index >= tileLayouts.length) return null;
         return tileLayouts[index];
     }
 
     public void setGridSpec(int count, @NonNull float[] itemAspects, float topOuterR, float bottomOuterR, float seamR, int gap) {
-        int clampedCount = Math.max(0, Math.min(MAX_TILES, count));
+        int clampedCount = Math.max(0, count);
+        ensureCapacity(clampedCount);
         boolean changed = (clampedCount != activeCount)
                 || Math.abs(topOuterR - topOuterRadiusPx) > 0.5f
                 || Math.abs(bottomOuterR - bottomOuterRadiusPx) > 0.5f
@@ -234,7 +247,7 @@ public class AdaptiveMediaGridView extends ViewGroup {
         seamRadiusPx = Math.max(0f, seamR);
         gapPx = Math.max(1, gap);
 
-        for (int i = 0; i < MAX_TILES; i++) {
+        for (int i = 0; i < slots.length; i++) {
             int vis = i < activeCount ? VISIBLE : GONE;
             if (slots[i].container.getVisibility() != vis) {
                 slots[i].container.setVisibility(vis);

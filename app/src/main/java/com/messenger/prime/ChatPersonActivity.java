@@ -839,17 +839,34 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
             String body = data;
             int sep = data.indexOf(":::");
-            if (sep > 0 && sep <= 64) {
+            if (sep > 0 && sep <= 192) {
                 String candidateId = data.substring(0, sep);
-                boolean validId = true;
+                boolean hasLineBreak = false;
+                boolean hasWhitespace = false;
                 for (int i = 0; i < candidateId.length(); i++) {
                     char ch = candidateId.charAt(i);
-                    if (Character.isWhitespace(ch) || ch == '\n' || ch == '\r') {
-                        validId = false;
+                    if (ch == '\n' || ch == '\r') {
+                        hasLineBreak = true;
                         break;
                     }
+                    if (Character.isWhitespace(ch)) {
+                        hasWhitespace = true;
+                    }
                 }
-                if (validId) {
+                boolean looksLikeTimestampId = false;
+                if (hasWhitespace && !hasLineBreak) {
+                    int us = candidateId.lastIndexOf('_');
+                    if (us >= 0 && candidateId.length() - us - 1 >= 10) {
+                        looksLikeTimestampId = true;
+                        for (int i = us + 1; i < candidateId.length(); i++) {
+                            if (!Character.isDigit(candidateId.charAt(i))) {
+                                looksLikeTimestampId = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!hasLineBreak && (!hasWhitespace || looksLikeTimestampId)) {
                     p.msgId = candidateId;
                     body = data.substring(sep + 3);
                 }
@@ -1052,10 +1069,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                             ));
                         }
                         if (!pending.items.isEmpty()) {
-                            if (pending.items.size() > MultiMediaLayoutHelper.MAX_GRID_ITEMS
-                                    && MultiMediaLayoutHelper.STYLE_GRID.equals(pending.multiMediaStyle)) {
-                                pending.multiMediaStyle = MultiMediaLayoutHelper.STYLE_COLLAGE;
-                            }
                             currentPendingAttachment = pending;
                             showPendingAttachmentBar(pending);
                         }
@@ -14894,10 +14907,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         if (explicitStyle != null) {
             pending.multiMediaStyle = MultiMediaLayoutHelper.resolveMultiLayoutStyle(explicitStyle, pending.items.size());
-        } else if (pending.items.size() > MultiMediaLayoutHelper.MAX_GRID_ITEMS
-                && MultiMediaLayoutHelper.STYLE_GRID.equals(pending.multiMediaStyle)) {
-            pending.multiMediaStyle = MultiMediaLayoutHelper.STYLE_COLLAGE;
-            PrimeNotification.INSTANCE.show(this, "Более 10 вложений — выбран коллаж", null);
         }
 
         this.currentPendingAttachment = pending;
@@ -15126,12 +15135,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             tvTitle.setText(isDirectSend ? "Отправить как" : "Способ отправки");
         }
 
-        boolean canUseGrid = itemCount <= MultiMediaLayoutHelper.MAX_GRID_ITEMS;
+        boolean canUseGrid = true;
         String activeStyle = MultiMediaLayoutHelper.resolveMultiLayoutStyle(currentStyle, itemCount);
 
         if (ivGridCheck != null) {
             ivGridCheck.setImageTintList(ColorStateList.valueOf(accent));
-            ivGridCheck.setVisibility(canUseGrid && MultiMediaLayoutHelper.STYLE_GRID.equals(activeStyle) ? View.VISIBLE : View.GONE);
+            ivGridCheck.setVisibility(MultiMediaLayoutHelper.STYLE_GRID.equals(activeStyle) ? View.VISIBLE : View.GONE);
         }
         if (ivCollageCheck != null) {
             ivCollageCheck.setImageTintList(ColorStateList.valueOf(accent));
@@ -15139,12 +15148,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
 
         if (tvGridSub != null) {
-            tvGridSub.setText(canUseGrid
-                    ? "Адаптивная сетка · " + itemCount + " влож."
-                    : "Недоступно: более 10 вложений (" + itemCount + ")");
+            tvGridSub.setText("Адаптивная сетка · " + itemCount + " влож.");
         }
         if (btnGrid != null) {
-            btnGrid.setAlpha(canUseGrid ? 1.0f : 0.45f);
+            btnGrid.setAlpha(1.0f);
             UIExtensionsKt.addBounceTouchEffect(btnGrid);
         }
         if (tvCollageSub != null) {
@@ -16090,10 +16097,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             MediaItem item = items.get(position);
             if (selected) {
                 if (!selectedItems.contains(item)) {
-                    if (selectedItems.size() >= 20) {
-                        PrimeNotification.INSTANCE.show(ChatPersonActivity.this, "Максимум 20 медиафайлов", null);
-                        return false;
-                    }
                     selectedItems.add(item);
                     notifyItemChanged(position, "sel_badge");
                     updateConfirmAttachmentButton();
@@ -16365,10 +16368,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     return false;
                 }
                 if (!selectedFileItems.contains(item)) {
-                    if (selectedFileItems.size() >= 20) {
-                        PrimeNotification.INSTANCE.show(ChatPersonActivity.this, "Максимум 20 файлов", null);
-                        return false;
-                    }
                     selectedFileItems.add(item);
                     notifyItemChanged(position, "sel_badge");
                     updateConfirmAttachmentButton();

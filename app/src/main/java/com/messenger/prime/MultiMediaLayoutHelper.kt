@@ -51,7 +51,7 @@ object MultiMediaLayoutHelper {
         seamRadiusPx: Float,
         outTiles: Array<TileLayout>
     ): Int {
-        val safeCount = count.coerceIn(0, min(MAX_GRID_ITEMS, outTiles.size))
+        val safeCount = count.coerceIn(0, outTiles.size)
         if (safeCount <= 0 || totalWidthPx <= 0) return 0
 
         val d = max(1f, density)
@@ -194,7 +194,25 @@ object MultiMediaLayoutHelper {
             7 -> if (a(0) >= 1.35f) intArrayOf(1, 3, 3) else intArrayOf(2, 2, 3)
             8 -> intArrayOf(2, 3, 3)
             9 -> intArrayOf(3, 3, 3)
-            else -> intArrayOf(2, 3, 2, 3) // 10
+            10 -> intArrayOf(2, 3, 2, 3)
+            else -> {
+                val rows = mutableListOf<Int>()
+                var remaining = count
+                if (remaining % 3 == 1) {
+                    rows.add(2)
+                    rows.add(2)
+                    remaining -= 4
+                } else if (remaining % 3 == 2) {
+                    rows.add(2)
+                    remaining -= 2
+                }
+                while (remaining > 0) {
+                    val take = min(3, remaining)
+                    rows.add(take)
+                    remaining -= take
+                }
+                rows.toIntArray()
+            }
         }
     }
 
@@ -228,7 +246,6 @@ object MultiMediaLayoutHelper {
     @JvmStatic
     fun resolveMultiLayoutStyle(explicitStyle: String?, itemCount: Int): String {
         if (itemCount <= 1) return STYLE_COLLAGE
-        if (itemCount > MAX_GRID_ITEMS) return STYLE_COLLAGE
         if (STYLE_GRID.equals(explicitStyle, ignoreCase = true)) return STYLE_GRID
         if (STYLE_COLLAGE.equals(explicitStyle, ignoreCase = true)) return STYLE_COLLAGE
         return if (itemCount == 2) STYLE_GRID else STYLE_COLLAGE

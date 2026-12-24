@@ -2111,10 +2111,8 @@ class PhotoEditorActivity : AppCompatActivity() {
             hasUserToggledCheckmarks = true
             if (checkedUriOrder.contains(uriStr)) {
                 checkedUriOrder.remove(uriStr)
-            } else if (checkedUriOrder.size < 20) {
-                checkedUriOrder.add(uriStr)
             } else {
-                PrimeNotification.show(this, "Максимум 20 медиафайлов")
+                checkedUriOrder.add(uriStr)
             }
             updateAttachCheckUi(b, animate = true)
             galleryStripAdapter?.notifyItemChanged(currentMediaIndex)

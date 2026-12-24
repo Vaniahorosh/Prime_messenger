@@ -1087,9 +1087,6 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
             return (currentPage + 1) + "/" + items.size() + " • " + timeStr;
         }
-        if (items.size() > AdaptiveMediaGridView.MAX_TILES) {
-            return AdaptiveMediaGridView.MAX_TILES + "/" + items.size() + " • " + timeStr;
-        }
         return timeStr;
     }
 
@@ -6389,7 +6386,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         Context ctx = grid.getContext();
         ensureAppearanceCache(ctx);
 
-        int count = Math.min(AdaptiveMediaGridView.MAX_TILES, items.size());
+        int count = items.size();
         float[] itemAspects = new float[count];
         String msgId = message != null ? message.getMessageId() : null;
 
