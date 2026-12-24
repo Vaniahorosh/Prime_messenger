@@ -2664,9 +2664,6 @@ class MediaPlayerActivity : AppCompatActivity() {
         val desc = if (landscape) "Обычный режим" else "Повернуть экран"
         btnFullscreen.contentDescription = desc
         btnFullscreenTop.contentDescription = desc
-        if (showBadge) {
-            showIslandBadge(if (landscape) "Широкий режим" else "Обычный режим")
-        }
     }
 
     private fun positionTopOrientationButton(knownDims: Pair<Int, Int>? = null) {
