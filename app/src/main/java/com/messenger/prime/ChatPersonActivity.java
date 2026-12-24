@@ -2631,6 +2631,8 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         chatAdapter.setOnStickerPackClickListener(this::showStickerPackBottomSheet);
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         layoutManager.setStackFromEnd(true);
+        layoutManager.setItemPrefetchEnabled(true);
+        layoutManager.setInitialPrefetchItemCount(6);
         rvMessages.setLayoutManager(layoutManager);
         rvMessages.setAdapter(chatAdapter);
 
@@ -2651,8 +2653,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
         rvMessages.setItemViewCacheSize(25);
         RecyclerView.RecycledViewPool chatViewPool = new RecyclerView.RecycledViewPool();
-        chatViewPool.setMaxRecycledViews(1, 25);
-        chatViewPool.setMaxRecycledViews(2, 25);
+        chatViewPool.setMaxRecycledViews(0, 15);
+        chatViewPool.setMaxRecycledViews(1, 30);
+        chatViewPool.setMaxRecycledViews(2, 30);
+        chatViewPool.setMaxRecycledViews(3, 15);
         rvMessages.setRecycledViewPool(chatViewPool);
         rvMessages.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
             @Override
@@ -2793,8 +2797,13 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 super.onScrollStateChanged(recyclerView, newState);
+                boolean scrolling = newState != RecyclerView.SCROLL_STATE_IDLE;
+                if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                    setChatBlurAutoUpdate(false);
+                } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    setChatBlurAutoUpdate(true);
+                }
                 if (chatAdapter != null) {
-                    boolean scrolling = newState != RecyclerView.SCROLL_STATE_IDLE;
                     chatAdapter.setScrolling(scrolling);
                     if (!scrolling) {
                         chatAdapter.resumeVisibleVideoPreviews(recyclerView);
@@ -14263,7 +14272,10 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
 
     private void attachExpandableSheetScrollListener(RecyclerView recyclerView) {
         if (recyclerView == null) return;
+        final int collapseUpThresholdPx = (int) (140f * getResources().getDisplayMetrics().density);
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            private int cumulativeScrollUpPx = 0;
+
             @Override
             public void onScrolled(@androidx.annotation.NonNull RecyclerView rv, int dx, int dy) {
                 if (!isAttachmentPanelOpen || layoutSectionsContainer == null || layoutAttachmentPanel == null) return;
@@ -14279,16 +14291,28 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                         ? layoutSectionsContainer.getHeight()
                         : baseHeight;
 
-                if (dy > 0 && currentHeight < maxHeight) {
-                    applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
-                } else if (dy < 0 && !rv.canScrollVertically(-1) && currentHeight > baseHeight) {
-                    applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                if (dy > 0) {
+                    cumulativeScrollUpPx = 0;
+                    if (currentHeight < maxHeight) {
+                        applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                    }
+                } else if (dy < 0 && currentHeight > baseHeight) {
+                    if (!rv.canScrollVertically(-1)) {
+                        cumulativeScrollUpPx = 0;
+                        applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                    } else {
+                        cumulativeScrollUpPx += Math.abs(dy);
+                        if (cumulativeScrollUpPx >= collapseUpThresholdPx) {
+                            applyAttachmentSheetHeight(currentHeight + dy, baseHeight, maxHeight);
+                        }
+                    }
                 }
             }
 
             @Override
             public void onScrollStateChanged(@androidx.annotation.NonNull RecyclerView rv, int newState) {
                 if (newState != RecyclerView.SCROLL_STATE_IDLE) return;
+                cumulativeScrollUpPx = 0;
                 if (!isAttachmentPanelOpen || layoutSectionsContainer == null || layoutAttachmentPanel == null) return;
                 int baseHeight = computeAttachmentSheetBaseHeightPx();
                 int maxHeight = computeAttachmentSheetMaxHeightPx();
@@ -14297,9 +14321,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 int currentHeight = layoutSectionsContainer.getHeight();
                 if (currentHeight <= baseHeight || currentHeight >= maxHeight) return;
 
-                if (!rv.canScrollVertically(-1)) {
+                if (!rv.canScrollVertically(-1) || attachmentExpandProgress < 0.55f) {
                     animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
-                } else if (attachmentExpandProgress >= 0.80f) {
+                } else {
                     animateAttachmentSheetToHeight(maxHeight, baseHeight, maxHeight);
                 }
             }
@@ -18096,21 +18120,28 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 chipBlur.setBackground(bg);
 
                 Integer desiredTint = selected ? ColorUtils.setAlphaComponent(accentColor, 204) : null;
-                if (chipBlur.getTag(R.id.tag_blur_setup_sig) == null || chipBlur.getWidth() == 0) {
-                    BlurViewKt.setupBlur(chipBlur, rootView, 18f, desiredTint, windowBg);
-                    chipBlur.setClipToOutline(true);
-                    chipBlur.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                        @Override
-                        public void getOutline(View view, android.graphics.Outline outline) {
-                            if (view.getWidth() > 0 && view.getHeight() > 0) {
-                                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
-                            }
-                        }
-                    });
+                if (BlurViewKt.isLowEndDevice(this)) {
+                    chipBlur.setBlurAutoUpdate(false);
+                    chipBlur.setBlurEnabled(false);
+                    bg.setColor(desiredTint != null ? desiredTint : BlurViewKt.getLowRamBlurFallbackColor(this));
+                    chipBlur.setBackground(bg);
                 } else {
-                    BlurViewKt.applyBlurIntensity(chipBlur, 18f, blurLevel, desiredTint);
+                    if (chipBlur.getTag(R.id.tag_blur_setup_sig) == null || chipBlur.getWidth() == 0) {
+                        BlurViewKt.setupBlur(chipBlur, rootView, 18f, desiredTint, windowBg);
+                        chipBlur.setClipToOutline(true);
+                        chipBlur.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                            @Override
+                            public void getOutline(View view, android.graphics.Outline outline) {
+                                if (view.getWidth() > 0 && view.getHeight() > 0) {
+                                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
+                                }
+                            }
+                        });
+                    } else {
+                        BlurViewKt.applyBlurIntensity(chipBlur, 18f, blurLevel, desiredTint);
+                    }
+                    BlurViewKt.setBlurAutoUpdateSafe(chipBlur, isNotesChat());
                 }
-                BlurViewKt.setBlurAutoUpdateSafe(chipBlur, isNotesChat());
             }
         }
     }

@@ -176,9 +176,21 @@ private fun isDarkMode(context: Context): Boolean {
     return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 }
 
-private fun isLowRamDevice(context: Context): Boolean {
-    return (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+@Volatile
+private var cachedIsLowEndDevice: Boolean? = null
+
+fun isLowEndDevice(context: Context): Boolean {
+    cachedIsLowEndDevice?.let { return it }
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val isLowRam = am?.isLowRamDevice == true
+    val lowMemClass = (am?.memoryClass ?: 256) <= 192
+    val oldAndWeakCpu = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && Runtime.getRuntime().availableProcessors() <= 4
+    val result = isLowRam || lowMemClass || oldAndWeakCpu
+    cachedIsLowEndDevice = result
+    return result
 }
+
+private fun isLowRamDevice(context: Context): Boolean = isLowEndDevice(context)
 
 /**
  * Calibrated translucent M3 frosted glass tint for light/dark themes.
