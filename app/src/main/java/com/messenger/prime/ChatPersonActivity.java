@@ -411,10 +411,12 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private boolean isAttachmentPanelOpen = false;
     private float attachmentExpandProgress = 0f;
     private int attachmentStatusBarTopPx = 0;
+    private int attachmentBottomInsetPx = 0;
     private int attachmentBaseSectionsHeightPx = 0;
-    private int attachmentBaseChromeHeightPx = 0;
-    private int attachmentBaseDragHandleTopMarginPx = 0;
-    private android.animation.ValueAnimator attachmentExpandAnimator = null;
+    private boolean attachmentSheetCallbackRegistered = false;
+    private View layoutAttachmentBottomBar = null;
+    private View btnOpenSystemGalleryRef = null;
+    private View btnOpenSystemFileManagerRef = null;
     private PrimeVideoMessageRecorder videoMessageRecorder;
     private OnBackPressedCallback chatBackCallback;
     private com.messenger.prime.emoji.PrimeEmojiPanelHelper emojiPanelHelper;
@@ -13420,18 +13422,96 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         }
 
         attachmentDialog.setOnShowListener(dialog -> {
+            View coordinator = attachmentDialog.findViewById(com.google.android.material.R.id.coordinator);
             View bottomSheetView = attachmentDialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
             if (bottomSheetView != null) {
                 bottomSheetView.setBackgroundColor(Color.TRANSPARENT);
+                int statusTop = attachmentStatusBarTopPx > 0 ? attachmentStatusBarTopPx : getStatusBarHeight();
+                int coordinatorHeight = (coordinator != null && coordinator.getHeight() > 0)
+                        ? coordinator.getHeight()
+                        : getResources().getDisplayMetrics().heightPixels;
+                int maxSheetHeight = Math.max(computeAttachmentSheetBaseHeightPx(), coordinatorHeight - statusTop);
+
                 ViewGroup.LayoutParams lp = bottomSheetView.getLayoutParams();
                 if (lp != null) {
-                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    lp.height = maxSheetHeight;
                     bottomSheetView.setLayoutParams(lp);
                 }
+                if (layoutAttachmentPanel != null) {
+                    ViewGroup.LayoutParams plp = layoutAttachmentPanel.getLayoutParams();
+                    if (plp != null) {
+                        plp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                        layoutAttachmentPanel.setLayoutParams(plp);
+                    }
+                    if (layoutAttachmentPanel instanceof ViewGroup && ((ViewGroup) layoutAttachmentPanel).getChildCount() > 0) {
+                        View innerContent = ((ViewGroup) layoutAttachmentPanel).getChildAt(0);
+                        ViewGroup.LayoutParams ilp = innerContent.getLayoutParams();
+                        if (ilp != null) {
+                            ilp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                            innerContent.setLayoutParams(ilp);
+                        }
+                    }
+                }
+                if (layoutSectionsContainer != null && layoutSectionsContainer.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) layoutSectionsContainer.getLayoutParams();
+                    slp.height = 0;
+                    slp.weight = 1f;
+                    layoutSectionsContainer.setLayoutParams(slp);
+                }
+
+                float density = getResources().getDisplayMetrics().density;
+                int desiredHalfHeightPx = (int) (412f * density) + attachmentBottomInsetPx;
+                float halfRatio = Math.max(0.42f, Math.min(0.68f, desiredHalfHeightPx / (float) Math.max(1, coordinatorHeight)));
+
                 BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheetView);
-                behavior.setFitToContents(true);
+                behavior.setFitToContents(false);
                 behavior.setSkipCollapsed(true);
-                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setHideable(true);
+                behavior.setDraggable(true);
+                behavior.setExpandedOffset(statusTop);
+                behavior.setHalfExpandedRatio(halfRatio);
+
+                if (!attachmentSheetCallbackRegistered) {
+                    attachmentSheetCallbackRegistered = true;
+                    behavior.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
+                        @Override
+                        public void onStateChanged(@androidx.annotation.NonNull View sheet, int newState) {
+                            int coordH = (coordinator != null && coordinator.getHeight() > 0)
+                                    ? coordinator.getHeight()
+                                    : getResources().getDisplayMetrics().heightPixels;
+                            updateAttachmentSheetPinnedBar(sheet, coordH, behavior);
+                            if (newState == BottomSheetBehavior.STATE_HALF_EXPANDED || newState == BottomSheetBehavior.STATE_EXPANDED) {
+                                int expandedTop = behavior.getExpandedOffset();
+                                int halfTop = Math.round(coordH * (1f - behavior.getHalfExpandedRatio()));
+                                int liftPx = newState == BottomSheetBehavior.STATE_HALF_EXPANDED ? Math.max(0, halfTop - expandedTop) : 0;
+                                applyAttachmentGridBottomPadding(liftPx);
+                            } else if (newState == BottomSheetBehavior.STATE_HIDDEN) {
+                                if (attachmentDialog != null && attachmentDialog.isShowing()) {
+                                    attachmentDialog.dismiss();
+                                }
+                            }
+                        }
+
+                        @Override
+                        public void onSlide(@androidx.annotation.NonNull View sheet, float slideOffset) {
+                            int coordH = (coordinator != null && coordinator.getHeight() > 0)
+                                    ? coordinator.getHeight()
+                                    : getResources().getDisplayMetrics().heightPixels;
+                            updateAttachmentSheetPinnedBar(sheet, coordH, behavior);
+                        }
+                    });
+                }
+
+                behavior.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
+                bottomSheetView.post(() -> {
+                    int coordH = (coordinator != null && coordinator.getHeight() > 0)
+                            ? coordinator.getHeight()
+                            : getResources().getDisplayMetrics().heightPixels;
+                    updateAttachmentSheetPinnedBar(bottomSheetView, coordH, behavior);
+                    int expandedTop = behavior.getExpandedOffset();
+                    int halfTop = Math.round(coordH * (1f - behavior.getHalfExpandedRatio()));
+                    applyAttachmentGridBottomPadding(Math.max(0, halfTop - expandedTop));
+                });
             }
             if (layoutAttachmentPanel != null) {
                 layoutAttachmentPanel.setVisibility(View.VISIBLE);
@@ -13458,7 +13538,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         });
 
         layoutAttachmentPanel = dialogView.findViewById(R.id.layoutAttachmentPanel);
+        layoutAttachmentBottomBar = dialogView.findViewById(R.id.layoutAttachmentBottomBar);
+        btnOpenSystemGalleryRef = dialogView.findViewById(R.id.btnOpenSystemGallery);
+        btnOpenSystemFileManagerRef = dialogView.findViewById(R.id.btnOpenSystemFileManager);
         if (layoutAttachmentPanel != null) {
+            View dragHandle = layoutAttachmentPanel.findViewById(R.id.vAttachmentDragHandle);
+            if (dragHandle != null) {
+                dragHandle.setOnClickListener(v -> toggleAttachmentSheetExpanded());
+            }
             layoutAttachmentPanel.setVisibility(View.VISIBLE);
             final int baseBottomPad = (int) (12 * getResources().getDisplayMetrics().density);
             ViewCompat.setOnApplyWindowInsetsListener(layoutAttachmentPanel, (v, insets) -> {
@@ -13467,6 +13554,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
                 attachmentStatusBarTopPx = Math.max(sysBars.top, cutout.top);
                 int bottomInset = Math.max(sysBars.bottom, Math.max(cutout.bottom, ime.bottom));
+                attachmentBottomInsetPx = bottomInset;
                 v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), baseBottomPad + bottomInset);
                 return insets;
             });
@@ -13604,7 +13692,6 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     }
             );
             rvGalleryGrid.addOnItemTouchListener(galleryDragSelectHelper);
-            attachExpandableSheetScrollListener(rvGalleryGrid);
         }
 
         if (rvFilesGrid != null) {
@@ -14141,206 +14228,65 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         return attachmentBaseSectionsHeightPx;
     }
 
-    private int computeAttachmentSheetMaxHeightPx() {
-        int baseHeight = computeAttachmentSheetBaseHeightPx();
-        if (layoutAttachmentPanel == null || layoutSectionsContainer == null) return baseHeight;
-        int containerHeight = 0;
-        if (attachmentDialog != null) {
-            View coordinator = attachmentDialog.findViewById(com.google.android.material.R.id.coordinator);
-            if (coordinator != null && coordinator.getHeight() > 0) {
-                containerHeight = coordinator.getHeight();
-            }
-        }
-        if (containerHeight <= 0 && getWindow() != null && getWindow().getDecorView() != null) {
-            containerHeight = getWindow().getDecorView().getHeight();
-        }
-        if (containerHeight <= 0) {
-            containerHeight = getResources().getDisplayMetrics().heightPixels;
-        }
-        if (attachmentExpandProgress <= 0.01f && layoutAttachmentPanel.getHeight() > layoutSectionsContainer.getHeight()) {
-            attachmentBaseChromeHeightPx = layoutAttachmentPanel.getHeight() - layoutSectionsContainer.getHeight();
-        }
-        int baseChrome = attachmentBaseChromeHeightPx > 0
-                ? attachmentBaseChromeHeightPx
-                : Math.max(0, layoutAttachmentPanel.getHeight() - layoutSectionsContainer.getHeight());
-        int statusTop = attachmentStatusBarTopPx > 0 ? attachmentStatusBarTopPx : getStatusBarHeight();
-        return Math.max(baseHeight, containerHeight - baseChrome - statusTop);
-    }
+    private void updateAttachmentSheetPinnedBar(View sheet, int coordinatorHeight, BottomSheetBehavior<View> behavior) {
+        if (sheet == null || behavior == null || coordinatorHeight <= 0) return;
+        int expandedTop = behavior.getExpandedOffset();
+        int halfTop = Math.round(coordinatorHeight * (1f - behavior.getHalfExpandedRatio()));
+        float maxLift = expandedTop - halfTop;
+        float pinShift = Math.max(maxLift, expandedTop - sheet.getTop());
 
-    private void applyAttachmentSheetHeight(int targetHeightPx, int baseHeightPx, int maxHeightPx) {
-        if (layoutSectionsContainer == null) return;
-        int clamped = Math.max(baseHeightPx, Math.min(maxHeightPx, targetHeightPx));
-        int range = Math.max(1, maxHeightPx - baseHeightPx);
-        float progress = (clamped - baseHeightPx) / (float) range;
-
-        boolean heightChanged = false;
-        ViewGroup.LayoutParams lp = layoutSectionsContainer.getLayoutParams();
-        if (lp != null && lp.height != clamped) {
-            lp.height = clamped;
-            layoutSectionsContainer.setLayoutParams(lp);
-            heightChanged = true;
+        if (layoutAttachmentBottomBar != null) {
+            layoutAttachmentBottomBar.setTranslationY(pinShift);
+        }
+        if (btnOpenSystemGalleryRef != null) {
+            btnOpenSystemGalleryRef.setTranslationY(pinShift);
+        }
+        if (btnOpenSystemFileManagerRef != null) {
+            btnOpenSystemFileManagerRef.setTranslationY(pinShift);
         }
 
+        int range = Math.max(1, halfTop - expandedTop);
+        float progress = Math.max(0f, Math.min(1f, (halfTop - sheet.getTop()) / (float) range));
         if (Math.abs(progress - attachmentExpandProgress) > 0.004f) {
             attachmentExpandProgress = progress;
             if (layoutAttachmentPanel != null) {
-                View dragHandle = layoutAttachmentPanel.findViewById(R.id.vAttachmentDragHandle);
-                if (dragHandle != null) {
-                    ViewGroup.MarginLayoutParams hlp = (ViewGroup.MarginLayoutParams) dragHandle.getLayoutParams();
-                    if (hlp != null) {
-                        if (attachmentBaseDragHandleTopMarginPx == 0) {
-                            attachmentBaseDragHandleTopMarginPx = hlp.topMargin;
-                        }
-                        int statusTop = attachmentStatusBarTopPx > 0 ? attachmentStatusBarTopPx : getStatusBarHeight();
-                        int targetTop = attachmentBaseDragHandleTopMarginPx + (int) (statusTop * progress);
-                        if (hlp.topMargin != targetTop) {
-                            hlp.topMargin = targetTop;
-                            dragHandle.setLayoutParams(hlp);
-                        }
-                    }
-                }
                 layoutAttachmentPanel.invalidateOutline();
             }
-        } else if (heightChanged && layoutAttachmentPanel != null) {
-            layoutAttachmentPanel.invalidateOutline();
         }
     }
 
-    private void animateAttachmentSheetToHeight(int targetHeightPx, int baseHeightPx, int maxHeightPx) {
-        if (layoutSectionsContainer == null) return;
-        if (attachmentExpandAnimator != null) {
-            attachmentExpandAnimator.cancel();
-            attachmentExpandAnimator = null;
-        }
-        int startHeight = layoutSectionsContainer.getHeight() > 0
-                ? layoutSectionsContainer.getHeight()
-                : baseHeightPx;
-        if (startHeight == targetHeightPx) return;
-        if (PrimeTransitions.areAnimationsDisabled(this)) {
-            applyAttachmentSheetHeight(targetHeightPx, baseHeightPx, maxHeightPx);
-            return;
-        }
-        attachmentExpandAnimator = android.animation.ValueAnimator.ofInt(startHeight, targetHeightPx);
-        attachmentExpandAnimator.setDuration(180L);
-        attachmentExpandAnimator.setInterpolator(new androidx.interpolator.view.animation.FastOutSlowInInterpolator());
-        attachmentExpandAnimator.addUpdateListener(anim -> {
-            int val = (int) anim.getAnimatedValue();
-            applyAttachmentSheetHeight(val, baseHeightPx, maxHeightPx);
-        });
-        attachmentExpandAnimator.start();
-    }
-
-    private void resetAttachmentSheetExpansion(boolean animate) {
-        int baseHeight = computeAttachmentSheetBaseHeightPx();
-        if (attachmentExpandAnimator != null) {
-            attachmentExpandAnimator.cancel();
-            attachmentExpandAnimator = null;
-        }
-        if (animate && layoutSectionsContainer != null && layoutSectionsContainer.getHeight() > baseHeight) {
-            int maxHeight = computeAttachmentSheetMaxHeightPx();
-            animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
-            return;
-        }
-        if (layoutSectionsContainer != null) {
-            ViewGroup.LayoutParams lp = layoutSectionsContainer.getLayoutParams();
-            if (lp != null && lp.height != baseHeight) {
-                lp.height = baseHeight;
-                layoutSectionsContainer.setLayoutParams(lp);
+    private void applyAttachmentGridBottomPadding(int liftPx) {
+        int basePad = (int) (8f * getResources().getDisplayMetrics().density);
+        int targetPad = basePad + Math.max(0, liftPx);
+        RecyclerView[] grids = new RecyclerView[]{ rvGalleryGrid, rvFilesGrid, rvMusicGrid };
+        for (RecyclerView rv : grids) {
+            if (rv != null && rv.getPaddingBottom() != targetPad) {
+                rv.setPadding(rv.getPaddingLeft(), rv.getPaddingTop(), rv.getPaddingRight(), targetPad);
             }
         }
+    }
+
+    private void toggleAttachmentSheetExpanded() {
+        if (attachmentDialog == null) return;
+        View bottomSheetView = attachmentDialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+        if (bottomSheetView == null) return;
+        BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheetView);
+        if (behavior.getState() == BottomSheetBehavior.STATE_EXPANDED) {
+            behavior.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
+        } else {
+            behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        }
+    }
+
+    private void resetAttachmentSheetExpansion(boolean ignoredAnimate) {
         attachmentExpandProgress = 0f;
-        if (!animate) {
-            attachmentBaseChromeHeightPx = 0;
-        }
+        if (layoutAttachmentBottomBar != null) layoutAttachmentBottomBar.setTranslationY(0f);
+        if (btnOpenSystemGalleryRef != null) btnOpenSystemGalleryRef.setTranslationY(0f);
+        if (btnOpenSystemFileManagerRef != null) btnOpenSystemFileManagerRef.setTranslationY(0f);
+        applyAttachmentGridBottomPadding(0);
         if (layoutAttachmentPanel != null) {
-            View dragHandle = layoutAttachmentPanel.findViewById(R.id.vAttachmentDragHandle);
-            if (dragHandle != null && attachmentBaseDragHandleTopMarginPx > 0) {
-                ViewGroup.MarginLayoutParams hlp = (ViewGroup.MarginLayoutParams) dragHandle.getLayoutParams();
-                if (hlp != null && hlp.topMargin != attachmentBaseDragHandleTopMarginPx) {
-                    hlp.topMargin = attachmentBaseDragHandleTopMarginPx;
-                    dragHandle.setLayoutParams(hlp);
-                }
-            }
             layoutAttachmentPanel.invalidateOutline();
         }
-    }
-
-    private void attachExpandableSheetScrollListener(RecyclerView recyclerView) {
-        if (recyclerView == null) return;
-        final int collapseUpThresholdPx = (int) (100f * getResources().getDisplayMetrics().density);
-        if (layoutAttachmentPanel != null) {
-            View dragHandle = layoutAttachmentPanel.findViewById(R.id.vAttachmentDragHandle);
-            if (dragHandle != null) {
-                dragHandle.setOnClickListener(v -> {
-                    int baseHeight = computeAttachmentSheetBaseHeightPx();
-                    int maxHeight = computeAttachmentSheetMaxHeightPx();
-                    if (maxHeight <= baseHeight) return;
-                    if (attachmentExpandProgress >= 0.5f) {
-                        animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
-                    } else {
-                        animateAttachmentSheetToHeight(maxHeight, baseHeight, maxHeight);
-                    }
-                });
-            }
-        }
-        recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            private int cumulativeScrollUpPx = 0;
-
-            @Override
-            public void onScrolled(@androidx.annotation.NonNull RecyclerView rv, int dx, int dy) {
-                if (!isAttachmentPanelOpen || layoutSectionsContainer == null || layoutAttachmentPanel == null) return;
-                if (rv.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING) return;
-                if (attachmentExpandAnimator != null && attachmentExpandAnimator.isRunning()) {
-                    return;
-                }
-                int baseHeight = computeAttachmentSheetBaseHeightPx();
-                int maxHeight = computeAttachmentSheetMaxHeightPx();
-                if (maxHeight <= baseHeight) return;
-
-                int currentHeight = layoutSectionsContainer.getHeight() > 0
-                        ? layoutSectionsContainer.getHeight()
-                        : baseHeight;
-
-                if (dy > 0) {
-                    cumulativeScrollUpPx = 0;
-                    if (currentHeight < maxHeight) {
-                        int step = Math.min(dy, (int) (48f * getResources().getDisplayMetrics().density));
-                        applyAttachmentSheetHeight(currentHeight + step, baseHeight, maxHeight);
-                    }
-                } else if (dy < 0 && currentHeight > baseHeight) {
-                    if (!rv.canScrollVertically(-1)) {
-                        cumulativeScrollUpPx = 0;
-                        int step = Math.max(dy, (int) (-48f * getResources().getDisplayMetrics().density));
-                        applyAttachmentSheetHeight(currentHeight + step, baseHeight, maxHeight);
-                    } else {
-                        cumulativeScrollUpPx += Math.abs(dy);
-                        if (cumulativeScrollUpPx >= collapseUpThresholdPx) {
-                            int step = Math.max(dy, (int) (-48f * getResources().getDisplayMetrics().density));
-                            applyAttachmentSheetHeight(currentHeight + step, baseHeight, maxHeight);
-                        }
-                    }
-                }
-            }
-
-            @Override
-            public void onScrollStateChanged(@androidx.annotation.NonNull RecyclerView rv, int newState) {
-                if (newState != RecyclerView.SCROLL_STATE_IDLE) return;
-                cumulativeScrollUpPx = 0;
-                if (!isAttachmentPanelOpen || layoutSectionsContainer == null || layoutAttachmentPanel == null) return;
-                int baseHeight = computeAttachmentSheetBaseHeightPx();
-                int maxHeight = computeAttachmentSheetMaxHeightPx();
-                if (maxHeight <= baseHeight) return;
-
-                int currentHeight = layoutSectionsContainer.getHeight();
-                if (currentHeight <= baseHeight || currentHeight >= maxHeight) return;
-
-                if (!rv.canScrollVertically(-1) || attachmentExpandProgress < 0.50f) {
-                    animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
-                } else {
-                    animateAttachmentSheetToHeight(maxHeight, baseHeight, maxHeight);
-                }
-            }
-        });
     }
 
     private void applyAttachmentPanelAppearance() {

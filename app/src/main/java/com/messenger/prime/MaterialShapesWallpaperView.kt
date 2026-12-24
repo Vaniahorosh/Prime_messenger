@@ -693,7 +693,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
         } else {
             delayMs.coerceAtLeast(0L)
         }
-        val minFrameIntervalNs = if (isWeakDeviceCached) 32_000_000L else 15_500_000L
+        val minFrameIntervalNs = if (isWeakDeviceCached) 32_000_000L else 32_000_000L
         var lastWaveFrameNs = 0L
 
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -705,7 +705,7 @@ class MaterialShapesWallpaperView @JvmOverloads constructor(
             addUpdateListener { va ->
                 val v = va.animatedValue as Float
                 animProgress = v
-                if (isLoopingPatternAnim || v >= 1f || v <= 0f) {
+                if (v >= 1f || v <= 0f) {
                     lastWaveFrameNs = System.nanoTime()
                     invalidate()
                 } else {

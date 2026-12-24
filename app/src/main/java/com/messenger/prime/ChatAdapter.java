@@ -954,20 +954,32 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             this.bl = Math.max(0f, bl);
         }
 
+        private final android.graphics.Path cachedPath = new android.graphics.Path();
+        private final float[] cachedRadii = new float[8];
+        private int lastW = -1;
+        private int lastH = -1;
+
         @Override
         public void getOutline(View view, Outline outline) {
             int w = view.getWidth();
             int h = view.getHeight();
             if (w <= 0 || h <= 0) return;
-            android.graphics.Path path = new android.graphics.Path();
-            float[] radii = new float[]{tl, tl, tr, tr, br, br, bl, bl};
-            path.addRoundRect(0f, 0f, (float) w, (float) h, radii, android.graphics.Path.Direction.CW);
+            if (w != lastW || h != lastH || cachedPath.isEmpty()) {
+                lastW = w;
+                lastH = h;
+                cachedRadii[0] = tl; cachedRadii[1] = tl;
+                cachedRadii[2] = tr; cachedRadii[3] = tr;
+                cachedRadii[4] = br; cachedRadii[5] = br;
+                cachedRadii[6] = bl; cachedRadii[7] = bl;
+                cachedPath.rewind();
+                cachedPath.addRoundRect(0f, 0f, (float) w, (float) h, cachedRadii, android.graphics.Path.Direction.CW);
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                outline.setPath(path);
+                outline.setPath(cachedPath);
             } else {
                 @SuppressWarnings("deprecation")
                 boolean ignored = true;
-                outline.setConvexPath(path);
+                outline.setConvexPath(cachedPath);
             }
         }
     }
@@ -1043,11 +1055,17 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private void applyTimePillColors(View timeContainer, TextView tvTime, ImageView ivStatus, ChatMessage message, boolean isBrightBg) {
         int textColor = isBrightBg ? Color.parseColor("#0F172A") : Color.parseColor("#F8FAFC");
         int pillBg = isBrightBg ? Color.argb(185, 255, 255, 255) : Color.argb(145, 15, 23, 42);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.RECTANGLE);
+        android.graphics.drawable.Drawable existing = timeContainer.getBackground();
+        GradientDrawable gd;
+        if (existing instanceof GradientDrawable) {
+            gd = (GradientDrawable) existing;
+        } else {
+            gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.RECTANGLE);
+            timeContainer.setBackground(gd);
+        }
         gd.setCornerRadius(12f * cachedDensity);
         gd.setColor(pillBg);
-        timeContainer.setBackground(gd);
         tvTime.setTextColor(textColor);
         if (ivStatus != null && message != null && message.getMessageStatus() != MessageStatus.READ) {
             ivStatus.setImageTintList(ColorStateList.valueOf(textColor));
