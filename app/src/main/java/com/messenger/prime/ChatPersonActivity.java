@@ -412,6 +412,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private float attachmentExpandProgress = 0f;
     private int attachmentStatusBarTopPx = 0;
     private int attachmentBaseSectionsHeightPx = 0;
+    private int attachmentBaseChromeHeightPx = 0;
     private int attachmentBaseDragHandleTopMarginPx = 0;
     private android.animation.ValueAnimator attachmentExpandAnimator = null;
     private PrimeVideoMessageRecorder videoMessageRecorder;
@@ -14139,15 +14140,27 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
     private int computeAttachmentSheetMaxHeightPx() {
         int baseHeight = computeAttachmentSheetBaseHeightPx();
         if (layoutAttachmentPanel == null || layoutSectionsContainer == null) return baseHeight;
-        int windowHeight = getWindow() != null && getWindow().getDecorView() != null
-                ? getWindow().getDecorView().getHeight()
-                : 0;
-        if (windowHeight <= 0) {
-            windowHeight = getResources().getDisplayMetrics().heightPixels;
+        int containerHeight = 0;
+        if (attachmentDialog != null) {
+            View coordinator = attachmentDialog.findViewById(com.google.android.material.R.id.coordinator);
+            if (coordinator != null && coordinator.getHeight() > 0) {
+                containerHeight = coordinator.getHeight();
+            }
         }
+        if (containerHeight <= 0 && getWindow() != null && getWindow().getDecorView() != null) {
+            containerHeight = getWindow().getDecorView().getHeight();
+        }
+        if (containerHeight <= 0) {
+            containerHeight = getResources().getDisplayMetrics().heightPixels;
+        }
+        if (attachmentExpandProgress <= 0.01f && layoutAttachmentPanel.getHeight() > layoutSectionsContainer.getHeight()) {
+            attachmentBaseChromeHeightPx = layoutAttachmentPanel.getHeight() - layoutSectionsContainer.getHeight();
+        }
+        int baseChrome = attachmentBaseChromeHeightPx > 0
+                ? attachmentBaseChromeHeightPx
+                : Math.max(0, layoutAttachmentPanel.getHeight() - layoutSectionsContainer.getHeight());
         int statusTop = attachmentStatusBarTopPx > 0 ? attachmentStatusBarTopPx : getStatusBarHeight();
-        int chromeHeight = Math.max(0, layoutAttachmentPanel.getHeight() - layoutSectionsContainer.getHeight());
-        return Math.max(baseHeight, windowHeight - statusTop - chromeHeight);
+        return Math.max(baseHeight, containerHeight - baseChrome - statusTop);
     }
 
     private void applyAttachmentSheetHeight(int targetHeightPx, int baseHeightPx, int maxHeightPx) {
@@ -14232,6 +14245,9 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             }
         }
         attachmentExpandProgress = 0f;
+        if (!animate) {
+            attachmentBaseChromeHeightPx = 0;
+        }
         if (layoutAttachmentPanel != null) {
             View dragHandle = layoutAttachmentPanel.findViewById(R.id.vAttachmentDragHandle);
             if (dragHandle != null && attachmentBaseDragHandleTopMarginPx > 0) {
@@ -14281,7 +14297,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                 int currentHeight = layoutSectionsContainer.getHeight();
                 if (currentHeight <= baseHeight || currentHeight >= maxHeight) return;
 
-                if (!rv.canScrollVertically(-1) && attachmentExpandProgress < 0.45f) {
+                if (!rv.canScrollVertically(-1)) {
                     animateAttachmentSheetToHeight(baseHeight, baseHeight, maxHeight);
                 } else if (attachmentExpandProgress >= 0.80f) {
                     animateAttachmentSheetToHeight(maxHeight, baseHeight, maxHeight);
