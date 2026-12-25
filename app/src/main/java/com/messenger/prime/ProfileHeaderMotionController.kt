@@ -282,6 +282,8 @@ class ProfileHeaderMotionController(
 
         private var lastGradTop = Float.NaN
         private var lastGradBot = Float.NaN
+        private var lastGradNeckAlpha = -1
+        private var lastGradUpperAlpha = -1
         private var lastGradBotAlpha = -1
         private var lastGradBottomColor = 0
 
@@ -350,7 +352,8 @@ class ProfileHeaderMotionController(
             bridgeT = smoothStep(rawBridge)
             absorbT = smoothStep(rawAbsorb)
             settlePulse = sin(rawAbsorb * PI.toFloat()).coerceIn(0f, 1f) * smoothStep(rawApproach)
-            overallAlpha = rawAlpha * smoothStep((rawApproach / 0.55f).coerceIn(0f, 1f))
+            // Keep overall bridge fade gradual across the full approach distance.
+            overallAlpha = rawAlpha * approachPull
             bottomColorBase = if (isNoPhoto) resolveHazeDotColor() else Color.rgb(6, 9, 14)
 
             if (overallAlpha <= 0.005f) {
@@ -384,9 +387,9 @@ class ProfileHeaderMotionController(
             val dy = dropYWin - selfLoc[1]
 
             // Tiny anchor dot at the camera center with only a restrained settle pulse.
-            val collarPulse = 1f + 0.16f * settlePulse
-            val effRx = anchorRx * collarPulse * lerp(0.85f, 1.0f, approachPull)
-            val effRy = anchorRy * (1f + 0.20f * settlePulse)
+            val collarPulse = 1f + 0.28f * settlePulse
+            val effRx = anchorRx * collarPulse * lerp(0.88f, 1.0f, approachPull)
+            val effRy = anchorRy * (1f + 0.24f * settlePulse)
             val preContactDrop = (1f - bridgeT) * approachPull * (2.5f * density)
 
             anchorRect.set(
@@ -407,10 +410,10 @@ class ProfileHeaderMotionController(
                 dropRect.set(dx - dropRx, dy - dropRy, dx + dropRx, dy + dropRy)
                 bridgePath.addOval(dropRect, Path.Direction.CW)
 
-                // Exact ellipse-tangent attachment angles so the avatar's upper flanks sweep
-                // smoothly and gradually into a thicker liquid neck (zero sharp pinch at top).
-                val thetaA = lerp(0.82f, 1.38f, bridgeT)
-                val thetaB = lerp(0.95f, 1.44f, bridgeT)
+                // Fuller attachment angles and plump outward-biased control points keep the
+                // liquid neck noticeably thicker while flowing tangentially from the avatar flanks.
+                val thetaA = lerp(1.10f, 1.48f, bridgeT)
+                val thetaB = lerp(1.18f, 1.50f, bridgeT)
                 val sinA = sin(thetaA)
                 val cosA = cos(thetaA)
                 val sinB = sin(thetaB)
@@ -439,23 +442,26 @@ class ProfileHeaderMotionController(
                     val bAbsTx = (dropRx * cosB) / bLen
                     val bTy = (dropRy * sinB) / bLen
 
-                    val hA = min(verticalGap * 0.42f, span * 0.34f)
-                    val hB = min(verticalGap * 0.48f, span * 0.42f)
+                    val hA = min(verticalGap * 0.45f, span * 0.36f)
+                    val hB = min(verticalGap * 0.52f, span * 0.46f)
 
-                    val topMinHalfW = topHalfAnchor * 0.90f
-                    val botMinHalfW = min(
-                        botHalfAnchor * 0.94f,
-                        lerp(topHalfAnchor * 1.15f, botHalfAnchor * 0.84f, bridgeT)
+                    val upperFlairHalfW = min(
+                        max(topHalfAnchor, botHalfAnchor),
+                        max(topHalfAnchor * 1.02f, lerp(topHalfAnchor, botHalfAnchor, 0.30f * bridgeT))
+                    )
+                    val lowerFlairHalfW = min(
+                        botHalfAnchor * 0.96f,
+                        lerp(topHalfAnchor * 1.15f, botHalfAnchor * 0.94f, bridgeT)
                     )
 
-                    val c1XR = max(cx + topMinHalfW, axR - aAbsTx * hA)
+                    val c1XR = max(cx + upperFlairHalfW, axR - aAbsTx * hA)
                     val c1YR = ayJoin + aTy * hA
-                    val c2XR = max(dx + botMinHalfW, bxR - bAbsTx * hB)
+                    val c2XR = max(dx + lowerFlairHalfW, bxR - bAbsTx * hB)
                     val c2YR = byJoin - bTy * hB
 
-                    val c2XL = min(dx - botMinHalfW, bxL + bAbsTx * hB)
+                    val c2XL = min(dx - lowerFlairHalfW, bxL + bAbsTx * hB)
                     val c2YL = c2YR
-                    val c1XL = min(cx - topMinHalfW, axL + aAbsTx * hA)
+                    val c1XL = min(cx - upperFlairHalfW, axL + aAbsTx * hA)
                     val c1YL = c1YR
 
                     bridgePath.moveTo(axR, ayJoin)
@@ -468,35 +474,39 @@ class ProfileHeaderMotionController(
 
             val gradTop = anchorRect.top
             val gradBot = if (shouldDrawDropAndNeck) max(anchorRect.bottom, dy + dropRy) else anchorRect.bottom
-            val botAlphaInt = lerp(65f, 235f, smoothStep(max(absorbT, bridgeT * 0.50f))).toInt().coerceIn(0, 255)
+            // Keep darkening strictly gradual: black right inside the camera dot, creeping downward
+            // smoothly across the neck, while leaving the avatar bottom clear until final absorb.
+            val neckDarkT = smoothStep(max(absorbT * 0.90f, bridgeT * 0.70f))
+            val upperDropDarkT = smoothStep((absorbT * 0.85f + bridgeT * 0.15f).coerceIn(0f, 1f))
+            val neckAlphaInt = lerp(90f, 255f, neckDarkT).toInt().coerceIn(0, 255)
+            val upperAlphaInt = lerp(20f, 235f, upperDropDarkT).toInt().coerceIn(0, 255)
+            val botAlphaInt = lerp(0f, 220f, absorbT * absorbT).toInt().coerceIn(0, 255)
             val gradChanged = lastGradTop.isNaN() ||
                 abs(gradTop - lastGradTop) > 1.5f ||
                 abs(gradBot - lastGradBot) > 1.5f ||
+                abs(neckAlphaInt - lastGradNeckAlpha) > 3 ||
+                abs(upperAlphaInt - lastGradUpperAlpha) > 3 ||
                 abs(botAlphaInt - lastGradBotAlpha) > 3 ||
                 bottomColorBase != lastGradBottomColor
 
             if (gradChanged && gradBot > gradTop + 1f) {
                 lastGradTop = gradTop
                 lastGradBot = gradBot
+                lastGradNeckAlpha = neckAlphaInt
+                lastGradUpperAlpha = upperAlphaInt
                 lastGradBotAlpha = botAlphaInt
                 lastGradBottomColor = bottomColorBase
-                val midColor = Color.argb(
-                    lerp(135f, 255f, smoothStep(max(absorbT, bridgeT * 0.72f))).toInt().coerceIn(0, 255),
-                    Color.red(bottomColorBase) / 4,
-                    Color.green(bottomColorBase) / 4,
-                    Color.blue(bottomColorBase) / 4
-                )
-                val botColor = Color.argb(
-                    botAlphaInt,
-                    Color.red(bottomColorBase),
-                    Color.green(bottomColorBase),
-                    Color.blue(bottomColorBase)
-                )
+                val r = Color.red(bottomColorBase)
+                val g = Color.green(bottomColorBase)
+                val b = Color.blue(bottomColorBase)
+                val neckColor = Color.argb(neckAlphaInt, r / 4, g / 4, b / 4)
+                val upperDropColor = Color.argb(upperAlphaInt, r / 2, g / 2, b / 2)
+                val botColor = Color.argb(botAlphaInt, r, g, b)
                 bridgePaint.shader = LinearGradient(
                     0f, gradTop,
                     0f, gradBot,
-                    intArrayOf(Color.BLACK, midColor, botColor),
-                    floatArrayOf(0f, 0.56f, 1f),
+                    intArrayOf(Color.BLACK, neckColor, upperDropColor, botColor),
+                    floatArrayOf(0f, 0.45f, 0.78f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
@@ -1631,8 +1641,9 @@ class ProfileHeaderMotionController(
 
         if (c > 0.04f) {
             applyDropletBlur(c)
-            val connectDarken = smoothStep(((flyLinear - 0.32f) / 0.52f).coerceIn(0f, 1f))
-            dropletOverlay.alpha = lerp(formT * 0.25f, lerp(0.58f, 0.94f, connectDarken), flyT)
+            val connectDarken = smoothStep(((flyLinear - 0.45f) / 0.52f).coerceIn(0f, 1f))
+            val softDarken = connectDarken * connectDarken
+            dropletOverlay.alpha = lerp(formT * 0.22f, lerp(0.42f, 0.86f, softDarken), flyT)
         } else {
             clearPhotoRenderEffect()
             dropletOverlay.alpha = 0f
