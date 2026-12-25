@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Circular avatar frame open at bottom-right for the delete mark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M13.37,19.31 A8.4,8.4 0 1,1 19.31,13.37" />
+    <!-- Avatar head -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.2,6.2 A2.7,2.7 0 1,1 11.2,11.6 A2.7,2.7 0 1,1 11.2,6.2 Z" />
+    <!-- Avatar shoulders trimmed cleanly away from the bottom-right delete mark -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.90,16.50 C6.60,14.00 8.60,12.80 11.20,12.80 C12.90,12.80 14.30,13.40 15.20,14.40 C14.10,15.30 13.35,16.80 13.14,18.44 A7.5,7.5 0 0,1 5.90,16.50 Z" />
+    <!-- Delete cross badge -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M16.6,16.6 L21.0,21.0 M21.0,16.6 L16.6,21.0" />
+</vector>

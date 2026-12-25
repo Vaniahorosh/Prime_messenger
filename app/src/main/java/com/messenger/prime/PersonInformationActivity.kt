@@ -474,6 +474,7 @@ class PersonInformationActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        headerMotionController?.onHostPause()
         if (::binding.isInitialized) {
             setBlurAutoUpdateSafe(binding.blurStickyToolbar, false)
             setBlurAutoUpdateSafe(binding.layoutPersonSelectionBar, false)

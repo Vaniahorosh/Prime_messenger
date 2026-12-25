@@ -650,6 +650,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     }
 
     override fun onPause() {
+        headerMotionController?.onHostPause()
         try {
             unregisterReceiver(frameStateReceiver)
         } catch (_: Exception) {}

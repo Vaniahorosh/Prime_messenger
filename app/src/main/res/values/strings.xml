@@ -26,6 +26,8 @@
 
     <!-- Settings Hub -->
     <string name="settings_title">Настройки</string>
+    <string name="settings_edit">Изменить</string>
+    <string name="settings_delete_avatar_cd">Удалить фото профиля</string>
     <string name="settings_logout">Выйти</string>
     <string name="settings_close">Закрыть</string>
     <string name="settings_view_photo">Просмотр</string>

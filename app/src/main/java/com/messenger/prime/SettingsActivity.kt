@@ -1,7 +1,5 @@
 package com.messenger.prime
 
-import android.animation.Animator
-import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -39,7 +37,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -67,8 +64,6 @@ class SettingsActivity : AppCompatActivity() {
     private var binding: ActivitySettingsContentBinding? = null
 
     private var isClosing = false
-    private val isPhotoMenuMode = mutableStateOf(false)
-    private val wobbleAnimators = mutableListOf<Animator>()
 
     private var currentAvatarUri: String? = null
     private var currentNameInDB: String = ""
@@ -289,7 +284,6 @@ class SettingsActivity : AppCompatActivity() {
     private fun updateBackCallbackState() {
         val searchFocused = binding?.etHubSearch?.hasFocus() == true
         backCallback.isEnabled = (headerMotionController?.isInExpandedMode() == true) ||
-            isPhotoMenuMode.value ||
             isSearchImeVisible ||
             searchFocused ||
             activeSearchQuery.isNotBlank()
@@ -316,6 +310,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (headerMotionController?.onDispatchTouchEvent(ev) { cancelEv -> super.dispatchTouchEvent(cancelEv) } == true) {
+            touchDownOutsideSearch = false
             return true
         }
         val b = binding
@@ -360,13 +355,11 @@ class SettingsActivity : AppCompatActivity() {
             }
             when (
                 resolveSettingsBackAction(
-                    isPhotoMenuOpen = isPhotoMenuMode.value,
                     isImeVisible = isSearchImeVisible,
                     isSearchFocused = binding?.etHubSearch?.hasFocus() == true,
                     activeSearchQuery = activeSearchQuery
                 )
             ) {
-                SettingsBackAction.CLOSE_PHOTO_MENU -> togglePhotoMenuMode(false)
                 SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY -> dismissSearchKeyboardAndFocus()
                 SettingsBackAction.CLEAR_SEARCH_QUERY -> {
                     binding?.etHubSearch?.setText("")
@@ -918,8 +911,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun isHeaderMotionDisabled(): Boolean =
-        isPhotoMenuMode.value ||
-            isTwoPaneHubLayout ||
+        isTwoPaneHubLayout ||
             PrimeTransitions.isTabletOrMultiPane(this) ||
             PrimeTransitions.isEmbedded(this)
 
@@ -1084,18 +1076,9 @@ class SettingsActivity : AppCompatActivity() {
 
         val adapter = AvatarCollageAdapter(
             onItemClick = { _, _ ->
-                if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@AvatarCollageAdapter
-                if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
+                if (headerMotionController?.isAtDefaultState() == false) return@AvatarCollageAdapter
+                if (currentAvatarUri != null) openFullPhoto()
                 else showAvatarChoiceDialog()
-            },
-            onItemLongClick = { _, _ ->
-                if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@AvatarCollageAdapter false
-                if (currentAvatarUri != null) {
-                    togglePhotoMenuMode(!isPhotoMenuMode.value)
-                    true
-                } else {
-                    false
-                }
             }
         )
         avatarCollageAdapter = adapter
@@ -1124,19 +1107,11 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         b.photoCard.setOnClickListener {
-            if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
-            if (currentAvatarUri != null) togglePhotoMenuMode(!isPhotoMenuMode.value)
+            if (headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
+            if (currentAvatarUri != null) openFullPhoto()
             else showAvatarChoiceDialog()
         }
-        b.photoCard.setOnLongClickListener {
-            if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@setOnLongClickListener false
-            if (currentAvatarUri != null) {
-                togglePhotoMenuMode(!isPhotoMenuMode.value)
-                true
-            } else {
-                false
-            }
-        }
+        b.photoCard.setOnLongClickListener(null)
     }
 
     private fun bindHubAvatarFrame(b: ActivitySettingsContentBinding) {
@@ -1244,11 +1219,19 @@ class SettingsActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    private fun openAccountActionsSection() {
+        headerMotionController?.cancelActiveGesture()
+        val intent = Intent(this, SettingsAccountActivity::class.java).apply {
+            putExtra(BaseSettingsDetailActivity.EXTRA_TARGET_VIEW_ID_NAME, "cardAccountForm")
+        }
+        startActivity(intent)
+        PrimeTransitions.applyOpenTransition(this)
+    }
+
     private fun setupHeaderListeners(b: ActivitySettingsContentBinding) {
         val handleBack = {
-            if (isPhotoMenuMode.value) {
-                togglePhotoMenuMode(false)
-            } else if (isTaskRoot) {
+            if (isTaskRoot) {
+                headerMotionController?.cancelActiveGesture()
                 val intent = Intent(this, ChatListActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
@@ -1283,6 +1266,7 @@ class SettingsActivity : AppCompatActivity() {
                     )
                 }
             } else {
+                headerMotionController?.cancelActiveGesture()
                 PrimeTransitions.finishWithSwipeBack(this)
             }
         }
@@ -1290,31 +1274,29 @@ class SettingsActivity : AppCompatActivity() {
         b.btnBackWP.setOnClickListener { handleBack() }
         b.btnBackWPLayout.setOnClickListener { b.btnBackWP.performClick() }
         b.btnChangePhotoWP.setOnClickListener {
-            if (!isPhotoMenuMode.value && headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
+            if (headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
             showAvatarChoiceDialog()
         }
         b.btnChangePhotoWPLayout.setOnClickListener { b.btnChangePhotoWP.performClick() }
+        // Slot 3 (photo mode): "Изменить" -> Account section scrolled to account actions.
         b.btnLogoutWP.setOnClickListener {
-            if (isPhotoMenuMode.value) openFullPhoto()
-            else showLogoutDialog()
+            if (headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
+            openAccountActionsSection()
         }
         b.btnLogoutWPLayout.setOnClickListener { b.btnLogoutWP.performClick() }
+        // Slot 4 (photo mode): "Удалить" -> delete current avatar photo.
         b.btnExtraSettingsWP.setOnClickListener {
-            if (isPhotoMenuMode.value) {
-                handlePhotoDeletionWithUndo(currentAvatarUri)
-                togglePhotoMenuMode(false)
-            } else {
-                b.nestedScrollView.smoothScrollTo(0, b.layoutSettingsBodyContainer.top)
-            }
+            if (headerMotionController?.isAtDefaultState() == false) return@setOnClickListener
+            handlePhotoDeletionWithUndo(currentAvatarUri)
         }
         b.btnExtraSettingsWPLayout.setOnClickListener { b.btnExtraSettingsWP.performClick() }
 
         b.btnBackNP.setOnClickListener { handleBack() }
         b.btnChangePhotoNP.setOnClickListener { showAvatarChoiceDialog() }
-        b.btnLogoutNP.setOnClickListener { showLogoutDialog() }
-        b.btnExtraSettingsNP.setOnClickListener {
-            b.nestedScrollView.smoothScrollTo(0, b.layoutSettingsBodyContainer.top)
-        }
+        // Slot 3 (no-photo mode): "Изменить" -> Account section scrolled to account actions.
+        b.btnLogoutNP.setOnClickListener { openAccountActionsSection() }
+        // Slot 4 (no-photo mode): "Выйти" -> sign out dialog.
+        b.btnExtraSettingsNP.setOnClickListener { showLogoutDialog() }
         b.btnEditCover?.setOnClickListener {
             showCoverOptionDialog()
         }
@@ -1322,6 +1304,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun setupSectionNavigation(b: ActivitySettingsContentBinding) {
         val openSection: (Class<out BaseSettingsDetailActivity>) -> Unit = { target ->
+            headerMotionController?.cancelActiveGesture()
             startActivity(Intent(this, target))
             PrimeTransitions.applyOpenTransition(this)
         }
@@ -1405,7 +1388,7 @@ class SettingsActivity : AppCompatActivity() {
                     btn.clipToOutline = false
                     btn.elevation = 0f
                     btn.background = M3EDrawable(shapes[index % shapes.size], btnBgColor)
-                    if (btn == b.btnLogoutWP || btn == b.btnLogoutNP) {
+                    if (btn == b.btnExtraSettingsWP || btn == b.btnExtraSettingsNP) {
                         btn.iconTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.prime_danger))
                     } else {
                         btn.iconTint = ColorStateList.valueOf(iconColor)
@@ -1690,6 +1673,7 @@ class SettingsActivity : AppCompatActivity() {
                         putExtra(BaseSettingsDetailActivity.EXTRA_FALLBACK_VIEW_ID_NAME, fb)
                     }
                 }
+                headerMotionController?.cancelActiveGesture()
                 startActivity(targetIntent)
                 PrimeTransitions.applyOpenTransition(this)
             }
@@ -1767,82 +1751,6 @@ class SettingsActivity : AppCompatActivity() {
         b.tvHubSubtitleAbout.text = versionName
     }
 
-    private fun togglePhotoMenuMode(enable: Boolean) {
-        if (isPhotoMenuMode.value == enable) return
-        if (enable && headerMotionController?.isAtDefaultState() == false) return
-        isPhotoMenuMode.value = enable
-
-        val b = binding ?: return
-
-        if (enable) {
-            b.btnBackWP.setIconResource(R.drawable.ic_cancel)
-            b.btnBackWP.setIconTintResource(R.color.prime_text_primary)
-            b.tvBackLabelWP.text = getString(R.string.settings_close)
-
-            b.btnLogoutWP.setIconResource(R.drawable.ic_person)
-            b.btnLogoutWP.setIconTintResource(R.color.prime_text_primary)
-            b.tvLogoutWP.text = getString(R.string.settings_view_photo)
-            b.tvLogoutWP.setTextColor(ContextCompat.getColor(this, R.color.prime_text_primary))
-
-            b.btnExtraSettingsWP.setIconResource(R.drawable.ic_trash)
-            b.btnExtraSettingsWP.setIconTintResource(R.color.prime_danger)
-            b.tvExtraSettingsWP.text = getString(R.string.action_delete)
-            b.tvExtraSettingsWP.setTextColor(ContextCompat.getColor(this, R.color.prime_danger))
-
-            startWobbling(b)
-        } else {
-            b.btnBackWP.setIconResource(R.drawable.ic_arrow_back)
-            b.btnBackWP.setIconTintResource(R.color.prime_text_primary)
-            b.tvBackLabelWP.text = getString(R.string.action_back)
-
-            b.btnLogoutWP.setIconResource(R.drawable.ic_exit_to_app)
-            b.btnLogoutWP.setIconTintResource(R.color.prime_danger)
-            b.tvLogoutWP.text = getString(R.string.settings_logout)
-            b.tvLogoutWP.setTextColor(ContextCompat.getColor(this, R.color.prime_danger))
-
-            b.btnExtraSettingsWP.setIconResource(R.drawable.ic_settings)
-            b.btnExtraSettingsWP.setIconTintResource(R.color.prime_text_primary)
-            b.tvExtraSettingsWP.text = getString(R.string.settings_nav_to_settings)
-            b.tvExtraSettingsWP.setTextColor(ContextCompat.getColor(this, R.color.prime_text_primary))
-
-            stopWobbling()
-        }
-        updateBackCallbackState()
-    }
-
-    private fun startWobbling(b: ActivitySettingsContentBinding) {
-        stopWobbling()
-        val viewsToWobble = listOf(
-            b.btnBackWPLayout,
-            b.btnChangePhotoWPLayout,
-            b.btnLogoutWPLayout,
-            b.btnExtraSettingsWPLayout
-        )
-
-        viewsToWobble.forEach { view ->
-            val animator = ObjectAnimator.ofFloat(view, "rotation", -2.5f, 2.5f).apply {
-                duration = 100
-                repeatCount = ObjectAnimator.INFINITE
-                repeatMode = ObjectAnimator.REVERSE
-                start()
-            }
-            wobbleAnimators.add(animator)
-        }
-    }
-
-    private fun stopWobbling() {
-        wobbleAnimators.forEach { it.cancel() }
-        wobbleAnimators.clear()
-        binding?.let { b ->
-            listOf(
-                b.btnBackWPLayout,
-                b.btnChangePhotoWPLayout,
-                b.btnLogoutWPLayout,
-                b.btnExtraSettingsWPLayout
-            ).forEach { it.rotation = 0f }
-        }
-    }
-
     private fun applyAvatarState(avatarUri: String?) {
         val b = binding ?: return
         val hasPhoto = avatarUri != null
@@ -1854,7 +1762,6 @@ class SettingsActivity : AppCompatActivity() {
             b.layoutWithPhoto.visibility = View.GONE
             b.layoutNoPhoto.visibility = View.VISIBLE
             b.headerStaticBlock.minimumHeight = 0
-            if (isPhotoMenuMode.value) togglePhotoMenuMode(false)
         }
         updatePhotoCardImage(b)
         if (lastHasAvatarPhoto != hasPhoto) {
@@ -2202,7 +2109,6 @@ class SettingsActivity : AppCompatActivity() {
         isClosing = false
 
         val b = binding
-        if (b != null && isPhotoMenuMode.value) startWobbling(b)
 
         val currentUser = sharedPrefs.getString("current_user", "") ?: ""
         currentLoginInDB = currentUser
@@ -2232,12 +2138,12 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        headerMotionController?.onHostPause()
         super.onPause()
         btSyncHandler.removeCallbacks(btSyncRunnable)
         try {
             unregisterReceiver(chatDeletedReceiver)
         } catch (_: Exception) {}
-        stopWobbling()
         binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }
         topBlurView?.let { setBlurAutoUpdateSafe(it, false) }
     }
@@ -2272,7 +2178,6 @@ class SettingsActivity : AppCompatActivity() {
         topBlurContainer = null
         bannerGlassOverlay = null
         btSyncHandler.removeCallbacksAndMessages(null)
-        stopWobbling()
         activePhotoPickerSheet?.dismiss()
         activePhotoPickerSheet = null
         binding?.avatarFrameHub?.let { AvatarFrameHelper.stopFrameRotation(it) }

@@ -188,7 +188,6 @@ class AvatarFrameAndSettingsSearchTest {
         assertEquals(
             SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY,
             resolveSettingsBackAction(
-                isPhotoMenuOpen = false,
                 isImeVisible = true,
                 isSearchFocused = true,
                 activeSearchQuery = "тема"
@@ -197,7 +196,6 @@ class AvatarFrameAndSettingsSearchTest {
         assertEquals(
             SettingsBackAction.DISMISS_SEARCH_KEYBOARD_ONLY,
             resolveSettingsBackAction(
-                isPhotoMenuOpen = false,
                 isImeVisible = false,
                 isSearchFocused = true,
                 activeSearchQuery = "тема"
@@ -206,19 +204,17 @@ class AvatarFrameAndSettingsSearchTest {
         assertEquals(
             SettingsBackAction.CLEAR_SEARCH_QUERY,
             resolveSettingsBackAction(
-                isPhotoMenuOpen = false,
                 isImeVisible = false,
                 isSearchFocused = false,
                 activeSearchQuery = "тема"
             )
         )
         assertEquals(
-            SettingsBackAction.CLOSE_PHOTO_MENU,
+            SettingsBackAction.NONE,
             resolveSettingsBackAction(
-                isPhotoMenuOpen = true,
-                isImeVisible = true,
-                isSearchFocused = true,
-                activeSearchQuery = "тема"
+                isImeVisible = false,
+                isSearchFocused = false,
+                activeSearchQuery = ""
             )
         )
     }

@@ -337,7 +337,7 @@
                                 app:autoSizeStepGranularity="1sp" />
                         </LinearLayout>
 
-                        <!-- 3. Кнопка Выход -->
+                        <!-- 3. Кнопка Изменить (раздел Аккаунт -> действия с аккаунтом) -->
                         <LinearLayout
                             android:id="@+id/btnLogoutWPLayout"
                             android:layout_width="match_parent"
@@ -354,18 +354,18 @@
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
                                 android:backgroundTint="@color/glass_white_20"
-                                android:contentDescription="@string/settings_logout"
+                                android:contentDescription="@string/settings_edit"
                                 android:padding="0dp"
                                 android:insetLeft="0dp"
                                 android:insetTop="0dp"
                                 android:insetRight="0dp"
                                 android:insetBottom="0dp"
                                 app:cornerRadius="13dp"
-                                app:icon="@drawable/ic_exit_to_app"
+                                app:icon="@drawable/ic_edit"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp"
                                 app:iconSize="20dp"
-                                app:iconTint="@color/prime_danger" />
+                                app:iconTint="@color/prime_text_primary" />
 
                             <TextView
                                 android:id="@+id/tvLogoutWP"
@@ -376,8 +376,9 @@
                                 android:includeFontPadding="false"
                                 android:singleLine="true"
                                 android:ellipsize="end"
-                                android:text="@string/settings_logout"
-                                android:textColor="@color/prime_danger"
+                                android:text="@string/settings_edit"
+                                android:textColor="@color/prime_text_primary"
+                                android:alpha="0.85"
                                 android:textSize="11sp"
                                 android:fontFamily="sans-serif-medium"
                                 app:autoSizeTextType="uniform"
@@ -386,7 +387,7 @@
                                 app:autoSizeStepGranularity="1sp" />
                         </LinearLayout>
 
-                        <!-- 4. Кнопка К Настройкам -->
+                        <!-- 4. Кнопка Удалить (удаление фото аватарки) -->
                         <LinearLayout
                             android:id="@+id/btnExtraSettingsWPLayout"
                             android:layout_width="match_parent"
@@ -403,18 +404,18 @@
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
                                 android:backgroundTint="@color/glass_white_20"
-                                android:contentDescription="@string/settings_title"
+                                android:contentDescription="@string/settings_delete_avatar_cd"
                                 android:padding="0dp"
                                 android:insetLeft="0dp"
                                 android:insetTop="0dp"
                                 android:insetRight="0dp"
                                 android:insetBottom="0dp"
                                 app:cornerRadius="13dp"
-                                app:icon="@drawable/ic_settings"
+                                app:icon="@drawable/ic_delete_avatar"
                                 app:iconGravity="textStart"
                                 app:iconPadding="0dp"
                                 app:iconSize="20dp"
-                                app:iconTint="@color/prime_text_primary" />
+                                app:iconTint="@color/prime_danger" />
 
                             <TextView
                                 android:id="@+id/tvExtraSettingsWP"
@@ -425,9 +426,8 @@
                                 android:includeFontPadding="false"
                                 android:singleLine="true"
                                 android:ellipsize="end"
-                                android:text="@string/settings_title"
-                                android:textColor="@color/prime_text_primary"
-                                android:alpha="0.85"
+                                android:text="@string/action_delete"
+                                android:textColor="@color/prime_danger"
                                 android:textSize="11sp"
                                 android:fontFamily="sans-serif-medium"
                                 app:autoSizeTextType="uniform"
@@ -563,6 +563,42 @@
                                 android:layout_width="56dp"
                                 android:layout_height="56dp"
                                 android:backgroundTint="@color/glass_white_20"
+                                android:contentDescription="@string/settings_edit"
+                                android:padding="0dp"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_edit"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="24dp"
+                                app:iconTint="@color/prime_text_primary" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/settings_edit"
+                                android:textColor="@color/prime_text_primary"
+                                android:alpha="0.8"
+                                android:textSize="12sp"
+                                android:fontFamily="sans-serif-medium" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:gravity="center"
+                            android:orientation="vertical">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnExtraSettingsNP"
+                                style="@style/Widget.Material3.Button.Icon"
+                                android:layout_width="56dp"
+                                android:layout_height="56dp"
+                                android:backgroundTint="@color/glass_white_20"
+                                android:contentDescription="@string/settings_logout"
                                 android:padding="0dp"
                                 android:insetLeft="0dp"
                                 android:insetTop="0dp"
@@ -580,40 +616,6 @@
                                 android:layout_marginTop="4dp"
                                 android:text="@string/settings_logout"
                                 android:textColor="@color/prime_danger"
-                                android:textSize="12sp"
-                                android:fontFamily="sans-serif-medium" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:gravity="center"
-                            android:orientation="vertical">
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnExtraSettingsNP"
-                                style="@style/Widget.Material3.Button.Icon"
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:backgroundTint="@color/glass_white_20"
-                                android:padding="0dp"
-                                android:insetLeft="0dp"
-                                android:insetTop="0dp"
-                                android:insetRight="0dp"
-                                android:insetBottom="0dp"
-                                app:cornerRadius="16dp"
-                                app:icon="@drawable/ic_settings"
-                                app:iconGravity="textStart"
-                                app:iconPadding="0dp"
-                                app:iconSize="24dp"
-                                app:iconTint="@color/prime_text_primary" />
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:text="@string/settings_title"
-                                android:textColor="@color/prime_text_primary"
-                                android:alpha="0.8"
                                 android:textSize="12sp"
                                 android:fontFamily="sans-serif-medium" />
                         </LinearLayout>
