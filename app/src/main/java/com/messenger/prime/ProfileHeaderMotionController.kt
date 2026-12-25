@@ -1360,9 +1360,17 @@ class ProfileHeaderMotionController(
         val dm = context.resources.displayMetrics
         val resolvedCutoutX = if (cutoutCenterXInWindow > 0f) cutoutCenterXInWindow else dm.widthPixels * 0.5f
         val resolvedCutoutY = if (cutoutCenterYInWindow > 0f) cutoutCenterYInWindow else (topInsetPx * 0.50f).coerceAtLeast(18f * density)
+        val stretch = sin(flyLinear * PI.toFloat()) * 0.10f
+        val pullT = smoothStep(((flyLinear - 0.35f) / 0.55f).coerceIn(0f, 1f))
+        val pullPulse = sin(pullT * PI.toFloat())
+        val flyScale = if (flyLinear <= 0f) 1f else lerp(1f, 0.24f, flyT)
+        val clumpFadeOut = 1f - smoothStep(((animC - 0.80f) / 0.18f).coerceIn(0f, 1f))
+
         val dyToCutout = resolvedCutoutY - (noPhotoBaseCenterYInWindow - currentScrollY)
-        val dropDeltaY = lerp(holdCompensationY, dyToCutout, flyT)
-        val clumpCenterY = noPhotoCenterY + dropDeltaY
+        val flyShiftY = (dyToCutout - holdCompensationY) * flyT
+        val clumpCenterY = lerp(noPhotoCenterY, dropletCenterY, formT) + flyShiftY
+        val nameStage1Y = lerp(noPhotoNameCenterY, dropletCenterY, formT)
+        val statusStage1Y = lerp(noPhotoStatusCenterY, dropletCenterY + 4f * density * flyScale, formT)
 
         // 1. All buttons gather individually BEHIND the forming blurred text clump
         if (row != null) {
@@ -1400,18 +1408,13 @@ class ProfileHeaderMotionController(
 
         // 2. Name & status compress into one tight blurred text clump IN FRONT of the buttons,
         //    then fly upward together into the camera cutout instead of forming a black dot.
-        val stretch = sin(flyLinear * PI.toFloat()) * 0.10f
-        val pullT = smoothStep(((flyLinear - 0.35f) / 0.55f).coerceIn(0f, 1f))
-        val pullPulse = sin(pullT * PI.toFloat())
-        val flyScale = if (flyLinear <= 0f) 1f else lerp(1f, 0.24f, flyT)
-        val clumpFadeOut = 1f - smoothStep(((animC - 0.80f) / 0.18f).coerceIn(0f, 1f))
         val hasRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
         npName.translationZ = maxOf(baseNoPhotoNameTranslationZ, 14f * density)
         npName.pivotX = npName.width * 0.5f
         npName.pivotY = npName.height * 0.5f
         npName.translationX = (dropletCenterX - noPhotoNameCenterX) * formT
-        npName.translationY = clumpCenterY - noPhotoNameCenterY
+        npName.translationY = (nameStage1Y + flyShiftY) - noPhotoNameCenterY
         val nameScaleX = lerp(1f, 0.34f, formT) * flyScale * (1f - 0.10f * pullPulse)
         val nameScaleY = (lerp(1f, 0.62f, formT) * flyScale) + (stretch + 0.055f * pullPulse) * flyLinear
         npName.scaleX = nameScaleX
@@ -1429,7 +1432,7 @@ class ProfileHeaderMotionController(
             npStatus.pivotX = npStatus.width * 0.5f
             npStatus.pivotY = npStatus.height * 0.5f
             npStatus.translationX = (dropletCenterX - noPhotoStatusCenterX) * formT
-            npStatus.translationY = (clumpCenterY + 4f * density * formT * flyScale) - noPhotoStatusCenterY
+            npStatus.translationY = (statusStage1Y + flyShiftY) - noPhotoStatusCenterY
             val statusScaleX = lerp(1f, 0.32f, formT) * flyScale * (1f - 0.10f * pullPulse)
             val statusScaleY = (lerp(1f, 0.56f, formT) * flyScale) + (stretch + 0.05f * pullPulse) * flyLinear
             npStatus.scaleX = statusScaleX
