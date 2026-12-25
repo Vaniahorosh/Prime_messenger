@@ -38,11 +38,11 @@ import eightbitlab.com.blurview.BlurTarget
 import eightbitlab.com.blurview.BlurView as EightBitBlurView
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Calm, deterministic scroll/pull header motion controller shared by SettingsActivity
@@ -325,14 +325,14 @@ class ProfileHeaderMotionController(
 
             val dist = hypot(dropWinX - anchorWinX, dropWinY - anchorWinY)
             val surfaceGap = dist - (poolRy + dropRadiusY)
-            val reachPx = 38f * density
+            val reachPx = 46f * density
             if (surfaceGap >= reachPx && collapseT < 0.88f) {
                 hide()
                 return
             }
 
             val rawApproach = ((reachPx - surfaceGap) / reachPx).coerceIn(0f, 1f)
-            val contactSpan = (poolRy + dropRadiusY + 22f * density).coerceAtLeast(1f)
+            val contactSpan = (poolRy + dropRadiusY + 34f * density).coerceAtLeast(1f)
             val rawBridge = ((contactSpan - dist) / contactSpan).coerceIn(0f, 1f)
             val rawAbsorb = ((-surfaceGap) / (poolRy + dropRadiusY).coerceAtLeast(1f)).coerceIn(0f, 1f)
 
@@ -350,7 +350,7 @@ class ProfileHeaderMotionController(
             bridgeT = smoothStep(rawBridge)
             absorbT = smoothStep(rawAbsorb)
             settlePulse = sin(rawAbsorb * PI.toFloat()).coerceIn(0f, 1f) * smoothStep(rawApproach)
-            overallAlpha = rawAlpha * smoothStep((rawApproach / 0.35f).coerceIn(0f, 1f))
+            overallAlpha = rawAlpha * smoothStep((rawApproach / 0.55f).coerceIn(0f, 1f))
             bottomColorBase = if (isNoPhoto) resolveHazeDotColor() else Color.rgb(6, 9, 14)
 
             if (overallAlpha <= 0.005f) {
@@ -401,53 +401,74 @@ class ProfileHeaderMotionController(
             val collarCorner = min(effRx, effRy)
             bridgePath.addRoundRect(anchorRect, collarCorner, collarCorner, Path.Direction.CW)
 
-            val shouldDrawDropAndNeck = bridgeT > 0.02f && dy > ay - effRy * 0.35f
+            val shouldDrawDropAndNeck = bridgeT > 0.005f && dy > ay - effRy * 0.35f
             if (shouldDrawDropAndNeck) {
                 // Match the exact live ellipse of the collapsing avatar droplet (scaleX/scaleY).
                 dropRect.set(dx - dropRx, dy - dropRy, dx + dropRx, dy + dropRy)
                 bridgePath.addOval(dropRect, Path.Direction.CW)
 
-                val anchorJoinFrac = lerp(0.45f, 0.90f, bridgeT)
-                val dropJoinFrac = lerp(0.32f, 0.84f, bridgeT)
+                // Exact ellipse-tangent attachment angles so the avatar's upper flanks sweep
+                // smoothly and gradually into a thicker liquid neck (zero sharp pinch at top).
+                val thetaA = lerp(0.82f, 1.38f, bridgeT)
+                val thetaB = lerp(0.95f, 1.44f, bridgeT)
+                val sinA = sin(thetaA)
+                val cosA = cos(thetaA)
+                val sinB = sin(thetaB)
+                val cosB = cos(thetaB)
 
-                val axL = cx - effRx * anchorJoinFrac
-                val axR = cx + effRx * anchorJoinFrac
-                val ayJoin = (ay + effRy * sqrt(max(0.06f, 1f - anchorJoinFrac * anchorJoinFrac * 0.78f)))
-                    .coerceAtMost(ay + effRy + preContactDrop)
+                val topHalfAnchor = effRx * sinA
+                val botHalfAnchor = dropRx * sinB
 
-                val bxL = dx - dropRx * dropJoinFrac
-                val bxR = dx + dropRx * dropJoinFrac
-                val byJoin = dy - dropRy * sqrt(max(0.06f, 1f - dropJoinFrac * dropJoinFrac * 0.78f))
+                val axL = cx - topHalfAnchor
+                val axR = cx + topHalfAnchor
+                val ayJoin = (ay + effRy * cosA).coerceAtMost(ay + effRy + preContactDrop)
 
-                if (byJoin > ayJoin - 1.5f * density) {
-                    val safeBy = max(byJoin, ayJoin + 1f)
-                    val midX = (cx + dx) * 0.5f
-                    val midY = (ayJoin + safeBy) * 0.5f
-                    val baseHalfW = ((effRx * anchorJoinFrac) + (dropRx * dropJoinFrac)) * 0.5f
-                    val waistFactor = lerp(0.14f, 0.88f, bridgeT)
-                    val waistHalfW = max(0.8f * density, baseHalfW * waistFactor)
-                    val c1Y = lerp(ayJoin, midY, 0.62f)
-                    val c2Y = lerp(safeBy, midY, 0.62f)
+                val bxL = dx - botHalfAnchor
+                val bxR = dx + botHalfAnchor
+                val byJoin = dy - dropRy * cosB
+
+                if (byJoin > ayJoin + 1f) {
+                    val verticalGap = (byJoin - ayJoin).coerceAtLeast(1f)
+                    val span = hypot(dx - cx, verticalGap).coerceAtLeast(1f)
+
+                    val aLen = hypot(effRx * cosA, effRy * sinA).coerceAtLeast(0.001f)
+                    val aAbsTx = (effRx * cosA) / aLen
+                    val aTy = (effRy * sinA) / aLen
+
+                    val bLen = hypot(dropRx * cosB, dropRy * sinB).coerceAtLeast(0.001f)
+                    val bAbsTx = (dropRx * cosB) / bLen
+                    val bTy = (dropRy * sinB) / bLen
+
+                    val hA = min(verticalGap * 0.42f, span * 0.34f)
+                    val hB = min(verticalGap * 0.48f, span * 0.42f)
+
+                    val topMinHalfW = topHalfAnchor * 0.90f
+                    val botMinHalfW = min(
+                        botHalfAnchor * 0.94f,
+                        lerp(topHalfAnchor * 1.15f, botHalfAnchor * 0.84f, bridgeT)
+                    )
+
+                    val c1XR = max(cx + topMinHalfW, axR - aAbsTx * hA)
+                    val c1YR = ayJoin + aTy * hA
+                    val c2XR = max(dx + botMinHalfW, bxR - bAbsTx * hB)
+                    val c2YR = byJoin - bTy * hB
+
+                    val c2XL = min(dx - botMinHalfW, bxL + bAbsTx * hB)
+                    val c2YL = c2YR
+                    val c1XL = min(cx - topMinHalfW, axL + aAbsTx * hA)
+                    val c1YL = c1YR
 
                     bridgePath.moveTo(axR, ayJoin)
-                    bridgePath.cubicTo(
-                        midX + waistHalfW, c1Y,
-                        midX + waistHalfW, c2Y,
-                        bxR, safeBy
-                    )
-                    bridgePath.lineTo(bxL, safeBy)
-                    bridgePath.cubicTo(
-                        midX - waistHalfW, c2Y,
-                        midX - waistHalfW, c1Y,
-                        axL, ayJoin
-                    )
+                    bridgePath.cubicTo(c1XR, c1YR, c2XR, c2YR, bxR, byJoin)
+                    bridgePath.lineTo(bxL, byJoin)
+                    bridgePath.cubicTo(c2XL, c2YL, c1XL, c1YL, axL, ayJoin)
                     bridgePath.close()
                 }
             }
 
             val gradTop = anchorRect.top
             val gradBot = if (shouldDrawDropAndNeck) max(anchorRect.bottom, dy + dropRy) else anchorRect.bottom
-            val botAlphaInt = lerp(80f, 240f, max(absorbT, bridgeT * 0.45f)).toInt().coerceIn(0, 255)
+            val botAlphaInt = lerp(65f, 235f, smoothStep(max(absorbT, bridgeT * 0.50f))).toInt().coerceIn(0, 255)
             val gradChanged = lastGradTop.isNaN() ||
                 abs(gradTop - lastGradTop) > 1.5f ||
                 abs(gradBot - lastGradBot) > 1.5f ||
@@ -460,7 +481,7 @@ class ProfileHeaderMotionController(
                 lastGradBotAlpha = botAlphaInt
                 lastGradBottomColor = bottomColorBase
                 val midColor = Color.argb(
-                    lerp(205f, 255f, bridgeT).toInt().coerceIn(0, 255),
+                    lerp(135f, 255f, smoothStep(max(absorbT, bridgeT * 0.72f))).toInt().coerceIn(0, 255),
                     Color.red(bottomColorBase) / 4,
                     Color.green(bottomColorBase) / 4,
                     Color.blue(bottomColorBase) / 4
@@ -1610,7 +1631,7 @@ class ProfileHeaderMotionController(
 
         if (c > 0.04f) {
             applyDropletBlur(c)
-            val connectDarken = smoothStep(((flyLinear - 0.38f) / 0.45f).coerceIn(0f, 1f))
+            val connectDarken = smoothStep(((flyLinear - 0.32f) / 0.52f).coerceIn(0f, 1f))
             dropletOverlay.alpha = lerp(formT * 0.25f, lerp(0.58f, 0.94f, connectDarken), flyT)
         } else {
             clearPhotoRenderEffect()
