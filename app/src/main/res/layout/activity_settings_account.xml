@@ -5,201 +5,435 @@
     android:id="@+id/rootAccountSettings"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/prime_base">
+    android:background="@color/prime_base"
+    tools:context=".SettingsAccountActivity">
 
     <eightbitlab.com.blurview.BlurTarget
         android:id="@id/blurTarget"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <!-- Hero-сцена профиля: аватар, имя и копируемый @username -->
-        <FrameLayout
-            android:id="@+id/layoutAccountHeroStage"
-            android:layout_width="0dp"
-            android:layout_height="268dp"
-            android:tag="do_not_tint"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <ImageView
-                android:id="@+id/ivHeroCover"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/settings_cover_dialog_title"
-                android:scaleType="centerCrop"
-                android:visibility="gone" />
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/bg_photo_info_gradient" />
-
-            <LinearLayout
-                android:id="@+id/layoutAccountHeroOverlay"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="24dp">
-
-                <FrameLayout
-                    android:id="@+id/flHeroAvatar"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false">
-
-                    <com.messenger.prime.AvatarFrameLayout
-                        android:id="@+id/avatarFrameAccount"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:tag="do_not_tint">
-
-                        <ImageView
-                            android:id="@+id/ivHeroAvatar"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:contentDescription="@string/settings_avatar_title"
-                            android:scaleType="centerCrop"
-                            android:visibility="gone" />
-
-                        <TextView
-                            android:id="@+id/tvHeroAvatarInitials"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:fontFamily="sans-serif-medium"
-                            android:gravity="center"
-                            android:text="@string/settings_default_me"
-                            android:textColor="@color/white"
-                            android:textSize="24sp" />
-                    </com.messenger.prime.AvatarFrameLayout>
-                </FrameLayout>
-
-                <TextView
-                    android:id="@+id/tvHeroAccountName"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:maxLines="1"
-                    android:text="@string/settings_default_me"
-                    android:textColor="@color/prime_text_primary"
-                    android:textSize="18sp" />
-
-                <LinearLayout
-                    android:id="@+id/layoutHeroUsernameBadge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_editor_input_box"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:minHeight="36dp"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp"
-                    android:tag="do_not_tint">
-
-                    <TextView
-                        android:id="@+id/tvHeroUsername"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium"
-                        android:maxLines="1"
-                        android:text="@string/settings_account_username_not_set"
-                        android:textColor="@color/prime_text_secondary"
-                        android:textSize="13sp"
-                        tools:text="alex_dev" />
-
-                    <ImageView
-                        android:id="@+id/ivHeroUsernameCopy"
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:layout_marginStart="8dp"
-                        android:contentDescription="@string/settings_account_username_label"
-                        android:src="@drawable/ic_copy"
-                        android:visibility="gone"
-                        app:tint="@color/prime_text_secondary"
-                        tools:visibility="visible" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvHeroStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif"
-                    android:maxLines="2"
-                    android:gravity="center"
-                    android:textColor="@color/prime_text_secondary"
-                    android:textSize="13sp"
-                    android:visibility="gone"
-                    tools:text="💬 Статус пользователя"
-                    tools:visibility="visible" />
-            </LinearLayout>
-        </FrameLayout>
-
-        <View
-            android:id="@+id/vSheetOverlapAnchor"
-            android:layout_width="0dp"
-            android:layout_height="24dp"
-            app:layout_constraintBottom_toBottomOf="@id/layoutAccountHeroStage"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
-
-        <FrameLayout
-            android:id="@+id/layoutDetailSheet"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:background="@drawable/bg_editor_sheet_top"
-            android:clipChildren="true"
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollAccountSettings"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/prime_base"
+            android:clipChildren="false"
             android:clipToPadding="false"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="@id/vSheetOverlapAnchor">
+            android:fillViewport="true"
+            android:overScrollMode="never">
 
-            <androidx.core.widget.NestedScrollView
-                android:id="@+id/scrollAccountSettings"
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/layoutAccountScrollContent"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:overScrollMode="never"
-                android:paddingTop="16dp"
-                android:paddingBottom="28dp">
+                android:paddingBottom="40dp">
 
+                <!-- Live Wallpaper Background (Underneath, exact match to PersonInformationActivity) -->
+                <androidx.compose.ui.platform.ComposeView
+                    android:id="@+id/composeHeaderBackground"
+                    android:layout_width="0dp"
+                    android:layout_height="240dp"
+                    android:elevation="0dp"
+                    android:tag="do_not_tint"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <!-- Profile Cover Image (Renders ON TOP of Live Wallpaper) -->
+                <ImageView
+                    android:id="@+id/ivHeroCover"
+                    android:layout_width="0dp"
+                    android:layout_height="240dp"
+                    android:contentDescription="@string/settings_cover_dialog_title"
+                    android:elevation="0dp"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <!-- Frosted glass veil over banner while scrolling -->
+                <View
+                    android:id="@+id/vBannerGlassOverlay"
+                    android:layout_width="0dp"
+                    android:layout_height="240dp"
+                    android:alpha="0"
+                    android:background="@color/prime_surface"
+                    android:elevation="0dp"
+                    android:importantForAccessibility="no"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <!-- Anchor for rounded sheet overlapping bottom 24dp of the cover -->
+                <View
+                    android:id="@+id/vSheetOverlapAnchor"
+                    android:layout_width="0dp"
+                    android:layout_height="24dp"
+                    app:layout_constraintBottom_toBottomOf="@id/composeHeaderBackground"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent" />
+
+                <!-- Rounded top sheet under the cover -->
+                <View
+                    android:id="@+id/vProfileSheetBackground"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:background="@drawable/bg_editor_sheet_top"
+                    android:elevation="1dp"
+                    android:outlineProvider="none"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="@id/vSheetOverlapAnchor" />
+
+                <!-- Partner-View Profile Header (Photo, Name, Status, Side Action Buttons) -->
                 <androidx.constraintlayout.widget.ConstraintLayout
-                    android:layout_width="match_parent"
+                    android:id="@+id/headerStaticBlock"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="16dp">
+                    android:layout_marginTop="96dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:elevation="4dp"
+                    android:paddingBottom="16dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
 
-                    <LinearLayout
-                        android:id="@+id/layoutAccountCardsContainer"
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/layoutWithPhoto"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintWidth_max="640dp">
 
-                        <!-- 1. Личные данные: Имя, Юзернейм, Почта, Пароль -->
+                        <!-- Large centered avatar masked inside rotating M3E shape -->
+                        <FrameLayout
+                            android:id="@+id/photoCard"
+                            android:layout_width="208dp"
+                            android:layout_height="208dp"
+                            android:clickable="true"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
+                            android:focusable="true"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent">
+
+                            <com.messenger.prime.AvatarFrameLayout
+                                android:id="@+id/avatarFrameAccount"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:clickable="false"
+                                android:focusable="false"
+                                android:tag="do_not_tint">
+
+                                <ImageView
+                                    android:id="@+id/ivHeroAvatar"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:contentDescription="@string/settings_avatar_title"
+                                    android:scaleType="centerCrop"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/tvHeroAvatarInitials"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
+                                    android:text="@string/settings_default_me"
+                                    android:textColor="@color/white"
+                                    android:textSize="56sp" />
+                            </com.messenger.prime.AvatarFrameLayout>
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/tvHeroAccountName"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="24dp"
+                            android:layout_marginTop="16dp"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="center"
+                            android:singleLine="true"
+                            android:text="@string/settings_default_me"
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="24sp"
+                            tools:text="Имя пользователя"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@id/photoCard" />
+
+                        <LinearLayout
+                            android:id="@+id/layoutStatusWPContainer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@id/tvHeroAccountName">
+
+                            <TextView
+                                android:id="@+id/tvHeroOnlineStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="в сети"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <!-- Left Column Action Buttons (mirrors PersonInformationActivity) -->
+                        <LinearLayout
+                            android:id="@+id/layoutLeftColumn"
+                            android:layout_width="94dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="4dp"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
+                            android:elevation="16dp"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            app:layout_constraintBottom_toBottomOf="@id/photoCard"
+                            app:layout_constraintEnd_toStartOf="@id/photoCard"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="@id/photoCard">
+
+                            <!-- 1. Back -->
+                            <LinearLayout
+                                android:id="@+id/btnHeroBackLayout"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHeroBack"
+                                    style="@style/Widget.Material3.Button.Icon"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="@string/action_back"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minWidth="0dp"
+                                    android:minHeight="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="13dp"
+                                    app:icon="@drawable/ic_arrow_back"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="20dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:alpha="0.85"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
+                                    android:includeFontPadding="false"
+                                    android:singleLine="true"
+                                    android:text="Назад"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="11sp"
+                                    app:autoSizeMaxTextSize="11sp"
+                                    app:autoSizeMinTextSize="7sp"
+                                    app:autoSizeStepGranularity="1sp"
+                                    app:autoSizeTextType="uniform" />
+                            </LinearLayout>
+
+                            <!-- 2. View Photo -->
+                            <LinearLayout
+                                android:id="@+id/btnHeroViewPhotoLayout"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHeroViewPhoto"
+                                    style="@style/Widget.Material3.Button.Icon"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Просмотр фото"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minWidth="0dp"
+                                    android:minHeight="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="13dp"
+                                    app:icon="@drawable/ic_photo"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="20dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:alpha="0.85"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
+                                    android:includeFontPadding="false"
+                                    android:singleLine="true"
+                                    android:text="Просмотр фото"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="11sp"
+                                    app:autoSizeMaxTextSize="11sp"
+                                    app:autoSizeMinTextSize="7sp"
+                                    app:autoSizeStepGranularity="1sp"
+                                    app:autoSizeTextType="uniform" />
+                            </LinearLayout>
+
+                            <!-- 3. Edit Profile -->
+                            <LinearLayout
+                                android:id="@+id/btnHeroEditProfileLayout"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHeroEditProfile"
+                                    style="@style/Widget.Material3.Button.Icon"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Изменить профиль"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minWidth="0dp"
+                                    android:minHeight="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="13dp"
+                                    app:icon="@drawable/ic_edit"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="20dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:alpha="0.85"
+                                    android:ellipsize="end"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="center"
+                                    android:includeFontPadding="false"
+                                    android:singleLine="true"
+                                    android:text="Изменить"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="11sp"
+                                    app:autoSizeMaxTextSize="11sp"
+                                    app:autoSizeMinTextSize="7sp"
+                                    app:autoSizeStepGranularity="1sp"
+                                    app:autoSizeTextType="uniform" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <!-- Main Profile Info + Account Controls -->
+                <LinearLayout
+                    android:id="@+id/layoutAccountCardsContainer"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:elevation="2dp"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="4dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/headerStaticBlock"
+                    app:layout_constraintWidth_max="640dp">
+
+                    <!-- Exact Partner-View M3E Info Blocks: О себе и Юзернейм -->
+                    <LinearLayout
+                        android:id="@+id/layoutProfileInfoBlocks"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:orientation="vertical">
+
+                        <!-- Блок 1: О себе -->
                         <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardAccountForm"
+                            android:id="@+id/cardAccountBio"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
+                            android:layout_marginBottom="4dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:visibility="gone"
+                            app:cardBackgroundColor="@color/prime_surface"
+                            app:cardCornerRadius="24dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp"
+                            tools:visibility="visible">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="?attr/selectableItemBackground"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="20dp"
+                                android:paddingVertical="16dp">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/person_info_bio_title"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp" />
+
+                                <TextView
+                                    android:id="@+id/tvHeroStatus"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:fontFamily="sans-serif"
+                                    android:lineSpacingExtra="2dp"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textIsSelectable="false"
+                                    android:textSize="15sp"
+                                    tools:text="Статус пользователя" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <!-- Блок 2: Юзернейм (копируется нажатием, как в инфо о собеседнике) -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/cardAccountUsername"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
                             app:cardBackgroundColor="@color/prime_surface"
                             app:cardCornerRadius="24dp"
                             app:cardElevation="0dp"
@@ -208,543 +442,79 @@
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:animateLayoutChanges="true"
+                                android:background="?attr/selectableItemBackground"
+                                android:minHeight="56dp"
                                 android:orientation="vertical"
-                                android:padding="20dp">
+                                android:paddingHorizontal="20dp"
+                                android:paddingVertical="16dp">
 
-                                <LinearLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginBottom="16dp"
-                                    android:gravity="center_vertical"
-                                    android:orientation="horizontal">
-
-                                    <ImageView
-                                        android:id="@+id/ivIconAccountCard"
-                                        android:layout_width="40dp"
-                                        android:layout_height="40dp"
-                                        android:layout_marginEnd="16dp"
-                                        android:contentDescription="@null"
-                                        android:src="@drawable/ic_person"
-                                        app:tint="@color/prime_brand" />
-
-                                    <LinearLayout
-                                        android:layout_width="0dp"
-                                        android:layout_height="wrap_content"
-                                        android:layout_weight="1"
-                                        android:orientation="vertical">
-
-                                        <TextView
-                                            android:id="@+id/tvTitleAccountCard"
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:fontFamily="sans-serif-medium"
-                                            android:text="@string/settings_account_card_title"
-                                            android:textColor="@color/prime_brand"
-                                            android:textSize="16sp" />
-
-                                        <TextView
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:layout_marginTop="2dp"
-                                            android:text="@string/settings_account_card_subtitle"
-                                            android:textColor="@color/prime_text_secondary"
-                                            android:textSize="12sp" />
-                                    </LinearLayout>
-                                </LinearLayout>
-
-                                <!-- Имя -->
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginBottom="8dp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:text="@string/settings_account_name_label"
-                                    android:textColor="@color/prime_text_secondary"
-                                    android:textSize="12sp" />
-
-                                <com.google.android.material.textfield.TextInputLayout
-                                    android:id="@+id/inputLayoutName"
-                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    app:boxBackgroundColor="@color/prime_search_bg"
-                                    app:boxBackgroundMode="outline"
-                                    app:boxCornerRadiusBottomEnd="16dp"
-                                    app:boxCornerRadiusBottomStart="16dp"
-                                    app:boxCornerRadiusTopEnd="16dp"
-                                    app:boxCornerRadiusTopStart="16dp"
-                                    app:boxStrokeColor="@color/prime_divider"
-                                    app:boxStrokeErrorColor="@color/prime_danger"
-                                    app:boxStrokeWidth="1dp"
-                                    app:boxStrokeWidthFocused="1.5dp"
-                                    app:counterEnabled="true"
-                                    app:counterMaxLength="32"
-                                    app:counterTextColor="@color/prime_text_secondary"
-                                    app:errorTextColor="@color/prime_danger"
-                                    app:hintEnabled="false">
-
-                                    <com.google.android.material.textfield.TextInputEditText
-                                        android:id="@+id/etSettingsName"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif"
-                                        android:hint="@string/settings_account_name_hint"
-                                        android:imeOptions="actionNext"
-                                        android:inputType="textPersonName|textCapWords"
-                                        android:maxLength="32"
-                                        android:minHeight="52dp"
-                                        android:paddingHorizontal="16dp"
-                                        android:paddingVertical="12dp"
-                                        android:singleLine="true"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textColorHint="@color/prime_text_secondary"
-                                        android:textSize="15sp" />
-                                </com.google.android.material.textfield.TextInputLayout>
-
-                                <!-- Юзернейм -->
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="16dp"
-                                    android:layout_marginBottom="8dp"
                                     android:fontFamily="sans-serif-medium"
                                     android:text="@string/settings_account_username_label"
                                     android:textColor="@color/prime_text_secondary"
                                     android:textSize="12sp" />
 
-                                <com.google.android.material.textfield.TextInputLayout
-                                    android:id="@+id/inputLayoutUsername"
-                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    app:boxBackgroundColor="@color/prime_search_bg"
-                                    app:boxBackgroundMode="outline"
-                                    app:boxCornerRadiusBottomEnd="16dp"
-                                    app:boxCornerRadiusBottomStart="16dp"
-                                    app:boxCornerRadiusTopEnd="16dp"
-                                    app:boxCornerRadiusTopStart="16dp"
-                                    app:boxStrokeColor="@color/prime_divider"
-                                    app:boxStrokeErrorColor="@color/prime_danger"
-                                    app:boxStrokeWidth="1dp"
-                                    app:boxStrokeWidthFocused="1.5dp"
-                                    app:counterEnabled="true"
-                                    app:counterMaxLength="25"
-                                    app:counterTextColor="@color/prime_text_secondary"
-                                    app:errorTextColor="@color/prime_danger"
-                                    app:hintEnabled="false"
-                                    app:prefixText="\@"
-                                    app:prefixTextColor="@color/prime_brand">
-
-                                    <com.google.android.material.textfield.TextInputEditText
-                                        android:id="@+id/etSettingsUsername"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:digits="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
-                                        android:fontFamily="sans-serif"
-                                        android:hint="@string/settings_account_username_input_hint"
-                                        android:imeOptions="actionNext"
-                                        android:inputType="textNoSuggestions"
-                                        android:maxLength="25"
-                                        android:minHeight="52dp"
-                                        android:paddingHorizontal="16dp"
-                                        android:paddingVertical="12dp"
-                                        android:singleLine="true"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textColorHint="@color/prime_text_secondary"
-                                        android:textSize="15sp" />
-                                </com.google.android.material.textfield.TextInputLayout>
-
-                                <!-- Статус -->
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:id="@+id/tvHeroUsername"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="16dp"
-                                    android:layout_marginBottom="8dp"
+                                    android:layout_marginTop="4dp"
+                                    android:ellipsize="end"
                                     android:fontFamily="sans-serif-medium"
-                                    android:text="@string/settings_account_status_label"
-                                    android:textColor="@color/prime_text_secondary"
-                                    android:textSize="12sp" />
-
-                                <com.google.android.material.textfield.TextInputLayout
-                                    android:id="@+id/inputLayoutStatus"
-                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    app:boxBackgroundColor="@color/prime_search_bg"
-                                    app:boxBackgroundMode="outline"
-                                    app:boxCornerRadiusBottomEnd="16dp"
-                                    app:boxCornerRadiusBottomStart="16dp"
-                                    app:boxCornerRadiusTopEnd="16dp"
-                                    app:boxCornerRadiusTopStart="16dp"
-                                    app:boxStrokeColor="@color/prime_divider"
-                                    app:boxStrokeErrorColor="@color/prime_danger"
-                                    app:boxStrokeWidth="1dp"
-                                    app:boxStrokeWidthFocused="1.5dp"
-                                    app:counterEnabled="true"
-                                    app:counterMaxLength="70"
-                                    app:counterTextColor="@color/prime_text_secondary"
-                                    app:errorTextColor="@color/prime_danger"
-                                    app:hintEnabled="false">
-
-                                    <com.google.android.material.textfield.TextInputEditText
-                                        android:id="@+id/etSettingsStatus"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif"
-                                        android:hint="@string/settings_account_status_hint"
-                                        android:imeOptions="actionNext"
-                                        android:inputType="text|textCapSentences"
-                                        android:maxLength="70"
-                                        android:minHeight="52dp"
-                                        android:paddingHorizontal="16dp"
-                                        android:paddingVertical="12dp"
-                                        android:singleLine="true"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textColorHint="@color/prime_text_secondary"
-                                        android:textSize="15sp" />
-                                </com.google.android.material.textfield.TextInputLayout>
-
-                                <!-- Электронная почта -->
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="16dp"
-                                    android:layout_marginBottom="8dp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:text="@string/settings_account_email_label"
-                                    android:textColor="@color/prime_text_secondary"
-                                    android:textSize="12sp" />
-
-                                <com.google.android.material.textfield.TextInputLayout
-                                    android:id="@+id/inputLayoutEmail"
-                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    app:boxBackgroundColor="@color/prime_search_bg"
-                                    app:boxBackgroundMode="outline"
-                                    app:boxCornerRadiusBottomEnd="16dp"
-                                    app:boxCornerRadiusBottomStart="16dp"
-                                    app:boxCornerRadiusTopEnd="16dp"
-                                    app:boxCornerRadiusTopStart="16dp"
-                                    app:boxStrokeColor="@color/prime_divider"
-                                    app:boxStrokeErrorColor="@color/prime_danger"
-                                    app:boxStrokeWidth="1dp"
-                                    app:boxStrokeWidthFocused="1.5dp"
-                                    app:errorTextColor="@color/prime_danger"
-                                    app:hintEnabled="false">
-
-                                    <com.google.android.material.textfield.TextInputEditText
-                                        android:id="@+id/etSettingsEmail"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif"
-                                        android:hint="@string/settings_account_email_hint"
-                                        android:imeOptions="actionNext"
-                                        android:inputType="textEmailAddress"
-                                        android:maxLength="254"
-                                        android:minHeight="52dp"
-                                        android:paddingHorizontal="16dp"
-                                        android:paddingVertical="12dp"
-                                        android:singleLine="true"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textColorHint="@color/prime_text_secondary"
-                                        android:textSize="15sp" />
-                                </com.google.android.material.textfield.TextInputLayout>
-
-                                <!-- Пароль -->
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="16dp"
-                                    android:layout_marginBottom="8dp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:text="@string/settings_account_password_label"
-                                    android:textColor="@color/prime_text_secondary"
-                                    android:textSize="12sp" />
-
-                                <com.google.android.material.textfield.TextInputLayout
-                                    android:id="@+id/inputLayoutPassword"
-                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    app:boxBackgroundColor="@color/prime_search_bg"
-                                    app:boxBackgroundMode="outline"
-                                    app:boxCornerRadiusBottomEnd="16dp"
-                                    app:boxCornerRadiusBottomStart="16dp"
-                                    app:boxCornerRadiusTopEnd="16dp"
-                                    app:boxCornerRadiusTopStart="16dp"
-                                    app:boxStrokeColor="@color/prime_divider"
-                                    app:boxStrokeErrorColor="@color/prime_danger"
-                                    app:boxStrokeWidth="1dp"
-                                    app:boxStrokeWidthFocused="1.5dp"
-                                    app:counterEnabled="true"
-                                    app:counterMaxLength="32"
-                                    app:counterTextColor="@color/prime_text_secondary"
-                                    app:endIconMode="password_toggle"
-                                    app:endIconTint="@color/prime_text_secondary"
-                                    app:errorTextColor="@color/prime_danger"
-                                    app:hintEnabled="false">
-
-                                    <com.google.android.material.textfield.TextInputEditText
-                                        android:id="@+id/etSettingsPassword"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif"
-                                        android:hint="@string/settings_account_password_hint"
-                                        android:imeOptions="actionDone"
-                                        android:inputType="textPassword"
-                                        android:maxLength="32"
-                                        android:minHeight="52dp"
-                                        android:paddingHorizontal="16dp"
-                                        android:paddingVertical="12dp"
-                                        android:singleLine="true"
-                                        android:textColor="@color/prime_text_primary"
-                                        android:textColorHint="@color/prime_text_secondary"
-                                        android:textSize="15sp" />
-                                </com.google.android.material.textfield.TextInputLayout>
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnSaveAccount"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="52dp"
-                                    android:layout_marginTop="20dp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:stateListAnimator="@null"
-                                    android:tag="do_not_tint"
-                                    android:text="@string/settings_account_save_btn"
-                                    android:textAllCaps="false"
-                                    android:textColor="@color/white"
-                                    android:visibility="gone"
-                                    app:backgroundTint="@color/prime_brand"
-                                    app:cornerRadius="16dp"
-                                    app:elevation="0dp"
-                                    app:strokeWidth="0dp" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <!-- 2. Рамка аватара (M3E) -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardAccountAvatarFrame"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
-                            app:cardBackgroundColor="@color/prime_surface"
-                            app:cardCornerRadius="24dp"
-                            app:cardElevation="0dp"
-                            app:strokeWidth="0dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="20dp">
-
-                                <LinearLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center_vertical"
-                                    android:orientation="horizontal">
-
-                                    <ImageView
-                                        android:id="@+id/ivIconAvatarFrame"
-                                        android:layout_width="40dp"
-                                        android:layout_height="40dp"
-                                        android:layout_marginEnd="16dp"
-                                        android:contentDescription="@null"
-                                        android:src="@drawable/ic_star"
-                                        app:tint="@color/prime_brand" />
-
-                                    <LinearLayout
-                                        android:layout_width="0dp"
-                                        android:layout_height="wrap_content"
-                                        android:layout_weight="1"
-                                        android:orientation="vertical">
-
-                                        <TextView
-                                            android:id="@+id/tvTitleAvatarFrame"
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:fontFamily="sans-serif-medium"
-                                            android:text="@string/settings_account_frame_title"
-                                            android:textColor="@color/prime_brand"
-                                            android:textSize="16sp" />
-
-                                        <TextView
-                                            android:id="@+id/tvAvatarFrameValue"
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:layout_marginTop="2dp"
-                                            android:text="@string/settings_account_frame_default_name"
-                                            android:textColor="@color/prime_text_secondary"
-                                            android:textSize="12sp" />
-                                    </LinearLayout>
-
-                                    <ImageView
-                                        android:id="@+id/btnResetAvatarFrame"
-                                        android:layout_width="48dp"
-                                        android:layout_height="48dp"
-                                        android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="@string/settings_account_frame_reset_cd"
-                                        android:padding="14dp"
-                                        android:src="@drawable/ic_refresh"
-                                        android:visibility="gone"
-                                        app:tint="@color/prime_text_secondary" />
-                                </LinearLayout>
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="12dp"
-                                    android:text="@string/settings_account_frame_subtitle"
-                                    android:textColor="@color/prime_text_secondary"
-                                    android:textSize="12sp" />
-
-                                <HorizontalScrollView
-                                    android:id="@+id/scrollAvatarFrameOptions"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="12dp"
-                                    android:clipChildren="false"
-                                    android:clipToPadding="false"
-                                    android:overScrollMode="never"
-                                    android:scrollbars="none">
-
-                                    <LinearLayout
-                                        android:id="@+id/containerAvatarFrameOptions"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:gravity="center_vertical"
-                                        android:orientation="horizontal" />
-                                </HorizontalScrollView>
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <!-- 3. Профили на устройстве -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardAccountProfiles"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
-                            app:cardBackgroundColor="@color/prime_surface"
-                            app:cardCornerRadius="24dp"
-                            app:cardElevation="0dp"
-                            app:strokeWidth="0dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="20dp">
-
-                                <LinearLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center_vertical"
-                                    android:orientation="horizontal">
-
-                                    <ImageView
-                                        android:id="@+id/ivIconProfilesCard"
-                                        android:layout_width="40dp"
-                                        android:layout_height="40dp"
-                                        android:layout_marginEnd="16dp"
-                                        android:contentDescription="@null"
-                                        android:src="@drawable/ic_person"
-                                        app:tint="@color/prime_brand" />
-
-                                    <LinearLayout
-                                        android:layout_width="0dp"
-                                        android:layout_height="wrap_content"
-                                        android:layout_weight="1"
-                                        android:orientation="vertical">
-
-                                        <TextView
-                                            android:id="@+id/tvTitleProfilesCard"
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:fontFamily="sans-serif-medium"
-                                            android:text="@string/settings_account_profiles_title"
-                                            android:textColor="@color/prime_brand"
-                                            android:textSize="16sp" />
-
-                                        <TextView
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:layout_marginTop="2dp"
-                                            android:text="@string/settings_account_profiles_subtitle"
-                                            android:textColor="@color/prime_text_secondary"
-                                            android:textSize="12sp" />
-                                    </LinearLayout>
-                                </LinearLayout>
-
-                                <View
-                                    android:layout_width="match_parent"
-                                    android:layout_height="1dp"
-                                    android:layout_marginVertical="16dp"
-                                    android:background="@color/prime_divider" />
-
-                                <LinearLayout
-                                    android:id="@+id/containerProfilesList"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="vertical" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btnAddProfile"
-                                    style="@style/Widget.Material3.Button.OutlinedButton"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="52dp"
-                                    android:layout_marginTop="12dp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:stateListAnimator="@null"
-                                    android:tag="do_not_tint"
-                                    android:text="@string/settings_account_add_profile"
-                                    android:textAllCaps="false"
+                                    android:singleLine="true"
+                                    android:text="@string/settings_account_username_not_set"
                                     android:textColor="@color/prime_brand"
-                                    app:backgroundTint="@color/prime_search_bg"
-                                    app:cornerRadius="16dp"
-                                    app:icon="@drawable/ic_add"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="8dp"
-                                    app:iconSize="20dp"
-                                    app:iconTint="@color/prime_brand"
-                                    app:strokeColor="@color/prime_divider"
-                                    app:strokeWidth="1dp" />
+                                    android:textSize="15sp"
+                                    tools:text="\@alex_dev" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
 
-                        <!-- 3. Сессия и выход -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardAccountSession"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Управление аккаунтом"
+                        android:textColor="@color/prime_text_secondary"
+                        android:textSize="12sp" />
+
+                    <!-- 1. Личные данные: Имя, Юзернейм, Статус, Почта, Пароль -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardAccountForm"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            app:cardBackgroundColor="@color/prime_surface"
-                            app:cardCornerRadius="24dp"
-                            app:cardElevation="0dp"
-                            app:strokeWidth="0dp">
+                            android:animateLayoutChanges="true"
+                            android:orientation="vertical"
+                            android:padding="20dp">
 
                             <LinearLayout
-                                android:id="@+id/rowAccountLogout"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:background="?attr/selectableItemBackground"
-                                android:clickable="true"
-                                android:focusable="true"
+                                android:layout_marginBottom="16dp"
                                 android:gravity="center_vertical"
-                                android:minHeight="68dp"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="20dp"
-                                android:paddingVertical="16dp">
+                                android:orientation="horizontal">
 
                                 <ImageView
-                                    android:id="@+id/ivIconSessionLogout"
+                                    android:id="@+id/ivIconAccountCard"
                                     android:layout_width="40dp"
                                     android:layout_height="40dp"
                                     android:layout_marginEnd="16dp"
                                     android:contentDescription="@null"
-                                    android:src="@drawable/ic_exit_to_app"
-                                    android:tag="do_not_tint"
-                                    app:tint="@color/prime_danger" />
+                                    android:src="@drawable/ic_person"
+                                    app:tint="@color/prime_brand" />
 
                                 <LinearLayout
                                     android:layout_width="0dp"
@@ -753,31 +523,613 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tvTitleAccountCard"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="sans-serif-medium"
-                                        android:text="@string/settings_account_logout_btn"
-                                        android:textColor="@color/prime_danger"
+                                        android:text="@string/settings_account_card_title"
+                                        android:textColor="@color/prime_brand"
                                         android:textSize="16sp" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:layout_marginTop="2dp"
-                                        android:text="@string/settings_account_session_subtitle"
+                                        android:text="@string/settings_account_card_subtitle"
                                         android:textColor="@color/prime_text_secondary"
                                         android:textSize="12sp" />
                                 </LinearLayout>
                             </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-                    </LinearLayout>
-                </androidx.constraintlayout.widget.ConstraintLayout>
-            </androidx.core.widget.NestedScrollView>
-        </FrameLayout>
-    </androidx.constraintlayout.widget.ConstraintLayout>
+
+                            <!-- Имя -->
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginBottom="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/settings_account_name_label"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/inputLayoutName"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:boxBackgroundColor="@color/prime_search_bg"
+                                app:boxBackgroundMode="outline"
+                                app:boxCornerRadiusBottomEnd="16dp"
+                                app:boxCornerRadiusBottomStart="16dp"
+                                app:boxCornerRadiusTopEnd="16dp"
+                                app:boxCornerRadiusTopStart="16dp"
+                                app:boxStrokeColor="@color/prime_divider"
+                                app:boxStrokeErrorColor="@color/prime_danger"
+                                app:boxStrokeWidth="1dp"
+                                app:boxStrokeWidthFocused="1.5dp"
+                                app:counterEnabled="true"
+                                app:counterMaxLength="32"
+                                app:counterTextColor="@color/prime_text_secondary"
+                                app:errorTextColor="@color/prime_danger"
+                                app:hintEnabled="false">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etSettingsName"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif"
+                                    android:hint="@string/settings_account_name_hint"
+                                    android:imeOptions="actionNext"
+                                    android:inputType="textPersonName|textCapWords"
+                                    android:maxLength="32"
+                                    android:minHeight="52dp"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="12dp"
+                                    android:singleLine="true"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textColorHint="@color/prime_text_secondary"
+                                    android:textSize="15sp" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <!-- Юзернейм -->
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:layout_marginBottom="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/settings_account_username_label"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/inputLayoutUsername"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:boxBackgroundColor="@color/prime_search_bg"
+                                app:boxBackgroundMode="outline"
+                                app:boxCornerRadiusBottomEnd="16dp"
+                                app:boxCornerRadiusBottomStart="16dp"
+                                app:boxCornerRadiusTopEnd="16dp"
+                                app:boxCornerRadiusTopStart="16dp"
+                                app:boxStrokeColor="@color/prime_divider"
+                                app:boxStrokeErrorColor="@color/prime_danger"
+                                app:boxStrokeWidth="1dp"
+                                app:boxStrokeWidthFocused="1.5dp"
+                                app:counterEnabled="true"
+                                app:counterMaxLength="25"
+                                app:counterTextColor="@color/prime_text_secondary"
+                                app:errorTextColor="@color/prime_danger"
+                                app:hintEnabled="false"
+                                app:prefixText="\@"
+                                app:prefixTextColor="@color/prime_brand">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etSettingsUsername"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:digits="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+                                    android:fontFamily="sans-serif"
+                                    android:hint="@string/settings_account_username_input_hint"
+                                    android:imeOptions="actionNext"
+                                    android:inputType="textNoSuggestions"
+                                    android:maxLength="25"
+                                    android:minHeight="52dp"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="12dp"
+                                    android:singleLine="true"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textColorHint="@color/prime_text_secondary"
+                                    android:textSize="15sp" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <!-- Статус / О себе -->
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:layout_marginBottom="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/settings_account_status_label"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/inputLayoutStatus"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:boxBackgroundColor="@color/prime_search_bg"
+                                app:boxBackgroundMode="outline"
+                                app:boxCornerRadiusBottomEnd="16dp"
+                                app:boxCornerRadiusBottomStart="16dp"
+                                app:boxCornerRadiusTopEnd="16dp"
+                                app:boxCornerRadiusTopStart="16dp"
+                                app:boxStrokeColor="@color/prime_divider"
+                                app:boxStrokeErrorColor="@color/prime_danger"
+                                app:boxStrokeWidth="1dp"
+                                app:boxStrokeWidthFocused="1.5dp"
+                                app:counterEnabled="true"
+                                app:counterMaxLength="70"
+                                app:counterTextColor="@color/prime_text_secondary"
+                                app:errorTextColor="@color/prime_danger"
+                                app:hintEnabled="false">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etSettingsStatus"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif"
+                                    android:hint="@string/settings_account_status_hint"
+                                    android:imeOptions="actionNext"
+                                    android:inputType="text|textCapSentences"
+                                    android:maxLength="70"
+                                    android:minHeight="52dp"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="12dp"
+                                    android:singleLine="true"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textColorHint="@color/prime_text_secondary"
+                                    android:textSize="15sp" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <!-- Электронная почта -->
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:layout_marginBottom="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/settings_account_email_label"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/inputLayoutEmail"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:boxBackgroundColor="@color/prime_search_bg"
+                                app:boxBackgroundMode="outline"
+                                app:boxCornerRadiusBottomEnd="16dp"
+                                app:boxCornerRadiusBottomStart="16dp"
+                                app:boxCornerRadiusTopEnd="16dp"
+                                app:boxCornerRadiusTopStart="16dp"
+                                app:boxStrokeColor="@color/prime_divider"
+                                app:boxStrokeErrorColor="@color/prime_danger"
+                                app:boxStrokeWidth="1dp"
+                                app:boxStrokeWidthFocused="1.5dp"
+                                app:errorTextColor="@color/prime_danger"
+                                app:hintEnabled="false">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etSettingsEmail"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif"
+                                    android:hint="@string/settings_account_email_hint"
+                                    android:imeOptions="actionNext"
+                                    android:inputType="textEmailAddress"
+                                    android:maxLength="254"
+                                    android:minHeight="52dp"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="12dp"
+                                    android:singleLine="true"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textColorHint="@color/prime_text_secondary"
+                                    android:textSize="15sp" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <!-- Пароль -->
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:layout_marginBottom="8dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/settings_account_password_label"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/inputLayoutPassword"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:boxBackgroundColor="@color/prime_search_bg"
+                                app:boxBackgroundMode="outline"
+                                app:boxCornerRadiusBottomEnd="16dp"
+                                app:boxCornerRadiusBottomStart="16dp"
+                                app:boxCornerRadiusTopEnd="16dp"
+                                app:boxCornerRadiusTopStart="16dp"
+                                app:boxStrokeColor="@color/prime_divider"
+                                app:boxStrokeErrorColor="@color/prime_danger"
+                                app:boxStrokeWidth="1dp"
+                                app:boxStrokeWidthFocused="1.5dp"
+                                app:counterEnabled="true"
+                                app:counterMaxLength="32"
+                                app:counterTextColor="@color/prime_text_secondary"
+                                app:endIconMode="password_toggle"
+                                app:endIconTint="@color/prime_text_secondary"
+                                app:errorTextColor="@color/prime_danger"
+                                app:hintEnabled="false">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etSettingsPassword"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif"
+                                    android:hint="@string/settings_account_password_hint"
+                                    android:imeOptions="actionDone"
+                                    android:inputType="textPassword"
+                                    android:maxLength="32"
+                                    android:minHeight="52dp"
+                                    android:paddingHorizontal="16dp"
+                                    android:paddingVertical="12dp"
+                                    android:singleLine="true"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textColorHint="@color/prime_text_secondary"
+                                    android:textSize="15sp" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnSaveAccount"
+                                android:layout_width="match_parent"
+                                android:layout_height="52dp"
+                                android:layout_marginTop="20dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:stateListAnimator="@null"
+                                android:tag="do_not_tint"
+                                android:text="@string/settings_account_save_btn"
+                                android:textAllCaps="false"
+                                android:textColor="@color/white"
+                                android:visibility="gone"
+                                app:backgroundTint="@color/prime_brand"
+                                app:cornerRadius="16dp"
+                                app:elevation="0dp"
+                                app:strokeWidth="0dp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- 2. Рамка аватара (M3E) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardAccountAvatarFrame"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="20dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:id="@+id/ivIconAvatarFrame"
+                                    android:layout_width="40dp"
+                                    android:layout_height="40dp"
+                                    android:layout_marginEnd="16dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_star"
+                                    app:tint="@color/prime_brand" />
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:id="@+id/tvTitleAvatarFrame"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_account_frame_title"
+                                        android:textColor="@color/prime_brand"
+                                        android:textSize="16sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvAvatarFrameValue"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="@string/settings_account_frame_default_name"
+                                        android:textColor="@color/prime_text_secondary"
+                                        android:textSize="12sp" />
+                                </LinearLayout>
+
+                                <ImageView
+                                    android:id="@+id/btnResetAvatarFrame"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:background="?attr/selectableItemBackgroundBorderless"
+                                    android:contentDescription="@string/settings_account_frame_reset_cd"
+                                    android:padding="14dp"
+                                    android:src="@drawable/ic_refresh"
+                                    android:visibility="gone"
+                                    app:tint="@color/prime_text_secondary" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="@string/settings_account_frame_subtitle"
+                                android:textColor="@color/prime_text_secondary"
+                                android:textSize="12sp" />
+
+                            <HorizontalScrollView
+                                android:id="@+id/scrollAvatarFrameOptions"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:clipChildren="false"
+                                android:clipToPadding="false"
+                                android:overScrollMode="never"
+                                android:scrollbars="none">
+
+                                <LinearLayout
+                                    android:id="@+id/containerAvatarFrameOptions"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal" />
+                            </HorizontalScrollView>
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- 3. Профили на устройстве -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardAccountProfiles"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="20dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:id="@+id/ivIconProfilesCard"
+                                    android:layout_width="40dp"
+                                    android:layout_height="40dp"
+                                    android:layout_marginEnd="16dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_person"
+                                    app:tint="@color/prime_brand" />
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:id="@+id/tvTitleProfilesCard"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/settings_account_profiles_title"
+                                        android:textColor="@color/prime_brand"
+                                        android:textSize="16sp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="@string/settings_account_profiles_subtitle"
+                                        android:textColor="@color/prime_text_secondary"
+                                        android:textSize="12sp" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:layout_marginVertical="16dp"
+                                android:background="@color/prime_divider" />
+
+                            <LinearLayout
+                                android:id="@+id/containerProfilesList"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAddProfile"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="52dp"
+                                android:layout_marginTop="12dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:stateListAnimator="@null"
+                                android:tag="do_not_tint"
+                                android:text="@string/settings_account_add_profile"
+                                android:textAllCaps="false"
+                                android:textColor="@color/prime_brand"
+                                app:backgroundTint="@color/prime_search_bg"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_add"
+                                app:iconGravity="textStart"
+                                app:iconPadding="8dp"
+                                app:iconSize="20dp"
+                                app:iconTint="@color/prime_brand"
+                                app:strokeColor="@color/prime_divider"
+                                app:strokeWidth="1dp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- 4. Сессия и выход -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardAccountSession"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:cardBackgroundColor="@color/prime_surface"
+                        app:cardCornerRadius="24dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <LinearLayout
+                            android:id="@+id/rowAccountLogout"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:minHeight="68dp"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="20dp"
+                            android:paddingVertical="16dp">
+
+                            <ImageView
+                                android:id="@+id/ivIconSessionLogout"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="16dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_exit_to_app"
+                                android:tag="do_not_tint"
+                                app:tint="@color/prime_danger" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/settings_account_logout_btn"
+                                    android:textColor="@color/prime_danger"
+                                    android:textSize="16sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/settings_account_session_subtitle"
+                                    android:textColor="@color/prime_text_secondary"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.core.widget.NestedScrollView>
     </eightbitlab.com.blurview.BlurTarget>
 
+    <!-- Sticky Floating Blur Toolbar (mirrors PersonInformationActivity) -->
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/blurStickyToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:alpha="0"
+        android:elevation="12dp"
+        android:visibility="gone">
 
-    <include layout="@layout/include_settings_detail_toolbar" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStickyBack"
+                style="@style/Widget.Material3.Button.Icon"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/action_back"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:backgroundTint="@android:color/transparent"
+                app:cornerRadius="14dp"
+                app:elevation="0dp"
+                app:icon="@drawable/ic_arrow_back"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="22dp"
+                app:iconTint="@color/prime_text_primary" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvStickyName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:singleLine="true"
+                    android:textColor="@color/prime_text_primary"
+                    android:textSize="16sp"
+                    tools:text="Имя пользователя" />
+
+                <TextView
+                    android:id="@+id/tvStickyStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="в сети"
+                    android:textColor="@color/prime_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </eightbitlab.com.blurview.BlurView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

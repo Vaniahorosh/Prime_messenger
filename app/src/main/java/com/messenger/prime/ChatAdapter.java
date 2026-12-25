@@ -5662,7 +5662,22 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private static final android.util.LruCache<String, int[]> mediaSizeCache = new android.util.LruCache<>(1000);
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.Set<String>> pendingDimensionWaiters =
             new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<String> pendingResizeMessageIds =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Runnable flushMediaResizeRunnable = this::flushPendingMediaResizes;
     private static final Handler mainDimensionHandler = new Handler(Looper.getMainLooper());
+
+    private void flushPendingMediaResizes() {
+        if (pendingResizeMessageIds.isEmpty()) return;
+        List<String> snapshot = new ArrayList<>(pendingResizeMessageIds);
+        pendingResizeMessageIds.clear();
+        for (String id : snapshot) {
+            int pos = findPositionByMessageId(id);
+            if (pos >= 0 && pos < getItemCount()) {
+                notifyItemChanged(pos, "MEDIA_RESIZE");
+            }
+        }
+    }
     private static volatile boolean mediaDimsPrefsLoaded = false;
     private static volatile boolean mediaDimsPrefsLoadComplete = false;
     private static final java.util.Set<String> negativeMediaSizeKeys = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -5859,27 +5874,34 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public static int[] getMediaDimensions(Context context, String pathOrUri, boolean isVideo) {
-        if (pathOrUri == null || pathOrUri.isEmpty()) return new int[]{16, 9};
-        int[] cached = mediaSizeCache.get(pathOrUri);
-        if (cached != null) return cached;
+        if (pathOrUri == null || pathOrUri.isEmpty()) return new int[]{1, 1};
+        int[] cached = getCachedMediaDimensionsOrNull(context, pathOrUri);
+        if (cached != null && cached[0] > 0 && cached[1] > 0) return cached;
+        if (negativeMediaSizeKeys.contains(pathOrUri)) {
+            return isVideo ? new int[]{16, 9} : new int[]{1, 1};
+        }
 
         final Context appCtx = context != null ? context.getApplicationContext() : PrimeApplication.getAppContext();
-        if (appCtx != null) {
+        if (appCtx != null && !pendingDimensionWaiters.containsKey(pathOrUri)) {
             ioExecutor.execute(() -> {
-                if (mediaSizeCache.get(pathOrUri) != null) return;
+                if (mediaSizeCache.get(pathOrUri) != null || negativeMediaSizeKeys.contains(pathOrUri)) return;
                 int[] measured = measureMediaDimensionsBlocking(appCtx, pathOrUri, isVideo);
                 if (measured != null && measured[0] > 0 && measured[1] > 0) {
+                    negativeMediaSizeKeys.remove(pathOrUri);
                     mediaSizeCache.put(pathOrUri, measured);
                     persistMediaDimensions(appCtx, pathOrUri, measured[0], measured[1]);
+                } else {
+                    negativeMediaSizeKeys.add(pathOrUri);
                 }
             });
         }
-        return isVideo ? new int[]{16, 9} : new int[]{4, 3};
+        return isVideo ? new int[]{16, 9} : new int[]{1, 1};
     }
 
     private void resolveMediaDimensionsAndRefresh(Context context, String pathOrUri, boolean isVideo, String messageId) {
         if (context == null || pathOrUri == null || pathOrUri.isEmpty() || messageId == null || messageId.isEmpty()) return;
-        if (mediaSizeCache.get(pathOrUri) != null) return;
+        if (getCachedMediaDimensionsOrNull(context, pathOrUri) != null) return;
+        if (negativeMediaSizeKeys.contains(pathOrUri)) return;
 
         final Context appCtx = context.getApplicationContext();
         java.util.Set<String> waiters = pendingDimensionWaiters.get(pathOrUri);
@@ -5900,29 +5922,28 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         ioExecutor.execute(() -> {
             try {
                 int[] measured = mediaSizeCache.get(pathOrUri);
-                if (measured == null) {
+                if (measured == null && !negativeMediaSizeKeys.contains(pathOrUri)) {
                     measured = measureMediaDimensionsBlocking(appCtx, pathOrUri, isVideo);
                     if (measured != null && measured[0] > 0 && measured[1] > 0) {
+                        negativeMediaSizeKeys.remove(pathOrUri);
                         mediaSizeCache.put(pathOrUri, measured);
                         persistMediaDimensions(appCtx, pathOrUri, measured[0], measured[1]);
+                    } else {
+                        // Record negative result so failed/missing/remote paths never re-probe and jitter in a loop
+                        negativeMediaSizeKeys.add(pathOrUri);
                     }
                 }
                 java.util.Set<String> ids = pendingDimensionWaiters.remove(pathOrUri);
                 if (measured != null && ids != null && !ids.isEmpty()) {
-                    final List<String> snapshot;
                     synchronized (ids) {
-                        snapshot = new ArrayList<>(ids);
+                        pendingResizeMessageIds.addAll(ids);
                     }
-                    mainDimensionHandler.post(() -> {
-                        for (String id : snapshot) {
-                            int pos = findPositionByMessageId(id);
-                            if (pos >= 0 && pos < getItemCount()) {
-                                notifyItemChanged(pos, "MEDIA_RESIZE");
-                            }
-                        }
-                    });
+                    // Coalesce multi-media album measurements into a single resize pass instead of jumping per tile
+                    mainDimensionHandler.removeCallbacks(flushMediaResizeRunnable);
+                    mainDimensionHandler.postDelayed(flushMediaResizeRunnable, 64L);
                 }
             } catch (Exception ignored) {
+                negativeMediaSizeKeys.add(pathOrUri);
                 pendingDimensionWaiters.remove(pathOrUri);
             }
         });
@@ -5981,15 +6002,20 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         boolean isSticker = message != null && message.isSticker();
         boolean hasCaption = isMediaCaptionText(message);
 
-        // Dynamic aspect ratio calculation so bubble adapts to vertical or horizontal format
+        // Dynamic aspect ratio calculation so bubble adapts stably without duplicate probes or jitter
         int[] dims;
         if ((item.path == null || item.path.isEmpty()) && message != null && message.getImageBitmap() != null) {
             Bitmap bmp = message.getImageBitmap();
             dims = new int[]{Math.max(1, bmp.getWidth()), Math.max(1, bmp.getHeight())};
         } else {
-            dims = getMediaDimensions(ctx, item.path, item.isVideo);
-            if (item.path != null && !item.path.isEmpty() && mediaSizeCache.get(item.path) == null && message != null) {
-                resolveMediaDimensionsAndRefresh(ctx, item.path, item.isVideo, message.getMessageId());
+            int[] cached = getCachedMediaDimensionsOrNull(ctx, item.path);
+            if (cached != null && cached[0] > 0 && cached[1] > 0) {
+                dims = cached;
+            } else {
+                dims = item.isVideo ? new int[]{16, 9} : new int[]{1, 1};
+                if (item.path != null && !item.path.isEmpty() && message != null && !negativeMediaSizeKeys.contains(item.path)) {
+                    resolveMediaDimensionsAndRefresh(ctx, item.path, item.isVideo, message.getMessageId());
+                }
             }
         }
         int mw = dims[0];
@@ -6415,15 +6441,26 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         for (int i = 0; i < count; i++) {
             ChatMessage.MediaItem item = items.get(i);
-            int[] d = getMediaDimensions(ctx, item.path, item.isVideo);
-            if (item.path != null && !item.path.isEmpty() && mediaSizeCache.get(item.path) == null && msgId != null) {
-                resolveMediaDimensionsAndRefresh(ctx, item.path, item.isVideo, msgId);
+            int[] cached = getCachedMediaDimensionsOrNull(ctx, item.path);
+            if (cached != null && cached[0] > 0 && cached[1] > 0) {
+                itemAspects[i] = (float) cached[0] / cached[1];
+            } else {
+                // Neutral 1:1 fallback avoids flipping row partitions across 1.32/1.35/1.4/1.45 thresholds while measuring
+                itemAspects[i] = 1f;
+                if (item.path != null && !item.path.isEmpty() && msgId != null && !negativeMediaSizeKeys.contains(item.path)) {
+                    resolveMediaDimensionsAndRefresh(ctx, item.path, item.isVideo, msgId);
+                }
             }
-            itemAspects[i] = (d[0] > 0 && d[1] > 0) ? ((float) d[0] / d[1]) : 1f;
         }
 
         int targetWidthDp = 264;
         int targetW = (int) (targetWidthDp * cachedDensity);
+        View layoutMediaContainer = grid.getParent() instanceof View ? (View) grid.getParent() : null;
+        int padH = 0;
+        if (layoutMediaContainer != null && layoutMediaContainer.getId() == R.id.layoutMediaContainer) {
+            padH = layoutMediaContainer.getPaddingLeft() + layoutMediaContainer.getPaddingRight();
+        }
+        int gridInnerW = Math.max(1, targetW - padH);
         int gapPx = Math.max(2, Math.round(2.5f * cachedDensity));
         float innerR = getInnerMediaRadius(ctx, 3f * cachedDensity);
         float bottomR = isMediaCaptionText(message) ? Math.min(innerR, 10f * cachedDensity) : innerR;
@@ -6434,11 +6471,10 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             tempLayouts[i] = new MultiMediaLayoutHelper.TileLayout();
         }
         int computedH = MultiMediaLayoutHelper.computeGridLayout(
-                count, itemAspects, targetW, gapPx, cachedDensity, innerR, bottomR, seamR, tempLayouts
+                count, itemAspects, gridInnerW, gapPx, cachedDensity, innerR, bottomR, seamR, tempLayouts
         );
 
         int gravity = message != null ? (message.isOutgoing() ? Gravity.END : Gravity.START) : -1;
-        View layoutMediaContainer = grid.getParent() instanceof View ? (View) grid.getParent() : null;
         if (layoutMediaContainer != null && layoutMediaContainer.getId() == R.id.layoutMediaContainer) {
             updateLayoutParamsIfChanged(layoutMediaContainer, targetW, computedH > 0 ? computedH : ViewGroup.LayoutParams.WRAP_CONTENT, gravity);
             updateBottomMarginIfChanged(layoutMediaContainer, isMediaCaptionText(message) ? (int) (4 * cachedDensity) : 0);

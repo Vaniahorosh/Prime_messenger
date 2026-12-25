@@ -1,5 +1,7 @@
 package com.messenger.prime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -9,7 +11,10 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextUtils
@@ -25,8 +30,18 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import com.bumptech.glide.Glide
+import com.bumptech.glide.signature.ObjectKey
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputLayout
 import com.messenger.prime.databinding.ActivitySettingsAccountBinding
@@ -45,6 +60,10 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private var isProgrammaticUpdate = false
     private val frameOptionCards = LinkedHashMap<String, Pair<MaterialCardView, TextView>>()
     private var lastPickerAvatarKey: String? = null
+    private var lastHeaderCoverKey: String? = null
+    private var topSystemInset = 0
+    private var isStickyToolbarVisible = false
+    private var lastAppliedBannerBlurPx = 0f
     private val ioExecutor = Executors.newSingleThreadExecutor()
 
     private val frameStateReceiver = object : BroadcastReceiver() {
@@ -61,35 +80,193 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         b = ActivitySettingsAccountBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        setupDetailHeroChrome(
-            rootView = b.root,
-            heroStage = b.layoutAccountHeroStage,
-            heroOverlay = b.layoutAccountHeroOverlay,
-            scrollView = b.scrollAccountSettings,
-            title = getString(R.string.settings_account_title),
-            subtitle = null,
-            heroHeightFraction = 0.30f,
-            heroMinDp = 216,
-            heroMaxDp = 268,
-            imeHeroHeightFraction = 0.17f,
-            imeHeroMinDp = 144,
-            imeHeroMaxDp = 180,
-            animatedCards = listOf(
-                b.cardAccountForm,
-                b.cardAccountAvatarFrame,
-                b.cardAccountProfiles,
-                b.cardAccountSession
-            )
-        )
-
+        setupProfileChrome()
         applyAccentStyling()
         loadAccountStateIntoForm(forceResetFields = true)
-        setupHeroBadgeActions()
+        setupProfileActions()
         setupEditingListeners()
         setupAvatarFrameSection()
         setupProfilesSection()
         setupSessionActions()
         ColorAccentManager.tintViewTree(b.root, ColorAccentManager.getCurrentAccentColor(this))
+        handleSearchHighlightIntent()
+    }
+
+    private fun setupProfileChrome() {
+        val isDark = SettingsSupport.isDarkThemeActive(this)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setupEdgeToEdge(isDarkIcons = !isDark)
+        PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(this)
+
+        val baseColor = ContextCompat.getColor(this, R.color.prime_base)
+        b.root.setBackgroundColor(baseColor)
+        b.scrollAccountSettings.setBackgroundColor(baseColor)
+
+        b.composeHeaderBackground.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                PrimeTheme(darkTheme = isDark) {
+                    AnimatedBackground(darkTheme = isDark, ignoreSettingsToggle = false)
+                }
+            }
+        }
+
+        val overlayColor = getDefaultBlurOverlayColor(this)
+        b.blurStickyToolbar.setupBlur(b.root, 20f, overlayColor, window.decorView.background)
+        setBlurAutoUpdateSafe(b.blurStickyToolbar, false)
+
+        val density = resources.displayMetrics.density
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val safeTop = maxOf(sysBars.top, cutout.top)
+            val bottomInset = maxOf(sysBars.bottom, ime.bottom)
+            topSystemInset = safeTop
+
+            b.headerStaticBlock.updatePadding(top = 0)
+            val headerLp = b.headerStaticBlock.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            val targetHeaderTop = safeTop + (56 * density).toInt()
+            if (headerLp != null && headerLp.topMargin != targetHeaderTop) {
+                headerLp.topMargin = targetHeaderTop
+                b.headerStaticBlock.layoutParams = headerLp
+            }
+
+            b.blurStickyToolbar.updatePadding(top = safeTop)
+            b.layoutAccountScrollContent.updatePadding(
+                left = cutout.left,
+                right = cutout.right,
+                bottom = bottomInset + (36 * density).toInt()
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(b.root)
+
+        b.scrollAccountSettings.setOnScrollChangeListener(
+            NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+                updateProfileScrollVisuals(scrollY)
+            }
+        )
+    }
+
+    private fun updateProfileScrollVisuals(scrollY: Int) {
+        val density = resources.displayMetrics.density
+        val sheet = b.vProfileSheetBackground
+        val sheetTopInScroll = sheet.top.toFloat()
+
+        val threshold = (190f * density).toInt()
+        val shouldShowToolbar = scrollY > threshold
+        if (shouldShowToolbar != isStickyToolbarVisible) {
+            isStickyToolbarVisible = shouldShowToolbar
+            if (shouldShowToolbar) {
+                setBlurAutoUpdateSafe(b.blurStickyToolbar, true)
+                b.blurStickyToolbar.visibility = View.VISIBLE
+                b.blurStickyToolbar.alpha = 0f
+                b.blurStickyToolbar.animate()
+                    .alpha(1f)
+                    .setDuration(180)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .setListener(null)
+                    .start()
+            } else {
+                b.blurStickyToolbar.animate()
+                    .alpha(0f)
+                    .setDuration(160)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .setListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (!isStickyToolbarVisible) {
+                                b.blurStickyToolbar.visibility = View.GONE
+                                setBlurAutoUpdateSafe(b.blurStickyToolbar, false)
+                            }
+                        }
+                    })
+                    .start()
+            }
+        }
+
+        if (PrimeTransitions.areAnimationsDisabled(this) || sheetTopInScroll <= 0f) {
+            return
+        }
+
+        val collapseRange = (210f * density)
+        val rawT = (scrollY / collapseRange).coerceIn(0f, 1f)
+        val t = rawT * rawT * (3f - 2f * rawT)
+
+        val bannerHeight = b.composeHeaderBackground.height.toFloat().coerceAtLeast(240f * density)
+        val bannerScale = (1f + 0.20f * t).coerceIn(1f, 1.45f)
+        val pivotX = b.composeHeaderBackground.width * 0.5f
+
+        b.composeHeaderBackground.pivotX = pivotX
+        b.composeHeaderBackground.pivotY = 0f
+        b.composeHeaderBackground.scaleX = bannerScale
+        b.composeHeaderBackground.scaleY = bannerScale
+
+        b.ivHeroCover.pivotX = pivotX
+        b.ivHeroCover.pivotY = 0f
+        b.ivHeroCover.scaleX = bannerScale
+        b.ivHeroCover.scaleY = bannerScale
+
+        b.vBannerGlassOverlay.pivotX = pivotX
+        b.vBannerGlassOverlay.pivotY = 0f
+        b.vBannerGlassOverlay.scaleX = bannerScale
+        b.vBannerGlassOverlay.scaleY = bannerScale
+        val maxGlassAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else 0.58f
+        b.vBannerGlassOverlay.alpha = maxGlassAlpha * t
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val rawRadius = 18f * density * t
+            val quantizedRadius = kotlin.math.round(rawRadius * 2f) / 2f
+            if (quantizedRadius != lastAppliedBannerBlurPx) {
+                lastAppliedBannerBlurPx = quantizedRadius
+                if (quantizedRadius <= 0.5f) {
+                    b.composeHeaderBackground.setRenderEffect(null)
+                    b.ivHeroCover.setRenderEffect(null)
+                } else {
+                    val effect = RenderEffect.createBlurEffect(
+                        quantizedRadius,
+                        quantizedRadius,
+                        Shader.TileMode.CLAMP
+                    )
+                    b.composeHeaderBackground.setRenderEffect(effect)
+                    b.ivHeroCover.setRenderEffect(effect)
+                }
+            }
+        }
+        // Subtle parallax shift on the hero block when scrolling away
+        b.headerStaticBlock.alpha = (1f - t * 0.9f).coerceIn(0f, 1f)
+        b.headerStaticBlock.translationY = -scrollY * 0.14f
+        if (bannerHeight > 0f && scrollY <= 0) {
+            b.headerStaticBlock.translationY = 0f
+        }
+    }
+
+    private fun handleSearchHighlightIntent() {
+        val targetName = intent?.getStringExtra(EXTRA_TARGET_VIEW_ID_NAME)?.takeIf { it.isNotBlank() } ?: return
+        val fallbackName = intent?.getStringExtra(EXTRA_FALLBACK_VIEW_ID_NAME)?.takeIf { it.isNotBlank() }
+        val targetId = resources.getIdentifier(targetName, "id", packageName)
+            .takeIf { it != 0 }
+            ?: fallbackName?.let { resources.getIdentifier(it, "id", packageName) }
+            ?: return
+        val targetView = b.root.findViewById<View>(targetId) ?: return
+        b.scrollAccountSettings.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                scrollAndFocusView(targetView)
+            }
+        }, 260L)
+    }
+
+    private fun scrollAndFocusView(target: View) {
+        val scrollRect = Rect()
+        b.scrollAccountSettings.getHitRect(scrollRect)
+        var y = 0
+        var cur: View? = target
+        while (cur != null && cur !== b.scrollAccountSettings.getChildAt(0)) {
+            y += cur.top
+            cur = cur.parent as? View
+        }
+        val offset = (topSystemInset + (84 * resources.displayMetrics.density).toInt())
+        b.scrollAccountSettings.smoothScrollTo(0, (y - offset).coerceAtLeast(0))
     }
 
     override fun onResume() {
@@ -99,6 +276,11 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             addAction("com.messenger.prime.ANIMATIONS_TOGGLED")
         }
         ContextCompat.registerReceiver(this, frameStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        if (::b.isInitialized) {
+            applyBlurIntensity(b.blurStickyToolbar, 20f)
+            setBlurAutoUpdateSafe(b.blurStickyToolbar, isStickyToolbarVisible && b.blurStickyToolbar.isVisible)
+        }
 
         val latestAccountId = AccountManager.getCurrentAccountId(this)
         loadAccountStateIntoForm(forceResetFields = latestAccountId != currentAccountId)
@@ -117,6 +299,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             unregisterReceiver(frameStateReceiver)
         } catch (_: Exception) {}
         if (::b.isInitialized) {
+            setBlurAutoUpdateSafe(b.blurStickyToolbar, false)
             AvatarFrameHelper.stopFrameRotation(b.avatarFrameAccount)
         }
         super.onPause()
@@ -144,6 +327,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         b.tvTitleAccountCard.setTextColor(accentColor)
         b.tvTitleAvatarFrame.setTextColor(accentColor)
         b.tvTitleProfilesCard.setTextColor(accentColor)
+        b.tvHeroUsername.setTextColor(accentColor)
 
         b.btnSaveAccount.backgroundTintList = ColorStateList.valueOf(accentColor)
         b.btnSaveAccount.setTextColor(ColorAccentManager.getOnAccentColor(accentColor))
@@ -171,8 +355,6 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             til.setBoxStrokeColorStateList(strokeStates)
         }
 
-        b.layoutHeroUsernameBadge.outlineProvider = ViewOutlineProvider.BACKGROUND
-        b.layoutHeroUsernameBadge.clipToOutline = true
         b.cardAccountSession.addBounceTouchEffect()
     }
 
@@ -205,8 +387,6 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         currentEmailInDB = dbEmail
         currentPassInDB = dbPass
 
-        updateDetailSubtitle(b.root, currentNameInDB)
-
         if (forceResetFields) {
             isProgrammaticUpdate = true
             b.etSettingsName.setText(currentNameInDB)
@@ -228,35 +408,57 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private fun bindHeroAccountPreview(displayName: String, username: String, status: String = "") {
         val safeName = displayName.ifBlank { currentNameInDB.ifBlank { getString(R.string.settings_default_me) } }
         b.tvHeroAccountName.text = safeName
+        b.tvStickyName.text = safeName
 
         val cleanUsername = AccountManager.normalizeUsername(username)
+        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         if (cleanUsername.isNotEmpty()) {
             b.tvHeroUsername.text = "@$cleanUsername"
-            b.tvHeroUsername.setTextColor(ContextCompat.getColor(this, R.color.prime_text_primary))
-            b.ivHeroUsernameCopy.visibility = View.VISIBLE
-            b.layoutHeroUsernameBadge.isClickable = true
+            b.tvHeroUsername.setTextColor(accentColor)
+            b.tvStickyStatus.text = "@$cleanUsername"
+            b.cardAccountUsername.isClickable = true
         } else {
             b.tvHeroUsername.setText(R.string.settings_account_username_not_set)
             b.tvHeroUsername.setTextColor(ContextCompat.getColor(this, R.color.prime_text_secondary))
-            b.ivHeroUsernameCopy.visibility = View.GONE
-            b.layoutHeroUsernameBadge.isClickable = false
+            b.tvStickyStatus.text = "в сети"
+            b.cardAccountUsername.isClickable = false
         }
 
         val displayStatus = status.ifBlank { currentStatusInDB }
         if (displayStatus.isNotBlank()) {
             b.tvHeroStatus.text = displayStatus
-            b.tvHeroStatus.visibility = View.VISIBLE
+            b.cardAccountBio.visibility = View.VISIBLE
         } else {
-            b.tvHeroStatus.visibility = View.GONE
+            b.cardAccountBio.visibility = View.GONE
         }
 
         val sharedPrefs = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
         val coverUri = sharedPrefs.getString("${currentAccountId}_cover", null)?.takeIf { it.isNotBlank() }
             ?: sharedPrefs.getString("my_profile_cover", null)?.takeIf { it.isNotBlank() }
         if (!coverUri.isNullOrEmpty()) {
-            b.ivHeroCover.visibility = View.VISIBLE
-            loadAvatarIntoView(this, coverUri, b.ivHeroCover, safeName)
+            val (model, file) = parseAvatarModelAndFile(coverUri)
+            if (model != null && (file == null || file.exists())) {
+                val coverKey = if (file != null && file.exists()) {
+                    "${file.absolutePath}_${file.lastModified()}"
+                } else {
+                    coverUri
+                }
+                if (lastHeaderCoverKey != coverKey || b.ivHeroCover.visibility != View.VISIBLE || b.ivHeroCover.drawable == null) {
+                    lastHeaderCoverKey = coverKey
+                    b.ivHeroCover.visibility = View.VISIBLE
+                    Glide.with(this)
+                        .load(model)
+                        .signature(ObjectKey(coverKey))
+                        .centerCrop()
+                        .dontAnimate()
+                        .into(b.ivHeroCover)
+                }
+            } else {
+                lastHeaderCoverKey = null
+                b.ivHeroCover.visibility = View.GONE
+            }
         } else {
+            lastHeaderCoverKey = null
             b.ivHeroCover.visibility = View.GONE
         }
 
@@ -268,7 +470,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         if (!avatarUri.isNullOrEmpty()) {
             b.ivHeroAvatar.visibility = View.VISIBLE
             b.tvHeroAvatarInitials.visibility = View.GONE
-            val heroSizePx = (96 * resources.displayMetrics.density).toInt()
+            val heroSizePx = (240 * resources.displayMetrics.density).toInt()
             AvatarFrameHelper.loadFullBleedAvatar(this, avatarUri, b.ivHeroAvatar, safeName, heroSizePx)
         } else {
             b.ivHeroAvatar.visibility = View.GONE
@@ -288,12 +490,82 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         AvatarFrameHelper.syncFrameRotation(b.avatarFrameAccount, this)
     }
 
+    private fun openMyAvatarInMediaPlayer() {
+        val history = AvatarHistoryManager.getMyAvatarHistory(this)
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        val current = AvatarManager.getMyAvatarUri(this)
+        if (!current.isNullOrBlank() && history.none { AvatarHistoryManager.isSameAvatarPath(it, current) }) {
+            history.add(0, current)
+        }
+        if (history.isEmpty()) {
+            PrimeNotification.show(this, "Фото профиля ещё не добавлено")
+            return
+        }
+        val safeName = currentNameInDB.ifBlank { getString(R.string.settings_default_me) }
+        val mediaList = history.mapIndexed { idx, path ->
+            ChatMessage(
+                "Аватар профиля",
+                if (idx == 0) "Это вы" else "Предыдущий аватар",
+                safeName,
+                true,
+                null,
+                0L,
+                path,
+                "my_avatar_preview_$idx"
+            ).apply {
+                messageType = ChatMessage.MessageType.IMAGE
+            }
+        }
+        MediaPlayerActivity.setSharedMediaList(mediaList, 0)
+        val rect = Rect()
+        b.photoCard.getGlobalVisibleRect(rect)
+        val intent = Intent(this, MediaPlayerActivity::class.java).apply {
+            putExtra(MediaPlayerActivity.EXTRA_MEDIA_ID, "my_avatar_preview_0")
+            if (!rect.isEmpty) {
+                putExtra(MediaPlayerActivity.EXTRA_RECT, rect)
+                putExtra(MediaPlayerActivity.EXTRA_CORNER_RADIUS_PX, 104f * resources.displayMetrics.density)
+                putExtra(MediaPlayerActivity.EXTRA_MEDIA_ASPECT, 1f)
+            }
+        }
+        PrimeTransitions.startMediaActivityWithHero(this, intent)
+    }
+
+    private fun setupProfileActions() {
+        b.btnHeroBack.setOnClickListener { finish() }
+        b.btnStickyBack.setOnClickListener { finish() }
+        b.btnHeroViewPhoto.setOnClickListener { openMyAvatarInMediaPlayer() }
+        b.photoCard.setOnClickListener { openMyAvatarInMediaPlayer() }
+        b.btnHeroEditProfile.setOnClickListener {
+            scrollAndFocusView(b.cardAccountForm)
+            b.etSettingsName.postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    b.etSettingsName.requestFocus()
+                    b.etSettingsName.setSelection(b.etSettingsName.text?.length ?: 0)
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.showSoftInput(b.etSettingsName, 0)
+                }
+            }, 220L)
+        }
+        b.cardAccountBio.setOnClickListener {
+            scrollAndFocusView(b.inputLayoutStatus)
+            b.etSettingsStatus.requestFocus()
+        }
+        b.cardAccountUsername.setOnClickListener {
+            val cleanUsername = AccountManager.normalizeUsername(b.etSettingsUsername.text?.toString())
+                .ifBlank { currentUsernameInDB }
+            if (cleanUsername.isEmpty()) return@setOnClickListener
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("username", "@$cleanUsername"))
+            PrimeNotification.show(this, getString(R.string.settings_account_username_copied, cleanUsername))
+        }
+    }
+
     private fun setupAvatarFrameSection() {
         b.containerAvatarFrameOptions.removeAllViews()
         frameOptionCards.clear()
 
         val density = resources.displayMetrics.density
-        val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         val cardWidth = (92 * density).toInt()
         val marginEndPx = (8 * density).toInt()
         val padH = (8 * density).toInt()
@@ -309,17 +581,16 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 layoutParams = LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     marginEnd = marginEndPx
                 }
-                minimumHeight = (100 * density).toInt()
-                radius = 18f * density
+                radius = 16f * density
                 cardElevation = 0f
                 isClickable = true
                 isFocusable = true
             }
 
             val content = LinearLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
                 )
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -328,16 +599,12 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
 
             val previewFrame = AvatarFrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(previewSize, previewSize)
+                tag = "do_not_tint"
+                setPassthrough(false)
                 isClickable = false
                 isFocusable = false
+                AvatarFrameHelper.bindFrameLayout(this, this@SettingsAccountActivity, frameKey = option.key)
             }
-            AvatarFrameHelper.bindFrameLayout(
-                frameLayout = previewFrame,
-                context = this,
-                frameKey = option.key,
-                accentColor = accentColor,
-                strokeWidthDp = 1.5f
-            )
 
             if (!avatarUri.isNullOrEmpty()) {
                 val previewImage = ImageView(this).apply {
@@ -445,17 +712,6 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             card.strokeWidth = if (selected) activeStroke else inactiveStroke
             card.strokeColor = if (selected) accentColor else dividerColor
             label.setTextColor(if (selected) accentColor else primaryText)
-        }
-    }
-
-    private fun setupHeroBadgeActions() {
-        b.layoutHeroUsernameBadge.setOnClickListener {
-            val cleanUsername = AccountManager.normalizeUsername(b.etSettingsUsername.text?.toString())
-                .ifBlank { currentUsernameInDB }
-            if (cleanUsername.isEmpty()) return@setOnClickListener
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("username", "@$cleanUsername"))
-            PrimeNotification.show(this, getString(R.string.settings_account_username_copied, cleanUsername))
         }
     }
 
@@ -592,7 +848,6 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             if (b.etSettingsEmail.text?.toString() != newEmail) b.etSettingsEmail.setText(newEmail)
             isProgrammaticUpdate = false
 
-            updateDetailSubtitle(b.root, newName)
             bindHeroAccountPreview(newName, newUsername, newStatus)
             setupProfilesSection()
 
