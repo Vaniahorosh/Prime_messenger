@@ -1,6 +1,5 @@
 package com.messenger.prime
 
-import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -67,7 +66,7 @@ class PrimePopupMenu private constructor(
     fun show() {
         if (items.isEmpty()) return
 
-        val activity = (context as? Activity) ?: (anchorView.context as? Activity)
+        val activity = findActivity(context) ?: findActivity(anchorView.context)
         if (activity != null && (activity.isFinishing || activity.isDestroyed)) return
         if (!anchorView.isAttachedToWindow) return
 
@@ -81,15 +80,13 @@ class PrimePopupMenu private constructor(
         val itemTextColor = ContextCompat.getColor(context, R.color.prime_text_primary)
         val defaultIconColor = ContextCompat.getColor(context, R.color.prime_text_secondary)
 
-        // M3 Expressive Vertical Menu container with rounded 24dp corners + hairline stroke
-        val borderColor = if (isDark) Color.argb(46, 255, 255, 255) else Color.argb(28, 15, 23, 42)
+        val bgDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 24f * density
+            setColor(fallbackBgColor)
+        }
+        // M3 Expressive Vertical Menu container with rounded 24dp corners and no outer contour
         val blurCard = EightBitBlurView(context).apply {
-            val bgDrawable = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f * density
-                setColor(if (activity != null) Color.TRANSPARENT else fallbackBgColor)
-                setStroke((1f * density).toInt().coerceAtLeast(1), borderColor)
-            }
             background = bgDrawable
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
@@ -97,33 +94,28 @@ class PrimePopupMenu private constructor(
             setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
         }
 
-        // Real backdrop blur targeting the parent Activity's BlurTarget (scaleFactor=8, blue noise)
-        if (activity != null) {
-            try {
-                val rootView = (activity.window.decorView.findViewById<ViewGroup>(android.R.id.content))
-                    ?: (activity.window.decorView as ViewGroup)
-                val windowBg = activity.window.decorView.background
-                val overlayColor = if (isDark) {
-                    Color.argb(128, 18, 22, 32)
-                } else {
-                    Color.argb(148, 248, 250, 252)
-                }
-                val blurTarget = findBlurTarget(rootView, blurCard)
-                if (blurTarget != null) {
-                    blurCard.setupBlurTarget(
-                        blurTarget = blurTarget,
-                        blurRadius = 24f,
-                        tintColor = overlayColor,
-                        frameClearDrawable = windowBg,
-                        scaleFactor = 8f,
-                        applyNoise = true
-                    )
-                } else {
-                    blurCard.setupBlur(rootView, 24f, overlayColor, windowBg)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
+        // Real backdrop blur targeting the anchor's own pane/window BlurTarget first
+        try {
+            val rootView = activity?.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
+                ?: (activity?.window?.decorView as? ViewGroup)
+                ?: (anchorView.rootView as? ViewGroup)
+            val windowBg = activity?.window?.decorView?.background
+            val overlayColor = getDefaultBlurOverlayColor(context)
+            val blurTarget = findBlurTargetForAnchor(anchorView, blurCard, rootView)
+            if (blurTarget != null) {
+                bgDrawable.setColor(Color.TRANSPARENT)
+                blurCard.setupBlurTarget(
+                    blurTarget = blurTarget,
+                    blurRadius = 24f,
+                    tintColor = overlayColor,
+                    frameClearDrawable = windowBg
+                )
+            } else if (rootView != null) {
+                bgDrawable.setColor(fallbackBgColor)
+                blurCard.setupBlur(rootView, 24f, overlayColor, windowBg)
             }
+        } catch (_: Exception) {
+            bgDrawable.setColor(fallbackBgColor)
         }
 
         // Items container layout
@@ -276,6 +268,12 @@ class PrimePopupMenu private constructor(
         val pivotY = if (isAbove) popupHeight.toFloat() else 0f
 
         popupWindow?.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y)
+        blurCard.post {
+            if (popupWindow?.isShowing == true) {
+                setBlurAutoUpdateSafe(blurCard, true)
+                blurCard.invalidate()
+            }
+        }
 
         if (PrimeTransitions.areAnimationsDisabled(context)) {
             blurCard.scaleX = 1.0f

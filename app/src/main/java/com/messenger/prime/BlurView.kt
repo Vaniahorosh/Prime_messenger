@@ -369,6 +369,39 @@ fun findBlurTarget(root: View?, blurView: View? = null): BlurTarget? {
 }
 
 /**
+ * Resolves the best [BlurTarget] for a popup/menu anchored at [anchorView].
+ * Prefers a [BlurTarget] inside [anchorView]'s enclosing pane (tablet split-pane),
+ * then [anchorView]'s own window root (dialogs/bottom sheets), and finally [fallbackRoot].
+ */
+@JvmOverloads
+fun findBlurTargetForAnchor(
+    anchorView: View?,
+    blurView: View? = null,
+    fallbackRoot: View? = null
+): BlurTarget? {
+    var cur: View? = anchorView
+    while (cur != null) {
+        if (cur is BlurTarget && !cur.containsView(blurView)) {
+            return cur
+        }
+        val parent = cur.parent as? View
+        if (parent is ViewGroup) {
+            for (i in 0 until parent.childCount) {
+                val sibling = parent.getChildAt(i)
+                if (sibling is BlurTarget && !sibling.containsView(blurView)) {
+                    return sibling
+                }
+            }
+        }
+        cur = parent
+    }
+    anchorView?.rootView?.let { winRoot ->
+        findBlurTarget(winRoot, blurView)?.let { return it }
+    }
+    return findBlurTarget(fallbackRoot, blurView)
+}
+
+/**
  * Modern BlurView 4.0.0 setup using an explicit BlurTarget:
  * - API 31+: native GPU RenderNodeBlurController (RenderEffect + blue noise)
  * - API 29-30: synchronous OpenGL blur pipeline (no deprecated RenderScript)
@@ -871,7 +904,7 @@ fun resolveSafeFrameClearDrawable(context: Context, drawable: Drawable?): Drawab
         ?: ColorDrawable(AndroidColor.parseColor("#0F172A"))
 }
 
-private fun findActivity(context: Context): Activity? {
+fun findActivity(context: Context): Activity? {
     var ctx = context
     while (ctx is ContextWrapper) {
         if (ctx is Activity) return ctx

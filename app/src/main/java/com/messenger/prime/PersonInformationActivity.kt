@@ -1759,24 +1759,55 @@ class PersonInformationActivity : AppCompatActivity() {
         activeSectionPopup?.dismiss()
         val d = resources.displayMetrics.density
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        val surfaceColor = ContextCompat.getColor(this, R.color.prime_surface)
         val dividerColor = ContextCompat.getColor(this, R.color.prime_divider)
         val textPrimary = ContextCompat.getColor(this, R.color.prime_text_primary)
         val textSecondary = ContextCompat.getColor(this, R.color.prime_text_secondary)
         val isGridTab = currentTabIndex == 0 || currentTabIndex == 2
 
+        val fallbackBgColor = getLowRamBlurFallbackColor(this)
+        val cardBgDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 24f * d
+            setColor(fallbackBgColor)
+        }
+        val blurCard = eightbitlab.com.blurview.BlurView(this).apply {
+            background = cardBgDrawable
+            outlineProvider = ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+            elevation = 0f
+        }
         val rootCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val padV = (8 * d).toInt()
             val padH = (8 * d).toInt()
             setPadding(padH, padV, padH, padV)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 20f * d
-                setColor(surfaceColor)
-                setStroke((1 * d).toInt().coerceAtLeast(1), dividerColor)
+        }
+        blurCard.addView(
+            rootCard,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        try {
+            val contentRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content)
+                ?: (window.decorView as? ViewGroup)
+            val overlayColor = getDefaultBlurOverlayColor(this)
+            val blurTarget = findBlurTargetForAnchor(anchor, blurCard, contentRoot)
+            if (blurTarget != null) {
+                cardBgDrawable.setColor(Color.TRANSPARENT)
+                blurCard.setupBlurTarget(
+                    blurTarget = blurTarget,
+                    blurRadius = 22f,
+                    tintColor = overlayColor,
+                    frameClearDrawable = window.decorView.background
+                )
+            } else if (contentRoot != null) {
+                blurCard.setupBlur(contentRoot, 22f, overlayColor, window.decorView.background)
             }
-            elevation = 10f * d
+        } catch (_: Exception) {
+            cardBgDrawable.setColor(fallbackBgColor)
         }
 
         if (isGridTab) {
@@ -1891,14 +1922,14 @@ class PersonInformationActivity : AppCompatActivity() {
         rootCard.addView(selectRow)
 
         val popup = PopupWindow(
-            rootCard,
+            blurCard,
             (224 * d).toInt(),
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true
         ).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
-            elevation = 10f * d
+            elevation = 12f * d
         }
 
         selectRow.setOnClickListener { v ->
@@ -1914,16 +1945,23 @@ class PersonInformationActivity : AppCompatActivity() {
 
         activeSectionPopup = popup
         popup.setOnDismissListener {
+            setBlurAutoUpdateSafe(blurCard, false)
             if (activeSectionPopup === popup) activeSectionPopup = null
         }
 
-        rootCard.alpha = 0f
-        rootCard.scaleX = 0.92f
-        rootCard.scaleY = 0.92f
-        rootCard.pivotX = (204 * d)
-        rootCard.pivotY = 0f
+        blurCard.alpha = 0f
+        blurCard.scaleX = 0.92f
+        blurCard.scaleY = 0.92f
+        blurCard.pivotX = (204 * d)
+        blurCard.pivotY = 0f
         popup.showAsDropDown(anchor, -(184 * d).toInt(), (4 * d).toInt(), Gravity.TOP or Gravity.START)
-        rootCard.animate()
+        blurCard.post {
+            if (popup.isShowing) {
+                setBlurAutoUpdateSafe(blurCard, true)
+                blurCard.invalidate()
+            }
+        }
+        blurCard.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)

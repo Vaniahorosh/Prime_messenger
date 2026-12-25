@@ -8813,11 +8813,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         eightbitlab.com.blurview.BlurView blurContextMenu = menuView.findViewById(R.id.blurContextMenu);
         if (blurContextMenu != null) {
             Activity act = getActivityFromContext(context);
-            if (act != null) {
-                ViewGroup rootView = act.findViewById(android.R.id.content);
-                if (rootView == null) rootView = (ViewGroup) act.getWindow().getDecorView();
-                int overlayColor = com.messenger.prime.BlurViewKt.getDefaultBlurOverlayColor(context);
-                com.messenger.prime.BlurViewKt.setupBlur(blurContextMenu, rootView, 18f, overlayColor, act.getWindow().getDecorView().getBackground());
+            ViewGroup rootView = act != null ? act.findViewById(android.R.id.content) : null;
+            if (rootView == null && act != null) rootView = (ViewGroup) act.getWindow().getDecorView();
+            android.graphics.drawable.Drawable windowBg = act != null ? act.getWindow().getDecorView().getBackground() : null;
+            int overlayColor = com.messenger.prime.BlurViewKt.getDefaultBlurOverlayColor(context);
+            eightbitlab.com.blurview.BlurTarget target = com.messenger.prime.BlurViewKt.findBlurTargetForAnchor(anchorView, blurContextMenu, rootView);
+            if (target != null) {
+                com.messenger.prime.BlurViewKt.setupBlurTarget(blurContextMenu, target, 18f, overlayColor, windowBg);
+            } else if (rootView != null) {
+                com.messenger.prime.BlurViewKt.setupBlur(blurContextMenu, rootView, 18f, overlayColor, windowBg);
             }
         }
 
@@ -8831,6 +8835,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         popupWindow.setElevation(12f * context.getResources().getDisplayMetrics().density);
         popupWindow.setOutsideTouchable(true);
         popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popupWindow.setOnDismissListener(() -> com.messenger.prime.BlurViewKt.setBlurAutoUpdateSafe(blurContextMenu, false));
 
         View layoutReactionsRow = menuView.findViewById(R.id.layoutReactionsRow);
         View btnMenuReply = menuView.findViewById(R.id.btnMenuReply);
@@ -9295,6 +9300,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         menuView.setAlpha(0f);
 
         popupWindow.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, Math.max(80, y));
+        if (blurContextMenu != null) {
+            blurContextMenu.post(() -> {
+                if (popupWindow.isShowing()) {
+                    com.messenger.prime.BlurViewKt.setBlurAutoUpdateSafe(blurContextMenu, true);
+                    blurContextMenu.invalidate();
+                }
+            });
+        }
 
         menuView.animate()
                 .scaleX(1.0f)
@@ -9336,11 +9349,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 eightbitlab.com.blurview.BlurView blurTextSelectionMenu = menuView.findViewById(R.id.blurTextSelectionMenu);
                 if (blurTextSelectionMenu != null) {
                     Activity act = getActivityFromContext(context);
-                    if (act != null) {
-                        ViewGroup rootView = act.findViewById(android.R.id.content);
-                        if (rootView == null) rootView = (ViewGroup) act.getWindow().getDecorView();
-                        int overlayColor = com.messenger.prime.BlurViewKt.getDefaultBlurOverlayColor(context);
-                        com.messenger.prime.BlurViewKt.setupBlur(blurTextSelectionMenu, rootView, 18f, overlayColor, act.getWindow().getDecorView().getBackground());
+                    ViewGroup rootView = act != null ? act.findViewById(android.R.id.content) : null;
+                    if (rootView == null && act != null) rootView = (ViewGroup) act.getWindow().getDecorView();
+                    android.graphics.drawable.Drawable windowBg = act != null ? act.getWindow().getDecorView().getBackground() : null;
+                    int overlayColor = com.messenger.prime.BlurViewKt.getDefaultBlurOverlayColor(context);
+                    eightbitlab.com.blurview.BlurTarget target = com.messenger.prime.BlurViewKt.findBlurTargetForAnchor(textView, blurTextSelectionMenu, rootView);
+                    if (target != null) {
+                        com.messenger.prime.BlurViewKt.setupBlurTarget(blurTextSelectionMenu, target, 18f, overlayColor, windowBg);
+                    } else if (rootView != null) {
+                        com.messenger.prime.BlurViewKt.setupBlur(blurTextSelectionMenu, rootView, 18f, overlayColor, windowBg);
                     }
                 }
 
@@ -9362,6 +9379,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 activePopupWindow = popupWindow;
 
                 popupWindow.setOnDismissListener(() -> {
+                    com.messenger.prime.BlurViewKt.setBlurAutoUpdateSafe(blurTextSelectionMenu, false);
                     if (!isInternalDismiss) {
                         activePopupWindow = null;
                         if (activeMode != null) {
@@ -9457,6 +9475,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 if (textView.isAttachedToWindow()) {
                     try {
                         popupWindow.showAtLocation(textView, Gravity.NO_GRAVITY, x, Math.max(80, y));
+                        if (blurTextSelectionMenu != null) {
+                            blurTextSelectionMenu.post(() -> {
+                                if (popupWindow.isShowing()) {
+                                    com.messenger.prime.BlurViewKt.setBlurAutoUpdateSafe(blurTextSelectionMenu, true);
+                                    blurTextSelectionMenu.invalidate();
+                                }
+                            });
+                        }
                     } catch (Exception ignored) {}
                 }
 
@@ -9712,11 +9738,15 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         BlurView blurReactionsPopup = popupView.findViewById(R.id.blurReactionsPopup);
         if (blurReactionsPopup != null) {
             Activity act = getActivityFromContext(context);
-            if (act != null) {
-                ViewGroup rootView = act.findViewById(android.R.id.content);
-                if (rootView == null) rootView = (ViewGroup) act.getWindow().getDecorView();
-                int overlayColor = com.messenger.prime.BlurViewKt.getDefaultBlurOverlayColor(context);
-                com.messenger.prime.BlurViewKt.setupBlur(blurReactionsPopup, rootView, 18f, overlayColor, act.getWindow().getDecorView().getBackground());
+            ViewGroup rootView = act != null ? act.findViewById(android.R.id.content) : null;
+            if (rootView == null && act != null) rootView = (ViewGroup) act.getWindow().getDecorView();
+            android.graphics.drawable.Drawable windowBg = act != null ? act.getWindow().getDecorView().getBackground() : null;
+            int overlayColor = com.messenger.prime.BlurViewKt.getDefaultBlurOverlayColor(context);
+            eightbitlab.com.blurview.BlurTarget target = com.messenger.prime.BlurViewKt.findBlurTargetForAnchor(anchorView, blurReactionsPopup, rootView);
+            if (target != null) {
+                com.messenger.prime.BlurViewKt.setupBlurTarget(blurReactionsPopup, target, 18f, overlayColor, windowBg);
+            } else if (rootView != null) {
+                com.messenger.prime.BlurViewKt.setupBlur(blurReactionsPopup, rootView, 18f, overlayColor, windowBg);
             }
         }
 
@@ -9729,6 +9759,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         popupWindow.setElevation(12f * context.getResources().getDisplayMetrics().density);
         popupWindow.setOutsideTouchable(true);
         popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popupWindow.setOnDismissListener(() -> com.messenger.prime.BlurViewKt.setBlurAutoUpdateSafe(blurReactionsPopup, false));
 
         GridLayout flexGrid = popupView.findViewById(R.id.gridReactionsEmoji);
         String[] emojiList = new String[]{
@@ -9796,6 +9827,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         popupView.setScaleY(0.9f);
 
         popupWindow.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y);
+        if (blurReactionsPopup != null) {
+            blurReactionsPopup.post(() -> {
+                if (popupWindow.isShowing()) {
+                    com.messenger.prime.BlurViewKt.setBlurAutoUpdateSafe(blurReactionsPopup, true);
+                    blurReactionsPopup.invalidate();
+                }
+            });
+        }
 
         popupView.animate()
                 .scaleX(1.0f)

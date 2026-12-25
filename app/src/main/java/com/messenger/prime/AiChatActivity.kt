@@ -16,12 +16,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.net.Uri
-import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -1334,7 +1332,7 @@ $systemPrompt
             }
         }
 
-        // Provider Spinner
+        // Provider Selector (blurred PrimePopupMenu instead of unblurred Spinner)
         val tvLabelProvider = TextView(this).apply {
             text = "Провайдер нейросети"
             setTextColor(primaryColor)
@@ -1343,22 +1341,41 @@ $systemPrompt
             setPadding(0, pad16, 0, pad8)
         }
         val providers = arrayOf("Auto (по ключу)", "Gemini (Google)", "OpenAI", "Anthropic (Claude)", "OpenRouter", "DeepSeek / Custom")
-        val spinnerProvider = Spinner(this).apply {
-            adapter = ArrayAdapter(this@AiChatActivity, android.R.layout.simple_spinner_dropdown_item, providers)
+        var selectedProviderIndex = when (currentProvider) {
+            "Gemini" -> 1
+            "OpenAI" -> 2
+            "Anthropic" -> 3
+            "OpenRouter" -> 4
+            "DeepSeek" -> 5
+            else -> 0
+        }
+        val tvProviderValue = TextView(this).apply {
+            text = providers[selectedProviderIndex]
+            setTextColor(primaryColor)
+            textSize = 14.5f
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val spinnerProvider = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
             background = PrimeBlurDialog.createInputBoxDrawable(this@AiChatActivity)
             minimumHeight = (48 * density).toInt()
             setPadding(pad12, 0, pad12, 0)
-            setSelection(when (currentProvider) {
-                "Gemini" -> 1
-                "OpenAI" -> 2
-                "Anthropic" -> 3
-                "OpenRouter" -> 4
-                "DeepSeek" -> 5
-                else -> 0
+            isClickable = true
+            isFocusable = true
+            addView(tvProviderValue)
+            addView(ImageView(this@AiChatActivity).apply {
+                setImageResource(R.drawable.ic_expand_more)
+                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_secondary))
+                layoutParams = LinearLayout.LayoutParams((20 * density).toInt(), (20 * density).toInt()).apply {
+                    marginStart = pad8
+                }
             })
         }
 
-        // Model Spinner
+        // Model Selector (blurred PrimePopupMenu instead of unblurred Spinner)
         val tvLabelModel = TextView(this).apply {
             text = "Модель нейросети"
             setTextColor(primaryColor)
@@ -1366,18 +1383,38 @@ $systemPrompt
             typeface = mediumFont
             setPadding(0, pad16, 0, pad8)
         }
-        val spinnerModel = Spinner(this).apply {
-            adapter = ArrayAdapter(this@AiChatActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf(currentModel))
+        var availableModels: List<String> = listOf(currentModel)
+        var selectedModelName = currentModel
+        val tvModelValue = TextView(this).apply {
+            text = selectedModelName
+            setTextColor(primaryColor)
+            textSize = 14.5f
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val spinnerModel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
             background = PrimeBlurDialog.createInputBoxDrawable(this@AiChatActivity)
             minimumHeight = (48 * density).toInt()
             setPadding(pad12, 0, pad12, 0)
+            isClickable = true
+            isFocusable = true
+            addView(tvModelValue)
+            addView(ImageView(this@AiChatActivity).apply {
+                setImageResource(R.drawable.ic_expand_more)
+                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@AiChatActivity, R.color.prime_text_secondary))
+                layoutParams = LinearLayout.LayoutParams((20 * density).toInt(), (20 * density).toInt()).apply {
+                    marginStart = pad8
+                }
+            })
         }
 
         // Function to fetch and update models dynamically from API
         val refreshModels = {
             val key = etKey.text.toString().trim()
-            val provIndex = spinnerProvider.selectedItemPosition
-            val prov = when (provIndex) {
+            val prov = when (selectedProviderIndex) {
                 1 -> "Gemini"
                 2 -> "OpenAI"
                 3 -> "Anthropic"
@@ -1386,20 +1423,40 @@ $systemPrompt
                 else -> AiModelDetector.detect(key).provider
             }
             AiModelFetcher.fetchModels(key, prov, currentCustomUrl) { fetchedModels ->
-                val adapter = ArrayAdapter(this@AiChatActivity, android.R.layout.simple_spinner_dropdown_item, fetchedModels)
-                spinnerModel.adapter = adapter
-                val idx = fetchedModels.indexOf(currentModel).coerceAtLeast(0)
-                spinnerModel.setSelection(idx)
+                if (fetchedModels.isNotEmpty()) {
+                    availableModels = fetchedModels
+                    selectedModelName = fetchedModels.firstOrNull { it == selectedModelName }
+                        ?: fetchedModels.firstOrNull { it == currentModel }
+                        ?: fetchedModels.first()
+                    tvModelValue.text = selectedModelName
+                }
             }
         }
 
-        spinnerProvider.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (etKey.text.toString().isNotBlank()) {
-                    refreshModels()
+        spinnerProvider.setOnClickListener { anchor ->
+            val menu = PrimePopupMenu.create(this@AiChatActivity, anchor)
+            providers.forEachIndexed { idx, label ->
+                menu.addItem(idx, label, isSelected = (idx == selectedProviderIndex)) {
+                    selectedProviderIndex = idx
+                    tvProviderValue.text = label
+                    if (etKey.text.toString().isNotBlank()) {
+                        refreshModels()
+                    }
                 }
             }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            menu.show()
+        }
+
+        spinnerModel.setOnClickListener { anchor ->
+            if (availableModels.isEmpty()) return@setOnClickListener
+            val menu = PrimePopupMenu.create(this@AiChatActivity, anchor)
+            availableModels.forEachIndexed { idx, modelName ->
+                menu.addItem(idx, modelName, isSelected = (modelName == selectedModelName)) {
+                    selectedModelName = modelName
+                    tvModelValue.text = modelName
+                }
+            }
+            menu.show()
         }
 
         // System Prompt
@@ -1482,7 +1539,6 @@ $systemPrompt
                     return@show
                 }
 
-                val selectedProviderIndex = spinnerProvider.selectedItemPosition
                 val manualProvider = when (selectedProviderIndex) {
                     1 -> "Gemini"
                     2 -> "OpenAI"
@@ -1491,7 +1547,7 @@ $systemPrompt
                     5 -> "DeepSeek"
                     else -> ""
                 }
-                val newModel = spinnerModel.selectedItem?.toString() ?: currentModel
+                val newModel = selectedModelName
                 val newPrompt = etPrompt.text.toString().trim()
                 val fullAccess = switchFullAccess.isChecked
 

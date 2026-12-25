@@ -15172,8 +15172,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         if (blurMenu != null) {
             ViewGroup rootView = findViewById(android.R.id.content);
             if (rootView == null) rootView = (ViewGroup) getWindow().getDecorView();
+            android.graphics.drawable.Drawable windowBg = getWindow().getDecorView().getBackground();
             int overlayColor = BlurViewKt.getDefaultBlurOverlayColor(this);
-            BlurViewKt.setupBlur(blurMenu, rootView, 18f, overlayColor, getWindow().getDecorView().getBackground());
+            eightbitlab.com.blurview.BlurTarget target = BlurViewKt.findBlurTargetForAnchor(anchor, blurMenu, rootView);
+            if (target != null) {
+                BlurViewKt.setupBlurTarget(blurMenu, target, 18f, overlayColor, windowBg);
+            } else {
+                BlurViewKt.setupBlur(blurMenu, rootView, 18f, overlayColor, windowBg);
+            }
         }
 
         int accent = ColorAccentManager.getCurrentAccentColor(this);
@@ -15225,6 +15231,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         popupWindow.setElevation(12f * density);
         popupWindow.setOutsideTouchable(true);
         popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popupWindow.setOnDismissListener(() -> BlurViewKt.setBlurAutoUpdateSafe(blurMenu, false));
 
         if (btnGrid != null) {
             btnGrid.setOnClickListener(v -> {
@@ -15271,6 +15278,14 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         menuView.setPivotY(y < loc[1] ? (float) menuH : 0f);
 
         popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, x, Math.max(pad, y));
+        if (blurMenu != null) {
+            blurMenu.post(() -> {
+                if (popupWindow.isShowing()) {
+                    BlurViewKt.setBlurAutoUpdateSafe(blurMenu, true);
+                    blurMenu.invalidate();
+                }
+            });
+        }
 
         if (!PrimeTransitions.areAnimationsDisabled(this)) {
             menuView.setScaleX(0.92f);
