@@ -4,9 +4,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
@@ -35,8 +38,11 @@ import eightbitlab.com.blurview.BlurTarget
 import eightbitlab.com.blurview.BlurView as EightBitBlurView
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Calm, deterministic scroll/pull header motion controller shared by SettingsActivity
@@ -83,6 +89,9 @@ class ProfileHeaderMotionController(
     private var topInsetPx = 0
     private var cutoutCenterXInWindow = 0f
     private var cutoutCenterYInWindow = 0f
+    private var cutoutWidthPx = 26f * density
+    private var cutoutHeightPx = 26f * density
+    private var isCutoutTopEdgeNotch = false
     private var baseCardWidth = 0f
     private var baseCardHeight = 0f
     private var baseCardTopInWindow = 0f
@@ -242,6 +251,248 @@ class ProfileHeaderMotionController(
         pivotX = noPhotoDropletSizePx * 0.5f
         pivotY = noPhotoDropletSizePx * 0.5f
     }
+
+    /**
+     * Surface-tension liquid bridge (metaball meniscus) drawn right beneath the camera cutout.
+     * As the collapsing droplet approaches the camera block, a concave obsidian neck links the
+     * droplet to the hardware cutout, widens as the droplet flows upward, settles with a subtle
+     * pulse, and clears completely before the sticky toolbar appears.
+     */
+    private inner class CameraMergeBridgeView(context: Context) : View(context) {
+        private val bridgePath = Path()
+        private val bridgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val anchorRect = RectF()
+        private val dropRect = RectF()
+        private val selfLoc = IntArray(2)
+
+        private var anchorXWin = 0f
+        private var anchorYWin = 0f
+        private var anchorRx = 13f * density
+        private var anchorRy = 13f * density
+        private var isTopEdgeNotch = false
+
+        private var dropXWin = 0f
+        private var dropYWin = 0f
+        private var dropR = 0f
+        private var approachPull = 0f
+        private var bridgeT = 0f
+        private var absorbT = 0f
+        private var overallAlpha = 0f
+        private var settlePulse = 0f
+        private var bottomColorBase = Color.rgb(6, 9, 14)
+
+        private var lastGradTop = Float.NaN
+        private var lastGradBot = Float.NaN
+        private var lastGradBotAlpha = -1
+        private var lastGradBottomColor = 0
+
+        init {
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = GONE
+            elevation = 24f * density
+            translationZ = 24f * density
+        }
+
+        fun updateState(
+            anchorWinX: Float,
+            anchorWinY: Float,
+            cutoutW: Float,
+            cutoutH: Float,
+            topEdgeNotch: Boolean,
+            dropWinX: Float,
+            dropWinY: Float,
+            dropRadius: Float,
+            flyLinear: Float,
+            collapseT: Float,
+            isNoPhoto: Boolean
+        ) {
+            if (collapseT <= 0.44f || flyLinear <= 0.02f || dropRadius <= 0.5f) {
+                hide()
+                return
+            }
+
+            // Fade cleanly to zero as collapse completes so zero dark pixels linger over the toolbar.
+            val endFade = 1f - smoothStep(((collapseT - 0.90f) / 0.10f).coerceIn(0f, 1f))
+            val startFade = smoothStep(((flyLinear - 0.02f) / 0.14f).coerceIn(0f, 1f))
+            val rawAlpha = startFade * endFade
+            if (rawAlpha <= 0.005f) {
+                hide()
+                return
+            }
+
+            val rawRx = (cutoutW * 0.5f).coerceAtLeast(11f * density)
+            val rawRy = (cutoutH * 0.5f).coerceAtLeast(11f * density)
+            val poolRx = min(rawRx, rawRy * 1.65f).coerceAtLeast(11f * density)
+            val poolRy = rawRy.coerceIn(11f * density, 22f * density)
+
+            val dist = hypot(dropWinX - anchorWinX, dropWinY - anchorWinY)
+            val surfaceGap = dist - (poolRy + dropRadius)
+            val reachPx = 48f * density
+            if (surfaceGap >= reachPx && collapseT < 0.88f) {
+                hide()
+                return
+            }
+
+            val rawApproach = ((reachPx - surfaceGap) / reachPx).coerceIn(0f, 1f)
+            val contactSpan = (poolRy + dropRadius + 30f * density).coerceAtLeast(1f)
+            val rawBridge = ((contactSpan - dist) / contactSpan).coerceIn(0f, 1f)
+            val rawAbsorb = ((-surfaceGap) / (poolRy + dropRadius).coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+            anchorXWin = anchorWinX
+            anchorYWin = anchorWinY
+            anchorRx = poolRx
+            anchorRy = poolRy
+            isTopEdgeNotch = topEdgeNotch
+
+            dropXWin = dropWinX
+            dropYWin = dropWinY
+            dropR = dropRadius
+
+            approachPull = smoothStep(rawApproach)
+            bridgeT = smoothStep(rawBridge)
+            absorbT = smoothStep(rawAbsorb)
+            settlePulse = sin(rawAbsorb * PI.toFloat()).coerceIn(0f, 1f) * smoothStep(rawApproach)
+            overallAlpha = rawAlpha * smoothStep((rawApproach / 0.35f).coerceIn(0f, 1f))
+            bottomColorBase = if (isNoPhoto) resolveHazeDotColor() else Color.rgb(6, 9, 14)
+
+            if (overallAlpha <= 0.005f) {
+                hide()
+                return
+            }
+            if (visibility != View.VISIBLE) {
+                visibility = View.VISIBLE
+            }
+            invalidate()
+        }
+
+        fun hide() {
+            if (visibility != View.GONE) {
+                visibility = View.GONE
+            }
+            overallAlpha = 0f
+            bridgeT = 0f
+            approachPull = 0f
+            absorbT = 0f
+            settlePulse = 0f
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            if (overallAlpha <= 0.005f || width <= 0 || height <= 0) return
+
+            getLocationInWindow(selfLoc)
+            val cx = anchorXWin - selfLoc[0]
+            val ay = anchorYWin - selfLoc[1]
+            val dx = dropXWin - selfLoc[0]
+            val dy = dropYWin - selfLoc[1]
+
+            val collarPulse = 1f + 0.08f * settlePulse
+            val effRx = anchorRx * collarPulse * lerp(0.92f, 1.0f, approachPull)
+            val effRy = anchorRy * (1f + 0.12f * settlePulse)
+            val topReach = if (isTopEdgeNotch) 0f else (ay - effRy)
+            val preContactDrop = (1f - bridgeT) * approachPull * (5.5f * density)
+
+            anchorRect.set(
+                cx - effRx,
+                topReach,
+                cx + effRx,
+                ay + effRy + preContactDrop
+            )
+
+            // Single CW WINDING path avoids alpha double-blending at the joint.
+            bridgePath.reset()
+            val collarCorner = min(effRx, effRy)
+            bridgePath.addRoundRect(anchorRect, collarCorner, collarCorner, Path.Direction.CW)
+
+            val shouldDrawDropAndNeck = bridgeT > 0.02f && dy > ay - effRy * 0.4f
+            if (shouldDrawDropAndNeck) {
+                val effDropR = dropR * lerp(0.96f, 1.02f, bridgeT)
+                dropRect.set(dx - effDropR, dy - effDropR, dx + effDropR, dy + effDropR)
+                bridgePath.addOval(dropRect, Path.Direction.CW)
+
+                val anchorJoinFrac = lerp(0.42f, 0.90f, bridgeT)
+                val dropJoinFrac = lerp(0.38f, 0.88f, bridgeT)
+
+                val axL = cx - effRx * anchorJoinFrac
+                val axR = cx + effRx * anchorJoinFrac
+                val ayJoin = (ay + effRy * sqrt(max(0.06f, 1f - anchorJoinFrac * anchorJoinFrac * 0.78f)))
+                    .coerceAtMost(ay + effRy + preContactDrop)
+
+                val bxL = dx - effDropR * dropJoinFrac
+                val bxR = dx + effDropR * dropJoinFrac
+                val byJoin = dy - effDropR * sqrt(max(0.06f, 1f - dropJoinFrac * dropJoinFrac * 0.78f))
+
+                if (byJoin > ayJoin - 2f * density) {
+                    val safeBy = max(byJoin, ayJoin + 1f)
+                    val midX = (cx + dx) * 0.5f
+                    val midY = (ayJoin + safeBy) * 0.5f
+                    val baseHalfW = ((effRx * anchorJoinFrac) + (effDropR * dropJoinFrac)) * 0.5f
+                    val waistFactor = lerp(0.16f, 0.94f, bridgeT)
+                    val waistHalfW = max(1.2f * density, baseHalfW * waistFactor)
+                    val c1Y = lerp(ayJoin, midY, 0.62f)
+                    val c2Y = lerp(safeBy, midY, 0.62f)
+
+                    bridgePath.moveTo(axR, ayJoin)
+                    bridgePath.cubicTo(
+                        midX + waistHalfW, c1Y,
+                        midX + waistHalfW, c2Y,
+                        bxR, safeBy
+                    )
+                    bridgePath.lineTo(bxL, safeBy)
+                    bridgePath.cubicTo(
+                        midX - waistHalfW, c2Y,
+                        midX - waistHalfW, c1Y,
+                        axL, ayJoin
+                    )
+                    bridgePath.close()
+                }
+            }
+
+            val gradTop = topReach
+            val gradBot = if (shouldDrawDropAndNeck) max(anchorRect.bottom, dy + dropR) else anchorRect.bottom
+            val botAlphaInt = lerp(110f, 255f, max(absorbT, bridgeT * 0.55f)).toInt().coerceIn(0, 255)
+            val gradChanged = lastGradTop.isNaN() ||
+                abs(gradTop - lastGradTop) > 1.5f ||
+                abs(gradBot - lastGradBot) > 1.5f ||
+                abs(botAlphaInt - lastGradBotAlpha) > 3 ||
+                bottomColorBase != lastGradBottomColor
+
+            if (gradChanged && gradBot > gradTop + 1f) {
+                lastGradTop = gradTop
+                lastGradBot = gradBot
+                lastGradBotAlpha = botAlphaInt
+                lastGradBottomColor = bottomColorBase
+                val midColor = Color.argb(
+                    lerp(220f, 255f, bridgeT).toInt().coerceIn(0, 255),
+                    Color.red(bottomColorBase) / 4,
+                    Color.green(bottomColorBase) / 4,
+                    Color.blue(bottomColorBase) / 4
+                )
+                val botColor = Color.argb(
+                    botAlphaInt,
+                    Color.red(bottomColorBase),
+                    Color.green(bottomColorBase),
+                    Color.blue(bottomColorBase)
+                )
+                bridgePaint.shader = LinearGradient(
+                    0f, gradTop,
+                    0f, gradBot,
+                    intArrayOf(Color.BLACK, midColor, botColor),
+                    floatArrayOf(0f, 0.56f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+
+            bridgePaint.alpha = (overallAlpha * 255f).toInt().coerceIn(0, 255)
+            canvas.drawPath(bridgePath, bridgePaint)
+        }
+    }
+
+    private val cameraMergeBridge = CameraMergeBridgeView(context)
+    private val tempWindowLoc = IntArray(2)
 
     private fun resolveHazeDotColor(): Int {
         // Dark themes keep the deep black haze; light themes use the theme's on-surface ink
@@ -448,6 +699,18 @@ class ProfileHeaderMotionController(
         }
 
         syncCapsuleText()
+        val contentRoot = nestedScrollView.rootView?.findViewById<ViewGroup>(android.R.id.content)
+        if (contentRoot != null && cameraMergeBridge.parent == null) {
+            val stripH = maxOf((topInsetPx + 180f * density).toInt(), (240f * density).toInt())
+            contentRoot.addView(
+                cameraMergeBridge,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    stripH,
+                    Gravity.TOP
+                )
+            )
+        }
         photoCard.addOnLayoutChangeListener(layoutChangeListener)
         noPhotoLayout?.addOnLayoutChangeListener(layoutChangeListener)
 
@@ -527,6 +790,8 @@ class ProfileHeaderMotionController(
         photoCard.removeOnLayoutChangeListener(layoutChangeListener)
         noPhotoLayout?.removeOnLayoutChangeListener(layoutChangeListener)
         expandedCapsule.setBlurAutoUpdate(false)
+        cameraMergeBridge.hide()
+        (cameraMergeBridge.parent as? ViewGroup)?.removeView(cameraMergeBridge)
         (dropletOverlay.parent as? ViewGroup)?.removeView(dropletOverlay)
         (expandedCapsule.parent as? ViewGroup)?.removeView(expandedCapsule)
         (noPhotoDroplet.parent as? ViewGroup)?.removeView(noPhotoDroplet)
@@ -594,9 +859,22 @@ class ProfileHeaderMotionController(
         if (rect != null && rect.width() > 0 && rect.height() > 0) {
             cutoutCenterXInWindow = rect.exactCenterX()
             cutoutCenterYInWindow = rect.exactCenterY()
+            cutoutWidthPx = rect.width().toFloat()
+            cutoutHeightPx = rect.height().toFloat()
+            isCutoutTopEdgeNotch = rect.top <= (4f * density).toInt()
         } else {
             cutoutCenterXInWindow = dm.widthPixels * 0.5f
             cutoutCenterYInWindow = (topInsetPx * 0.50f).coerceAtLeast(18f * density)
+            cutoutWidthPx = 26f * density
+            cutoutHeightPx = 26f * density
+            isCutoutTopEdgeNotch = false
+        }
+        val minStripH = maxOf((topInsetPx + 180f * density).toInt(), (240f * density).toInt())
+        cameraMergeBridge.layoutParams?.let { lp ->
+            if (lp.height < minStripH) {
+                lp.height = minStripH
+                cameraMergeBridge.layoutParams = lp
+            }
         }
     }
 
@@ -1090,8 +1368,11 @@ class ProfileHeaderMotionController(
             npStatus.visibility = if (statusAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
         }
 
-        // 3. Standalone droplet: forms in place, then flies into the camera cutout
-        val dyToCutout = cutoutCenterYInWindow - (noPhotoBaseCenterYInWindow - currentScrollY)
+        // 3. Standalone droplet: forms in place, flies into the camera cutout, and connects via liquid bridge
+        val dm = context.resources.displayMetrics
+        val resolvedCutoutX = if (cutoutCenterXInWindow > 0f) cutoutCenterXInWindow else dm.widthPixels * 0.5f
+        val resolvedCutoutY = if (cutoutCenterYInWindow > 0f) cutoutCenterYInWindow else (topInsetPx * 0.50f).coerceAtLeast(18f * density)
+        val dyToCutout = resolvedCutoutY - (noPhotoBaseCenterYInWindow - currentScrollY)
         val dropDeltaY = lerp(holdCompensationY, dyToCutout, flyT)
         noPhotoDroplet.translationX = noPhotoLayoutLeft + dropletCenterX - noPhotoDropletSizePx * 0.5f
         noPhotoDroplet.translationY = noPhotoLayoutTop + noPhotoCenterY + dropDeltaY - noPhotoDropletSizePx * 0.5f
@@ -1099,16 +1380,36 @@ class ProfileHeaderMotionController(
         val formScale = lerp(0.42f, 1f, smoothStep((animC / 0.46f).coerceIn(0f, 1f)))
         val dropletScale = if (flyLinear <= 0f) formScale else lerp(1f, 0.38f, flyT)
         val stretch = sin(flyLinear * PI.toFloat()) * 0.10f
-        noPhotoDroplet.scaleX = dropletScale
-        noPhotoDroplet.scaleY = dropletScale + stretch
+        val pullT = smoothStep(((flyLinear - 0.35f) / 0.55f).coerceIn(0f, 1f))
+        val pullPulse = sin(pullT * PI.toFloat())
+        noPhotoDroplet.scaleX = dropletScale * (1f - 0.10f * pullPulse)
+        noPhotoDroplet.scaleY = dropletScale + stretch + 0.06f * pullPulse
 
         val dropletAlpha = when {
             animC <= 0.06f -> 0f
             animC <= 0.46f -> smoothStep(((animC - 0.06f) / 0.40f).coerceIn(0f, 1f))
-            else -> 1f - ((animC - 0.78f) / 0.22f).coerceIn(0f, 1f)
+            else -> 1f - ((animC - 0.82f) / 0.16f).coerceIn(0f, 1f)
         }
         noPhotoDroplet.alpha = dropletAlpha
         noPhotoDroplet.visibility = if (dropletAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
+
+        headerStaticBlock.getLocationInWindow(tempWindowLoc)
+        val noPhotoDropWinX = tempWindowLoc[0] + noPhotoLayoutLeft + dropletCenterX
+        val noPhotoDropWinY = tempWindowLoc[1] + noPhotoLayoutTop + noPhotoCenterY + dropDeltaY
+        val noPhotoCoreRadius = (noPhotoDropletSizePx * 0.5f) * noPhotoDroplet.scaleX * 0.58f
+        cameraMergeBridge.updateState(
+            anchorWinX = resolvedCutoutX,
+            anchorWinY = resolvedCutoutY,
+            cutoutW = cutoutWidthPx,
+            cutoutH = cutoutHeightPx,
+            topEdgeNotch = isCutoutTopEdgeNotch,
+            dropWinX = noPhotoDropWinX,
+            dropWinY = noPhotoDropWinY,
+            dropRadius = noPhotoCoreRadius,
+            flyLinear = flyLinear,
+            collapseT = animC,
+            isNoPhoto = true
+        )
 
         // 4. Bottom content smoothly rises to fill the empty header space
         val collapseFillPx = (noPhotoBlockHeight * 0.55f).coerceIn(56f * density, 132f * density)
@@ -1159,9 +1460,9 @@ class ProfileHeaderMotionController(
 
         // Two-stage collapse:
         // Stage 1 (0.00..0.50): buttons/name gather in, avatar forms a round dark-frosted droplet dead-center.
-        // Stage 2 (0.46..1.00): formed droplet launches straight upward and melts into the camera cutout.
+        // Stage 2 (0.44..0.96): formed droplet launches straight upward, connects via liquid bridge, and flows into the camera cutout.
         val formT = smoothStep((c / 0.50f).coerceIn(0f, 1f))
-        val flyLinear = ((c - 0.46f) / 0.54f).coerceIn(0f, 1f)
+        val flyLinear = ((c - 0.44f) / 0.52f).coerceIn(0f, 1f)
         val flyT = flyLinear * flyLinear * (3f - 2f * flyLinear)
 
         // Live parent-to-window coordinates eliminate any drift from stale padding/inset captures.
@@ -1256,15 +1557,17 @@ class ProfileHeaderMotionController(
         val dropletY = lerp(holdCompensationY, dyToCutout, flyT)
 
         val stretch = sin(flyLinear * PI.toFloat()) * 0.065f
+        val pullT = smoothStep(((flyLinear - 0.35f) / 0.55f).coerceIn(0f, 1f))
+        val pullPulse = sin(pullT * PI.toFloat())
         val dropletScaleX = if (flyLinear <= 0f) {
             lerp(1f, 0.28f, formT)
         } else {
-            lerp(0.28f, 0.12f, flyT)
+            lerp(0.28f, 0.11f, flyT) * (1f - 0.10f * pullPulse)
         }
         val dropletScaleY = if (flyLinear <= 0f) {
             lerp(1f, 0.28f, formT)
         } else {
-            lerp(0.28f, 0.14f, flyT) + stretch
+            lerp(0.28f, 0.13f, flyT) + stretch + 0.055f * pullPulse
         }
 
         photoCard.pivotX = baseShapeCenterLocalX
@@ -1273,11 +1576,32 @@ class ProfileHeaderMotionController(
         photoCard.translationY = dropletY
         photoCard.scaleX = dropletScaleX
         photoCard.scaleY = dropletScaleY
-        photoCard.alpha = (1f - ((c - 0.76f) / 0.24f).coerceIn(0f, 1f))
+        photoCard.alpha = (1f - ((c - 0.80f) / 0.17f).coerceIn(0f, 1f))
         photoCard.visibility = if (photoCard.alpha <= 0.01f) View.INVISIBLE else View.VISIBLE
         val strictlyDefault = c <= 0.005f && currentScrollY <= 1 && !isExpandedLocked && expandProgress <= 0.005f
         photoCard.isClickable = strictlyDefault
         photoCard.isLongClickable = strictlyDefault
+
+        val dropWinX = if (parentView != null) {
+            parentLoc[0] + baseShapeCenterXInParent + photoCard.translationX
+        } else {
+            resolvedCutoutX
+        }
+        val dropWinY = currentUnshiftedCenterY + photoCard.translationY
+        val dropRadiusPx = (min(baseCardWidth, baseCardHeight) * 0.5f) * dropletScaleX
+        cameraMergeBridge.updateState(
+            anchorWinX = resolvedCutoutX,
+            anchorWinY = resolvedCutoutY,
+            cutoutW = cutoutWidthPx,
+            cutoutH = cutoutHeightPx,
+            topEdgeNotch = isCutoutTopEdgeNotch,
+            dropWinX = dropWinX,
+            dropWinY = dropWinY,
+            dropRadius = dropRadiusPx,
+            flyLinear = flyLinear,
+            collapseT = c,
+            isNoPhoto = false
+        )
 
         // Smooth per-shape morph from ANY M3E silhouette into a true circle while collapsing.
         // Begins as soon as collapse starts so irregular corners/petals tuck in cleanly before launch.
@@ -1296,7 +1620,8 @@ class ProfileHeaderMotionController(
 
         if (c > 0.04f) {
             applyDropletBlur(c)
-            dropletOverlay.alpha = lerp(formT * 0.25f, 0.55f, flyT)
+            val connectDarken = smoothStep(((flyLinear - 0.38f) / 0.45f).coerceIn(0f, 1f))
+            dropletOverlay.alpha = lerp(formT * 0.25f, lerp(0.58f, 0.94f, connectDarken), flyT)
         } else {
             clearPhotoRenderEffect()
             dropletOverlay.alpha = 0f
@@ -1316,6 +1641,7 @@ class ProfileHeaderMotionController(
         photoCard.visibility = View.VISIBLE
         clearPhotoRenderEffect()
         dropletOverlay.alpha = 0f
+        cameraMergeBridge.hide()
         headerStaticBlock.translationZ = maxOf(baseHeaderTranslationZ, 24f * density)
 
         // 1. All 4 buttons slide calmly outward to the sides with subtle stagger
@@ -1669,6 +1995,7 @@ class ProfileHeaderMotionController(
         contentSection?.translationY = 0f
         headerStaticBlock.translationZ = baseHeaderTranslationZ
         dropletOverlay.alpha = 0f
+        cameraMergeBridge.hide()
         expandedCapsule.setBlurAutoUpdate(false)
         expandedCapsule.alpha = 0f
         capsuleContent.alpha = 0f
