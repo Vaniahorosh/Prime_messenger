@@ -303,22 +303,36 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             val bottomInset = maxOf(sysBars.bottom, ime.bottom)
             topSystemInset = safeTop
 
+            // Keep exact SettingsActivity vertical geometry (116dp topMargin + safeTop + 12dp padding)
+            // so ProfileHeaderMotionController's droplet morph & cutout trajectory match 1:1.
+            var geometryChanged = false
             val headerLp = b.headerStaticBlock.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-            if (headerLp != null && headerLp.topMargin != 0) {
-                headerLp.topMargin = 0
+            val targetHeaderMarginTop = (116 * density).toInt()
+            if (headerLp != null && headerLp.topMargin != targetHeaderMarginTop) {
+                headerLp.topMargin = targetHeaderMarginTop
                 b.headerStaticBlock.layoutParams = headerLp
+                geometryChanged = true
             }
             b.headerStaticBlock.updatePadding(top = 0, bottom = 0)
-            b.layoutWithPhoto.updatePadding(
-                top = safeTop + (12 * density).toInt(),
-                bottom = (4 * density).toInt()
-            )
+            val targetPhotoPadTop = safeTop + (12 * density).toInt()
+            val targetPhotoPadBottom = (4 * density).toInt()
+            if (b.layoutWithPhoto.paddingTop != targetPhotoPadTop || b.layoutWithPhoto.paddingBottom != targetPhotoPadBottom) {
+                b.layoutWithPhoto.updatePadding(
+                    top = targetPhotoPadTop,
+                    bottom = targetPhotoPadBottom
+                )
+                geometryChanged = true
+            }
             (b.btnEditCover.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 val targetTop = safeTop + (16 * density).toInt()
                 if (lp.topMargin != targetTop) {
                     lp.topMargin = targetTop
                     b.btnEditCover.layoutParams = lp
                 }
+            }
+
+            if (applyAdaptiveHeaderSizing(density)) {
+                geometryChanged = true
             }
 
             b.blurStickyToolbar.updatePadding(top = safeTop)
@@ -328,6 +342,9 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 bottom = bottomInset + (36 * density).toInt()
             )
             headerMotionController?.updateWindowInsets(insets)
+            if (geometryChanged) {
+                headerMotionController?.onModeChanged()
+            }
             insets
         }
         ViewCompat.requestApplyInsets(b.root)
@@ -338,6 +355,98 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 updateProfileScrollVisuals(scrollY)
             }
         )
+    }
+
+    private fun applyAdaptiveHeaderSizing(density: Float): Boolean {
+        var anyChanged = false
+        val safeWidthDp = resources.displayMetrics.widthPixels / density
+        val photoSizeDp = when {
+            safeWidthDp < 370f -> 180
+            safeWidthDp < 420f -> 192
+            else -> 208
+        }
+        val photoBias = when {
+            safeWidthDp < 370f -> 0.64f
+            safeWidthDp < 420f -> 0.60f
+            else -> 0.54f
+        }
+        val colWidthDp = when {
+            safeWidthDp < 370f -> 90
+            safeWidthDp < 420f -> 94
+            else -> 98
+        }
+        val btnSizeDp = when {
+            safeWidthDp < 370f -> 35
+            safeWidthDp < 420f -> 37
+            else -> 39
+        }
+        val iconSizeDp = when {
+            safeWidthDp < 370f -> 18
+            safeWidthDp < 420f -> 19
+            else -> 20
+        }
+        val gapDp = if (safeWidthDp < 370f) 3 else 4
+        val cornerRadiusDp = when {
+            safeWidthDp < 370f -> 12
+            safeWidthDp < 420f -> 13
+            else -> 14
+        }
+
+        val sizePx = (photoSizeDp * density).toInt()
+        (b.photoCard.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
+            var changed = false
+            if (lp.width != sizePx || lp.height != sizePx) {
+                lp.width = sizePx
+                lp.height = sizePx
+                changed = true
+            }
+            if (lp.horizontalBias != photoBias) {
+                lp.horizontalBias = photoBias
+                changed = true
+            }
+            if (changed) {
+                b.photoCard.layoutParams = lp
+                anyChanged = true
+            }
+        }
+
+        b.layoutLeftColumn.layoutParams?.let { lp ->
+            val targetColW = (colWidthDp * density).toInt()
+            if (lp.width != targetColW) {
+                lp.width = targetColW
+                b.layoutLeftColumn.layoutParams = lp
+                anyChanged = true
+            }
+        }
+
+        val btnGapPx = (gapDp * density).toInt()
+        listOf(b.btnHeroBackLayout, b.btnHeroChangePhotoLayout, b.btnHeroEditProfileLayout).forEachIndexed { idx, row ->
+            (row.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                val targetTop = if (idx == 0) 0 else btnGapPx
+                if (lp.topMargin != targetTop) {
+                    lp.topMargin = targetTop
+                    row.layoutParams = lp
+                    anyChanged = true
+                }
+            }
+        }
+
+        val btnSizePx = (btnSizeDp * density).toInt()
+        val iconSizePx = (iconSizeDp * density).toInt()
+        val cornerRadiusPx = (cornerRadiusDp * density).toInt()
+        listOf(b.btnHeroBack, b.btnHeroChangePhoto, b.btnHeroEditProfile).forEach { btn ->
+            btn.layoutParams?.let { lp ->
+                if (lp.width != btnSizePx || lp.height != btnSizePx) {
+                    lp.width = btnSizePx
+                    lp.height = btnSizePx
+                    btn.layoutParams = lp
+                    anyChanged = true
+                }
+            }
+            if (btn.iconSize != iconSizePx) btn.iconSize = iconSizePx
+            if (btn.cornerRadius != cornerRadiusPx) btn.cornerRadius = cornerRadiusPx
+        }
+        return anyChanged
     }
 
     private fun computeViewTopInScroll(view: View, scrollChild: View): Float {
@@ -439,10 +548,8 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             }
         }
 
-        // 3. Sticky blur toolbar smoothly appears when the sheet enters under the status bar
-        val liveSheetTopInViewport = (sheetTopInScroll + sheetTranslationY) - scrollY
-        val revealStartPx = topSystemInset + (24f * density)
-        val shouldShowToolbar = liveSheetTopInViewport <= revealStartPx
+        // 3. Reveal sticky blur toolbar only after the droplet finishes collapsing into the camera cutout
+        val shouldShowToolbar = collapseT >= 0.98f
         if (shouldShowToolbar != isStickyToolbarVisible) {
             isStickyToolbarVisible = shouldShowToolbar
             if (shouldShowToolbar) {
