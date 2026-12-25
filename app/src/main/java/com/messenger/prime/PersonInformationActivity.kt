@@ -91,6 +91,8 @@ class PersonInformationActivity : AppCompatActivity() {
     private var isNotes: Boolean = false
     private var lastHeaderPhotoKey: String? = null
     private var lastHeaderCoverKey: String? = null
+    private var lastHasAvatarPhoto: Boolean? = null
+    private var lastAvatarHistorySignature: String? = null
     private var lastBioText: String? = null
     private var lastUsernameText: String? = null
 
@@ -212,7 +214,10 @@ class PersonInformationActivity : AppCompatActivity() {
                 "com.messenger.prime.STATUS_UPDATED" -> {
                     updateLiveStatus()
                 }
-                "com.messenger.prime.AVATAR_UPDATED", "com.messenger.prime.AVATAR_CHANGED", "com.messenger.prime.NAME_CHANGED" -> {
+                "com.messenger.prime.AVATAR_UPDATED", "com.messenger.prime.AVATAR_CHANGED" -> {
+                    refreshHeaderAvatarOnly()
+                }
+                "com.messenger.prime.NAME_CHANGED" -> {
                     setupHeaderUi()
                 }
                 AvatarFrameHelper.ACTION_AVATAR_FRAME_CHANGED,
@@ -335,6 +340,12 @@ class PersonInformationActivity : AppCompatActivity() {
                     binding.layoutWithPhoto.paddingRight,
                     extraPadding
                 )
+                binding.layoutNoPhoto.setPadding(
+                    binding.layoutNoPhoto.paddingLeft,
+                    extraPadding,
+                    binding.layoutNoPhoto.paddingRight,
+                    extraPadding
+                )
             } else {
                 val topInset = maxOf(systemBars.top, cutout.top).takeIf { it > 0 } ?: getStatusBarHeight()
                 topSystemInset = topInset
@@ -345,6 +356,12 @@ class PersonInformationActivity : AppCompatActivity() {
                     binding.layoutWithPhoto.paddingLeft,
                     topInset + extraPadding,
                     binding.layoutWithPhoto.paddingRight,
+                    extraPadding
+                )
+                binding.layoutNoPhoto.setPadding(
+                    binding.layoutNoPhoto.paddingLeft,
+                    topInset + extraPadding,
+                    binding.layoutNoPhoto.paddingRight,
                     extraPadding
                 )
 
@@ -963,7 +980,11 @@ class PersonInformationActivity : AppCompatActivity() {
                 }
             },
             onOpenFullScreenPhoto = { openAvatarInMediaPlayer() },
-            isDisabled = { isHeaderMotionDisabled() }
+            isDisabled = { isHeaderMotionDisabled() },
+            noPhotoLayout = binding.layoutNoPhoto,
+            noPhotoNameView = binding.tvUserNameStatic,
+            noPhotoStatusView = binding.tvStatusStatic,
+            noPhotoButtonsRow = binding.layoutNoPhotoButtons
         ).also { controller ->
             controller.attach()
             controller.updateWindowInsets(ViewCompat.getRootWindowInsets(binding.root))
@@ -2258,13 +2279,22 @@ class PersonInformationActivity : AppCompatActivity() {
         val cleanName = displayContactName.replace("💻", "").trim()
         val isDesktop = AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
-        binding.tvUserNameWP.text = AvatarManager.formatNameWithDesktopIcon(this, cleanName, isDesktop, accentColor)
+        val formattedName = AvatarManager.formatNameWithDesktopIcon(this, cleanName, isDesktop, accentColor)
+        binding.tvUserNameWP.text = formattedName
+        binding.tvUserNameStatic.text = formattedName
 
         updateProfileInfoFields()
         setupAvatarCardSwipe()
         updateHeaderPhoto()
         updateHeaderCover()
         updateStickyHeaderData()
+        headerMotionController?.syncCapsuleText()
+    }
+
+    private fun refreshHeaderAvatarOnly() {
+        if (isNotes || !::binding.isInitialized || isFinishing || isDestroyed) return
+        setupAvatarCardSwipe()
+        updateHeaderPhoto()
         headerMotionController?.syncCapsuleText()
     }
 
@@ -2399,8 +2429,12 @@ class PersonInformationActivity : AppCompatActivity() {
         val history = getCombinedContactAvatarHistory()
         val fallbackName = targetUsername.ifEmpty { "Prime" }
         val avatarSizePx = (240 * resources.displayMetrics.density).toInt()
+        val hasPhoto = history.isNotEmpty()
+        val historySig = history.joinToString("|")
+        val modeChanged = lastHasAvatarPhoto != hasPhoto
+        val isLiveModeSwitch = lastHasAvatarPhoto != null && modeChanged
 
-        if (history.isEmpty()) {
+        if (!hasPhoto) {
             binding.vpPhotoCard.visibility = View.GONE
             binding.ivPhotoCard.visibility = View.VISIBLE
             val letterKey = "LETTER|$targetUsername"
@@ -2411,6 +2445,10 @@ class PersonInformationActivity : AppCompatActivity() {
             animateAvatarCounterBadge(binding.tvAvatarCounter, 0, 0)
             currentAvatarIndex = 0
             avatarUriStr = null
+            lastAvatarHistorySignature = historySig
+            if (modeChanged) {
+                applyAvatarHeaderClusterMode(hasPhoto = false, animateCrossfade = isLiveModeSwitch)
+            }
             return
         }
 
@@ -2427,18 +2465,63 @@ class PersonInformationActivity : AppCompatActivity() {
         if (!isAvatarPagerInitialized) {
             setupAvatarCardSwipe()
         }
-        val adapter = avatarCollageAdapter ?: return
-        isUpdatingAvatarPager = true
-        try {
-            adapter.updateItems(history, fallbackName, avatarSizePx)
-            if (binding.vpPhotoCard.currentItem != currentAvatarIndex) {
-                binding.vpPhotoCard.setCurrentItem(currentAvatarIndex, false)
+        val adapter = avatarCollageAdapter
+        if (adapter != null && (historySig != lastAvatarHistorySignature || adapter.currentItems().isEmpty())) {
+            lastAvatarHistorySignature = historySig
+            isUpdatingAvatarPager = true
+            try {
+                adapter.updateItems(history, fallbackName, avatarSizePx)
+                if (binding.vpPhotoCard.currentItem != currentAvatarIndex) {
+                    binding.vpPhotoCard.setCurrentItem(currentAvatarIndex, false)
+                }
+            } finally {
+                isUpdatingAvatarPager = false
             }
-        } finally {
-            isUpdatingAvatarPager = false
         }
 
         animateAvatarCounterBadge(binding.tvAvatarCounter, currentAvatarIndex, history.size)
+        if (modeChanged) {
+            applyAvatarHeaderClusterMode(hasPhoto = true, animateCrossfade = isLiveModeSwitch)
+        }
+    }
+
+    private fun applyAvatarHeaderClusterMode(hasPhoto: Boolean, animateCrossfade: Boolean) {
+        val prev = lastHasAvatarPhoto
+        lastHasAvatarPhoto = hasPhoto
+        if (prev == hasPhoto) return
+
+        binding.layoutWithPhoto.animate().cancel()
+        binding.layoutNoPhoto.animate().cancel()
+
+        val incoming: View
+        val outgoing: View
+        if (hasPhoto) {
+            incoming = binding.layoutWithPhoto
+            outgoing = binding.layoutNoPhoto
+            binding.headerStaticBlock.minimumHeight = (296 * resources.displayMetrics.density).toInt()
+        } else {
+            incoming = binding.layoutNoPhoto
+            outgoing = binding.layoutWithPhoto
+            binding.headerStaticBlock.minimumHeight = 0
+        }
+
+        outgoing.visibility = View.GONE
+        outgoing.alpha = 1f
+        incoming.visibility = View.VISIBLE
+        incoming.alpha = 1f
+
+        // Sync controller immediately so live peer avatar changes don't stall or flash.
+        headerMotionController?.onModeChanged()
+
+        val nearTop = binding.nestedScrollView.scrollY < (48 * resources.displayMetrics.density).toInt()
+        if (animateCrossfade && nearTop && !PrimeTransitions.areAnimationsDisabled(this)) {
+            incoming.alpha = 0f
+            incoming.animate()
+                .alpha(1f)
+                .setDuration(140L)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .start()
+        }
     }
 
     private fun setupAvatarCardSwipe() {
@@ -2558,11 +2641,15 @@ class PersonInformationActivity : AppCompatActivity() {
         if (lastDisplayedStatusText?.toString() != statusText || lastDisplayedStatusConnected != isConnected) {
             lastDisplayedStatusText = statusText
             lastDisplayedStatusConnected = isConnected
+            val statusColor = if (isConnected) {
+                ContextCompat.getColor(this, R.color.prime_success)
+            } else {
+                ContextCompat.getColor(this, R.color.prime_text_secondary)
+            }
             binding.tvStatusWP.animateSlideDownText(statusText)
-            binding.tvStatusWP.setTextColor(
-                if (isConnected) ContextCompat.getColor(this, R.color.prime_success)
-                else ContextCompat.getColor(this, R.color.prime_text_secondary)
-            )
+            binding.tvStatusWP.setTextColor(statusColor)
+            binding.tvStatusStatic.text = statusText
+            binding.tvStatusStatic.setTextColor(statusColor)
         }
 
         val isDesktop = AvatarManager.isDesktopContact(this, targetUsername, deviceAddress)
@@ -2669,6 +2756,12 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.btnBackLayout.setOnClickListener {
             binding.btnBack.performClick()
         }
+        binding.btnBackNP.setOnClickListener {
+            handleHeaderBackClick()
+        }
+        binding.btnBackNPLayout.setOnClickListener {
+            binding.btnBack.performClick()
+        }
 
         // 2. Просмотр фото
         binding.btnViewPhoto.setOnClickListener {
@@ -2683,10 +2776,14 @@ class PersonInformationActivity : AppCompatActivity() {
         val isReaderMode = sp.getBoolean("reader_mode_${deviceAddress ?: targetUsername}", false)
         if (isReaderMode) {
             binding.tvReaderModeLabel?.text = "Выкл. читателя"
+            binding.tvReaderModeLabelNP.text = "Выкл. читателя"
             binding.btnReaderMode.setIconResource(R.drawable.ic_close)
+            binding.btnReaderModeNP.setIconResource(R.drawable.ic_close)
         } else {
             binding.tvReaderModeLabel?.text = "Читатель"
+            binding.tvReaderModeLabelNP.text = "Читатель"
             binding.btnReaderMode.setIconResource(R.drawable.ic_book)
+            binding.btnReaderModeNP.setIconResource(R.drawable.ic_book)
         }
 
         // 3. Режим читателя
@@ -2704,16 +2801,26 @@ class PersonInformationActivity : AppCompatActivity() {
                 sendBroadcast(disconnectIntent)
                 
                 binding.tvReaderModeLabel?.text = "Выкл. читателя"
+                binding.tvReaderModeLabelNP.text = "Выкл. читателя"
                 binding.btnReaderMode.setIconResource(R.drawable.ic_close)
+                binding.btnReaderModeNP.setIconResource(R.drawable.ic_close)
                 PrimeNotification.show(this, "Включен режим читателя")
             } else {
                 binding.tvReaderModeLabel?.text = "Читатель"
+                binding.tvReaderModeLabelNP.text = "Читатель"
                 binding.btnReaderMode.setIconResource(R.drawable.ic_book)
+                binding.btnReaderModeNP.setIconResource(R.drawable.ic_book)
                 PrimeNotification.show(this, "Режим читателя отключен")
             }
             updateLiveStatus()
         }
         binding.btnReaderModeLayout.setOnClickListener {
+            binding.btnReaderMode.performClick()
+        }
+        binding.btnReaderModeNP.setOnClickListener {
+            binding.btnReaderMode.performClick()
+        }
+        binding.btnReaderModeNPLayout.setOnClickListener {
             binding.btnReaderMode.performClick()
         }
 
@@ -2724,6 +2831,15 @@ class PersonInformationActivity : AppCompatActivity() {
         binding.btnDeleteChatLayout.setOnClickListener {
             binding.btnDeleteChat.performClick()
         }
+        binding.btnDeleteChatNP.setOnClickListener {
+            binding.btnDeleteChat.performClick()
+        }
+        binding.btnDeleteChatNPLayout.setOnClickListener {
+            binding.btnDeleteChat.performClick()
+        }
+        binding.btnBackNP.addBounceTouchEffect()
+        binding.btnReaderModeNP.addBounceTouchEffect()
+        binding.btnDeleteChatNP.addBounceTouchEffect()
     }
 
     private fun showBlurDeleteChatDialog() {

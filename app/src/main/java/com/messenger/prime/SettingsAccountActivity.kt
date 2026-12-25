@@ -82,6 +82,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private var currentAvatarExpandProgress = 0f
     private var currentAvatarIndex = 0
     private var currentAvatarUri: String? = null
+    private var lastHasAvatarPhoto: Boolean? = null
     private var avatarCollageAdapter: AvatarCollageAdapter? = null
     private var isUpdatingAvatarPager = false
     private var headerMotionController: ProfileHeaderMotionController? = null
@@ -289,7 +290,11 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
                 }
             },
             onOpenFullScreenPhoto = { openMyAvatarInMediaPlayer() },
-            isDisabled = { false }
+            isDisabled = { false },
+            noPhotoLayout = b.layoutNoPhoto,
+            noPhotoNameView = b.tvUserNameStatic,
+            noPhotoStatusView = b.tvStatusStatic,
+            noPhotoButtonsRow = b.layoutNoPhotoButtons
         ).also { controller ->
             controller.attach()
         }
@@ -318,6 +323,13 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             val targetPhotoPadBottom = (4 * density).toInt()
             if (b.layoutWithPhoto.paddingTop != targetPhotoPadTop || b.layoutWithPhoto.paddingBottom != targetPhotoPadBottom) {
                 b.layoutWithPhoto.updatePadding(
+                    top = targetPhotoPadTop,
+                    bottom = targetPhotoPadBottom
+                )
+                geometryChanged = true
+            }
+            if (b.layoutNoPhoto.paddingTop != targetPhotoPadTop || b.layoutNoPhoto.paddingBottom != targetPhotoPadBottom) {
+                b.layoutNoPhoto.updatePadding(
                     top = targetPhotoPadTop,
                     bottom = targetPhotoPadBottom
                 )
@@ -785,6 +797,9 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private fun bindHeroAccountPreview(displayName: String, username: String, status: String = "") {
         val safeName = displayName.ifBlank { currentNameInDB.ifBlank { getString(R.string.settings_default_me) } }
         b.tvHeroAccountName.text = safeName
+        b.tvUserNameStatic.text = safeName
+        b.tvUserNameStatic.isSelected = true
+        b.tvStatusStatic.text = b.tvHeroOnlineStatus.text
         b.tvStickyName.setText(R.string.settings_account_title)
 
         val cleanUsername = AccountManager.normalizeUsername(username)
@@ -862,7 +877,11 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         b.vpPhotoCard.rotation = 0f
         b.tvHeroAvatarInitials.rotation = 0f
 
-        if (history.isEmpty()) {
+        val hasPhoto = history.isNotEmpty()
+        if (!hasPhoto) {
+            b.layoutWithPhoto.visibility = View.GONE
+            b.layoutNoPhoto.visibility = View.VISIBLE
+            b.headerStaticBlock.minimumHeight = 0
             b.vpPhotoCard.visibility = View.GONE
             b.ivHeroAvatar.visibility = View.GONE
             b.tvHeroAvatarInitials.visibility = View.VISIBLE
@@ -875,6 +894,12 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             animateAvatarCounterBadge(b.tvAvatarCounter, 0, 0)
             currentAvatarIndex = 0
             currentAvatarUri = null
+            if (lastHasAvatarPhoto != false) {
+                lastHasAvatarPhoto = false
+                headerMotionController?.onModeChanged()
+            } else {
+                headerMotionController?.syncScrollState()
+            }
             return
         }
 
@@ -883,6 +908,9 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         currentAvatarIndex = resolvedIndex
         currentAvatarUri = history[resolvedIndex]
 
+        b.layoutNoPhoto.visibility = View.GONE
+        b.layoutWithPhoto.visibility = View.VISIBLE
+        b.headerStaticBlock.minimumHeight = (320 * resources.displayMetrics.density).toInt()
         b.tvHeroAvatarInitials.visibility = View.GONE
         b.ivHeroAvatar.visibility = View.GONE
         b.vpPhotoCard.visibility = View.VISIBLE
@@ -902,6 +930,12 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         }
 
         animateAvatarCounterBadge(b.tvAvatarCounter, resolvedIndex, history.size)
+        if (lastHasAvatarPhoto != true) {
+            lastHasAvatarPhoto = true
+            headerMotionController?.onModeChanged()
+        } else {
+            headerMotionController?.syncScrollState()
+        }
     }
 
     private fun bindHeroAvatarFrame() {
@@ -1143,9 +1177,13 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private fun setupProfileActions() {
         b.btnHeroBack.setOnClickListener { finish() }
         b.btnHeroBackLayout.setOnClickListener { finish() }
+        b.btnHeroBackNP.setOnClickListener { finish() }
+        b.btnHeroBackNPLayout.setOnClickListener { finish() }
         b.btnStickyBack.setOnClickListener { finish() }
         b.btnHeroChangePhoto.setOnClickListener { showAvatarChoiceDialog() }
         b.btnHeroChangePhotoLayout.setOnClickListener { showAvatarChoiceDialog() }
+        b.btnHeroChangePhotoNP.setOnClickListener { showAvatarChoiceDialog() }
+        b.btnHeroChangePhotoNPLayout.setOnClickListener { showAvatarChoiceDialog() }
         b.btnEditCover.setOnClickListener { showCoverOptionDialog() }
         b.photoCard.setOnClickListener { openMyAvatarInMediaPlayer() }
         b.btnHeroEditProfile.setOnClickListener {
@@ -1160,6 +1198,8 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             }, 220L)
         }
         b.btnHeroEditProfileLayout.setOnClickListener { b.btnHeroEditProfile.performClick() }
+        b.btnHeroEditProfileNP.setOnClickListener { b.btnHeroEditProfile.performClick() }
+        b.btnHeroEditProfileNPLayout.setOnClickListener { b.btnHeroEditProfile.performClick() }
         b.cardAccountBio.setOnClickListener {
             scrollAndFocusView(b.inputLayoutStatus)
             b.etSettingsStatus.requestFocus()
@@ -1172,7 +1212,10 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
             clipboard.setPrimaryClip(ClipData.newPlainText("username", "@$cleanUsername"))
             PrimeNotification.show(this, getString(R.string.settings_account_username_copied, cleanUsername))
         }
-        listOf(b.btnHeroBack, b.btnHeroChangePhoto, b.btnHeroEditProfile, b.btnEditCover).forEach {
+        listOf(
+            b.btnHeroBack, b.btnHeroChangePhoto, b.btnHeroEditProfile, b.btnEditCover,
+            b.btnHeroBackNP, b.btnHeroChangePhotoNP, b.btnHeroEditProfileNP
+        ).forEach {
             it.addM3EBounceEffect()
         }
     }

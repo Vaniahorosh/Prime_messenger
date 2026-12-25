@@ -420,6 +420,172 @@
                             </LinearLayout>
                         </LinearLayout>
                     </androidx.constraintlayout.widget.ConstraintLayout>
+
+                    <!-- No-photo header cluster (matches SettingsActivity) -->
+                    <LinearLayout
+                        android:id="@+id/layoutNoPhoto"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="16dp"
+                        android:visibility="gone"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintWidth_max="650dp">
+
+                        <TextView
+                            android:id="@+id/tvUserNameStatic"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="marquee"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="center"
+                            android:marqueeRepeatLimit="marquee_forever"
+                            android:scrollHorizontally="true"
+                            android:singleLine="true"
+                            android:text="@string/settings_default_me"
+                            android:textAlignment="center"
+                            android:textColor="@color/prime_text_primary"
+                            android:textSize="26sp" />
+
+                        <TextView
+                            android:id="@+id/tvStatusStatic"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="24dp"
+                            android:text="в сети"
+                            android:textColor="@color/prime_text_secondary"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:id="@+id/layoutNoPhotoButtons"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
+                            android:gravity="center"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:id="@+id/btnHeroBackNPLayout"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHeroBackNP"
+                                    style="@style/Widget.Material3.Button.Icon"
+                                    android:layout_width="56dp"
+                                    android:layout_height="56dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="@string/action_back"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_arrow_back"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="24dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:alpha="0.8"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/action_back"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/btnHeroChangePhotoNPLayout"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginHorizontal="16dp"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHeroChangePhotoNP"
+                                    style="@style/Widget.Material3.Button.Icon"
+                                    android:layout_width="56dp"
+                                    android:layout_height="56dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="@string/settings_photo"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_add"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="24dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:alpha="0.8"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="@string/settings_photo"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/btnHeroEditProfileNPLayout"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHeroEditProfileNP"
+                                    style="@style/Widget.Material3.Button.Icon"
+                                    android:layout_width="56dp"
+                                    android:layout_height="56dp"
+                                    android:backgroundTint="@color/glass_white_20"
+                                    android:contentDescription="Изменить профиль"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_edit"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="24dp"
+                                    app:iconTint="@color/prime_text_primary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:alpha="0.8"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:text="Изменить"
+                                    android:textColor="@color/prime_text_primary"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
                 <!-- Main Profile Info + Account Controls -->

@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
@@ -222,6 +223,13 @@ class ProfileHeaderMotionController(
         }
     }
 
+    private var baseNoPhotoNameTranslationZ = noPhotoNameView?.translationZ ?: 0f
+    private var baseNoPhotoStatusTranslationZ = noPhotoStatusView?.translationZ ?: 0f
+    private var baseNoPhotoButtonsTranslationZ = noPhotoButtonsRow?.translationZ ?: 0f
+    private var baseNoPhotoButtonsElevation = noPhotoButtonsRow?.elevation ?: 0f
+    private var lastNoPhotoNameBlurRadius = 0f
+    private var lastNoPhotoStatusBlurRadius = 0f
+
     // Subtle optical sheen for the photo collapse droplet (kept light to avoid dark shadow trails)
     private val dropletOverlay = View(context).apply {
         isClickable = false
@@ -237,16 +245,6 @@ class ProfileHeaderMotionController(
                 Color.argb(145, 5, 7, 11)
             )
         }
-    }
-
-    private val noPhotoDropletSizePx = 60f * density
-
-    // Standalone soft haze dot used in Settings when there is no profile photo to blur
-    private val noPhotoDroplet = HazeDotView(context, resolveHazeDotColor()).apply {
-        alpha = 0f
-        visibility = View.INVISIBLE
-        pivotX = noPhotoDropletSizePx * 0.5f
-        pivotY = noPhotoDropletSizePx * 0.5f
     }
 
     /**
@@ -353,8 +351,14 @@ class ProfileHeaderMotionController(
             absorbT = smoothStep(rawAbsorb)
             settlePulse = sin(rawAbsorb * PI.toFloat()).coerceIn(0f, 1f) * smoothStep(rawApproach)
             // Keep overall bridge fade gradual across the full approach distance.
-            overallAlpha = rawAlpha * approachPull
-            bottomColorBase = if (isNoPhoto) resolveHazeDotColor() else Color.rgb(6, 9, 14)
+            // In no-photo mode match the blurred text tone so no stark black dot appears.
+            if (isNoPhoto) {
+                overallAlpha = rawAlpha * approachPull * 0.62f
+                bottomColorBase = ColorUtils.blendARGB(resolveHazeDotColor(), activeNameView.currentTextColor, 0.55f)
+            } else {
+                overallAlpha = rawAlpha * approachPull
+                bottomColorBase = Color.rgb(6, 9, 14)
+            }
 
             if (overallAlpha <= 0.005f) {
                 hide()
@@ -666,10 +670,23 @@ class ProfileHeaderMotionController(
         nestedScrollView.clipChildren = false
         nestedScrollView.clipToPadding = false
 
-        // Keep buttons statically behind photoCard (zero per-frame elevation churn)
+        // Keep buttons and receding labels strictly behind photoCard (zero per-frame elevation churn).
+        // photoCard keeps outline.alpha = 0 during collapse so translationZ never casts a rectangular shadow.
         leftButtonsColumn.elevation = 0f
-        leftButtonsColumn.translationZ = 2f
+        leftButtonsColumn.translationZ = 0f
+        nameView.translationZ = 0f
+        statusView.translationZ = 0f
         photoCard.translationZ = maxOf(basePhotoCardTranslationZ, 14f * density)
+        (noPhotoLayout as? ViewGroup)?.apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        (noPhotoButtonsRow as? ViewGroup)?.apply {
+            clipChildren = false
+            clipToPadding = false
+            elevation = 0f
+            translationZ = 0f
+        }
 
         wrapAvatarInBlurTarget()
 
@@ -689,16 +706,6 @@ class ProfileHeaderMotionController(
 
         // Mount frosted nickname capsule in headerStaticBlock (front of expanded photoCard)
         (headerStaticBlock as? ViewGroup)?.let { headerGroup ->
-            if (noPhotoLayout != null && noPhotoDroplet.parent == null) {
-                headerGroup.addView(
-                    noPhotoDroplet,
-                    0,
-                    ViewGroup.LayoutParams(
-                        noPhotoDropletSizePx.toInt(),
-                        noPhotoDropletSizePx.toInt()
-                    )
-                )
-            }
             if (expandedCapsule.parent == null) {
                 headerGroup.addView(
                     expandedCapsule,
@@ -819,7 +826,6 @@ class ProfileHeaderMotionController(
         (cameraMergeBridge.parent as? ViewGroup)?.removeView(cameraMergeBridge)
         (dropletOverlay.parent as? ViewGroup)?.removeView(dropletOverlay)
         (expandedCapsule.parent as? ViewGroup)?.removeView(expandedCapsule)
-        (noPhotoDroplet.parent as? ViewGroup)?.removeView(noPhotoDroplet)
         unwrapAvatarBlurTarget()
         clearPhotoRenderEffect()
         restorePhotoOutline()
@@ -978,7 +984,6 @@ class ProfileHeaderMotionController(
         activePointerId = MotionEvent.INVALID_POINTER_ID
         releaseVelocityTracker()
         expandProgress = 0f
-        collapseProgress = 0f
         val wasLocked = isExpandedLocked
         isExpandedLocked = false
         if (wasLocked) onExpandedLockChanged?.invoke(false)
@@ -987,12 +992,28 @@ class ProfileHeaderMotionController(
         resetViews()
         geometryReady = false
         if (isDisabled()) return
-        nestedScrollView.post {
-            if (!isAttached || isDisabled()) return@post
+        currentScrollY = nestedScrollView.scrollY
+        // Capture immediately when the target header cluster is already laid out to avoid a 1-frame flash.
+        val readyForImmediateCapture = if (isNoPhotoModeActive) {
+            val l = noPhotoLayout
+            val n = noPhotoNameView
+            l != null && n != null && l.width > 0 && l.height > 0 && n.width > 0 && n.height > 0
+        } else {
+            photoCard.width > 0 && photoCard.height > 0
+        }
+        if (readyForImmediateCapture) {
             captureNeutralGeometry()
-            currentScrollY = nestedScrollView.scrollY
             collapseProgress = computeCollapseProgress(currentScrollY)
             applyState()
+        } else {
+            collapseProgress = 0f
+            nestedScrollView.post {
+                if (!isAttached || isDisabled()) return@post
+                captureNeutralGeometry()
+                currentScrollY = nestedScrollView.scrollY
+                collapseProgress = computeCollapseProgress(currentScrollY)
+                applyState()
+            }
         }
     }
 
@@ -1325,8 +1346,8 @@ class ProfileHeaderMotionController(
         dropletOverlay.alpha = 0f
         clearPhotoRenderEffect()
 
-        // Same two-stage timing as the photo mode, compressed so the droplet has already
-        // reached the camera cutout and vanished before the body/search reaches the header.
+        // Stage 1 (0.00..0.50): buttons tuck behind the text as name & status compress into a blurred clump.
+        // Stage 2 (0.46..1.00): that blurred text clump lifts straight upward into the camera cutout like a photo droplet.
         val animC = (c / 0.58f).coerceIn(0f, 1f)
         val formT = smoothStep((animC / 0.50f).coerceIn(0f, 1f))
         val flyLinear = ((animC - 0.46f) / 0.54f).coerceIn(0f, 1f)
@@ -1336,8 +1357,17 @@ class ProfileHeaderMotionController(
         val dropletCenterX = noPhotoCenterX
         val dropletCenterY = noPhotoCenterY + holdCompensationY
 
-        // 1. All 4 buttons gather individually into the droplet center
+        val dm = context.resources.displayMetrics
+        val resolvedCutoutX = if (cutoutCenterXInWindow > 0f) cutoutCenterXInWindow else dm.widthPixels * 0.5f
+        val resolvedCutoutY = if (cutoutCenterYInWindow > 0f) cutoutCenterYInWindow else (topInsetPx * 0.50f).coerceAtLeast(18f * density)
+        val dyToCutout = resolvedCutoutY - (noPhotoBaseCenterYInWindow - currentScrollY)
+        val dropDeltaY = lerp(holdCompensationY, dyToCutout, flyT)
+        val clumpCenterY = noPhotoCenterY + dropDeltaY
+
+        // 1. All buttons gather individually BEHIND the forming blurred text clump
         if (row != null) {
+            row.elevation = 0f
+            row.translationZ = 0f
             row.translationX = 0f
             row.translationY = 0f
             row.scaleX = 1f
@@ -1354,7 +1384,7 @@ class ProfileHeaderMotionController(
                     val btnCenterY = noPhotoButtonCentersY.getOrNull(i) ?: noPhotoCenterY
                     val dx = dropletCenterX - btnCenterX
                     val dy = dropletCenterY - btnCenterY
-                    val alpha = (1f - ((animC - stagger) / 0.36f).coerceIn(0f, 1f))
+                    val alpha = (1f - ((animC - stagger) / 0.34f).coerceIn(0f, 1f))
                     btnChild.translationX = dx * localT
                     btnChild.translationY = dy * localT
                     val s = lerp(1f, 0.30f, localT)
@@ -1368,62 +1398,72 @@ class ProfileHeaderMotionController(
             }
         }
 
-        // 2. Name & status glide straight into the forming droplet center
-        val nameAlpha = (1f - (animC / 0.42f).coerceIn(0f, 1f))
+        // 2. Name & status compress into one tight blurred text clump IN FRONT of the buttons,
+        //    then fly upward together into the camera cutout instead of forming a black dot.
+        val stretch = sin(flyLinear * PI.toFloat()) * 0.10f
+        val pullT = smoothStep(((flyLinear - 0.35f) / 0.55f).coerceIn(0f, 1f))
+        val pullPulse = sin(pullT * PI.toFloat())
+        val flyScale = if (flyLinear <= 0f) 1f else lerp(1f, 0.24f, flyT)
+        val clumpFadeOut = 1f - smoothStep(((animC - 0.80f) / 0.18f).coerceIn(0f, 1f))
+        val hasRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+        npName.translationZ = maxOf(baseNoPhotoNameTranslationZ, 14f * density)
+        npName.pivotX = npName.width * 0.5f
+        npName.pivotY = npName.height * 0.5f
         npName.translationX = (dropletCenterX - noPhotoNameCenterX) * formT
-        npName.translationY = (dropletCenterY - noPhotoNameCenterY) * formT
-        npName.scaleX = lerp(1f, 0.42f, formT)
-        npName.scaleY = lerp(1f, 0.42f, formT)
+        npName.translationY = clumpCenterY - noPhotoNameCenterY
+        val nameScaleX = lerp(1f, 0.34f, formT) * flyScale * (1f - 0.10f * pullPulse)
+        val nameScaleY = (lerp(1f, 0.62f, formT) * flyScale) + (stretch + 0.055f * pullPulse) * flyLinear
+        npName.scaleX = nameScaleX
+        npName.scaleY = nameScaleY
+        val nameAlpha = if (hasRenderEffect) {
+            clumpFadeOut
+        } else {
+            lerp(1f, 0.55f, formT) * clumpFadeOut
+        }
         npName.alpha = nameAlpha
         npName.visibility = if (nameAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
 
         if (npStatus != null) {
-            val statusAlpha = (1f - (animC / 0.38f).coerceIn(0f, 1f))
+            npStatus.translationZ = maxOf(baseNoPhotoStatusTranslationZ, 13f * density)
+            npStatus.pivotX = npStatus.width * 0.5f
+            npStatus.pivotY = npStatus.height * 0.5f
             npStatus.translationX = (dropletCenterX - noPhotoStatusCenterX) * formT
-            npStatus.translationY = (dropletCenterY - noPhotoStatusCenterY) * formT
-            npStatus.scaleX = lerp(1f, 0.38f, formT)
-            npStatus.scaleY = lerp(1f, 0.38f, formT)
+            npStatus.translationY = (clumpCenterY + 4f * density * formT * flyScale) - noPhotoStatusCenterY
+            val statusScaleX = lerp(1f, 0.32f, formT) * flyScale * (1f - 0.10f * pullPulse)
+            val statusScaleY = (lerp(1f, 0.56f, formT) * flyScale) + (stretch + 0.05f * pullPulse) * flyLinear
+            npStatus.scaleX = statusScaleX
+            npStatus.scaleY = statusScaleY
+            val statusBaseAlpha = if (hasRenderEffect) lerp(1f, 0.72f, formT) else lerp(1f, 0.42f, formT)
+            val statusAlpha = statusBaseAlpha * clumpFadeOut
             npStatus.alpha = statusAlpha
             npStatus.visibility = if (statusAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
         }
 
-        // 3. Standalone droplet: forms in place, flies into the camera cutout, and connects via liquid bridge
-        val dm = context.resources.displayMetrics
-        val resolvedCutoutX = if (cutoutCenterXInWindow > 0f) cutoutCenterXInWindow else dm.widthPixels * 0.5f
-        val resolvedCutoutY = if (cutoutCenterYInWindow > 0f) cutoutCenterYInWindow else (topInsetPx * 0.50f).coerceAtLeast(18f * density)
-        val dyToCutout = resolvedCutoutY - (noPhotoBaseCenterYInWindow - currentScrollY)
-        val dropDeltaY = lerp(holdCompensationY, dyToCutout, flyT)
-        noPhotoDroplet.translationX = noPhotoLayoutLeft + dropletCenterX - noPhotoDropletSizePx * 0.5f
-        noPhotoDroplet.translationY = noPhotoLayoutTop + noPhotoCenterY + dropDeltaY - noPhotoDropletSizePx * 0.5f
-
-        val formScale = lerp(0.42f, 1f, smoothStep((animC / 0.46f).coerceIn(0f, 1f)))
-        val dropletScale = if (flyLinear <= 0f) formScale else lerp(1f, 0.38f, flyT)
-        val stretch = sin(flyLinear * PI.toFloat()) * 0.10f
-        val pullT = smoothStep(((flyLinear - 0.35f) / 0.55f).coerceIn(0f, 1f))
-        val pullPulse = sin(pullT * PI.toFloat())
-        noPhotoDroplet.scaleX = dropletScale * (1f - 0.10f * pullPulse)
-        noPhotoDroplet.scaleY = dropletScale + stretch + 0.06f * pullPulse
-
-        val dropletAlpha = when {
-            animC <= 0.06f -> 0f
-            animC <= 0.46f -> smoothStep(((animC - 0.06f) / 0.40f).coerceIn(0f, 1f))
-            else -> 1f - ((animC - 0.82f) / 0.16f).coerceIn(0f, 1f)
+        if (animC > 0.04f) {
+            val blurT = smoothStep(((animC - 0.04f) / 0.56f).coerceIn(0f, 1f))
+            val flyBlurBoost = 4f * density * flyT
+            applyNoPhotoTextBlur(
+                nameRadius = blurT * 10f * density + flyBlurBoost,
+                statusRadius = blurT * 11f * density + flyBlurBoost
+            )
+        } else {
+            applyNoPhotoTextBlur(0f, 0f)
         }
-        noPhotoDroplet.alpha = dropletAlpha
-        noPhotoDroplet.visibility = if (dropletAlpha <= 0.01f) View.INVISIBLE else View.VISIBLE
 
+        // 3. Soft tinted meniscus bridges the flying blurred text clump into the camera cutout
         headerStaticBlock.getLocationInWindow(tempWindowLoc)
         val noPhotoDropWinX = tempWindowLoc[0] + noPhotoLayoutLeft + dropletCenterX
-        val noPhotoDropWinY = tempWindowLoc[1] + noPhotoLayoutTop + noPhotoCenterY + dropDeltaY
-        val noPhotoCoreRx = (noPhotoDropletSizePx * 0.5f) * noPhotoDroplet.scaleX * 0.54f
-        val noPhotoCoreRy = (noPhotoDropletSizePx * 0.5f) * noPhotoDroplet.scaleY * 0.54f
+        val noPhotoDropWinY = tempWindowLoc[1] + noPhotoLayoutTop + clumpCenterY
+        val clumpHalfW = (npName.width * 0.5f * npName.scaleX).coerceIn(6f * density, 28f * density)
+        val clumpHalfH = (npName.height * 0.5f * npName.scaleY).coerceIn(5f * density, 20f * density)
         cameraMergeBridge.updateState(
             anchorWinX = resolvedCutoutX,
             anchorWinY = resolvedCutoutY,
             dropWinX = noPhotoDropWinX,
             dropWinY = noPhotoDropWinY,
-            dropRadiusX = noPhotoCoreRx,
-            dropRadiusY = noPhotoCoreRy,
+            dropRadiusX = clumpHalfW * 0.68f,
+            dropRadiusY = clumpHalfH * 0.72f,
             flyLinear = flyLinear,
             collapseT = animC,
             isNoPhoto = true
@@ -1440,10 +1480,15 @@ class ProfileHeaderMotionController(
         // Reset expand-only visuals
         avatarFrameLayout?.setExpandToSquareFraction(0f)
         // Suppress photoCard's hardware elevation shadow throughout collapse so no dark
-        // rectangular trail ever smears behind the shrinking/flying avatar shape.
+        // rectangular trail ever smears behind the shrinking/flying avatar shape, while
+        // keeping photoCard's translationZ strictly ABOVE the receding buttons and labels.
+        leftButtonsColumn.elevation = 0f
+        leftButtonsColumn.translationZ = 0f
+        nameView.translationZ = 0f
+        statusView.translationZ = 0f
         if (c > 0.002f) {
             photoCard.elevation = 0f
-            photoCard.translationZ = 0f
+            photoCard.translationZ = maxOf(basePhotoCardTranslationZ, 14f * density)
             photoCardShadowSuppressed = true
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 photoCard.outlineSpotShadowColor = Color.TRANSPARENT
@@ -1467,8 +1512,6 @@ class ProfileHeaderMotionController(
         sheetBackground?.translationY = 0f
         contentSection?.translationY = 0f
         headerStaticBlock.translationZ = baseHeaderTranslationZ
-        nameView.translationZ = baseNameTranslationZ
-        statusView.translationZ = baseStatusTranslationZ
         if (expandedCapsule.visibility != View.GONE) {
             expandedCapsule.setBlurAutoUpdate(false)
             expandedCapsule.alpha = 0f
@@ -1886,13 +1929,37 @@ class ProfileHeaderMotionController(
         photoCard.setRenderEffect(null)
     }
 
+    private fun applyNoPhotoTextBlur(nameRadius: Float, statusRadius: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val npName = noPhotoNameView
+        if (npName != null && abs(nameRadius - lastNoPhotoNameBlurRadius) >= 0.75f) {
+            lastNoPhotoNameBlurRadius = nameRadius
+            npName.setRenderEffect(
+                if (nameRadius <= 0.5f) null
+                else RenderEffect.createBlurEffect(nameRadius, nameRadius, Shader.TileMode.DECAL)
+            )
+        }
+        val npStatus = noPhotoStatusView
+        if (npStatus != null && abs(statusRadius - lastNoPhotoStatusBlurRadius) >= 0.75f) {
+            lastNoPhotoStatusBlurRadius = statusRadius
+            npStatus.setRenderEffect(
+                if (statusRadius <= 0.5f) null
+                else RenderEffect.createBlurEffect(statusRadius, statusRadius, Shader.TileMode.DECAL)
+            )
+        }
+    }
+
     private fun clearPhotoRenderEffect() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             avatarContentViews.forEach { it.setRenderEffect(null) }
             avatarBlurTarget?.setRenderEffect(null)
             photoCard.setRenderEffect(null)
+            noPhotoNameView?.setRenderEffect(null)
+            noPhotoStatusView?.setRenderEffect(null)
         }
         lastAppliedBlurRadius = 0f
+        lastNoPhotoNameBlurRadius = 0f
+        lastNoPhotoStatusBlurRadius = 0f
     }
 
     private fun resetButtonChildren(container: View?) {
@@ -1945,11 +2012,14 @@ class ProfileHeaderMotionController(
             scaleY = 1f
             alpha = 1f
             isEnabled = true
+            elevation = baseNoPhotoButtonsElevation
+            translationZ = baseNoPhotoButtonsTranslationZ
         }
         noPhotoNameView?.apply {
             visibility = View.VISIBLE
             translationX = 0f
             translationY = 0f
+            translationZ = baseNoPhotoNameTranslationZ
             scaleX = 1f
             scaleY = 1f
             alpha = 1f
@@ -1958,17 +2028,10 @@ class ProfileHeaderMotionController(
             visibility = View.VISIBLE
             translationX = 0f
             translationY = 0f
+            translationZ = baseNoPhotoStatusTranslationZ
             scaleX = 1f
             scaleY = 1f
             alpha = 1f
-        }
-        noPhotoDroplet.apply {
-            visibility = View.INVISIBLE
-            translationX = 0f
-            translationY = 0f
-            scaleX = 1f
-            scaleY = 1f
-            alpha = 0f
         }
         editCoverButton?.apply {
             visibility = View.VISIBLE
