@@ -2,22 +2,22 @@
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     android:shareInterpolator="false">
     <translate
-        android:duration="280"
+        android:duration="240"
         android:fromXDelta="0%"
-        android:toXDelta="-20%"
+        android:toXDelta="-18%"
         android:interpolator="@anim/emphasized" />
     <scale
-        android:duration="280"
+        android:duration="240"
         android:fromXScale="1.0"
-        android:toXScale="0.96"
+        android:toXScale="0.97"
         android:fromYScale="1.0"
-        android:toYScale="0.96"
+        android:toYScale="0.97"
         android:pivotX="50%"
         android:pivotY="50%"
         android:interpolator="@anim/emphasized" />
     <alpha
-        android:duration="280"
+        android:duration="240"
         android:fromAlpha="1.0"
-        android:toAlpha="0.65"
+        android:toAlpha="0.82"
         android:interpolator="@anim/emphasized" />
 </set>

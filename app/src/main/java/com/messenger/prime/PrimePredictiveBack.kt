@@ -15,7 +15,6 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.Window
-import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
@@ -55,8 +54,9 @@ object PrimePredictiveBack {
     var isGestureLocked: Boolean = false
 
     private val emphasizedInterpolator = PathInterpolator(0.2f, 0.0f, 0.0f, 1.0f)
-    private val springReleaseInterpolator = PathInterpolator(0.175f, 0.885f, 0.32f, 1.275f)
-    private val finishInterpolator = DecelerateInterpolator(1.5f)
+    private val enterEaseInterpolator = PathInterpolator(0.18f, 0.90f, 0.22f, 1.0f)
+    private val cancelReleaseInterpolator = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
+    private val finishInterpolator = PathInterpolator(0.18f, 0.90f, 0.25f, 1.0f)
 
     private val activeEnterAnimators = java.util.WeakHashMap<ComponentActivity, Animator>()
 
@@ -358,7 +358,7 @@ object PrimePredictiveBack {
                     prevRoot.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     dimOverlayView = View(prevActivity).apply {
                         setBackgroundColor(Color.BLACK)
-                        alpha = 0.3f
+                        alpha = 0.24f
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
@@ -367,8 +367,8 @@ object PrimePredictiveBack {
                     prevRoot.addView(dimOverlayView)
                     prevRoot.pivotX = prevRoot.width / 2f
                     prevRoot.pivotY = prevRoot.height / 2f
-                    prevRoot.scaleX = 0.94f
-                    prevRoot.scaleY = 0.94f
+                    prevRoot.scaleX = 0.95f
+                    prevRoot.scaleY = 0.95f
                 }
             }
         }
@@ -376,26 +376,26 @@ object PrimePredictiveBack {
         val startScale = rootContent.scaleX
         val startTransX = rootContent.translationX
         val startTransZ = rootContent.translationZ
-        val prevStartScale = previousRootContent?.scaleX ?: 0.94f
-        val dimStartAlpha = dimOverlayView?.alpha ?: 0.3f
+        val prevStartScale = previousRootContent?.scaleX ?: 0.95f
+        val dimStartAlpha = dimOverlayView?.alpha ?: 0.24f
 
         val shiftDirection = if (isLeftEdge) 1f else -1f
-        val targetScale = if (fromGesture) (startScale - 0.06f).coerceAtLeast(0.84f) else 0.90f
+        val targetScale = if (fromGesture) (startScale - 0.04f).coerceAtLeast(0.88f) else 0.94f
         val targetTransX = if (fromGesture) {
-            startTransX + shiftDirection * maxOf(currentScreenWidth * 0.48f, 72f * density)
+            startTransX + shiftDirection * maxOf(currentScreenWidth * 0.56f, 96f * density)
         } else {
-            shiftDirection * (currentScreenWidth * 0.78f)
+            shiftDirection * (currentScreenWidth * 0.88f)
         }
-        val targetCornerRadiusPx = maxOf(initialCornerRadiusPx, 28f * density)
-        val maxElevationPx = 16f * density
+        val targetCornerRadiusPx = maxOf(initialCornerRadiusPx, 24f * density)
+        val maxElevationPx = 12f * density
 
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (fromGesture) 210L else 260L
+            duration = if (fromGesture) 220L else 260L
             interpolator = if (fromGesture) finishInterpolator else emphasizedInterpolator
         }
 
         animator.addUpdateListener { anim ->
-            val frac = anim.animatedFraction
+            val frac = anim.animatedFraction.coerceIn(0f, 1f)
             val newScale = startScale + ((targetScale - startScale) * frac)
             rootContent.scaleX = newScale
             rootContent.scaleY = newScale
@@ -403,15 +403,21 @@ object PrimePredictiveBack {
 
             if (!fromGesture) {
                 val cornerFrac = (frac / 0.35f).coerceIn(0f, 1f)
-                cornerRadiusPx = initialCornerRadiusPx + ((targetCornerRadiusPx - initialCornerRadiusPx) * cornerFrac)
-                rootContent.invalidateOutline()
+                val nextCorner = initialCornerRadiusPx + ((targetCornerRadiusPx - initialCornerRadiusPx) * cornerFrac)
+                if (abs(nextCorner - cornerRadiusPx) >= 0.5f) {
+                    cornerRadiusPx = nextCorner
+                    rootContent.invalidateOutline()
+                }
                 rootContent.translationZ = startTransZ + ((maxElevationPx - startTransZ) * cornerFrac)
-                val fadeFrac = ((frac - 0.32f) / 0.68f).coerceIn(0f, 1f)
+                val fadeFrac = ((frac - 0.36f) / 0.64f).coerceIn(0f, 1f)
                 rootContent.alpha = 1f - fadeFrac
             } else {
                 val cornerFrac = (frac / 0.5f).coerceIn(0f, 1f)
-                cornerRadiusPx = initialCornerRadiusPx + ((targetCornerRadiusPx - initialCornerRadiusPx) * cornerFrac)
-                rootContent.invalidateOutline()
+                val nextCorner = initialCornerRadiusPx + ((targetCornerRadiusPx - initialCornerRadiusPx) * cornerFrac)
+                if (abs(nextCorner - cornerRadiusPx) >= 0.5f) {
+                    cornerRadiusPx = nextCorner
+                    rootContent.invalidateOutline()
+                }
                 rootContent.alpha = 1f - frac
             }
 
@@ -529,21 +535,21 @@ object PrimePredictiveBack {
                 var dimOverlayView: View? = null
                 val prevActivity = PrimeApplication.getPreviousActivity(activity)
 
+                var enterCornerRadiusPx = 24f * density
                 if (isMultiPane) {
                     rootContent.alpha = 0f
                     rootContent.translationY = 8f * density
                 } else {
-                    val cornerRadiusPx = 24f * density
-                    val maxElevationPx = 16f * density
+                    val maxElevationPx = 12f * density
 
                     rootContent.outlineProvider = object : ViewOutlineProvider() {
                         override fun getOutline(view: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+                            outline.setRoundRect(0, 0, view.width, view.height, enterCornerRadiusPx)
                         }
                     }
                     rootContent.clipToOutline = true
-                    rootContent.scaleX = 0.94f
-                    rootContent.scaleY = 0.94f
+                    rootContent.scaleX = 0.97f
+                    rootContent.scaleY = 0.97f
                     rootContent.alpha = 1.0f
                     rootContent.translationX = screenWidth
 
@@ -578,23 +584,24 @@ object PrimePredictiveBack {
                 }
 
                 val animator = ValueAnimator.ofFloat(0f, 1f)
-                animator.duration = 200
-                animator.interpolator = PathInterpolator(0.05f, 0.8f, 0.15f, 1.0f)
+                animator.duration = 260
+                animator.interpolator = enterEaseInterpolator
 
                 if (isMultiPane) {
                     val startY = 8f * density
                     animator.addUpdateListener { anim ->
-                        val frac = anim.animatedFraction
+                        val frac = anim.animatedFraction.coerceIn(0f, 1f)
                         rootContent.alpha = (frac / 0.5f).coerceIn(0f, 1f)
                         rootContent.translationY = startY * (1f - frac)
                     }
                 } else {
-                    val startScale = 0.94f
-                    val startZ = 16f * density
+                    val startScale = 0.97f
+                    val startZ = 12f * density
                     val startX = screenWidth
+                    val startCorner = 24f * density
 
                     animator.addUpdateListener { anim ->
-                        val frac = anim.animatedFraction
+                        val frac = anim.animatedFraction.coerceIn(0f, 1f)
 
                         val newScale = startScale + ((1f - startScale) * frac)
                         rootContent.scaleX = newScale
@@ -603,12 +610,20 @@ object PrimePredictiveBack {
                         rootContent.translationZ = startZ * (1f - frac)
                         rootContent.translationX = startX * (1f - frac)
 
+                        // Smoothly flatten rounded corners into the final square screen (no hard end pop).
+                        val cornerEase = ((frac - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                        val nextCorner = startCorner * (1f - cornerEase)
+                        if (abs(nextCorner - enterCornerRadiusPx) >= 0.5f) {
+                            enterCornerRadiusPx = nextCorner
+                            rootContent.invalidateOutline()
+                        }
+
                         previousRootContent?.let { prev ->
-                            val pScale = 1.0f - (0.06f * frac)
+                            val pScale = 1.0f - (0.05f * frac)
                             prev.scaleX = pScale
                             prev.scaleY = pScale
                         }
-                        dimOverlayView?.alpha = 0.3f * frac
+                        dimOverlayView?.alpha = 0.24f * frac
                     }
                 }
 
@@ -698,9 +713,6 @@ object PrimePredictiveBack {
 
         private val maxShiftPx: Float
             get() = 24f * density
-
-        private val maxElevationPx: Float
-            get() = 16f * density
 
         var isExecutingBack = false
         var hasStartedBackGesture = false
@@ -1025,6 +1037,10 @@ object PrimePredictiveBack {
                 }
             }
             rootContent.clipToOutline = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                rootContent.outlineAmbientShadowColor = 0x40000000
+                rootContent.outlineSpotShadowColor = 0x60000000
+            }
 
             val prevActivity = PrimeApplication.getPreviousActivity(activity)
             if (prevActivity != null && !prevActivity.isDestroyed && !prevActivity.isFinishing) {
@@ -1036,7 +1052,7 @@ object PrimePredictiveBack {
                     if (dimOverlayView == null) {
                         dimOverlayView = View(prevActivity).apply {
                             setBackgroundColor(Color.BLACK)
-                            alpha = 0.3f
+                            alpha = 0.24f
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1047,8 +1063,8 @@ object PrimePredictiveBack {
                         prevRoot.addView(dimOverlayView)
                     }
 
-                    prevRoot.scaleX = 0.94f
-                    prevRoot.scaleY = 0.94f
+                    prevRoot.scaleX = 0.95f
+                    prevRoot.scaleY = 0.95f
                     prevRoot.pivotX = prevRoot.width / 2f
                     prevRoot.pivotY = prevRoot.height / 2f
                 }
@@ -1056,9 +1072,10 @@ object PrimePredictiveBack {
         }
 
         private fun applyProgress(rawProgress: Float, isLeftEdge: Boolean, touchY: Float) {
-            val progress = emphasizedInterpolator.getInterpolation(rawProgress)
+            // Track the finger 1:1 without aggressive non-linear jump near progress = 0.
+            val progress = rawProgress.coerceIn(0f, 1f)
 
-            val scale = 1.0f - (progress * 0.14f)
+            val scale = 1.0f - (progress * 0.12f)
             rootContent.scaleX = scale
             rootContent.scaleY = scale
 
@@ -1072,20 +1089,18 @@ object PrimePredictiveBack {
             val shiftDirection = if (isLeftEdge) 1f else -1f
             rootContent.translationX = shiftDirection * (progress * maxShiftPx)
 
-            currentCornerRadiusPx = progress * maxCornerRadiusPx
-            rootContent.invalidateOutline()
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                rootContent.outlineAmbientShadowColor = 0x40000000
-                rootContent.outlineSpotShadowColor = 0x60000000
+            val nextCorner = progress * maxCornerRadiusPx
+            if (abs(nextCorner - currentCornerRadiusPx) >= 0.5f) {
+                currentCornerRadiusPx = nextCorner
+                rootContent.invalidateOutline()
             }
-            rootContent.translationZ = progress * maxElevationPx
+            rootContent.translationZ = progress * (12f * activity.resources.displayMetrics.density)
 
             previousRootContent?.let { prev ->
-                val prevScale = 0.94f + (progress * 0.06f)
+                val prevScale = 0.95f + (progress * 0.05f)
                 prev.scaleX = prevScale
                 prev.scaleY = prevScale
-                dimOverlayView?.alpha = 0.3f * (1f - progress)
+                dimOverlayView?.alpha = 0.24f * (1f - progress)
             }
         }
 
@@ -1179,8 +1194,8 @@ object PrimePredictiveBack {
             hasStartedBackGesture = false
 
             val animator = ValueAnimator.ofFloat(0f, 1f)
-            animator.duration = 350
-            animator.interpolator = springReleaseInterpolator
+            animator.duration = 240
+            animator.interpolator = cancelReleaseInterpolator
 
             val startScale = rootContent.scaleX
             val startTransX = rootContent.translationX
@@ -1191,22 +1206,26 @@ object PrimePredictiveBack {
             val dimStartAlpha = dimOverlayView?.alpha ?: 0.0f
 
             animator.addUpdateListener { anim ->
-                val frac = anim.animatedFraction
+                val frac = anim.animatedFraction.coerceIn(0f, 1f)
+                val oneMinus = (1f - frac).coerceIn(0f, 1f)
 
                 rootContent.scaleX = startScale + ((1f - startScale) * frac)
                 rootContent.scaleY = startScale + ((1f - startScale) * frac)
-                rootContent.translationX = startTransX * (1f - frac)
-                rootContent.translationZ = startTransZ * (1f - frac)
+                rootContent.translationX = startTransX * oneMinus
+                rootContent.translationZ = startTransZ * oneMinus
 
-                currentCornerRadiusPx = startCorners * (1f - frac)
-                rootContent.invalidateOutline()
+                val nextCorner = startCorners * oneMinus
+                if (abs(nextCorner - currentCornerRadiusPx) >= 0.5f) {
+                    currentCornerRadiusPx = nextCorner
+                    rootContent.invalidateOutline()
+                }
 
                 previousRootContent?.let { prev ->
                     val pScale = prevStartScale + ((1f - prevStartScale) * frac)
                     prev.scaleX = pScale
                     prev.scaleY = pScale
                 }
-                dimOverlayView?.alpha = dimStartAlpha * (1f - frac)
+                dimOverlayView?.alpha = dimStartAlpha * oneMinus
             }
 
             animator.addListener(object : AnimatorListenerAdapter() {
