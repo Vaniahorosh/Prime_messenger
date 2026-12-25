@@ -6700,6 +6700,12 @@ class ChatListActivity : AppCompatActivity() {
             PrimeNotification.show(this, "AI Чат нельзя удалить из списка")
             return
         }
+        if (contact.id == NotesHelper.NOTES_DEVICE_ID ||
+            contact.name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)
+        ) {
+            PrimeNotification.show(this, "Заметки нельзя удалить")
+            return
+        }
         val targetName = contact.name
         val targetId = contact.id
         
@@ -6863,7 +6869,8 @@ class ChatListActivity : AppCompatActivity() {
                 if (viewHolder.itemViewType != 0) return makeMovementFlags(0, 0)
                 val position = viewHolder.bindingAdapterPosition
                 val currentList = adapter.getChatList()
-                val swipeFlags = if (ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity) == "none") {
+                val action = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
+                val swipeFlags = if (action == "none") {
                     0
                 } else {
                     androidx.recyclerview.widget.ItemTouchHelper.LEFT
@@ -6872,7 +6879,12 @@ class ChatListActivity : AppCompatActivity() {
                     val item = currentList[position]
                     if (item.id == "ai_prime_chat") return makeMovementFlags(0, 0)
                     if (item.id == NotesHelper.NOTES_DEVICE_ID || item.name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)) {
-                        return makeMovementFlags(0, swipeFlags)
+                        val notesSwipeFlags = if (action == "archive" || action == "mute") {
+                            androidx.recyclerview.widget.ItemTouchHelper.LEFT
+                        } else {
+                            0
+                        }
+                        return makeMovementFlags(0, notesSwipeFlags)
                     }
                     if (item.isPinned) {
                         return makeMovementFlags(
@@ -6914,7 +6926,12 @@ class ChatListActivity : AppCompatActivity() {
                 val position = viewHolder.bindingAdapterPosition
                 val currentList = adapter.getChatList()
                 if (position >= 0 && position < currentList.size) {
-                    if (currentList[position].id == "ai_prime_chat") return 0
+                    val item = currentList[position]
+                    if (item.id == "ai_prime_chat") return 0
+                    if (item.id == NotesHelper.NOTES_DEVICE_ID || item.name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)) {
+                        val action = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
+                        if (action != "archive" && action != "mute") return 0
+                    }
                 }
                 return super.getSwipeDirs(recyclerView, viewHolder)
             }
@@ -7021,6 +7038,16 @@ class ChatListActivity : AppCompatActivity() {
 
                 if (dX < 0f) {
                     val visualAction = ArchiveManager.getChatLeftSwipeAction(this@ChatListActivity)
+                    val position = viewHolder.bindingAdapterPosition
+                    val currentList = adapter.getChatList()
+                    val isNotes = position in currentList.indices && (
+                        currentList[position].id == NotesHelper.NOTES_DEVICE_ID ||
+                            currentList[position].name.equals(NotesHelper.NOTES_CANONICAL_NAME, ignoreCase = true)
+                        )
+                    if (isNotes && visualAction != "archive" && visualAction != "mute") {
+                        super.onChildDraw(c, recyclerView, viewHolder, 0f, dY, actionState, isCurrentlyActive)
+                        return
+                    }
 
                     val paint = android.graphics.Paint()
                     val cornerRadius = 24.dpToPx()
