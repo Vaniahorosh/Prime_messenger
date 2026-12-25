@@ -6,18 +6,25 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import eightbitlab.com.blurview.BlurTarget
 import eightbitlab.com.blurview.BlurView
 
 /**
- * Installs permanent fixed-intensity (60% -> ~5%) gradient blurs behind the status bar
+ * Installs permanent fixed-intensity gradient blurs behind the status bar
  * and system navigation bar across activities (phones and tablets alike), ignoring the
  * user's blur-intensity setting in Settings.
  *
- * SettingsActivity manages its own scroll-revealed top bar (triggered when the sheet
- * passes under the status bar), so only the bottom navigation bar blur is injected there.
+ * Mirrors ChatPersonActivity's layering pattern everywhere a BlurTarget sits directly inside
+ * a ConstraintLayout, FrameLayout, or CoordinatorLayout: the gradient fog containers are
+ * inserted immediately after the BlurTarget at elevation 0 so floating headers, toolbars,
+ * chips, input bars, FABs, and bottom navigation remain crisp and unoccluded on top.
+ *
+ * SettingsActivity manages its own scroll-revealed top bar, so only the bottom navigation
+ * bar blur is injected there.
  */
 object SystemBarBlurHelper {
 
@@ -32,7 +39,8 @@ object SystemBarBlurHelper {
             activity is MediaPlayerActivity ||
             activity is PhotoEditorActivity ||
             activity is WallpaperEditorActivity ||
-            activity is RichEditorActivity
+            activity is RichEditorActivity ||
+            activity is ChatKeyMomentsActivity
         ) {
             return true
         }
@@ -44,6 +52,18 @@ object SystemBarBlurHelper {
         return false
     }
 
+    private fun resolveChromeSafeParent(blurTarget: BlurTarget?): ViewGroup? {
+        val parent = blurTarget?.parent as? ViewGroup ?: return null
+        return if (parent is ConstraintLayout ||
+            parent is FrameLayout ||
+            parent is CoordinatorLayout
+        ) {
+            parent
+        } else {
+            null
+        }
+    }
+
     @JvmStatic
     fun attachIfNeeded(activity: Activity) {
         if (activity.isFinishing || activity.isDestroyed || isExcluded(activity)) return
@@ -52,18 +72,21 @@ object SystemBarBlurHelper {
         val installTop = activity !is SettingsActivity
         val installBottom = true
 
-        val isChatPerson = activity is ChatPersonActivity
-        val chatRoot = if (isChatPerson) {
-            activity.findViewById<ViewGroup>(R.id.chatRoot)
-        } else {
-            null
-        }
-        val targetParent = chatRoot ?: contentRoot
-
         contentRoot.post {
             if (activity.isFinishing || activity.isDestroyed) return@post
             val density = activity.resources.displayMetrics.density
             val blurTarget = findBlurTarget(contentRoot)
+
+            // Prefer inserting right after the activity's BlurTarget so fog sits behind all chrome
+            // (headers, toolbars, chips, input bars, FABs, nav bars, popups) just like in ChatPersonActivity.
+            val chatRoot = if (activity is ChatPersonActivity) {
+                activity.findViewById<ViewGroup>(R.id.chatRoot)
+            } else {
+                null
+            }
+            val chromeSafeParent = chatRoot ?: resolveChromeSafeParent(blurTarget)
+            val behindChrome = chromeSafeParent != null && blurTarget != null
+            val targetParent = chromeSafeParent ?: contentRoot
 
             val topContainer = if (installTop) {
                 ensureEdgeOverlay(
@@ -73,7 +96,7 @@ object SystemBarBlurHelper {
                     edge = TopBlurGradientLayout.Edge.TOP,
                     gravity = Gravity.TOP,
                     blurTarget = blurTarget,
-                    behindChrome = chatRoot != null
+                    behindChrome = behindChrome
                 )
             } else {
                 null
@@ -87,11 +110,14 @@ object SystemBarBlurHelper {
                     edge = TopBlurGradientLayout.Edge.BOTTOM,
                     gravity = Gravity.BOTTOM,
                     blurTarget = blurTarget,
-                    behindChrome = chatRoot != null
+                    behindChrome = behindChrome
                 )
             } else {
                 null
             }
+
+            var lastTopInset = -1
+            var lastNavInset = -1
 
             fun applyInsets(insets: WindowInsetsCompat?) {
                 val systemBars = insets?.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -99,36 +125,42 @@ object SystemBarBlurHelper {
 
                 // Smart status bar height (0 when hidden/immersive)
                 val topInset = maxOf(systemBars?.top ?: 0, cutout?.top ?: 0)
-                topContainer?.let { container ->
-                    updateEdgeOverlayMetrics(
-                        container = container,
-                        solidInsetPx = topInset,
-                        fadeTailPx = (60f * density).toInt()
-                    )
+                if (topInset != lastTopInset) {
+                    lastTopInset = topInset
+                    topContainer?.let { container ->
+                        updateEdgeOverlayMetrics(
+                            container = container,
+                            solidInsetPx = topInset,
+                            fadeTailPx = (60f * density).toInt()
+                        )
+                    }
                 }
 
                 // Smart navigation bar height for gesture / 2-button / 3-button / hidden modes.
                 // Intentionally ignores IME insets so the bar doesn't float above the keyboard.
                 val navInset = systemBars?.bottom ?: 0
-                val isGestureNav = navInset in 1 until (36f * density).toInt()
-                val bottomFadeTailPx = if (isGestureNav) {
-                    (44f * density).toInt()
-                } else {
-                    (52f * density).toInt()
-                }
-                bottomContainer?.let { container ->
-                    updateEdgeOverlayMetrics(
-                        container = container,
-                        solidInsetPx = navInset,
-                        fadeTailPx = bottomFadeTailPx
-                    )
+                if (navInset != lastNavInset) {
+                    lastNavInset = navInset
+                    val isGestureNav = navInset in 1 until (36f * density).toInt()
+                    val bottomFadeTailPx = if (isGestureNav) {
+                        (44f * density).toInt()
+                    } else {
+                        (52f * density).toInt()
+                    }
+                    bottomContainer?.let { container ->
+                        updateEdgeOverlayMetrics(
+                            container = container,
+                            solidInsetPx = navInset,
+                            fadeTailPx = bottomFadeTailPx
+                        )
+                    }
                 }
             }
 
             applyInsets(ViewCompat.getRootWindowInsets(contentRoot))
             contentRoot.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 if (!activity.isFinishing && !activity.isDestroyed) {
-                    if (chatRoot == null) {
+                    if (!behindChrome) {
                         topContainer?.bringToFront()
                         bottomContainer?.bringToFront()
                     }
@@ -164,7 +196,12 @@ object SystemBarBlurHelper {
         val existing = targetParent.findViewWithTag<TopBlurGradientLayout>(tag)
         if (existing != null) {
             existing.setEdge(edge)
-            if (!behindChrome) existing.bringToFront()
+            if (!behindChrome) {
+                existing.bringToFront()
+            } else {
+                existing.elevation = 0f
+                existing.translationZ = 0f
+            }
             return existing
         }
 
@@ -175,10 +212,11 @@ object SystemBarBlurHelper {
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             elevation = if (behindChrome) {
-                2f * activity.resources.displayMetrics.density
+                0f
             } else {
                 100f * activity.resources.displayMetrics.density
             }
+            translationZ = 0f
             visibility = View.GONE
         }
 
@@ -205,34 +243,53 @@ object SystemBarBlurHelper {
             )
         )
 
-        if (targetParent is androidx.constraintlayout.widget.ConstraintLayout) {
-            val lp = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply {
-                startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                if (gravity == Gravity.TOP) {
-                    topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                } else {
-                    bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                }
-            }
-            val insertIndex = if (behindChrome && targetParent.childCount > 0) 1 else targetParent.childCount
-            targetParent.addView(container, insertIndex, lp)
+        val insertIndex = if (behindChrome && blurTarget != null) {
+            val targetIdx = targetParent.indexOfChild(blurTarget)
+            if (targetIdx >= 0) (targetIdx + 1).coerceAtMost(targetParent.childCount) else 0
         } else {
-            targetParent.addView(
-                container,
-                FrameLayout.LayoutParams(
+            targetParent.childCount
+        }
+
+        when (targetParent) {
+            is ConstraintLayout -> {
+                val lp = ConstraintLayout.LayoutParams(0, 0).apply {
+                    startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                    endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                    if (gravity == Gravity.TOP) {
+                        topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                    } else {
+                        bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                    }
+                }
+                targetParent.addView(container, insertIndex, lp)
+            }
+            is CoordinatorLayout -> {
+                val lp = CoordinatorLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    0,
-                    gravity
+                    0
+                ).apply {
+                    this.gravity = gravity
+                }
+                targetParent.addView(container, insertIndex, lp)
+            }
+            else -> {
+                targetParent.addView(
+                    container,
+                    insertIndex,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        0,
+                        gravity
+                    )
                 )
-            )
+            }
         }
 
         if (childView is BlurView && blurTarget != null) {
             childView.setupSystemBarFixedBlur(
                 blurTarget = blurTarget,
                 blurRadius = 25f,
-                scaleFactor = 8f,
+                scaleFactor = 12f,
                 frameClearDrawable = activity.window.decorView.background
             )
         }
@@ -263,7 +320,7 @@ object SystemBarBlurHelper {
         }
         if (container.visibility != View.VISIBLE) {
             container.visibility = View.VISIBLE
+            setBlurAutoUpdateSafe(blurView, true)
         }
-        setBlurAutoUpdateSafe(blurView, true)
     }
 }

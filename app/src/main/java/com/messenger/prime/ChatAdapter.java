@@ -1031,6 +1031,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private static final LruCache<String, Boolean> mediaBottomRightBrightCache = new LruCache<>(128);
+    private static final LruCache<String, Boolean> failedLuminancePaths = new LruCache<>(256);
+    private static final java.util.Set<String> inFlightLuminanceKeys = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.concurrent.ExecutorService mediaLuminanceExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
 
@@ -1121,20 +1123,29 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         Boolean cachedBright = (mediaPath != null) ? mediaBottomRightBrightCache.get(mediaPath) : null;
         applyTimePillColors(timeContainer, tvTime, ivStatus, message, cachedBright != null && cachedBright);
 
-        if (cachedBright == null && mediaPath != null && !mediaPath.isEmpty()) {
+        if (cachedBright == null && mediaPath != null && !mediaPath.isEmpty()
+                && failedLuminancePaths.get(mediaPath) == null) {
             final String targetMsgId = message != null ? message.getMessageId() : null;
             timeContainer.setTag(R.id.tag_media_path_key, mediaPath);
-            mediaLuminanceExecutor.execute(() -> {
-                Boolean sampledBright = sampleBottomRightBrightness(mediaPath, isVideo);
-                if (sampledBright != null) {
-                    mediaBottomRightBrightCache.put(mediaPath, sampledBright);
-                    timeContainer.post(() -> {
-                        if (!mediaPath.equals(timeContainer.getTag(R.id.tag_media_path_key))) return;
-                        if (targetMsgId != null && message != null && !targetMsgId.equals(message.getMessageId())) return;
-                        applyTimePillColors(timeContainer, tvTime, ivStatus, message, sampledBright);
-                    });
-                }
-            });
+            if (inFlightLuminanceKeys.add(mediaPath)) {
+                mediaLuminanceExecutor.execute(() -> {
+                    try {
+                        Boolean sampledBright = sampleBottomRightBrightness(mediaPath, isVideo);
+                        if (sampledBright != null) {
+                            mediaBottomRightBrightCache.put(mediaPath, sampledBright);
+                            timeContainer.post(() -> {
+                                if (!mediaPath.equals(timeContainer.getTag(R.id.tag_media_path_key))) return;
+                                if (targetMsgId != null && message != null && !targetMsgId.equals(message.getMessageId())) return;
+                                applyTimePillColors(timeContainer, tvTime, ivStatus, message, sampledBright);
+                            });
+                        } else {
+                            failedLuminancePaths.put(mediaPath, Boolean.TRUE);
+                        }
+                    } finally {
+                        inFlightLuminanceKeys.remove(mediaPath);
+                    }
+                });
+            }
         }
     }
 
@@ -5653,6 +5664,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             new java.util.concurrent.ConcurrentHashMap<>();
     private static final Handler mainDimensionHandler = new Handler(Looper.getMainLooper());
     private static volatile boolean mediaDimsPrefsLoaded = false;
+    private static volatile boolean mediaDimsPrefsLoadComplete = false;
+    private static final java.util.Set<String> negativeMediaSizeKeys = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final String PREFS_MEDIA_DIMS = "PrimeMediaDimsCache";
 
     private static void preloadMediaDimsCacheAsync(Context context) {
@@ -5672,16 +5685,21 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                             int h = Integer.parseInt(parts[1]);
                             if (w > 0 && h > 0) {
                                 mediaSizeCache.put(e.getKey(), new int[]{w, h});
+                                negativeMediaSizeKeys.remove(e.getKey());
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            } finally {
+                mediaDimsPrefsLoadComplete = true;
+            }
         });
     }
 
     private static void persistMediaDimensions(Context context, String path, int w, int h) {
         if (path == null || path.isEmpty() || w <= 0 || h <= 0) return;
+        negativeMediaSizeKeys.remove(path);
         final Context ctx = context != null ? context.getApplicationContext() : PrimeApplication.getAppContext();
         if (ctx == null) return;
         ioExecutor.execute(() -> {
@@ -5696,6 +5714,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public static void cacheVideoDimensions(String path, int width, int height) {
         if (path != null && width > 0 && height > 0) {
+            negativeMediaSizeKeys.remove(path);
             mediaSizeCache.put(path, new int[]{width, height});
             persistMediaDimensions(PrimeApplication.getAppContext(), path, width, height);
         }
@@ -5706,6 +5725,9 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         int[] cached = mediaSizeCache.get(pathOrUri);
         if (cached != null && cached.length >= 2 && cached[0] > 0 && cached[1] > 0) {
             return cached;
+        }
+        if (mediaDimsPrefsLoadComplete || negativeMediaSizeKeys.contains(pathOrUri)) {
+            return null;
         }
         Context appCtx = context != null ? context.getApplicationContext() : PrimeApplication.getAppContext();
         if (appCtx != null) {
@@ -5724,6 +5746,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         }
                     }
                 }
+                negativeMediaSizeKeys.add(pathOrUri);
             } catch (Exception ignored) {}
         }
         return null;

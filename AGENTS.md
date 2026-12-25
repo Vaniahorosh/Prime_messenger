@@ -34,3 +34,9 @@ Turns AI-generated or vibecoded UI into clean, production-ready, deliberate inte
    - **Visuals:** Real app previews or clean charts instead of fake glowing orbs.
    - **Motion:** Restrained Material transitions (150-200ms `FastOutSlowInEasing`).
 4. **Android Compose Tokens:** Consult [.agents/skills/unslop/references/android_compose_tokens.md](.agents/skills/unslop/references/android_compose_tokens.md).
+
+---
+
+## Git & Delivery Workflow
+- After completing and verifying all requested changes (build/tests passing), automatically commit all task changes with a clear conventional commit message and push to GitHub (`origin/master`).
+

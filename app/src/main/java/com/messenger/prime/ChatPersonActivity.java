@@ -2690,6 +2690,7 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
             animator.setRemoveDuration(150);
         }
 
+        rvMessages.setHasFixedSize(true);
         rvMessages.setItemViewCacheSize(25);
         RecyclerView.RecycledViewPool chatViewPool = new RecyclerView.RecycledViewPool();
         chatViewPool.setMaxRecycledViews(0, 15);
@@ -2833,10 +2834,33 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
         setupPullToOpenPersonInfo();
 
         rvMessages.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            private int lastFloatingDatePos = RecyclerView.NO_POSITION;
+
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 super.onScrollStateChanged(recyclerView, newState);
                 boolean scrolling = newState != RecyclerView.SCROLL_STATE_IDLE;
+                if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                    setChatBlurAutoUpdate(false);
+                    if (!isFinishing() && !isDestroyed()) {
+                        try {
+                            com.bumptech.glide.Glide.with(ChatPersonActivity.this).pauseRequests();
+                        } catch (Throwable ignored) {}
+                    }
+                } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    setChatBlurAutoUpdate(true);
+                    if (!isFinishing() && !isDestroyed()) {
+                        try {
+                            com.bumptech.glide.Glide.with(ChatPersonActivity.this).resumeRequests();
+                        } catch (Throwable ignored) {}
+                    }
+                } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    if (!isFinishing() && !isDestroyed()) {
+                        try {
+                            com.bumptech.glide.Glide.with(ChatPersonActivity.this).resumeRequests();
+                        } catch (Throwable ignored) {}
+                    }
+                }
                 if (chatAdapter != null) {
                     chatAdapter.setScrolling(scrolling);
                     if (!scrolling) {
@@ -2910,16 +2934,21 @@ public class ChatPersonActivity extends AppCompatActivity implements BluetoothCo
                     if (tvFloatingDate != null && blurFloatingDate != null && chatAdapter != null) {
                         int firstPos = lm.findFirstVisibleItemPosition();
                         if (firstPos != RecyclerView.NO_POSITION && firstPos < chatAdapter.getItemCount()) {
-                            long ts = chatAdapter.getMessageTimestamp(firstPos);
-                            if (ts > 0) {
-                                long dayKey = (ts + java.util.TimeZone.getDefault().getOffset(ts)) / 86_400_000L;
-                                if (dayKey != lastFloatingDateDayKey || tvFloatingDate.getText().length() == 0) {
-                                    lastFloatingDateDayKey = dayKey;
-                                    String dateStr = ChatAdapter.getDateHeaderString(ts);
-                                    if (!dateStr.equals(tvFloatingDate.getText().toString())) {
-                                        tvFloatingDate.setText(dateStr);
+                            if (firstPos != lastFloatingDatePos || tvFloatingDate.getText().length() == 0) {
+                                lastFloatingDatePos = firstPos;
+                                long ts = chatAdapter.getMessageTimestamp(firstPos);
+                                if (ts > 0) {
+                                    long dayKey = (ts + java.util.TimeZone.getDefault().getOffset(ts)) / 86_400_000L;
+                                    if (dayKey != lastFloatingDateDayKey || tvFloatingDate.getText().length() == 0) {
+                                        lastFloatingDateDayKey = dayKey;
+                                        String dateStr = ChatAdapter.getDateHeaderString(ts);
+                                        if (!dateStr.equals(tvFloatingDate.getText().toString())) {
+                                            tvFloatingDate.setText(dateStr);
+                                        }
                                     }
                                 }
+                            }
+                            if (lastFloatingDateDayKey > 0) {
                                 if (blurFloatingDate.getVisibility() != View.VISIBLE) {
                                     blurFloatingDate.animate().cancel();
                                     blurFloatingDate.setVisibility(View.VISIBLE);

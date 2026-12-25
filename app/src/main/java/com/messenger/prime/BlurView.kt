@@ -460,7 +460,7 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
     blurRadius: Float = 25f,
     tintColor: Int? = null,
     frameClearDrawable: Drawable? = null,
-    scaleFactor: Float = 8f
+    scaleFactor: Float = 12f
 ) {
     if (blurTarget.containsView(this)) {
         applyPureGlassBackground(this, tintColor ?: getLowRamBlurFallbackColor(context))
@@ -492,7 +492,8 @@ fun EightBitBlurView.setupSystemBarFixedBlur(
         if (v.width > 0 && v.height > 0 && v.isAttachedToWindow) {
             try {
                 val safeClearDrawable = resolveSafeFrameClearDrawable(context, frameClearDrawable)
-                setupWith(blurTarget, scaleFactor, true)
+                val optimalScale = maxOf(scaleFactor, 12f)
+                setupWith(blurTarget, optimalScale, DEFAULT_APPLY_NOISE)
                     .setBlurRadius(blurRadius.coerceIn(1f, 25f))
                     .setOverlayColor(resolvedTint)
                     .setBlurAutoUpdate(isVisible)

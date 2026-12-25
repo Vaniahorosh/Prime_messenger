@@ -1444,10 +1444,13 @@ class ChatListActivity : AppCompatActivity() {
                 }
                 setMessages(history)
             }
-            b.rvMessages.setItemViewCacheSize(16)
+            b.rvMessages.setHasFixedSize(true)
+            b.rvMessages.setItemViewCacheSize(20)
             (b.rvMessages.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             b.rvMessages.layoutManager = LinearLayoutManager(activity).apply {
                 stackFromEnd = true
+                isItemPrefetchEnabled = true
+                initialPrefetchItemCount = 6
             }
             b.rvMessages.adapter = chatAdapter
             if (history.isNotEmpty()) {
@@ -1458,6 +1461,7 @@ class ChatListActivity : AppCompatActivity() {
             b.rvMessages.clearOnScrollListeners()
             b.rvMessages.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 private var lastFloatingDateDayKey: Long = -1L
+                private var lastFloatingDatePos: Int = RecyclerView.NO_POSITION
 
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     super.onScrolled(recyclerView, dx, dy)
@@ -1488,13 +1492,18 @@ class ChatListActivity : AppCompatActivity() {
                     }
 
                     if (firstVisible in 0 until totalItems) {
-                        val ts = chatAdapter?.getMessageTimestamp(firstVisible) ?: 0L
-                        if (ts > 0L) {
-                            val dayKey = (ts + java.util.TimeZone.getDefault().getOffset(ts)) / 86_400_000L
-                            if (dayKey != lastFloatingDateDayKey || b.tvFloatingDate.text.isNullOrEmpty()) {
-                                lastFloatingDateDayKey = dayKey
-                                b.tvFloatingDate.text = activity.formatSmartTime(ts)
+                        if (firstVisible != lastFloatingDatePos || b.tvFloatingDate.text.isNullOrEmpty()) {
+                            lastFloatingDatePos = firstVisible
+                            val ts = chatAdapter?.getMessageTimestamp(firstVisible) ?: 0L
+                            if (ts > 0L) {
+                                val dayKey = (ts + java.util.TimeZone.getDefault().getOffset(ts)) / 86_400_000L
+                                if (dayKey != lastFloatingDateDayKey || b.tvFloatingDate.text.isNullOrEmpty()) {
+                                    lastFloatingDateDayKey = dayKey
+                                    b.tvFloatingDate.text = activity.formatSmartTime(ts)
+                                }
                             }
+                        }
+                        if (lastFloatingDateDayKey > 0L) {
                             b.blurFloatingDate.animate().cancel()
                             if (b.blurFloatingDate.visibility != View.VISIBLE) {
                                 b.blurFloatingDate.alpha = 0f
@@ -1512,8 +1521,21 @@ class ChatListActivity : AppCompatActivity() {
                     super.onScrollStateChanged(recyclerView, newState)
                     val scrolling = newState != RecyclerView.SCROLL_STATE_IDLE
                     chatAdapter?.setScrolling(scrolling)
-                    if (!scrolling) {
+                    if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                        setEmbeddedChatBlurAutoUpdate(false)
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            try { Glide.with(activity).pauseRequests() } catch (_: Throwable) {}
+                        }
+                    } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        setEmbeddedChatBlurAutoUpdate(true)
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            try { Glide.with(activity).resumeRequests() } catch (_: Throwable) {}
+                        }
                         chatAdapter?.resumeVisibleVideoPreviews(recyclerView)
+                    } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            try { Glide.with(activity).resumeRequests() } catch (_: Throwable) {}
+                        }
                     }
                     if (newState == RecyclerView.SCROLL_STATE_IDLE && b.blurFloatingDate.visibility == View.VISIBLE) {
                         b.blurFloatingDate.animate()
@@ -3974,12 +3996,44 @@ class ChatListActivity : AppCompatActivity() {
 
         topInsetPx = getSystemStatusBarHeight(this)
 
-        binding.recyclerViewChats.layoutManager = LinearLayoutManager(this)
+        binding.recyclerViewChats.layoutManager = LinearLayoutManager(this).apply {
+            isItemPrefetchEnabled = true
+            initialPrefetchItemCount = 8
+        }
         binding.recyclerViewChats.setHasFixedSize(true)
+        binding.recyclerViewChats.setItemViewCacheSize(20)
         binding.recyclerViewChats.adapter = adapter
         (binding.recyclerViewChats.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
 
         binding.recyclerViewChats.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                super.onScrollStateChanged(recyclerView, newState)
+                if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_SETTLING) {
+                    setBlurAutoUpdateSafe(binding.layoutIslandHeader.islandHeaderItem, false)
+                    setBlurAutoUpdateSafe(binding.layoutChatListMediaIsland, false)
+                    setBlurAutoUpdateSafe(cachedNavBarView ?: findViewById(R.id.blurBottomNav), false)
+                    if (!isFinishing && !isDestroyed) {
+                        try { Glide.with(this@ChatListActivity).pauseRequests() } catch (_: Throwable) {}
+                    }
+                } else if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) {
+                    setBlurAutoUpdateSafe(binding.layoutIslandHeader.islandHeaderItem, true)
+                    if (binding.layoutChatListMediaIsland.visibility == View.VISIBLE) {
+                        setBlurAutoUpdateSafe(binding.layoutChatListMediaIsland, true)
+                    }
+                    val navView = cachedNavBarView ?: findViewById<View>(R.id.blurBottomNav)
+                    if (navView?.visibility == View.VISIBLE) {
+                        setBlurAutoUpdateSafe(navView, true)
+                    }
+                    if (!isFinishing && !isDestroyed) {
+                        try { Glide.with(this@ChatListActivity).resumeRequests() } catch (_: Throwable) {}
+                    }
+                } else if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING) {
+                    if (!isFinishing && !isDestroyed) {
+                        try { Glide.with(this@ChatListActivity).resumeRequests() } catch (_: Throwable) {}
+                    }
+                }
+            }
+
             override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
                 val navView = cachedNavBarView ?: findViewById<View>(R.id.blurBottomNav)?.also {

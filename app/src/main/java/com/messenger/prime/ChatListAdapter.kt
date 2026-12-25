@@ -106,6 +106,7 @@ class ChatListAdapter(
         private const val TYPE_FOOTER = 1
         private val WHITESPACE_REGEX = Regex("\\s+")
         private val bluetoothCheckCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+        private val mediaFileMetaCache = android.util.LruCache<String, Long>(256)
 
         private fun isBluetoothAddress(text: String): Boolean {
             if (text.length != 17) return false
@@ -543,11 +544,19 @@ class ChatListAdapter(
         val path = chat.mediaPreviewPath
 
         if (!path.isNullOrEmpty()) {
-            val file = File(path)
-            if (file.exists() && file.length() > 0) {
+            val cachedModified = mediaFileMetaCache.get(path)
+            val lastModified = if (cachedModified != null) {
+                cachedModified
+            } else {
+                val file = File(path)
+                val meta = if (file.exists() && file.length() > 0L) file.lastModified() else 0L
+                mediaFileMetaCache.put(path, meta)
+                meta
+            }
+            if (lastModified > 0L) {
                 binding.ivMediaPreview.visibility = View.VISIBLE
                 val radiusPx = (8 * context.resources.displayMetrics.density).toInt()
-                val key = "$path|${file.lastModified()}|r=$radiusPx"
+                val key = "$path|$lastModified|r=$radiusPx"
                 if (binding.ivMediaPreview.getTag(R.id.tag_media_path_key) == key && binding.ivMediaPreview.drawable != null) {
                     return
                 }
@@ -556,7 +565,7 @@ class ChatListAdapter(
                 binding.ivMediaPreview.setTag(R.id.tag_media_path_key, key)
                 try {
                     Glide.with(context)
-                        .load(file)
+                        .load(File(path))
                         .transform(CenterCrop(), RoundedCorners(radiusPx))
                         .dontAnimate()
                         .placeholder(existing)
@@ -883,6 +892,7 @@ class ChatListAdapter(
     override fun getItemCount(): Int = if (chatList.isEmpty()) 0 else chatList.size + 1
 
     fun updateList(newList: List<ChatModel>) {
+        mediaFileMetaCache.evictAll()
         val oldAdapterItems = if (chatList.isEmpty()) emptyList() else chatList + footerDummy
         val newAdapterItems = if (newList.isEmpty()) emptyList() else newList + footerDummy
 

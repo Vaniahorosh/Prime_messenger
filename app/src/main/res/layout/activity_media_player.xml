@@ -222,6 +222,19 @@
         tools:alpha="1"
         tools:visibility="visible" />
 
+    <!-- Индикатор буферизации/загрузки активного видео -->
+    <ProgressBar
+        android:id="@+id/pbMediaBuffering"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:indeterminate="true"
+        android:indeterminateTint="#F5FFFFFF"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- 3. Лёгкий нижний оверлей управления без громоздкой карточки -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/bottomOverlay"

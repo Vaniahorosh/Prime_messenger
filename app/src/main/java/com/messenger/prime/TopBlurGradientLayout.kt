@@ -115,8 +115,10 @@ class TopBlurGradientLayout @JvmOverloads constructor(
     override fun dispatchDraw(canvas: Canvas) {
         val w = width
         val h = height
-        if (w <= 0 || h <= 0) {
-            super.dispatchDraw(canvas)
+        if (w <= 0 || h <= 0 || alpha <= 0.005f) {
+            if (alpha > 0.005f) {
+                super.dispatchDraw(canvas)
+            }
             return
         }
         ensureMaskShader(w, h)

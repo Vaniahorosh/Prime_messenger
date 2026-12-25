@@ -86,8 +86,12 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.MarginPageTransformer
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
+import com.bumptech.glide.Priority
+import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.resource.bitmap.BitmapTransitionOptions
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.signature.ObjectKey
 import com.messenger.prime.browser.AppBrowserManager
@@ -98,6 +102,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 object VideoScrubTimingHelper {
@@ -140,6 +145,11 @@ class MediaPlayerActivity : AppCompatActivity() {
         const val EXTRA_MEDIA_ASPECT = "EXTRA_MEDIA_ASPECT"
         const val EXTRA_EXTERNAL_VIDEO_URL = "EXTRA_EXTERNAL_VIDEO_URL"
         const val EXTRA_EXTERNAL_VIDEO_TITLE = "EXTRA_EXTERNAL_VIDEO_TITLE"
+        private const val EXTRA_SESSION_ID = "EXTRA_SESSION_ID"
+
+        private val nextSessionId = AtomicLong(1L)
+        @Volatile
+        private var activeSessionId: Long = 0L
 
         private const val ACTION_PIP_PLAY_PAUSE = "com.messenger.prime.ACTION_PIP_PLAY_PAUSE"
         private const val ACTION_PIP_REWIND = "com.messenger.prime.ACTION_PIP_REWIND"
@@ -167,6 +177,7 @@ class MediaPlayerActivity : AppCompatActivity() {
             val intent = Intent(context, MediaPlayerActivity::class.java).apply {
                 putExtra(EXTRA_EXTERNAL_VIDEO_URL, normalized)
                 putExtra(EXTRA_EXTERNAL_VIDEO_TITLE, displayTitle)
+                putExtra(EXTRA_SESSION_ID, activeSessionId)
                 if (context !is android.app.Activity) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -234,6 +245,7 @@ class MediaPlayerActivity : AppCompatActivity() {
             }
             sharedMediaList = filteredList
             sharedStartIndex = mappedIndex.coerceIn(0, (filteredList.size - 1).coerceAtLeast(0))
+            activeSessionId = nextSessionId.incrementAndGet()
         }
 
         @JvmStatic
@@ -383,6 +395,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     private lateinit var tvSenderName: TextView
     private lateinit var tvTimestamp: TextView
     private lateinit var btnPlayPause: ImageButton
+    private lateinit var pbMediaBuffering: ProgressBar
     private lateinit var btnFullscreen: ImageButton
     private lateinit var btnFullscreenTop: ImageButton
     private lateinit var bottomOverlay: View
@@ -430,6 +443,37 @@ class MediaPlayerActivity : AppCompatActivity() {
     private val autoHideControlsRunnable = Runnable { hideControls() }
 
     private var currentPlayer: ExoPlayer? = null
+    private var sharedPlayer: ExoPlayer? = null
+    private var sharedPlayerHolder: MediaViewHolder? = null
+    private var sharedPlayerBoundPath: String? = null
+    private var sharedPlayerBoundPos: Int = RecyclerView.NO_POSITION
+    private var sharedPlayerRecoveredOnce: Boolean = false
+    private var sharedPlayerLastErrorPath: String? = null
+    private val videoPlaybackPositions = HashMap<String, Long>()
+    private val mediaModelCache = HashMap<String, Pair<Any?, File?>>()
+    private var mySessionId: Long = 0L
+    private var isFixedSpeedLoaded = false
+    private var currentPagerScrollState = ViewPager2.SCROLL_STATE_IDLE
+    private var suppressInitialChromeShow = false
+    private var currentBlurredBgPath: String? = null
+    private var lastDoubleTapSeekDir = 0
+    private var accumulatedDoubleTapSeekSec = 0
+    private val resetDoubleTapSeekRunnable = Runnable {
+        lastDoubleTapSeekDir = 0
+        accumulatedDoubleTapSeekSec = 0
+    }
+    private val showBufferingRunnable = Runnable {
+        if (isCurrentVideo && !isCurrentExternalWeb && !isClosing && !isFinishing && !isDestroyed && !isInPictureInPictureMode) {
+            pbMediaBuffering.visibility = View.VISIBLE
+        }
+    }
+    private val activateVideoRunnable = Runnable {
+        activateCurrentVideoPage()
+    }
+    private var pendingBlurredBgPath: String? = null
+    private val blurredBgRunnable = Runnable {
+        loadBlurredBackgroundNow(pendingBlurredBgPath)
+    }
     private var isCurrentVideo = false
     private var isCurrentExternalWeb = false
     private var externalIsPlaying = false
@@ -543,26 +587,27 @@ class MediaPlayerActivity : AppCompatActivity() {
                 "com.messenger.prime.MSG_DELETED" -> {
                     val deletedId = intent.getStringExtra("messageId") ?: return
                     val list = sharedMediaList?.toMutableList() ?: return
-                    val iter = list.iterator()
-                    var removedAny = false
-                    while (iter.hasNext()) {
-                        val entryId = iter.next().messageId
+                    val removedIndices = ArrayList<Int>()
+                    for (i in list.indices.reversed()) {
+                        val entryId = list[i].messageId
                         if (entryId == deletedId || entryId?.startsWith("${deletedId}_item_") == true) {
-                            iter.remove()
-                            removedAny = true
+                            list.removeAt(i)
+                            removedIndices.add(i)
                         }
                     }
-                    if (removedAny) {
+                    if (removedIndices.isNotEmpty()) {
                         if (list.isEmpty()) {
                             showIslandBadge("Медиафайл удален")
                             finish()
                         } else {
                             sharedMediaList = list
-                            adapter?.notifyDataSetChanged()
-                            if (viewPager.currentItem >= list.size) {
-                                viewPager.setCurrentItem(list.size - 1, false)
+                            adapter?.updateItems(list, removedIndices)
+                            val targetPos = viewPager.currentItem.coerceIn(0, list.size - 1)
+                            if (viewPager.currentItem != targetPos) {
+                                viewPager.setCurrentItem(targetPos, false)
                             } else {
-                                updateUIForPage(viewPager.currentItem)
+                                updateUIForPage(targetPos)
+                                scheduleActivateVideo(immediate = true)
                             }
                             showIslandBadge("Медиафайл удален")
                         }
@@ -673,6 +718,11 @@ class MediaPlayerActivity : AppCompatActivity() {
                 setSharedMediaList(listOf(msg), 0)
             }
         }
+        mySessionId = if (intent.hasExtra(EXTRA_SESSION_ID)) {
+            intent.getLongExtra(EXTRA_SESSION_ID, activeSessionId)
+        } else {
+            activeSessionId
+        }
 
         val filter = IntentFilter().apply {
             addAction("com.messenger.prime.CHAT_DELETED")
@@ -697,12 +747,37 @@ class MediaPlayerActivity : AppCompatActivity() {
             return
         }
 
+        val initialPos = sharedStartIndex.coerceIn(0, list.size - 1)
         adapter = MediaPagerAdapter(list)
         viewPager.adapter = adapter
-        viewPager.setCurrentItem(sharedStartIndex.coerceIn(0, list.size - 1), false)
+        viewPager.offscreenPageLimit = 1
+        viewPager.setPageTransformer(MarginPageTransformer((16f * resources.displayMetrics.density).toInt()))
+        viewPager.setCurrentItem(initialPos, false)
 
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageScrollStateChanged(state: Int) {
+                currentPagerScrollState = state
+                when (state) {
+                    ViewPager2.SCROLL_STATE_IDLE -> {
+                        if (pendingBlurredBgPath != null && pendingBlurredBgPath != currentBlurredBgPath) {
+                            handler.removeCallbacks(blurredBgRunnable)
+                            loadBlurredBackgroundNow(pendingBlurredBgPath)
+                        }
+                        if (isCurrentVideo && !isCurrentExternalWeb && sharedPlayerBoundPos != viewPager.currentItem) {
+                            scheduleActivateVideo(immediate = true)
+                        }
+                    }
+                    ViewPager2.SCROLL_STATE_DRAGGING -> {
+                        handler.removeCallbacks(activateVideoRunnable)
+                    }
+                }
+            }
+
             override fun onPageSelected(position: Int) {
+                handler.removeCallbacks(resetDoubleTapSeekRunnable)
+                lastDoubleTapSeekDir = 0
+                accumulatedDoubleTapSeekSec = 0
+
                 val recyclerView = viewPager.getChildAt(0) as? RecyclerView
                 if (recyclerView != null) {
                     for (i in 0 until recyclerView.childCount) {
@@ -714,11 +789,15 @@ class MediaPlayerActivity : AppCompatActivity() {
                     }
                 }
                 updateUIForPage(position)
+                scheduleActivateVideo(immediate = currentPagerScrollState == ViewPager2.SCROLL_STATE_IDLE)
             }
         })
 
         setupListeners()
-        updateUIForPage(sharedStartIndex)
+        suppressInitialChromeShow = sourceRect != null && savedInstanceState == null
+        updateUIForPage(initialPos)
+        suppressInitialChromeShow = false
+        scheduleActivateVideo(immediate = true)
 
         if (sourceRect != null && savedInstanceState == null) {
             vMediaBackdrop.alpha = 0f
@@ -1321,6 +1400,7 @@ class MediaPlayerActivity : AppCompatActivity() {
         tvSenderName = findViewById(R.id.tvSenderName)
         tvTimestamp = findViewById(R.id.tvTimestamp)
         btnPlayPause = findViewById(R.id.btnPlayPause)
+        pbMediaBuffering = findViewById(R.id.pbMediaBuffering)
         btnFullscreen = findViewById(R.id.btnFullscreen)
         btnFullscreenTop = findViewById(R.id.btnFullscreenTop)
         bottomOverlay = findViewById(R.id.bottomOverlay)
@@ -1933,18 +2013,20 @@ class MediaPlayerActivity : AppCompatActivity() {
         val newSenderName = item.senderLogin ?: "Отправитель"
         val currentName = tvSenderName.text.toString()
 
+        tvSenderName.animate().cancel()
         if (currentName != newSenderName && currentName.isNotEmpty()) {
             tvSenderName.animate()
-                .translationY(50f)
+                .translationY(24f)
                 .alpha(0f)
-                .setDuration(150)
+                .setDuration(90)
                 .withEndAction {
+                    if (isFinishing || isDestroyed || viewPager.currentItem != position) return@withEndAction
                     tvSenderName.text = newSenderName
-                    tvSenderName.translationY = -50f
+                    tvSenderName.translationY = -24f
                     tvSenderName.animate()
                         .translationY(0f)
                         .alpha(1f)
-                        .setDuration(150)
+                        .setDuration(110)
                         .start()
                 }
                 .start()
@@ -1958,18 +2040,20 @@ class MediaPlayerActivity : AppCompatActivity() {
         val timeStr = if (ts > 0) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts)) else item.time ?: "сейчас"
 
         val currentTimeStr = tvTimestamp.text.toString()
+        tvTimestamp.animate().cancel()
         if (currentTimeStr != timeStr && currentTimeStr.isNotEmpty()) {
             tvTimestamp.animate()
-                .translationY(50f)
+                .translationY(24f)
                 .alpha(0f)
-                .setDuration(150)
+                .setDuration(90)
                 .withEndAction {
+                    if (isFinishing || isDestroyed || viewPager.currentItem != position) return@withEndAction
                     tvTimestamp.text = timeStr
-                    tvTimestamp.translationY = -50f
+                    tvTimestamp.translationY = -24f
                     tvTimestamp.animate()
                         .translationY(0f)
                         .alpha(1f)
-                        .setDuration(150)
+                        .setDuration(110)
                         .start()
                 }
                 .start()
@@ -1990,8 +2074,8 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (ivMediaAvatar != null) {
             if (isAvatarPreview) {
                 ivMediaAvatar!!.visibility = View.VISIBLE
-                val (avatarModel, avatarFile) = parseAvatarModelAndFile(item.imagePath)
-                val sigKey = ObjectKey(if (avatarFile != null && avatarFile.exists()) avatarFile.lastModified() else System.currentTimeMillis())
+                val (avatarModel, avatarFile) = cachedParseAvatarModelAndFile(item.imagePath)
+                val sigKey = ObjectKey(if (avatarFile != null && avatarFile.exists()) avatarFile.lastModified() else 0L)
 
                 if (item.imagePath?.lowercase(Locale.US)?.contains(".gif") == true) {
                     Glide.with(this).asGif().load(avatarModel).signature(sigKey).placeholder(R.drawable.ic_person).into(ivMediaAvatar!!)
@@ -2011,23 +2095,28 @@ class MediaPlayerActivity : AppCompatActivity() {
             } else {
                 "${position + 1} из ${list.size}"
             }
-            if (counterContainer.visibility != View.VISIBLE || counterContainer.alpha < 0.5f) {
-                counterBadge.text = badgeText
-                counterContainer.visibility = View.VISIBLE
-                counterContainer.translationY = 0f
-                counterContainer.alpha = 0f
-                counterContainer.animate().cancel()
-                counterContainer.animate()
-                    .alpha(1f)
-                    .setDuration(220)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
-            } else {
-                if (counterBadge is RollingDigitTextView) {
-                    counterBadge.setRollingText(badgeText, animate = true)
+            if (areControlsVisible && !suppressInitialChromeShow) {
+                if (counterContainer.visibility != View.VISIBLE || counterContainer.alpha < 0.5f) {
+                    counterBadge.text = badgeText
+                    counterContainer.visibility = View.VISIBLE
+                    counterContainer.translationY = 0f
+                    counterContainer.alpha = 0f
+                    counterContainer.animate().cancel()
+                    counterContainer.animate()
+                        .alpha(1f)
+                        .setDuration(180)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
                 } else {
-                    counterBadge.animateSlideDownText(badgeText, 120L)
+                    if (counterBadge is RollingDigitTextView) {
+                        counterBadge.setRollingText(badgeText, animate = true)
+                    } else {
+                        counterBadge.animateSlideDownText(badgeText, 120L)
+                    }
                 }
+            } else {
+                counterBadge.text = badgeText
+                counterContainer.visibility = if (suppressInitialChromeShow) View.VISIBLE else View.GONE
             }
         } else {
             counterContainer?.visibility = View.GONE
@@ -2043,23 +2132,17 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         val path = item.imagePath ?: ""
         val isRemoteUrl = ExternalVideoSupport.isHttpUrl(path)
-        val isGif = path.lowercase(Locale.US).endsWith(".gif") || path.lowercase(Locale.US).contains("gif")
-        if (path.isNotEmpty() && !isRemoteUrl) {
-            val model: Any = parseAvatarModelAndFile(path).first ?: Uri.parse(path)
-            if (isGif) {
-                Glide.with(this)
-                    .asGif()
-                    .load(model)
-                    .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
-                    .into(ivBlurredBackground)
-            } else {
-                Glide.with(this)
-                    .load(model)
-                    .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
-                    .into(ivBlurredBackground)
+        pendingBlurredBgPath = if (path.isNotEmpty() && !isRemoteUrl) path else null
+        handler.removeCallbacks(blurredBgRunnable)
+        if (pendingBlurredBgPath == null) {
+            if (isRemoteUrl) {
+                currentBlurredBgPath = null
+                ivBlurredBackground.setImageDrawable(null)
             }
-        } else if (isRemoteUrl) {
-            ivBlurredBackground.setImageDrawable(null)
+        } else if (suppressInitialChromeShow || currentBlurredBgPath == null || currentPagerScrollState == ViewPager2.SCROLL_STATE_IDLE) {
+            loadBlurredBackgroundNow(pendingBlurredBgPath)
+        } else {
+            handler.postDelayed(blurredBgRunnable, 75L)
         }
 
         isCurrentVideo = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
@@ -2073,13 +2156,15 @@ class MediaPlayerActivity : AppCompatActivity() {
         if (isSpeedingUp) {
             isSpeedingUp = false
             try {
-                currentPlayer?.playbackParameters = PlaybackParameters(getFixedPlaybackSpeed())
+                sharedPlayer?.playbackParameters = PlaybackParameters(getFixedPlaybackSpeed())
             } catch (_: Throwable) {}
             hideIslandBadge()
         }
 
         isScrubbing = false
         handler.removeCallbacks(pendingLiveSeekRunnable)
+        handler.removeCallbacks(showBufferingRunnable)
+        pbMediaBuffering.visibility = View.GONE
         pendingLiveSeekTargetMs = -1L
         lastLiveSeekTargetMs = -1L
         pendingSeekGuardTargetMs = -1L
@@ -2098,17 +2183,30 @@ class MediaPlayerActivity : AppCompatActivity() {
             if (isCurrentExternalWeb) {
                 layoutSeekBarRow.visibility = if (externalDurationMs > 0L) View.VISIBLE else View.GONE
                 btnPlayPause.visibility = View.GONE
+                navBarProgressBar.visibility = View.GONE
+                pauseAllPlayersExcept(position)
+                currentPlayer = null
             } else {
                 layoutSeekBarRow.visibility = View.VISIBLE
                 btnPlayPause.visibility = if (areControlsVisible) View.VISIBLE else View.GONE
                 btnPlayPause.setImageResource(R.drawable.ic_media_play)
                 val initialDur = ChatAdapter.normalizeSingleDurationLabel(item.videoDuration)
                 tvDuration.text = if (isDurationPairMode) "0:00 / $initialDur" else initialDur
+                wavyProgressIndicator.forceProgress(0f)
+                wavyProgressIndicator.isPlaying = false
+                navBarProgressBar.progress = 0
+                if (!areControlsVisible) {
+                    navBarProgressBar.visibility = View.VISIBLE
+                    navBarProgressBar.alpha = 0.65f
+                }
+                if (sharedPlayerBoundPos != position) {
+                    pauseAllPlayersExcept(RecyclerView.NO_POSITION)
+                }
             }
-            pauseAllPlayersExcept(position)
         } else {
             layoutSeekBarRow.visibility = View.GONE
             btnPlayPause.visibility = View.GONE
+            navBarProgressBar.visibility = View.GONE
             pauseAllPlayersExcept(RecyclerView.NO_POSITION)
             currentPlayer = null
         }
@@ -2116,52 +2214,359 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         if (areControlsVisible && hasBottomContent() && (!isCurrentExternalWeb || tvCaption.visibility == View.VISIBLE || externalDurationMs > 0L)) {
             bottomOverlay.visibility = View.VISIBLE
-            bottomOverlay.alpha = 1f
+            if (!suppressInitialChromeShow) {
+                bottomOverlay.alpha = 1f
+            }
         } else {
             bottomOverlay.visibility = View.GONE
         }
 
         handler.removeCallbacks(updateProgressRunnable)
-        handler.post {
-            if (isFinishing || isDestroyed || position != viewPager.currentItem) return@post
-            val activePos = if (isCurrentVideo) position else RecyclerView.NO_POSITION
-            pauseAllPlayersExcept(activePos)
-
-            val recyclerView = viewPager.getChildAt(0) as? RecyclerView
-            val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? MediaViewHolder
-
-            if (isCurrentVideo && holder != null && holder.player != null) {
-                onPlayerActiveAndReady(holder.player!!, position)
-            } else if (!isCurrentVideo) {
-                currentPlayer = null
-            } else if (isCurrentExternalWeb) {
-                handler.post(updateProgressRunnable)
-            }
+        if (isCurrentVideo && isCurrentExternalWeb) {
+            handler.post(updateProgressRunnable)
         }
 
         updatePictureInPictureParams()
-        showControls()
+        if (areControlsVisible && !suppressInitialChromeShow) {
+            handler.removeCallbacks(autoHideControlsRunnable)
+            if (isCurrentVideo && !isCurrentExternalWeb) {
+                handler.postDelayed(autoHideControlsRunnable, 2500L)
+            }
+        }
+    }
+
+    private fun cachedParseAvatarModelAndFile(path: String?): Pair<Any?, File?> {
+        if (path.isNullOrEmpty()) return Pair(null, null)
+        mediaModelCache[path]?.let { return it }
+        val parsed = parseAvatarModelAndFile(path)
+        if (mediaModelCache.size > 200) {
+            mediaModelCache.clear()
+        }
+        mediaModelCache[path] = parsed
+        return parsed
+    }
+
+    private fun loadBlurredBackgroundNow(path: String?) {
+        if (isFinishing || isDestroyed) return
+        if (path.isNullOrEmpty()) {
+            currentBlurredBgPath = null
+            ivBlurredBackground.setImageDrawable(null)
+            return
+        }
+        if (path == currentBlurredBgPath) return
+        currentBlurredBgPath = path
+        val model: Any = cachedParseAvatarModelAndFile(path).first ?: Uri.parse(path)
+        // Always load a tiny single static bitmap frame so GIFs never run software blur per frame
+        Glide.with(this)
+            .asBitmap()
+            .load(model)
+            .override(96, 96)
+            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+            .apply(RequestOptions.bitmapTransform(FastBlurTransformation(12, 2)))
+            .transition(BitmapTransitionOptions.withCrossFade(160))
+            .into(ivBlurredBackground)
+    }
+
+    private fun saveCurrentVideoPosition() {
+        val player = sharedPlayer ?: return
+        val path = sharedPlayerBoundPath ?: return
+        val dur = player.duration
+        val pos = player.currentPosition
+        if (dur > 2_000L && pos >= dur - 1_500L) {
+            videoPlaybackPositions.remove(path)
+        } else if (pos > 0L) {
+            videoPlaybackPositions[path] = pos
+        }
+    }
+
+    private fun ensureSharedPlayer(): ExoPlayer {
+        sharedPlayer?.let { return it }
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(800, 25_000, 250, 750)
+            .setBackBuffer(3_000, true)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        return ExoPlayer.Builder(this, renderersFactory)
+            .setAudioAttributes(audioAttributes, true)
+            .setLoadControl(loadControl)
+            .setSeekParameters(SeekParameters(50_000L, 50_000L))
+            .build()
+            .also { p ->
+                p.repeatMode = Player.REPEAT_MODE_ONE
+                p.addListener(object : Player.Listener {
+                    override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                        val boundPath = sharedPlayerBoundPath ?: return
+                        @Suppress("DEPRECATION")
+                        val rotDeg = videoSize.unappliedRotationDegrees
+                        val effective = computeEffectiveVideoDimensions(
+                            videoSize.width,
+                            videoSize.height,
+                            rotDeg
+                        ) ?: return
+                        videoDimensionsMap[boundPath] = effective
+                        ChatAdapter.cacheVideoDimensions(boundPath, effective.first, effective.second)
+                        if (sharedPlayerBoundPos == viewPager.currentItem) {
+                            updateFullscreenOrientationButtonForCurrentPage()
+                            updatePictureInPictureParams()
+                        }
+                    }
+
+                    override fun onRenderedFirstFrame() {
+                        handler.removeCallbacks(showBufferingRunnable)
+                        pbMediaBuffering.visibility = View.GONE
+                        if (sharedPlayerBoundPos == viewPager.currentItem) {
+                            val poster = sharedPlayerHolder?.imageView ?: return
+                            if (poster.visibility == View.VISIBLE) {
+                                poster.animate().cancel()
+                                poster.animate()
+                                    .alpha(0f)
+                                    .setDuration(120L)
+                                    .withEndAction {
+                                        if (sharedPlayerHolder?.imageView === poster) {
+                                            poster.visibility = View.GONE
+                                            poster.alpha = 1f
+                                        }
+                                    }
+                                    .start()
+                            }
+                        }
+                    }
+
+                    override fun onPositionDiscontinuity(
+                        oldPosition: Player.PositionInfo,
+                        newPosition: Player.PositionInfo,
+                        reason: Int
+                    ) {
+                        if (reason == Player.DISCONTINUITY_REASON_SEEK && sharedPlayerBoundPos == viewPager.currentItem) {
+                            pendingSeekGuardTargetMs = -1L
+                        }
+                    }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        val isActivePage = sharedPlayerBoundPos != RecyclerView.NO_POSITION &&
+                            sharedPlayerBoundPos == viewPager.currentItem &&
+                            isCurrentVideo &&
+                            !isFinishing &&
+                            !isDestroyed
+                        if (!isActivePage) {
+                            if (isPlaying) {
+                                try {
+                                    p.playWhenReady = false
+                                    p.pause()
+                                } catch (_: Throwable) {}
+                            }
+                            return
+                        }
+                        if (!isScrubbing) {
+                            wavyProgressIndicator.isPlaying = isPlaying
+                            btnPlayPause.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
+                        }
+                        updatePictureInPictureParams()
+                    }
+
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        val isActivePage = sharedPlayerBoundPos != RecyclerView.NO_POSITION &&
+                            sharedPlayerBoundPos == viewPager.currentItem &&
+                            isCurrentVideo &&
+                            !isFinishing &&
+                            !isDestroyed
+                        if (!isActivePage) {
+                            handler.removeCallbacks(showBufferingRunnable)
+                            pbMediaBuffering.visibility = View.GONE
+                            return
+                        }
+                        when (playbackState) {
+                            Player.STATE_BUFFERING -> {
+                                handler.removeCallbacks(showBufferingRunnable)
+                                handler.postDelayed(showBufferingRunnable, 180L)
+                            }
+                            Player.STATE_READY -> {
+                                handler.removeCallbacks(showBufferingRunnable)
+                                pbMediaBuffering.visibility = View.GONE
+                                updateDurationText(p.currentPosition, p.duration.coerceAtLeast(0L))
+                            }
+                            Player.STATE_ENDED, Player.STATE_IDLE -> {
+                                handler.removeCallbacks(showBufferingRunnable)
+                                pbMediaBuffering.visibility = View.GONE
+                            }
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        val path = sharedPlayerBoundPath
+                        Log.e("MediaPlayer", "ExoPlayer error on pos $sharedPlayerBoundPos: ${error.message}", error)
+                        handler.removeCallbacks(showBufferingRunnable)
+                        pbMediaBuffering.visibility = View.GONE
+                        val isActivePage = sharedPlayerBoundPos == viewPager.currentItem && isCurrentVideo
+                        if (!sharedPlayerRecoveredOnce && !isClosing && isActivePage && path != null) {
+                            sharedPlayerRecoveredOnce = true
+                            val resumePos = if (scrubTargetMs >= 0L) scrubTargetMs else p.currentPosition.coerceAtLeast(0L)
+                            try {
+                                p.setSeekParameters(SeekParameters.DEFAULT)
+                                p.prepare()
+                                p.seekTo(resumePos)
+                                p.playWhenReady = true
+                                return
+                            } catch (_: Throwable) {}
+                        }
+                        sharedPlayerLastErrorPath = path
+                        if (isActivePage && !isClosing) {
+                            sharedPlayerHolder?.imageView?.animate()?.cancel()
+                            sharedPlayerHolder?.imageView?.alpha = 1f
+                            sharedPlayerHolder?.imageView?.visibility = View.VISIBLE
+                            btnPlayPause.setImageResource(R.drawable.ic_media_play)
+                            showIslandBadge("Не удалось воспроизвести видео", 2200L)
+                        }
+                    }
+                })
+                sharedPlayer = p
+            }
+    }
+
+    private fun scheduleActivateVideo(immediate: Boolean) {
+        handler.removeCallbacks(activateVideoRunnable)
+        if (isFinishing || isDestroyed || isClosing) return
+        if (immediate) {
+            handler.post(activateVideoRunnable)
+        } else {
+            handler.postDelayed(activateVideoRunnable, 90L)
+        }
+    }
+
+    private fun activateCurrentVideoPage() {
+        if (isFinishing || isDestroyed || isClosing) return
+        val list = sharedMediaList ?: return
+        val pos = viewPager.currentItem
+        if (pos !in list.indices) return
+        val item = list[pos]
+        val isVid = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
+        if (!isVid) {
+            pauseAllPlayersExcept(RecyclerView.NO_POSITION)
+            return
+        }
+        val uriStr = item.imagePath ?: return
+        val isRemoteHttp = ExternalVideoSupport.isHttpUrl(uriStr)
+        val isDirectStream = isRemoteHttp && ExternalVideoSupport.isDirectVideoStreamUrl(uriStr)
+        val recyclerView = viewPager.getChildAt(0) as? RecyclerView ?: return
+        val holder = recyclerView.findViewHolderForAdapterPosition(pos) as? MediaViewHolder ?: return
+
+        if (isRemoteHttp && !isDirectStream) {
+            isCurrentExternalWeb = true
+            pauseAllPlayersExcept(pos)
+            holder.activateExternalVideo(uriStr)
+            return
+        }
+
+        val uri = if (isRemoteHttp || uriStr.startsWith("content://") || uriStr.startsWith("file://")) {
+            Uri.parse(uriStr)
+        } else {
+            val file = File(uriStr)
+            if (file.exists()) Uri.fromFile(file) else Uri.parse("file://$uriStr")
+        }
+        attachAndPlayVideo(holder, uri, uriStr, pos)
+    }
+
+    fun attachAndPlayVideo(holder: MediaViewHolder, uri: Uri, cacheKeyPath: String, position: Int) {
+        if (position != viewPager.currentItem || !isCurrentVideo || isFinishing || isDestroyed || isClosing) {
+            return
+        }
+        val player = ensureSharedPlayer()
+        val sameMedia = sharedPlayerBoundPath == cacheKeyPath &&
+            player.playbackState != Player.STATE_IDLE &&
+            sharedPlayerLastErrorPath != cacheKeyPath
+
+        if (sharedPlayerHolder !== holder) {
+            saveCurrentVideoPosition()
+            val oldPv = sharedPlayerHolder?.playerView
+            holder.playerView.visibility = View.VISIBLE
+            holder.playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            if (oldPv != null && oldPv !== holder.playerView) {
+                try {
+                    PlayerView.switchTargetView(player, oldPv, holder.playerView)
+                } catch (_: Throwable) {
+                    oldPv.player = null
+                    holder.playerView.player = player
+                }
+            } else {
+                holder.playerView.player = player
+            }
+            // Restore old holder's poster visibility so swiping back never shows a blank TextureView
+            sharedPlayerHolder?.imageView?.let { oldPoster ->
+                oldPoster.animate().cancel()
+                oldPoster.alpha = 1f
+                oldPoster.visibility = View.VISIBLE
+            }
+            sharedPlayerHolder = holder
+        }
+
+        sharedPlayerBoundPos = position
+        sharedPlayerBoundPath = cacheKeyPath
+        currentPlayer = player
+        isCurrentExternalWeb = false
+
+        if (!sameMedia) {
+            sharedPlayerRecoveredOnce = false
+            sharedPlayerLastErrorPath = null
+            holder.imageView.animate().cancel()
+            holder.imageView.alpha = 1f
+            holder.imageView.visibility = View.VISIBLE
+
+            val mediaItemBuilder = MediaItem.Builder().setUri(uri)
+            val uriLower = uri.toString().lowercase(Locale.US)
+            if (uriLower.contains(".m3u8")) {
+                mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            } else if (uriLower.contains(".mpd")) {
+                mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
+            }
+            player.setMediaItem(mediaItemBuilder.build())
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            player.prepare()
+
+            val savedPos = videoPlaybackPositions[cacheKeyPath] ?: 0L
+            if (savedPos > 0L) {
+                try {
+                    player.seekTo(savedPos)
+                } catch (_: Throwable) {}
+            }
+        }
+
+        player.setSeekParameters(SeekParameters(50_000L, 50_000L))
+        try {
+            player.playbackParameters = PlaybackParameters(getFixedPlaybackSpeed())
+        } catch (_: Throwable) {}
+        player.playWhenReady = true
+        player.play()
+
+        updateDurationText(player.currentPosition, player.duration.coerceAtLeast(0L))
+        handler.removeCallbacks(updateProgressRunnable)
+        handler.post(updateProgressRunnable)
+        wavyProgressIndicator.isPlaying = player.isPlaying
+        btnPlayPause.setImageResource(R.drawable.ic_media_pause)
+        updatePictureInPictureParams()
     }
 
     private fun pauseAllPlayersExcept(activePosition: Int) {
         handler.removeCallbacks(pendingLiveSeekRunnable)
+        handler.removeCallbacks(showBufferingRunnable)
+        pbMediaBuffering.visibility = View.GONE
         for (h in mediaHolders.toList()) {
             if (activePosition == RecyclerView.NO_POSITION || h.bindingAdapterPosition != activePosition) {
                 h.pausePlayback()
             }
         }
-        val recyclerView = viewPager.getChildAt(0) as? RecyclerView
-        if (recyclerView != null) {
-            for (i in 0 until recyclerView.childCount) {
-                val child = recyclerView.getChildAt(i)
-                val holder = recyclerView.getChildViewHolder(child) as? MediaViewHolder
-                if (holder != null && (activePosition == RecyclerView.NO_POSITION || holder.bindingAdapterPosition != activePosition)) {
-                    holder.pausePlayback()
-                }
-            }
-        }
-        if (activePosition == RecyclerView.NO_POSITION) {
-            currentPlayer?.let { p ->
+        if (activePosition == RecyclerView.NO_POSITION || activePosition != sharedPlayerBoundPos) {
+            saveCurrentVideoPosition()
+            sharedPlayer?.let { p ->
                 try {
                     p.playWhenReady = false
                     p.pause()
@@ -2386,11 +2791,16 @@ class MediaPlayerActivity : AppCompatActivity() {
 
     private fun togglePlayPause() {
         if (isCurrentVideo && currentPlayer != null) {
-            if (currentPlayer!!.isPlaying) {
-                currentPlayer!!.pause()
+            val p = currentPlayer!!
+            if (p.playbackState == Player.STATE_IDLE) {
+                sharedPlayerLastErrorPath = null
+                sharedPlayerRecoveredOnce = false
+                scheduleActivateVideo(immediate = true)
+            } else if (p.isPlaying) {
+                p.pause()
                 btnPlayPause.setImageResource(R.drawable.ic_media_play)
             } else {
-                currentPlayer!!.play()
+                p.play()
                 btnPlayPause.setImageResource(R.drawable.ic_media_pause)
             }
         } else if (isCurrentVideo && isCurrentExternalWeb) {
@@ -2943,6 +3353,7 @@ class MediaPlayerActivity : AppCompatActivity() {
             topOverlay.visibility = View.GONE
             bottomOverlay.visibility = View.GONE
             btnPlayPause.visibility = View.GONE
+            pbMediaBuffering.visibility = View.GONE
             btnFullscreen.visibility = View.GONE
             btnFullscreenTop.visibility = View.GONE
             blurMediaCounterBadge?.visibility = View.GONE
@@ -3032,9 +3443,18 @@ class MediaPlayerActivity : AppCompatActivity() {
         releaseScrubRetriever()
         frameCache.evictAll()
 
-        if (!isChangingConfigurations) {
+        if (!isChangingConfigurations && activeSessionId == mySessionId) {
             sharedMediaList = null
         }
+
+        mediaModelCache.clear()
+        videoPlaybackPositions.clear()
+
+        sharedPlayerHolder?.playerView?.player = null
+        sharedPlayerHolder = null
+        sharedPlayer?.release()
+        sharedPlayer = null
+        currentPlayer = null
 
         for (h in mediaHolders.toList()) {
             h.releasePlayer()
@@ -3051,9 +3471,6 @@ class MediaPlayerActivity : AppCompatActivity() {
                 holder?.destroyWebView()
             }
         }
-
-        currentPlayer?.release()
-        currentPlayer = null
     }
 
     interface MediaPageInteractionListener {
@@ -3065,9 +3482,12 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     private fun getFixedPlaybackSpeed(): Float {
-        fixedPlaybackSpeed = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
-            .getFloat("media_fixed_playback_speed", 1.0f)
-            .coerceIn(0.25f, 3.0f)
+        if (!isFixedSpeedLoaded) {
+            fixedPlaybackSpeed = getSharedPreferences("PrimeLocalDB", Context.MODE_PRIVATE)
+                .getFloat("media_fixed_playback_speed", 1.0f)
+                .coerceIn(0.25f, 3.0f)
+            isFixedSpeedLoaded = true
+        }
         return fixedPlaybackSpeed
     }
 
@@ -3125,7 +3545,27 @@ class MediaPlayerActivity : AppCompatActivity() {
         menu.show()
     }
 
-    inner class MediaPagerAdapter(private val items: List<ChatMessage>) : RecyclerView.Adapter<MediaViewHolder>() {
+    inner class MediaPagerAdapter(initialItems: List<ChatMessage>) : RecyclerView.Adapter<MediaViewHolder>() {
+
+        private var items: MutableList<ChatMessage> = initialItems.toMutableList()
+        private val stableIdMap = java.util.WeakHashMap<ChatMessage, Long>()
+        private var nextStableId = 1L
+
+        init {
+            setHasStableIds(true)
+        }
+
+        override fun getItemId(position: Int): Long {
+            val item = items.getOrNull(position) ?: return RecyclerView.NO_ID
+            return stableIdMap.getOrPut(item) { nextStableId++ }
+        }
+
+        fun updateItems(newList: List<ChatMessage>, removedIndicesDesc: List<Int>) {
+            items = newList.toMutableList()
+            for (idx in removedIndicesDesc) {
+                notifyItemRemoved(idx)
+            }
+        }
 
         private val interactionListener = object : MediaPageInteractionListener {
             override fun onSingleTap() {
@@ -3133,12 +3573,19 @@ class MediaPlayerActivity : AppCompatActivity() {
             }
 
             override fun onDoubleTapSide(isRightSide: Boolean) {
-                if (isCurrentVideo && currentPlayer != null) {
-                    if (isRightSide) {
-                        seekRelative(10000)
+                if (isCurrentVideo && (currentPlayer != null || isCurrentExternalWeb)) {
+                    val dir = if (isRightSide) 1 else -1
+                    if (lastDoubleTapSeekDir == dir) {
+                        accumulatedDoubleTapSeekSec += 10
                     } else {
-                        seekRelative(-10000)
+                        lastDoubleTapSeekDir = dir
+                        accumulatedDoubleTapSeekSec = 10
                     }
+                    handler.removeCallbacks(resetDoubleTapSeekRunnable)
+                    handler.postDelayed(resetDoubleTapSeekRunnable, 1200L)
+                    seekRelative(dir * 10_000L)
+                    val label = if (dir > 0) "+${accumulatedDoubleTapSeekSec} сек" else "-${accumulatedDoubleTapSeekSec} сек"
+                    showIslandBadge(label, 1200L)
                 }
             }
 
@@ -3227,12 +3674,21 @@ class MediaPlayerActivity : AppCompatActivity() {
         override fun onViewDetachedFromWindow(holder: MediaViewHolder) {
             super.onViewDetachedFromWindow(holder)
             holder.pausePlayback()
-            if (holder.player === currentPlayer) {
-                currentPlayer = null
+            if (sharedPlayerHolder === holder) {
+                saveCurrentVideoPosition()
+                sharedPlayerHolder?.playerView?.player = null
+                sharedPlayerHolder = null
+                sharedPlayerBoundPos = RecyclerView.NO_POSITION
             }
         }
 
         override fun onViewRecycled(holder: MediaViewHolder) {
+            if (sharedPlayerHolder === holder) {
+                saveCurrentVideoPosition()
+                sharedPlayerHolder?.playerView?.player = null
+                sharedPlayerHolder = null
+                sharedPlayerBoundPos = RecyclerView.NO_POSITION
+            }
             holder.releasePlayer()
             super.onViewRecycled(holder)
         }
@@ -3349,8 +3805,11 @@ class MediaPlayerActivity : AppCompatActivity() {
                 }
             })
 
+            var justDoubleTapped = false
+
             val gestureDetector = GestureDetector(itemView.context, object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDoubleTap(e: MotionEvent): Boolean {
+                    justDoubleTapped = true
                     handler.removeCallbacks(holdRunnable)
                     if (isHolding) {
                         isHolding = false
@@ -3358,7 +3817,9 @@ class MediaPlayerActivity : AppCompatActivity() {
                     }
                     val target: View = if (playerView.visibility == View.VISIBLE) playerView else imageView
                     val viewW = itemView.width.toFloat()
+                    val viewH = itemView.height.toFloat()
                     val tapX = e.x
+                    val tapY = e.y
 
                     if (isCurrentVideo && viewW > 0) {
                         if (tapX < viewW * 0.35f) {
@@ -3374,12 +3835,16 @@ class MediaPlayerActivity : AppCompatActivity() {
                         resetViewZoom()
                     } else {
                         scaleFactor = 2.5f
+                        val targetTx = ((viewW * 0.5f - tapX) * (scaleFactor - 1f))
+                        val targetTy = ((viewH * 0.5f - tapY) * (scaleFactor - 1f))
+                        val maxTransX = (viewW * (scaleFactor - 1f) / 2f).coerceAtLeast(0f)
+                        val maxTransY = (viewH * (scaleFactor - 1f) / 2f).coerceAtLeast(0f)
                         target.animate()
-                            .scaleX(2.5f)
-                            .scaleY(2.5f)
-                            .translationX(0f)
-                            .translationY(0f)
-                            .setDuration(260)
+                            .scaleX(scaleFactor)
+                            .scaleY(scaleFactor)
+                            .translationX(targetTx.coerceIn(-maxTransX, maxTransX))
+                            .translationY(targetTy.coerceIn(-maxTransY, maxTransY))
+                            .setDuration(240)
                             .setInterpolator(emphasizedDecelerate)
                             .start()
                         viewPager.isUserInputEnabled = false
@@ -3394,8 +3859,16 @@ class MediaPlayerActivity : AppCompatActivity() {
                 scaleDetector.onTouchEvent(event)
                 gestureDetector.onTouchEvent(event)
 
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_UP && event.pointerCount == 2) {
+                    val remainingIdx = if (event.actionIndex == 0) 1 else 0
+                    lastFocusX = event.getX(remainingIdx)
+                    lastFocusY = event.getY(remainingIdx)
+                    return@setOnTouchListener true
+                }
+
                 if (event.pointerCount >= 2) {
                     handler.removeCallbacks(holdRunnable)
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
                     if (isHolding) {
                         isHolding = false
                         listener.onLongPressEnd()
@@ -3407,11 +3880,12 @@ class MediaPlayerActivity : AppCompatActivity() {
 
                 if (scaleFactor > 1.02f) {
                     handler.removeCallbacks(holdRunnable)
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
                     if (isHolding) {
                         isHolding = false
                         listener.onLongPressEnd()
                     }
-                    when (event.action) {
+                    when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             lastFocusX = event.x
                             lastFocusY = event.y
@@ -3424,6 +3898,10 @@ class MediaPlayerActivity : AppCompatActivity() {
                             clampTranslation(target)
                             lastFocusX = event.x
                             lastFocusY = event.y
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            justDoubleTapped = false
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
                         }
                     }
                     return@setOnTouchListener true
@@ -3439,6 +3917,7 @@ class MediaPlayerActivity : AppCompatActivity() {
                         hasDraggedSpeed = false
                         isDraggingToDismiss = false
                         isHolding = false
+                        justDoubleTapped = false
                         handler.removeCallbacks(holdRunnable)
                         handler.postDelayed(holdRunnable, 350)
                     }
@@ -3578,10 +4057,12 @@ class MediaPlayerActivity : AppCompatActivity() {
                         } else {
                             val dx = Math.abs(event.x - startX)
                             val dy = Math.abs(event.y - startY)
-                            if (dx <= 20 && dy <= 20 && event.actionMasked == MotionEvent.ACTION_UP) {
+                            if (!justDoubleTapped && dx <= 20 && dy <= 20 && event.actionMasked == MotionEvent.ACTION_UP) {
                                 handleEdgeOrCenterTap(event.x, v.width.toFloat())
                             }
                         }
+                        justDoubleTapped = false
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
                         isHolding = false
                     }
                 }
@@ -3591,7 +4072,22 @@ class MediaPlayerActivity : AppCompatActivity() {
 
         fun bind(item: ChatMessage, isActive: Boolean) {
             releasePlayer()
+            imageView.animate().cancel()
+            playerView.animate().cancel()
+            scaleFactor = 1.0f
+            imageView.scaleX = 1.0f
+            imageView.scaleY = 1.0f
+            imageView.translationX = 0f
+            imageView.translationY = 0f
+            imageView.alpha = 1.0f
+            playerView.scaleX = 1.0f
+            playerView.scaleY = 1.0f
+            playerView.translationX = 0f
+            playerView.translationY = 0f
+            try { Glide.with(itemView.context).clear(imageView) } catch (_: Throwable) {}
 
+            val dm = itemView.resources.displayMetrics
+            val maxPhotoDim = (maxOf(dm.widthPixels, dm.heightPixels) * 1.5f).toInt().coerceIn(1080, 2560)
             val isVid = item.isVideo || item.messageType == ChatMessage.MessageType.VIDEO
 
             if (isVid) {
@@ -3600,7 +4096,13 @@ class MediaPlayerActivity : AppCompatActivity() {
                     val isRemoteHttp = ExternalVideoSupport.isHttpUrl(uriStr)
                     val isDirectStream = isRemoteHttp && ExternalVideoSupport.isDirectVideoStreamUrl(uriStr)
                     if (isRemoteHttp && !isDirectStream) {
-                        bindExternalVideo(uriStr, isActive)
+                        playerView.visibility = View.GONE
+                        imageView.visibility = View.GONE
+                        externalWebContainer.visibility = View.VISIBLE
+                        externalWebProgress.visibility = View.VISIBLE
+                        if (isActive) {
+                            activateExternalVideo(uriStr)
+                        }
                         return
                     }
 
@@ -3608,6 +4110,9 @@ class MediaPlayerActivity : AppCompatActivity() {
                     playerView.visibility = View.VISIBLE
                     imageView.visibility = View.VISIBLE
                     playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    if (sharedPlayerHolder !== this) {
+                        playerView.player = null
+                    }
 
                     val uri = if (isRemoteHttp || uriStr.startsWith("content://") || uriStr.startsWith("file://")) {
                         Uri.parse(uriStr)
@@ -3619,13 +4124,18 @@ class MediaPlayerActivity : AppCompatActivity() {
                     if (!isRemoteHttp) {
                         Glide.with(itemView.context)
                             .load(uri)
+                            .override(maxPhotoDim)
+                            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                            .priority(if (isActive) Priority.HIGH else Priority.NORMAL)
                             .dontAnimate()
                             .into(imageView)
                     } else {
                         imageView.setImageDrawable(null)
                     }
 
-                    initExoPlayer(uri, uriStr, isActive, isRemoteHttp)
+                    if (isActive && currentPagerScrollState == ViewPager2.SCROLL_STATE_IDLE) {
+                        scheduleActivateVideo(immediate = true)
+                    }
                 }
             } else {
                 externalWebContainer.visibility = View.GONE
@@ -3636,13 +4146,15 @@ class MediaPlayerActivity : AppCompatActivity() {
                 val isGif = path.lowercase(Locale.US).endsWith(".gif") || path.lowercase(Locale.US).contains("gif")
 
                 val model: Any? = if (path.isNotEmpty()) {
-                    parseAvatarModelAndFile(path).first ?: Uri.parse(path)
+                    cachedParseAvatarModelAndFile(path).first ?: Uri.parse(path)
                 } else null
 
                 if (isGif && model != null) {
                     Glide.with(itemView.context)
                         .asGif()
                         .load(model)
+                        .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                        .priority(if (isActive) Priority.HIGH else Priority.NORMAL)
                         .dontAnimate()
                         .error(R.drawable.ic_person)
                         .into(imageView)
@@ -3651,6 +4163,9 @@ class MediaPlayerActivity : AppCompatActivity() {
                 } else if (model != null) {
                     Glide.with(itemView.context)
                         .load(model)
+                        .override(maxPhotoDim)
+                        .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                        .priority(if (isActive) Priority.HIGH else Priority.NORMAL)
                         .dontAnimate()
                         .error(R.drawable.ic_person)
                         .into(imageView)
@@ -3658,6 +4173,10 @@ class MediaPlayerActivity : AppCompatActivity() {
                     imageView.setImageResource(R.drawable.ic_person)
                 }
             }
+        }
+
+        fun activateExternalVideo(uriStr: String) {
+            bindExternalVideo(uriStr, true)
         }
 
         private fun initExoPlayer(uri: Uri, cacheKeyPath: String, isActive: Boolean, isRemoteStream: Boolean) {
@@ -3922,15 +4441,22 @@ class MediaPlayerActivity : AppCompatActivity() {
                         }
                         if (!resolved.thumbnailUrl.isNullOrBlank()) {
                             Glide.with(this@MediaPlayerActivity)
+                                .asBitmap()
                                 .load(resolved.thumbnailUrl)
-                                .apply(RequestOptions.bitmapTransform(FastBlurTransformation(25, 3)))
+                                .override(96, 96)
+                                .apply(RequestOptions.bitmapTransform(FastBlurTransformation(12, 2)))
+                                .transition(BitmapTransitionOptions.withCrossFade(160))
                                 .into(ivBlurredBackground)
                         }
                     }
 
                     if (!resolved.directStreamUrl.isNullOrBlank()) {
                         isCurrentExternalWeb = false
-                        initExoPlayer(Uri.parse(resolved.directStreamUrl), uriStr, isActive, isRemoteStream = true)
+                        externalWebContainer.visibility = View.GONE
+                        externalWebProgress.visibility = View.GONE
+                        if (bindingAdapterPosition == viewPager.currentItem) {
+                            attachAndPlayVideo(this@MediaViewHolder, Uri.parse(resolved.directStreamUrl), uriStr, bindingAdapterPosition)
+                        }
                         return@post
                     }
 
@@ -3959,9 +4485,14 @@ class MediaPlayerActivity : AppCompatActivity() {
             boundExternalUrl = null
             currentExternalVideoId = null
             currentExternalPlatform = null
-            player?.release()
+            if (sharedPlayerHolder === this) {
+                playerView.player = null
+                sharedPlayerHolder = null
+                sharedPlayerBoundPos = RecyclerView.NO_POSITION
+            } else {
+                playerView.player = null
+            }
             player = null
-            playerView.player = null
             if (isExternalWebInitialized) {
                 try {
                     externalWebView.stopLoading()
