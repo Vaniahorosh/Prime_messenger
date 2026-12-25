@@ -23,8 +23,8 @@ import eightbitlab.com.blurview.BlurView
  * inserted immediately after the BlurTarget at elevation 0 so floating headers, toolbars,
  * chips, input bars, FABs, and bottom navigation remain crisp and unoccluded on top.
  *
- * SettingsActivity manages its own scroll-revealed top bar, so only the bottom navigation
- * bar blur is injected there.
+ * SettingsActivity and SettingsAccountActivity manage their own top chrome/banner blur,
+ * so only the bottom navigation bar blur is injected there.
  */
 object SystemBarBlurHelper {
 
@@ -69,7 +69,7 @@ object SystemBarBlurHelper {
         if (activity.isFinishing || activity.isDestroyed || isExcluded(activity)) return
         val contentRoot = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
 
-        val installTop = activity !is SettingsActivity
+        val installTop = activity !is SettingsActivity && activity !is SettingsAccountActivity
         val installBottom = true
 
         contentRoot.post {
