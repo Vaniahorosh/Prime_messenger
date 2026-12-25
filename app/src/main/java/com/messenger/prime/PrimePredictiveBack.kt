@@ -106,10 +106,18 @@ object PrimePredictiveBack {
     private fun ensureWindowTranslucent(activity: android.app.Activity): Boolean {
         if (isMultiPaneLayout(activity)) return false
         val decor = activity.window?.decorView
+        val currentBg = decor?.background
+        val bgIsTransparent = currentBg is ColorDrawable && currentBg.color == Color.TRANSPARENT
         if (decor?.getTag(R.id.tag_predictive_back_controller) != null && isWindowThemeTranslucent(activity)) {
+            if (!bgIsTransparent) {
+                activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            }
             return true
         }
         if (decor?.getTag(R.id.tag_opaque_enforced) == "translucent_ok") {
+            if (!bgIsTransparent) {
+                activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            }
             return true
         }
         activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

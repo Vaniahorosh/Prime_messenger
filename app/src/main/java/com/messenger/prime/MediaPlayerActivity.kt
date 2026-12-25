@@ -868,11 +868,19 @@ class MediaPlayerActivity : AppCompatActivity() {
         isBehindPrepared = true
         prevActivityRef = java.lang.ref.WeakReference(prev)
         prevContentRef = java.lang.ref.WeakReference(content)
-        prevDecorOriginalBg = prev.window.decorView.background
+        val existingBg = prev.window.decorView.background
+        prevDecorOriginalBg = if (existingBg is ColorDrawable) {
+            ColorDrawable(existingBg.color)
+        } else {
+            existingBg
+        }
         prevOriginalOutlineProvider = content.outlineProvider
         prevOriginalClipToOutline = content.clipToOutline
 
-        prev.window.decorView.setBackgroundColor(Color.parseColor("#090C12"))
+        // Assign a fresh ColorDrawable instead of setBackgroundColor(), which mutates
+        // an existing ColorDrawable in-place (turning ChatPersonActivity's TRANSPARENT
+        // decorView background permanently into opaque #090C12!).
+        prev.window.decorView.background = ColorDrawable(Color.parseColor("#090C12"))
         if (content.width > 0 && content.height > 0) {
             content.pivotX = content.width * 0.5f
             content.pivotY = content.height * 0.5f
@@ -934,7 +942,13 @@ class MediaPlayerActivity : AppCompatActivity() {
         }
         val prev = prevActivityRef?.get()
         if (prev != null && !prev.isDestroyed) {
-            prev.window.decorView.background = prevDecorOriginalBg
+            val restoreBg = prevDecorOriginalBg
+                ?: if (prev.window.decorView.getTag(R.id.tag_opaque_enforced) == "translucent_ok") {
+                    ColorDrawable(Color.TRANSPARENT)
+                } else {
+                    null
+                }
+            prev.window.decorView.background = restoreBg
         }
         prevActivityRef = null
         prevContentRef = null
