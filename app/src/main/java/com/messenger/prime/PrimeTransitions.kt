@@ -16,6 +16,9 @@ object PrimeTransitions {
 
     private val navBarClosingAnim = java.util.WeakHashMap<Activity, Pair<Int, Int>>()
 
+    @Volatile
+    private var cachedUseLightweightTransitions: Boolean? = null
+
     /**
      * Checks if global animations are disabled in SharedPreferences for weak devices.
      */
@@ -23,6 +26,30 @@ object PrimeTransitions {
     fun areAnimationsDisabled(context: android.content.Context): Boolean {
         val sp = context.getSharedPreferences("PrimeLocalDB", android.content.Context.MODE_PRIVATE)
         return sp.getBoolean("disable_animations", false)
+    }
+
+    /**
+     * Returns true on low-end/weak devices (low RAM, <= 3.5 GB total RAM, small heap class,
+     * or pre-API 31 quad-core) where forcing translucent Activity windows + custom per-frame
+     * rounded-shadow enter transitions causes noticeable launch stalls.
+     * Those devices keep smooth opaque compositor-driven XML slide transitions instead.
+     */
+    @JvmStatic
+    fun shouldUseLightweightTransitions(context: android.content.Context): Boolean {
+        if (areAnimationsDisabled(context)) return true
+        cachedUseLightweightTransitions?.let { return it }
+        val result = try {
+            val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            val lowEnd = isLowEndDevice(context)
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(memInfo)
+            val lowTotalRam = memInfo.totalMem in 1L..(3_584L * 1024L * 1024L)
+            lowEnd || lowTotalRam
+        } catch (_: Throwable) {
+            false
+        }
+        cachedUseLightweightTransitions = result
+        return result
     }
 
     @JvmStatic
@@ -271,18 +298,18 @@ object PrimeTransitions {
             }
             return
         }
-        val isTablet = isTabletOrMultiPane(activity)
+        val useXmlTransition = isTabletOrMultiPane(activity) || shouldUseLightweightTransitions(activity)
         val isEmbedded = isEmbedded(activity)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_OPEN,
-                if (!isTablet || isEmbedded) 0 else R.anim.prime_open_enter,
-                if (!isTablet || isEmbedded) 0 else R.anim.prime_open_exit
+                if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_open_enter,
+                if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_open_exit
             )
             activity.overrideActivityTransition(
                 Activity.OVERRIDE_TRANSITION_CLOSE,
-                if (!isTablet || isEmbedded) 0 else R.anim.prime_close_enter,
-                if (!isTablet || isEmbedded) 0 else R.anim.prime_close_exit
+                if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_close_enter,
+                if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_close_exit
             )
         }
     }
@@ -320,14 +347,14 @@ object PrimeTransitions {
             return
         }
 
-        val isTablet = isTabletOrMultiPane(activity)
+        val useXmlTransition = isTabletOrMultiPane(activity) || shouldUseLightweightTransitions(activity)
         val isEmbedded = isEmbedded(activity)
-        // Disable XML transitions for phones (custom PrimePredictiveBack handles Enter transition)
-        // In dual-pane split on tablets, let ActivityEmbedding animate cleanly without shifting the calling pane
-        val enterAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_open_enter
-        val exitAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_open_exit
-        val closeEnterAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_enter
-        val closeExitAnim = if (!isTablet || isEmbedded) 0 else R.anim.prime_close_exit
+        // Phones use custom PrimePredictiveBack unless running lightweight opaque XML transitions on weak devices.
+        // In dual-pane split on tablets, let ActivityEmbedding animate cleanly without shifting the calling pane.
+        val enterAnim = if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_open_enter
+        val exitAnim = if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_open_exit
+        val closeEnterAnim = if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_close_enter
+        val closeExitAnim = if (!useXmlTransition || isEmbedded) 0 else R.anim.prime_close_exit
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             activity.overrideActivityTransition(

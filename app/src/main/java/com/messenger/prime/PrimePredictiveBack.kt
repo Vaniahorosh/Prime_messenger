@@ -161,22 +161,24 @@ object PrimePredictiveBack {
         }
         val isMultiPane = isMultiPaneLayout(activity)
         val hasPrevious = !activity.isTaskRoot && PrimeApplication.getPreviousActivity(activity) != null
-
-        if (!isMultiPane && hasPrevious && !deferTranslucency) {
+        val useLightweight = PrimeTransitions.shouldUseLightweightTransitions(activity)
+        if (!isMultiPane && !useLightweight && hasPrevious && !deferTranslucency) {
             ensureWindowTranslucent(activity)
         } else if (isMultiPane) {
             PrimeTransitions.enforceOpaqueWindowIfSplitOrTablet(activity)
         }
 
-        if (playEnterTransition && hasPrevious) {
+        if (playEnterTransition && !useLightweight && hasPrevious) {
             playEnterTransition(activity, targetView)
         }
 
-        // Pre-warm translucency after horizontal nav_slide entrance completes on phones
+        // Pre-warm translucency after horizontal nav_slide entrance completes on capable phones
         // so subsequent finger swipe or back-arrow exit never sees a surface-conversion blink.
-        if (deferTranslucency && !isMultiPane && hasPrevious) {
+        if (deferTranslucency && !isMultiPane && !useLightweight && hasPrevious) {
             activity.window?.decorView?.postDelayed({
-                if (!activity.isDestroyed && !activity.isFinishing && !isMultiPaneLayout(activity)) {
+                if (!activity.isDestroyed && !activity.isFinishing && !isMultiPaneLayout(activity) &&
+                    !PrimeTransitions.shouldUseLightweightTransitions(activity)
+                ) {
                     ensureWindowTranslucent(activity)
                 }
             }, 420L)
@@ -192,14 +194,16 @@ object PrimePredictiveBack {
     /**
      * Triggers the exact swipe-to-dismiss closing animation programmatically (e.g. from Back Arrows or Hub close).
      * Automatically adapts to phone single-pane, tablet multi-pane, ActivityEmbedding splits,
-     * RTL layout direction, and disabled animations.
+     * weak devices (opaque XML transitions), RTL layout direction, and disabled animations.
      */
     @JvmStatic
     fun finishWithSwipeAnimation(activity: ComponentActivity) {
         if (activity.isFinishing || activity.isDestroyed) return
 
         val isMultiPane = isMultiPaneLayout(activity)
-        val canTranslucent = if (!isMultiPane && !PrimeTransitions.areAnimationsDisabled(activity) &&
+        val useLightweight = PrimeTransitions.shouldUseLightweightTransitions(activity)
+        val canTranslucent = if (!isMultiPane && !useLightweight &&
+            !PrimeTransitions.areAnimationsDisabled(activity) &&
             !activity.isTaskRoot && PrimeApplication.getPreviousActivity(activity) != null
         ) {
             ensureWindowTranslucent(activity)
@@ -478,6 +482,7 @@ object PrimePredictiveBack {
     @JvmStatic
     fun playEnterTransition(activity: ComponentActivity, targetView: View? = null) {
         if (activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null) return
+        if (PrimeTransitions.shouldUseLightweightTransitions(activity)) return
 
         val isMultiPane = isMultiPaneLayout(activity)
         if (!isMultiPane) {
@@ -487,7 +492,6 @@ object PrimePredictiveBack {
             return
         }
 
-        if (PrimeTransitions.areAnimationsDisabled(activity)) return
         if (activity is MediaPlayerActivity && activity.intent.hasExtra("EXTRA_RECT")) return
 
         val decorView = activity.window.decorView
@@ -548,11 +552,13 @@ object PrimePredictiveBack {
                         rootContent.outlineSpotShadowColor = 0x60000000
                     }
                     rootContent.translationZ = maxElevationPx
+                    rootContent.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
                     if (prevActivity != null && !prevActivity.isDestroyed && !prevActivity.isFinishing) {
                         val prevRoot = prevActivity.findViewById<ViewGroup>(android.R.id.content)
                         if (prevRoot != null) {
                             previousRootContent = prevRoot
+                            prevRoot.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             prevRoot.pivotX = prevRoot.width / 2f
                             prevRoot.pivotY = prevRoot.height / 2f
 
@@ -716,7 +722,7 @@ object PrimePredictiveBack {
 
         private fun shouldInterceptBackCallback(): Boolean {
             return !isMultiPaneLayout() &&
-                !PrimeTransitions.areAnimationsDisabled(activity) &&
+                !PrimeTransitions.shouldUseLightweightTransitions(activity) &&
                 !activity.isTaskRoot &&
                 PrimeApplication.getPreviousActivity(activity) != null
         }
@@ -779,7 +785,7 @@ object PrimePredictiveBack {
             activity.window.callback = object : Window.Callback by originalWindowCallback {
                 override fun dispatchTouchEvent(event: MotionEvent): Boolean {
                     if (isGestureLocked || activity.isTaskRoot || PrimeApplication.getPreviousActivity(activity) == null ||
-                        PrimeTransitions.areAnimationsDisabled(activity)
+                        PrimeTransitions.shouldUseLightweightTransitions(activity)
                     ) {
                         return originalWindowCallback.dispatchTouchEvent(event)
                     }

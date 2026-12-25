@@ -273,14 +273,18 @@ class PrimeApplication : Application(), Application.ActivityLifecycleCallbacks {
                     )
                 }
             } else {
+                val useLightweight = PrimeTransitions.shouldUseLightweightTransitions(activity)
                 if (activity is ComponentActivity && !isBottomSheet && !isRootActivity && !isModalTablet) {
                     // Attach predictive back & touch swiper on phones, and dynamic fold/resize support on tablets
-                    PrimePredictiveBack.attach(activity, playEnterTransition = savedInstanceState == null)
+                    PrimePredictiveBack.attach(
+                        activity,
+                        playEnterTransition = savedInstanceState == null && !useLightweight
+                    )
                 }
 
                 // Disable system transitions ONLY for phone custom swiper, embedded split windows, OR tablet floating modals.
-                // Fullscreen tablet screens keep setupActivityTransitions() so native tablet open/close animations & predictive back work cleanly.
-                if (!isBottomSheet && !isRootActivity && (!isTabletOrMultiPane || isEmbedded || isModalTablet)) {
+                // Weak devices and fullscreen tablet screens keep setupActivityTransitions() so opaque XML animations run off the UI thread.
+                if (!isBottomSheet && !isRootActivity && !useLightweight && (!isTabletOrMultiPane || isEmbedded || isModalTablet)) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
                         activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
