@@ -9,19 +9,18 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
@@ -208,6 +207,13 @@ class WinterSnowOverlayView @JvmOverloads constructor(
     private val driftFrontPath = Path()
     private val driftFrontRimPath = Path()
 
+    private val topClipPath = Path()
+    private val topClipRect = RectF()
+    private val topClipRadii = FloatArray(8)
+    private var cachedClipW = -1
+    private var cachedClipH = -1
+    private var cachedClipR = -1f
+
     private var cachedDriftBitmap: Bitmap? = null
     private var cachedDriftBitmapTopY = 0f
     private var cachedDriftWidth = -1
@@ -290,6 +296,13 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setWillNotDraw(false)
+        // Transparent snow overlay must never cast an elevation drop shadow over the sheet behind it.
+        outlineProvider = null
+        clipToOutline = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            outlineAmbientShadowColor = Color.TRANSPARENT
+            outlineSpotShadowColor = Color.TRANSPARENT
+        }
         initFlakesPool()
         reloadConfig()
         setupInsetsListener()
@@ -313,18 +326,8 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         val px = (radiusDp * resources.displayMetrics.density).coerceAtLeast(0f)
         if (abs(px - topCornerRadiusPx) < 0.5f) return
         topCornerRadiusPx = px
-        if (px > 0f) {
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    val r = topCornerRadiusPx
-                    outline.setRoundRect(0, 0, view.width, view.height + ceil(r).toInt(), r)
-                }
-            }
-            clipToOutline = true
-        } else {
-            clipToOutline = false
-            outlineProvider = ViewOutlineProvider.BACKGROUND
-        }
+        cachedClipW = -1
+        invalidate()
     }
 
     fun setPreviewMode(
@@ -637,12 +640,40 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         val h = height
         if (w <= 0 || h <= 0) return
 
+        val r = topCornerRadiusPx
+        val needsTopClip = r > 0.5f
+        val saveCount = if (needsTopClip) {
+            if (cachedClipW != w || cachedClipH != h || cachedClipR != r) {
+                cachedClipW = w
+                cachedClipH = h
+                cachedClipR = r
+                topClipRect.set(0f, 0f, w.toFloat(), h.toFloat())
+                topClipRadii[0] = r
+                topClipRadii[1] = r
+                topClipRadii[2] = r
+                topClipRadii[3] = r
+                topClipRadii[4] = 0f
+                topClipRadii[5] = 0f
+                topClipRadii[6] = 0f
+                topClipRadii[7] = 0f
+                topClipPath.rewind()
+                topClipPath.addRoundRect(topClipRect, topClipRadii, Path.Direction.CW)
+            }
+            canvas.save().also { canvas.clipPath(topClipPath) }
+        } else {
+            0
+        }
+
         if (snowEnabled) {
             drawSnowflakes(canvas, h.toFloat())
         }
 
         if (snowdriftsEnabled && driftVisibilityAlpha > 0.01f) {
             drawSnowdrifts(canvas, w, h)
+        }
+
+        if (needsTopClip) {
+            canvas.restoreToCount(saveCount)
         }
     }
 
