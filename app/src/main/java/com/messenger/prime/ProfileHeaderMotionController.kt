@@ -89,9 +89,6 @@ class ProfileHeaderMotionController(
     private var topInsetPx = 0
     private var cutoutCenterXInWindow = 0f
     private var cutoutCenterYInWindow = 0f
-    private var cutoutWidthPx = 26f * density
-    private var cutoutHeightPx = 26f * density
-    private var isCutoutTopEdgeNotch = false
     private var baseCardWidth = 0f
     private var baseCardHeight = 0f
     private var baseCardTopInWindow = 0f
@@ -269,13 +266,13 @@ class ProfileHeaderMotionController(
 
         private var anchorXWin = 0f
         private var anchorYWin = 0f
-        private var anchorRx = 13f * density
-        private var anchorRy = 13f * density
-        private var isTopEdgeNotch = false
+        private var anchorRx = 3.5f * density
+        private var anchorRy = 3.5f * density
 
         private var dropXWin = 0f
         private var dropYWin = 0f
-        private var dropR = 0f
+        private var dropRx = 0f
+        private var dropRy = 0f
         private var approachPull = 0f
         private var bridgeT = 0f
         private var absorbT = 0f
@@ -300,17 +297,15 @@ class ProfileHeaderMotionController(
         fun updateState(
             anchorWinX: Float,
             anchorWinY: Float,
-            cutoutW: Float,
-            cutoutH: Float,
-            topEdgeNotch: Boolean,
             dropWinX: Float,
             dropWinY: Float,
-            dropRadius: Float,
+            dropRadiusX: Float,
+            dropRadiusY: Float,
             flyLinear: Float,
             collapseT: Float,
             isNoPhoto: Boolean
         ) {
-            if (collapseT <= 0.44f || flyLinear <= 0.02f || dropRadius <= 0.5f) {
+            if (collapseT <= 0.44f || flyLinear <= 0.02f || dropRadiusX <= 0.5f || dropRadiusY <= 0.5f) {
                 hide()
                 return
             }
@@ -324,33 +319,32 @@ class ProfileHeaderMotionController(
                 return
             }
 
-            val rawRx = (cutoutW * 0.5f).coerceAtLeast(11f * density)
-            val rawRy = (cutoutH * 0.5f).coerceAtLeast(11f * density)
-            val poolRx = min(rawRx, rawRy * 1.65f).coerceAtLeast(11f * density)
-            val poolRy = rawRy.coerceIn(11f * density, 22f * density)
+            // Keep the anchor dot genuinely tiny right inside the physical camera lens hole.
+            val poolRx = 3.5f * density
+            val poolRy = 3.5f * density
 
             val dist = hypot(dropWinX - anchorWinX, dropWinY - anchorWinY)
-            val surfaceGap = dist - (poolRy + dropRadius)
-            val reachPx = 48f * density
+            val surfaceGap = dist - (poolRy + dropRadiusY)
+            val reachPx = 38f * density
             if (surfaceGap >= reachPx && collapseT < 0.88f) {
                 hide()
                 return
             }
 
             val rawApproach = ((reachPx - surfaceGap) / reachPx).coerceIn(0f, 1f)
-            val contactSpan = (poolRy + dropRadius + 30f * density).coerceAtLeast(1f)
+            val contactSpan = (poolRy + dropRadiusY + 22f * density).coerceAtLeast(1f)
             val rawBridge = ((contactSpan - dist) / contactSpan).coerceIn(0f, 1f)
-            val rawAbsorb = ((-surfaceGap) / (poolRy + dropRadius).coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val rawAbsorb = ((-surfaceGap) / (poolRy + dropRadiusY).coerceAtLeast(1f)).coerceIn(0f, 1f)
 
             anchorXWin = anchorWinX
             anchorYWin = anchorWinY
             anchorRx = poolRx
             anchorRy = poolRy
-            isTopEdgeNotch = topEdgeNotch
 
             dropXWin = dropWinX
             dropYWin = dropWinY
-            dropR = dropRadius
+            dropRx = dropRadiusX
+            dropRy = dropRadiusY
 
             approachPull = smoothStep(rawApproach)
             bridgeT = smoothStep(rawBridge)
@@ -389,15 +383,15 @@ class ProfileHeaderMotionController(
             val dx = dropXWin - selfLoc[0]
             val dy = dropYWin - selfLoc[1]
 
-            val collarPulse = 1f + 0.08f * settlePulse
-            val effRx = anchorRx * collarPulse * lerp(0.92f, 1.0f, approachPull)
-            val effRy = anchorRy * (1f + 0.12f * settlePulse)
-            val topReach = if (isTopEdgeNotch) 0f else (ay - effRy)
-            val preContactDrop = (1f - bridgeT) * approachPull * (5.5f * density)
+            // Tiny anchor dot at the camera center with only a restrained settle pulse.
+            val collarPulse = 1f + 0.16f * settlePulse
+            val effRx = anchorRx * collarPulse * lerp(0.85f, 1.0f, approachPull)
+            val effRy = anchorRy * (1f + 0.20f * settlePulse)
+            val preContactDrop = (1f - bridgeT) * approachPull * (2.5f * density)
 
             anchorRect.set(
                 cx - effRx,
-                topReach,
+                ay - effRy,
                 cx + effRx,
                 ay + effRy + preContactDrop
             )
@@ -407,31 +401,31 @@ class ProfileHeaderMotionController(
             val collarCorner = min(effRx, effRy)
             bridgePath.addRoundRect(anchorRect, collarCorner, collarCorner, Path.Direction.CW)
 
-            val shouldDrawDropAndNeck = bridgeT > 0.02f && dy > ay - effRy * 0.4f
+            val shouldDrawDropAndNeck = bridgeT > 0.02f && dy > ay - effRy * 0.35f
             if (shouldDrawDropAndNeck) {
-                val effDropR = dropR * lerp(0.96f, 1.02f, bridgeT)
-                dropRect.set(dx - effDropR, dy - effDropR, dx + effDropR, dy + effDropR)
+                // Match the exact live ellipse of the collapsing avatar droplet (scaleX/scaleY).
+                dropRect.set(dx - dropRx, dy - dropRy, dx + dropRx, dy + dropRy)
                 bridgePath.addOval(dropRect, Path.Direction.CW)
 
-                val anchorJoinFrac = lerp(0.42f, 0.90f, bridgeT)
-                val dropJoinFrac = lerp(0.38f, 0.88f, bridgeT)
+                val anchorJoinFrac = lerp(0.45f, 0.90f, bridgeT)
+                val dropJoinFrac = lerp(0.32f, 0.84f, bridgeT)
 
                 val axL = cx - effRx * anchorJoinFrac
                 val axR = cx + effRx * anchorJoinFrac
                 val ayJoin = (ay + effRy * sqrt(max(0.06f, 1f - anchorJoinFrac * anchorJoinFrac * 0.78f)))
                     .coerceAtMost(ay + effRy + preContactDrop)
 
-                val bxL = dx - effDropR * dropJoinFrac
-                val bxR = dx + effDropR * dropJoinFrac
-                val byJoin = dy - effDropR * sqrt(max(0.06f, 1f - dropJoinFrac * dropJoinFrac * 0.78f))
+                val bxL = dx - dropRx * dropJoinFrac
+                val bxR = dx + dropRx * dropJoinFrac
+                val byJoin = dy - dropRy * sqrt(max(0.06f, 1f - dropJoinFrac * dropJoinFrac * 0.78f))
 
-                if (byJoin > ayJoin - 2f * density) {
+                if (byJoin > ayJoin - 1.5f * density) {
                     val safeBy = max(byJoin, ayJoin + 1f)
                     val midX = (cx + dx) * 0.5f
                     val midY = (ayJoin + safeBy) * 0.5f
-                    val baseHalfW = ((effRx * anchorJoinFrac) + (effDropR * dropJoinFrac)) * 0.5f
-                    val waistFactor = lerp(0.16f, 0.94f, bridgeT)
-                    val waistHalfW = max(1.2f * density, baseHalfW * waistFactor)
+                    val baseHalfW = ((effRx * anchorJoinFrac) + (dropRx * dropJoinFrac)) * 0.5f
+                    val waistFactor = lerp(0.14f, 0.88f, bridgeT)
+                    val waistHalfW = max(0.8f * density, baseHalfW * waistFactor)
                     val c1Y = lerp(ayJoin, midY, 0.62f)
                     val c2Y = lerp(safeBy, midY, 0.62f)
 
@@ -451,9 +445,9 @@ class ProfileHeaderMotionController(
                 }
             }
 
-            val gradTop = topReach
-            val gradBot = if (shouldDrawDropAndNeck) max(anchorRect.bottom, dy + dropR) else anchorRect.bottom
-            val botAlphaInt = lerp(110f, 255f, max(absorbT, bridgeT * 0.55f)).toInt().coerceIn(0, 255)
+            val gradTop = anchorRect.top
+            val gradBot = if (shouldDrawDropAndNeck) max(anchorRect.bottom, dy + dropRy) else anchorRect.bottom
+            val botAlphaInt = lerp(80f, 240f, max(absorbT, bridgeT * 0.45f)).toInt().coerceIn(0, 255)
             val gradChanged = lastGradTop.isNaN() ||
                 abs(gradTop - lastGradTop) > 1.5f ||
                 abs(gradBot - lastGradBot) > 1.5f ||
@@ -466,7 +460,7 @@ class ProfileHeaderMotionController(
                 lastGradBotAlpha = botAlphaInt
                 lastGradBottomColor = bottomColorBase
                 val midColor = Color.argb(
-                    lerp(220f, 255f, bridgeT).toInt().coerceIn(0, 255),
+                    lerp(205f, 255f, bridgeT).toInt().coerceIn(0, 255),
                     Color.red(bottomColorBase) / 4,
                     Color.green(bottomColorBase) / 4,
                     Color.blue(bottomColorBase) / 4
@@ -859,15 +853,9 @@ class ProfileHeaderMotionController(
         if (rect != null && rect.width() > 0 && rect.height() > 0) {
             cutoutCenterXInWindow = rect.exactCenterX()
             cutoutCenterYInWindow = rect.exactCenterY()
-            cutoutWidthPx = rect.width().toFloat()
-            cutoutHeightPx = rect.height().toFloat()
-            isCutoutTopEdgeNotch = rect.top <= (4f * density).toInt()
         } else {
             cutoutCenterXInWindow = dm.widthPixels * 0.5f
             cutoutCenterYInWindow = (topInsetPx * 0.50f).coerceAtLeast(18f * density)
-            cutoutWidthPx = 26f * density
-            cutoutHeightPx = 26f * density
-            isCutoutTopEdgeNotch = false
         }
         val minStripH = maxOf((topInsetPx + 180f * density).toInt(), (240f * density).toInt())
         cameraMergeBridge.layoutParams?.let { lp ->
@@ -1396,16 +1384,15 @@ class ProfileHeaderMotionController(
         headerStaticBlock.getLocationInWindow(tempWindowLoc)
         val noPhotoDropWinX = tempWindowLoc[0] + noPhotoLayoutLeft + dropletCenterX
         val noPhotoDropWinY = tempWindowLoc[1] + noPhotoLayoutTop + noPhotoCenterY + dropDeltaY
-        val noPhotoCoreRadius = (noPhotoDropletSizePx * 0.5f) * noPhotoDroplet.scaleX * 0.58f
+        val noPhotoCoreRx = (noPhotoDropletSizePx * 0.5f) * noPhotoDroplet.scaleX * 0.54f
+        val noPhotoCoreRy = (noPhotoDropletSizePx * 0.5f) * noPhotoDroplet.scaleY * 0.54f
         cameraMergeBridge.updateState(
             anchorWinX = resolvedCutoutX,
             anchorWinY = resolvedCutoutY,
-            cutoutW = cutoutWidthPx,
-            cutoutH = cutoutHeightPx,
-            topEdgeNotch = isCutoutTopEdgeNotch,
             dropWinX = noPhotoDropWinX,
             dropWinY = noPhotoDropWinY,
-            dropRadius = noPhotoCoreRadius,
+            dropRadiusX = noPhotoCoreRx,
+            dropRadiusY = noPhotoCoreRy,
             flyLinear = flyLinear,
             collapseT = animC,
             isNoPhoto = true
@@ -1467,21 +1454,22 @@ class ProfileHeaderMotionController(
 
         // Live parent-to-window coordinates eliminate any drift from stale padding/inset captures.
         val parentView = photoCard.parent as? View
-        val parentLoc = IntArray(2)
-        parentView?.getLocationInWindow(parentLoc)
+        parentView?.getLocationInWindow(tempWindowLoc)
+        val liveShapeCenterXInParent = photoCard.left + baseShapeCenterLocalX
+        val liveShapeCenterYInParent = photoCard.top + baseShapeCenterLocalY
         val dm = context.resources.displayMetrics
         val resolvedCutoutX = if (cutoutCenterXInWindow > 0f) cutoutCenterXInWindow else dm.widthPixels * 0.5f
         val resolvedCutoutY = if (cutoutCenterYInWindow > 0f) cutoutCenterYInWindow else (topInsetPx * 0.50f).coerceAtLeast(18f * density)
         val centerCorrectionX = if (parentView != null && parentView.width > 0) {
-            (resolvedCutoutX - parentLoc[0]) - baseShapeCenterXInParent
+            (resolvedCutoutX - tempWindowLoc[0]) - liveShapeCenterXInParent
         } else {
-            (baseParentWidth * 0.5f) - baseShapeCenterXInParent
+            (baseParentWidth * 0.5f) - liveShapeCenterXInParent
         }
 
         // 1. All 4 buttons individually fly straight into the forming droplet's exact (cx, cy) center!
         val holdCompensationY = currentScrollY * 0.42f * formT
-        val dropletCenterX = baseShapeCenterXInParent + centerCorrectionX * formT
-        val dropletCenterY = baseShapeCenterYInParent + holdCompensationY
+        val dropletCenterX = liveShapeCenterXInParent + centerCorrectionX * formT
+        val dropletCenterY = liveShapeCenterYInParent + holdCompensationY
 
         leftButtonsColumn.translationX = 0f
         leftButtonsColumn.translationY = 0f
@@ -1549,7 +1537,7 @@ class ProfileHeaderMotionController(
         // 3. Stage 1 holds avatar gently while morphing any frame shape into a circle.
         //    Stage 2 launches the droplet directly into the exact live cutout (X, Y) in window.
         val currentUnshiftedCenterY = if (parentView != null) {
-            parentLoc[1] + baseShapeCenterYInParent
+            tempWindowLoc[1] + liveShapeCenterYInParent
         } else {
             baseShapeCenterYInWindow - currentScrollY
         }
@@ -1562,12 +1550,12 @@ class ProfileHeaderMotionController(
         val dropletScaleX = if (flyLinear <= 0f) {
             lerp(1f, 0.28f, formT)
         } else {
-            lerp(0.28f, 0.11f, flyT) * (1f - 0.10f * pullPulse)
+            lerp(0.28f, 0.075f, flyT) * (1f - 0.10f * pullPulse)
         }
         val dropletScaleY = if (flyLinear <= 0f) {
             lerp(1f, 0.28f, formT)
         } else {
-            lerp(0.28f, 0.13f, flyT) + stretch + 0.055f * pullPulse
+            lerp(0.28f, 0.085f, flyT) + stretch + 0.055f * pullPulse
         }
 
         photoCard.pivotX = baseShapeCenterLocalX
@@ -1582,31 +1570,33 @@ class ProfileHeaderMotionController(
         photoCard.isClickable = strictlyDefault
         photoCard.isLongClickable = strictlyDefault
 
+        // Smooth per-shape morph from ANY M3E silhouette into a true circle BEFORE computing
+        // the exact live droplet ellipse radii for the camera merge bridge.
+        val roundT = smoothStep((c / 0.56f).coerceIn(0f, 1f))
+        avatarFrameLayout?.setCollapseCircleFraction(roundT)
+
+        val localDropRadius = avatarFrameLayout?.getCollapseCircleRadius(roundT)
+            ?.takeIf { it > 0.5f }
+            ?: (min(baseCardWidth, baseCardHeight) * 0.5f)
         val dropWinX = if (parentView != null) {
-            parentLoc[0] + baseShapeCenterXInParent + photoCard.translationX
+            tempWindowLoc[0] + liveShapeCenterXInParent + photoCard.translationX
         } else {
             resolvedCutoutX
         }
         val dropWinY = currentUnshiftedCenterY + photoCard.translationY
-        val dropRadiusPx = (min(baseCardWidth, baseCardHeight) * 0.5f) * dropletScaleX
+        val dropRadiusX = localDropRadius * dropletScaleX
+        val dropRadiusY = localDropRadius * dropletScaleY
         cameraMergeBridge.updateState(
             anchorWinX = resolvedCutoutX,
             anchorWinY = resolvedCutoutY,
-            cutoutW = cutoutWidthPx,
-            cutoutH = cutoutHeightPx,
-            topEdgeNotch = isCutoutTopEdgeNotch,
             dropWinX = dropWinX,
             dropWinY = dropWinY,
-            dropRadius = dropRadiusPx,
+            dropRadiusX = dropRadiusX,
+            dropRadiusY = dropRadiusY,
             flyLinear = flyLinear,
             collapseT = c,
             isNoPhoto = false
         )
-
-        // Smooth per-shape morph from ANY M3E silhouette into a true circle while collapsing.
-        // Begins as soon as collapse starts so irregular corners/petals tuck in cleanly before launch.
-        val roundT = smoothStep((c / 0.56f).coerceIn(0f, 1f))
-        avatarFrameLayout?.setCollapseCircleFraction(roundT)
 
         avatarCounter?.let { counter ->
             if (counter.visibility == View.VISIBLE) {

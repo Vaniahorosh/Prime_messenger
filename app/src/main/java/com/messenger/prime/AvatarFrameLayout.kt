@@ -48,6 +48,19 @@ class AvatarFrameLayout @JvmOverloads constructor(
     val shapeCenterY: Float
         get() = height * 0.5f
 
+    /**
+     * Exact live radius (in local view px) of the collapsing circle mask used in [dispatchDraw].
+     * Accounts for the active M3E frame silhouette's inscribed/circumscribed radii and stroke width.
+     */
+    fun getCollapseCircleRadius(fraction: Float = collapseCircleFraction): Float {
+        if (width <= 0 || height <= 0) return 0f
+        if (passthrough) return minOf(width, height) * 0.5f
+        ensurePaths(width, height)
+        if (shapeMaxRadius <= 0f) return minOf(width, height) * 0.5f
+        val clamped = fraction.coerceIn(0f, 1f)
+        return (shapeMaxRadius + (shapeMinRadius - shapeMaxRadius) * clamped).coerceAtLeast(0.5f)
+    }
+
     fun setCollapseCircleFraction(fraction: Float) {
         val clamped = fraction.coerceIn(0f, 1f)
         if (collapseCircleFraction == clamped) return
