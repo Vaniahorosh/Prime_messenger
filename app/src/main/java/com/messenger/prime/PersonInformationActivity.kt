@@ -1038,6 +1038,7 @@ class PersonInformationActivity : AppCompatActivity() {
     private fun resetPersonScrollVisuals() {
         val sheet = binding.vProfileSheetBackground ?: return
         sheet.translationY = 0f
+        WinterThemeManager.syncSheetSnowTranslation(sheet, 0f)
         binding.composeHeaderBackground.scaleX = 1f
         binding.composeHeaderBackground.scaleY = 1f
         binding.ivProfileCover.scaleX = 1f
@@ -1086,6 +1087,7 @@ class PersonInformationActivity : AppCompatActivity() {
         val maxDrop = (liveAnchorTop - desiredGap - sheetTopInScroll).coerceAtLeast(0f)
         val sheetTranslationY = (maxDrop * t).coerceIn(0f, maxDrop)
         sheet.translationY = sheetTranslationY
+        WinterThemeManager.syncSheetSnowTranslation(sheet, sheetTranslationY)
 
         // Banner zooms from top edge and blurs behind frosted glass as the sheet drops.
         val bannerHeight = binding.composeHeaderBackground.height.toFloat().coerceAtLeast(240f * density)
@@ -2040,11 +2042,12 @@ class PersonInformationActivity : AppCompatActivity() {
     private fun setupThemeAndBackground() {
         val darkTheme = SettingsSupport.isDarkThemeActive(this)
 
-        binding.nestedScrollView.setBackgroundColor(ContextCompat.getColor(this, R.color.prime_base))
         if (isNotes) {
+            binding.nestedScrollView.setBackgroundColor(Color.TRANSPARENT)
             binding.composeHeaderBackground.visibility = View.GONE
             binding.vProfileSheetBackground?.visibility = View.GONE
         } else {
+            binding.nestedScrollView.setBackgroundColor(ContextCompat.getColor(this, R.color.prime_base))
             binding.vProfileSheetBackground?.alpha = 1f
             binding.vProfileSheetBackground?.visibility = View.VISIBLE
             binding.composeHeaderBackground.visibility = View.VISIBLE

@@ -9,16 +9,19 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
@@ -27,6 +30,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.messenger.prime.shapes.M3EShapes
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -54,24 +59,62 @@ class WinterSnowOverlayView @JvmOverloads constructor(
 
     companion object {
         private const val MAX_FLAKES = 115
-        private const val SPRITE_SIZE_PX = 44
+        private const val SPRITE_SIZE_PX = 36
         private const val SPRITE_HALF_PX = SPRITE_SIZE_PX * 0.5f
-        private const val SPRITE_SHAPE_RADIUS_PX = 19f
+        private const val SPRITE_SHAPE_RADIUS_PX = 15.5f
+        private const val MAX_DRIFT_BITMAP_WIDTH = 2048
+        private const val MAX_DRIFT_BITMAP_HEIGHT = 384
+
+        private const val COLOR_LIGHT_FLAKE_0 = 0xFF38BDF8.toInt()
+        private const val COLOR_LIGHT_FLAKE_1 = 0xFF60A5FA.toInt()
+        private const val COLOR_LIGHT_FLAKE_2 = 0xFF93C5FD.toInt()
+        private const val COLOR_DARK_FLAKE_0 = 0xFFFFFFFF.toInt()
+        private const val COLOR_DARK_FLAKE_1 = 0xFFE0F2FE.toInt()
+        private const val COLOR_DARK_FLAKE_2 = 0xFFBAE6FD.toInt()
+
+        private const val COLOR_DRIFT_DARK_BACK = 0xFF7BA0C7.toInt()
+        private const val COLOR_DRIFT_DARK_MID = 0xFFCBD5E1.toInt()
+        private const val COLOR_DRIFT_DARK_FRONT_TOP = 0xFFF1F5F9.toInt()
+        private const val COLOR_DRIFT_DARK_FRONT_BOTTOM = 0xFFCBD5E1.toInt()
+        private const val COLOR_DRIFT_LIGHT_BACK = 0xFF93C5FD.toInt()
+        private const val COLOR_DRIFT_LIGHT_MID = 0xFFBFDBFE.toInt()
+        private const val COLOR_DRIFT_LIGHT_FRONT_TOP = 0xFFFFFFFF.toInt()
+        private const val COLOR_DRIFT_LIGHT_FRONT_BOTTOM = 0xFFDBEAFE.toInt()
+        private const val COLOR_DRIFT_LIGHT_RIM = 0xFF60A5FA.toInt()
+
+        private val LIGHT_FLAKE_COLORS = intArrayOf(
+            COLOR_LIGHT_FLAKE_0,
+            COLOR_LIGHT_FLAKE_1,
+            COLOR_LIGHT_FLAKE_2
+        )
+        private val DARK_FLAKE_COLORS = intArrayOf(
+            COLOR_DARK_FLAKE_0,
+            COLOR_DARK_FLAKE_1,
+            COLOR_DARK_FLAKE_2
+        )
+        private val LIGHT_COLOR_FILTERS = Array(LIGHT_FLAKE_COLORS.size) { i ->
+            PorterDuffColorFilter(LIGHT_FLAKE_COLORS[i], PorterDuff.Mode.SRC_IN)
+        }
+        private val DARK_COLOR_FILTERS = Array(DARK_FLAKE_COLORS.size) { i ->
+            PorterDuffColorFilter(DARK_FLAKE_COLORS[i], PorterDuff.Mode.SRC_IN)
+        }
 
         @Volatile
         private var cachedWeakDevice: Boolean? = null
 
-        private fun isWeakDevice(context: Context): Boolean {
+        internal fun isWeakDevice(context: Context): Boolean {
             cachedWeakDevice?.let { return it }
             val result = try {
-                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                val isLowRam = am?.isLowRamDevice == true
-                val memoryClass = am?.memoryClass ?: 256
-                val memInfo = ActivityManager.MemoryInfo()
-                am?.getMemoryInfo(memInfo)
-                val totalRamMb = (memInfo.totalMem / (1024L * 1024L)).toInt()
-                val cpuCores = Runtime.getRuntime().availableProcessors()
-                isLowRam || memoryClass <= 128 || (totalRamMb in 1..3600) || cpuCores <= 4
+                if (isLowEndDevice(context)) {
+                    true
+                } else {
+                    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    val memInfo = ActivityManager.MemoryInfo()
+                    am?.getMemoryInfo(memInfo)
+                    val totalRamMb = (memInfo.totalMem / (1024L * 1024L)).toInt()
+                    val cpuCores = Runtime.getRuntime().availableProcessors()
+                    (totalRamMb in 1..3800) || cpuCores <= 4
+                }
             } catch (_: Throwable) {
                 false
             }
@@ -130,15 +173,21 @@ class WinterSnowOverlayView @JvmOverloads constructor(
     }
 
     private val isWeak = isWeakDevice(context)
+    private var isPowerSaveMode = false
+    private val useLightMode: Boolean
+        get() = isWeak || isPowerSaveMode
+
     private val flakes = ArrayList<Flake>(MAX_FLAKES)
     private val flakePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
     private val flakeCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
+        color = Color.WHITE
     }
     private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val spriteMatrix = Matrix()
+    private val driftBitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private val driftBackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -159,12 +208,16 @@ class WinterSnowOverlayView @JvmOverloads constructor(
     private val driftFrontPath = Path()
     private val driftFrontRimPath = Path()
 
+    private var cachedDriftBitmap: Bitmap? = null
+    private var cachedDriftBitmapTopY = 0f
     private var cachedDriftWidth = -1
     private var cachedDriftHeight = -1
     private var cachedDriftHeightSetting = -1
     private var cachedBottomInset = -1
     private var cachedDriftDark = false
     private var cachedDriftGrowth = -1f
+    private var cachedDriftLightMode = false
+    private var cachedDriftSubtle = false
 
     private var bottomSystemInsetPx = 0
     private var isImeVisible = false
@@ -173,10 +226,11 @@ class WinterSnowOverlayView @JvmOverloads constructor(
 
     private var isPreviewMode = false
     private var isSubtleChatMode = false
-    private var isBackgroundMode = false
+    private var isBackgroundMode = true
     private var previewScale = 1f
     private var forcedDarkTheme: Boolean? = null
     private var previewHideBottomInset = false
+    private var topCornerRadiusPx = 0f
 
     private var snowEnabled = true
     private var snowflakeStyle = WinterThemeManager.SnowflakeStyle.M3E_SHAPES
@@ -196,41 +250,27 @@ class WinterSnowOverlayView @JvmOverloads constructor(
     private var isRunning = false
     private var isPaused = false
 
-    private val lightFlakeColors = intArrayOf(
-        Color.parseColor("#38BDF8"),
-        Color.parseColor("#60A5FA"),
-        Color.parseColor("#93C5FD")
-    )
-    private val darkFlakeColors = intArrayOf(
-        Color.parseColor("#FFFFFF"),
-        Color.parseColor("#E0F2FE"),
-        Color.parseColor("#BAE6FD")
-    )
-    private val lightColorFilters = Array(lightFlakeColors.size) { i ->
-        PorterDuffColorFilter(lightFlakeColors[i], PorterDuff.Mode.SRC_IN)
-    }
-    private val darkColorFilters = Array(darkFlakeColors.size) { i ->
-        PorterDuffColorFilter(darkFlakeColors[i], PorterDuff.Mode.SRC_IN)
-    }
-
     private val frameRunnable = object : Runnable {
         override fun run() {
-            if (!isRunning || isPaused || !isAttachedToWindow || visibility != VISIBLE || windowVisibility != VISIBLE) {
+            if (!isRunning || isPaused || !isAttachedToWindow || !isShown || windowVisibility != VISIBLE) {
                 isRunning = false
                 return
             }
             val now = SystemClock.uptimeMillis()
-            val minIntervalMs = when {
-                isWeak -> 32L
-                isBackgroundMode || isSubtleChatMode -> 18L
-                else -> 15L
+            val minIntervalMs = getMinFrameIntervalMs()
+            if (lastFrameTimeMs != 0L) {
+                val elapsed = now - lastFrameTimeMs
+                if (elapsed < minIntervalMs) {
+                    val waitMs = (minIntervalMs - elapsed).coerceAtLeast(1L)
+                    postOnAnimationDelayed(this, waitMs)
+                    return
+                }
             }
-            if (lastFrameTimeMs != 0L && (now - lastFrameTimeMs) < minIntervalMs) {
-                postOnAnimation(this)
-                return
+            val dt = if (lastFrameTimeMs == 0L) {
+                minIntervalMs / 1000f
+            } else {
+                ((now - lastFrameTimeMs) / 1000f).coerceIn(0.001f, 0.08f)
             }
-            val dt = if (lastFrameTimeMs == 0L) 0.016f
-            else ((now - lastFrameTimeMs) / 1000f).coerceIn(0.001f, 0.055f)
             lastFrameTimeMs = now
 
             if (snowEnabled && !animationsDisabled && width > 0 && height > 0) {
@@ -238,7 +278,9 @@ class WinterSnowOverlayView @JvmOverloads constructor(
                 invalidate()
             }
             if (isRunning && !isPaused && snowEnabled && !animationsDisabled) {
-                postOnAnimation(this)
+                postOnAnimationDelayed(this, minIntervalMs)
+            } else {
+                isRunning = false
             }
         }
     }
@@ -257,6 +299,34 @@ class WinterSnowOverlayView @JvmOverloads constructor(
 
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean = false
 
+    private fun getMinFrameIntervalMs(): Long {
+        return when {
+            isPreviewMode -> if (useLightMode) 33L else 18L
+            isPowerSaveMode -> 42L
+            isWeak -> 33L
+            isBackgroundMode || isSubtleChatMode -> 20L
+            else -> 16L
+        }
+    }
+
+    fun setTopCornerRadiusDp(radiusDp: Float) {
+        val px = (radiusDp * resources.displayMetrics.density).coerceAtLeast(0f)
+        if (abs(px - topCornerRadiusPx) < 0.5f) return
+        topCornerRadiusPx = px
+        if (px > 0f) {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    val r = topCornerRadiusPx
+                    outline.setRoundRect(0, 0, view.width, view.height + ceil(r).toInt(), r)
+                }
+            }
+            clipToOutline = true
+        } else {
+            clipToOutline = false
+            outlineProvider = ViewOutlineProvider.BACKGROUND
+        }
+    }
+
     fun setPreviewMode(
         enabled: Boolean,
         scale: Float = 1f,
@@ -267,7 +337,7 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         previewScale = scale.coerceIn(0.35f, 1.5f)
         forcedDarkTheme = forceDark
         previewHideBottomInset = ignoreSystemInsets
-        cachedDriftWidth = -1
+        invalidateDriftCache()
         reloadConfig()
     }
 
@@ -276,7 +346,7 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         isSubtleChatMode = subtleChat
         isBackgroundMode = backgroundBehindUi
         updateActiveFlakeCount()
-        cachedDriftWidth = -1
+        invalidateDriftCache()
         invalidate()
     }
 
@@ -305,10 +375,15 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         snowdriftHeight = WinterThemeManager.getSnowdriftHeight(ctx)
         animationsDisabled = PrimeTransitions.areAnimationsDisabled(ctx)
         isDark = forcedDarkTheme ?: SettingsSupport.isDarkThemeActive(ctx)
+        isPowerSaveMode = try {
+            (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+        } catch (_: Throwable) {
+            false
+        }
 
         updateActiveFlakeCount()
         applyStyleToFlakes()
-        cachedDriftWidth = -1
+        invalidateDriftCache()
         invalidate()
 
         if (snowEnabled && !animationsDisabled && !isPaused) {
@@ -316,6 +391,18 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         } else {
             removeCallbacks(frameRunnable)
             isRunning = false
+        }
+    }
+
+    private fun invalidateDriftCache() {
+        cachedDriftWidth = -1
+    }
+
+    private fun recycleDriftBitmap() {
+        val bmp = cachedDriftBitmap
+        cachedDriftBitmap = null
+        if (bmp != null && !bmp.isRecycled) {
+            bmp.recycle()
         }
     }
 
@@ -327,7 +414,7 @@ class WinterSnowOverlayView @JvmOverloads constructor(
                 val newBottom = maxOf(sysBottom, cutoutBottom)
                 if (newBottom != bottomSystemInsetPx) {
                     bottomSystemInsetPx = newBottom
-                    cachedDriftWidth = -1
+                    invalidateDriftCache()
                     invalidate()
                 }
                 val newIme = insets.isVisible(WindowInsetsCompat.Type.ime())
@@ -342,7 +429,8 @@ class WinterSnowOverlayView @JvmOverloads constructor(
 
     private fun animateDriftVisibility(visible: Boolean) {
         val target = if (visible) 1f else 0f
-        if (animationsDisabled) {
+        if (animationsDisabled || useLightMode) {
+            driftAlphaAnimator?.cancel()
             driftVisibilityAlpha = target
             invalidate()
             return
@@ -392,8 +480,15 @@ class WinterSnowOverlayView @JvmOverloads constructor(
             isBackgroundMode -> (rawTarget * 0.70f).toInt().coerceIn(10, 72)
             else -> rawTarget.coerceIn(14, MAX_FLAKES)
         }
-        activeFlakeCount = if (isWeak && !isPreviewMode) {
-            (baseCount * 0.68f).toInt().coerceIn(8, baseCount)
+        activeFlakeCount = if (useLightMode) {
+            val cap = when {
+                isPreviewMode -> 24
+                isSubtleChatMode -> 26
+                isBackgroundMode -> 36
+                else -> 42
+            }
+            val factor = if (isPowerSaveMode) 0.50f else 0.58f
+            (baseCount * factor).toInt().coerceIn(minOf(10, baseCount), minOf(cap, baseCount))
         } else {
             baseCount
         }
@@ -433,6 +528,8 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         val windNorm = windStrength / 100f
         val baseFallSpeed = 52f * density * speedNorm * previewScale
         val steadyWindPx = 22f * density * windNorm * previewScale
+        val margin = 20f * density
+        val swayScale = density * (0.25f + windNorm * 0.95f) * previewScale
         var fallenThisFrame = 0
 
         for (i in 0 until activeFlakeCount) {
@@ -440,12 +537,12 @@ class WinterSnowOverlayView @JvmOverloads constructor(
             val depthSpeed = 0.45f + f.depth * 0.78f
             f.y += baseFallSpeed * depthSpeed * dt
 
-            val sway = sin(elapsedSec * f.swayFreq + f.swayPhase) *
-                f.swayAmp * density * (0.25f + windNorm * 0.95f) * previewScale
+            val sway = sin(elapsedSec * f.swayFreq + f.swayPhase) * f.swayAmp * swayScale
             f.x += (steadyWindPx * depthSpeed + sway) * dt
-            f.rotation = (f.rotation + f.rotationSpeed * dt) % 360f
+            if (!f.isDot) {
+                f.rotation = (f.rotation + f.rotationSpeed * dt) % 360f
+            }
 
-            val margin = 20f * density
             if (f.y > h + margin) {
                 f.y = -margin - Random.nextFloat() * 18f * density
                 f.x = Random.nextFloat() * w
@@ -463,7 +560,7 @@ class WinterSnowOverlayView @JvmOverloads constructor(
     }
 
     private fun startLoopIfNeeded() {
-        if (!isAttachedToWindow || visibility != VISIBLE || windowVisibility != VISIBLE ||
+        if (!isAttachedToWindow || !isShown || windowVisibility != VISIBLE ||
             !snowEnabled || animationsDisabled || isPaused
         ) {
             return
@@ -488,12 +585,14 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         isRunning = false
         removeCallbacks(frameRunnable)
         driftAlphaAnimator?.cancel()
+        recycleDriftBitmap()
+        invalidateDriftCache()
         super.onDetachedFromWindow()
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility == VISIBLE) {
+        if (visibility == VISIBLE && isShown) {
             startLoopIfNeeded()
         } else {
             isRunning = false
@@ -503,7 +602,7 @@ class WinterSnowOverlayView @JvmOverloads constructor(
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility == VISIBLE) {
+        if (visibility == VISIBLE && isShown) {
             startLoopIfNeeded()
         } else {
             isRunning = false
@@ -529,7 +628,7 @@ class WinterSnowOverlayView @JvmOverloads constructor(
                     flake.y *= sy
                 }
             }
-            cachedDriftWidth = -1
+            invalidateDriftCache()
         }
     }
 
@@ -554,15 +653,24 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         val userOpacity = (snowOpacity / 100f).coerceIn(0.2f, 1f)
         val placementOpacity = when {
             isPreviewMode -> 1f
-            isSubtleChatMode -> 0.44f
-            isBackgroundMode -> 0.62f
+            isSubtleChatMode -> 0.42f
+            isBackgroundMode -> 0.58f
             else -> 1f
         }
-        val palette = if (isDark) darkFlakeColors else lightFlakeColors
-        val colorFilters = if (isDark) darkColorFilters else lightColorFilters
+        val palette = if (isDark) DARK_FLAKE_COLORS else LIGHT_FLAKE_COLORS
+        val colorFilters = if (isDark) DARK_COLOR_FILTERS else LIGHT_COLOR_FILTERS
         val sprites = m3eShapeSprites
+        val lightMode = useLightMode
+        val drawCore = !isDark && !isSubtleChatMode && !lightMode
+        val fadeDist = 32f * density * previewScale
 
-        val driftGrowth = if (isPreviewMode) 1f else if (!snowEnabled) 0f else WinterThemeManager.getDriftAccumulationProgress()
+        val driftGrowth = if (isPreviewMode) {
+            1f
+        } else if (!snowEnabled) {
+            0f
+        } else {
+            WinterThemeManager.getDriftAccumulationProgress()
+        }
         val driftTopApprox = if (snowdriftsEnabled && driftGrowth > 0.01f) {
             val effectiveBottom = if (previewHideBottomInset) 0 else bottomSystemInsetPx
             h - (effectiveBottom * 0.48f * driftGrowth + getDriftBodyHeightPx() * driftGrowth) * 0.45f
@@ -570,49 +678,73 @@ class WinterSnowOverlayView @JvmOverloads constructor(
             h
         }
 
-        for (i in 0 until activeFlakeCount) {
-            val f = flakes[i]
-            val fadeBottom = if (f.y > driftTopApprox) {
-                (1f - ((f.y - driftTopApprox) / (32f * density * previewScale))).coerceIn(0.15f, 1f)
-            } else {
-                1f
-            }
+        val count = activeFlakeCount
+        val subtleSizeMul = if (isSubtleChatMode) 0.90f else 1f
+        val baseDepthAlpha = if (isDark) 0.28f else 0.36f
+        val depthAlphaSpan = if (isDark) 0.62f else 0.50f
+        val opacityMul = userOpacity * placementOpacity * 255f
 
-            val depthAlpha = if (isDark) {
-                (0.28f + f.depth * 0.62f)
-            } else {
-                (0.36f + f.depth * 0.50f)
-            }
-            val alpha = (depthAlpha * userOpacity * placementOpacity * fadeBottom * 255f)
-                .toInt()
-                .coerceIn(0, 255)
-            if (alpha <= 2) continue
+        // Group draws by colorVariant so paint color and ColorFilter switch at most 3 times per frame.
+        val variantCount = palette.size
+        val hasDots = snowflakeStyle != WinterThemeManager.SnowflakeStyle.M3E_SHAPES
+        val hasShapes = snowflakeStyle != WinterThemeManager.SnowflakeStyle.DOTS
 
-            val radius = baseRadius * (0.55f + f.depth * 0.72f) * f.sizeScale *
-                (if (isSubtleChatMode) 0.90f else 1f)
+        if (hasDots) {
+            for (variant in 0 until variantCount) {
+                flakePaint.color = palette[variant]
+                for (i in 0 until count) {
+                    val f = flakes[i]
+                    if (!f.isDot || (f.colorVariant % variantCount) != variant) continue
+                    val fadeBottom = if (f.y > driftTopApprox) {
+                        (1f - ((f.y - driftTopApprox) / fadeDist)).coerceIn(0.15f, 1f)
+                    } else {
+                        1f
+                    }
+                    val alpha = ((baseDepthAlpha + f.depth * depthAlphaSpan) * opacityMul * fadeBottom)
+                        .toInt()
+                        .coerceIn(0, 255)
+                    if (alpha <= 2) continue
 
-            if (f.isDot) {
-                flakePaint.color = palette[f.colorVariant % palette.size]
-                flakePaint.alpha = alpha
-                canvas.drawCircle(f.x, f.y, radius, flakePaint)
-                if (!isDark && f.depth > 0.68f && !isSubtleChatMode) {
-                    flakeCorePaint.color = Color.WHITE
-                    flakeCorePaint.alpha = (alpha * 0.65f).toInt().coerceIn(0, 255)
-                    canvas.drawCircle(f.x, f.y, radius * 0.46f, flakeCorePaint)
+                    val radius = baseRadius * (0.55f + f.depth * 0.72f) * f.sizeScale * subtleSizeMul
+                    flakePaint.alpha = alpha
+                    canvas.drawCircle(f.x, f.y, radius, flakePaint)
+                    if (drawCore && f.depth > 0.68f) {
+                        flakeCorePaint.alpha = (alpha * 0.65f).toInt().coerceIn(0, 255)
+                        canvas.drawCircle(f.x, f.y, radius * 0.46f, flakeCorePaint)
+                    }
                 }
-            } else {
-                val shapeRadius = radius * 1.28f
-                val spriteScale = shapeRadius / SPRITE_SHAPE_RADIUS_PX
-                val sprite = sprites[f.shapeIndex % sprites.size]
-                spritePaint.colorFilter = colorFilters[f.colorVariant % colorFilters.size]
-                spritePaint.alpha = alpha
+            }
+        }
 
-                spriteMatrix.reset()
-                spriteMatrix.postTranslate(-SPRITE_HALF_PX, -SPRITE_HALF_PX)
-                spriteMatrix.postRotate(f.rotation)
-                spriteMatrix.postScale(spriteScale, spriteScale)
-                spriteMatrix.postTranslate(f.x, f.y)
-                canvas.drawBitmap(sprite, spriteMatrix, spritePaint)
+        if (hasShapes) {
+            val spriteCount = sprites.size
+            for (variant in 0 until variantCount) {
+                spritePaint.colorFilter = colorFilters[variant]
+                for (i in 0 until count) {
+                    val f = flakes[i]
+                    if (f.isDot || (f.colorVariant % variantCount) != variant) continue
+                    val fadeBottom = if (f.y > driftTopApprox) {
+                        (1f - ((f.y - driftTopApprox) / fadeDist)).coerceIn(0.15f, 1f)
+                    } else {
+                        1f
+                    }
+                    val alpha = ((baseDepthAlpha + f.depth * depthAlphaSpan) * opacityMul * fadeBottom)
+                        .toInt()
+                        .coerceIn(0, 255)
+                    if (alpha <= 2) continue
+
+                    val radius = baseRadius * (0.55f + f.depth * 0.72f) * f.sizeScale * subtleSizeMul
+                    val shapeRadius = radius * 1.28f
+                    val spriteScale = shapeRadius / SPRITE_SHAPE_RADIUS_PX
+                    spritePaint.alpha = alpha
+
+                    spriteMatrix.reset()
+                    spriteMatrix.postTranslate(-SPRITE_HALF_PX, -SPRITE_HALF_PX)
+                    spriteMatrix.postRotate(f.rotation)
+                    spriteMatrix.postScale(spriteScale, spriteScale)
+                    spriteMatrix.postTranslate(f.x, f.y)
+                    canvas.drawBitmap(sprites[f.shapeIndex % spriteCount], spriteMatrix, spritePaint)
+                }
             }
         }
     }
@@ -635,8 +767,10 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         }
         if (driftGrowth <= 0.005f) return
 
+        val lightMode = useLightMode
         val effectiveBottom = if (previewHideBottomInset) 0 else bottomSystemInsetPx
-        val growthChanged = kotlin.math.abs(driftGrowth - cachedDriftGrowth) >= 0.02f ||
+        val rebuildStep = if (lightMode) 0.04f else 0.02f
+        val growthChanged = abs(driftGrowth - cachedDriftGrowth) >= rebuildStep ||
             (driftGrowth >= 0.999f && cachedDriftGrowth < 0.999f)
 
         if (cachedDriftWidth != w ||
@@ -644,104 +778,191 @@ class WinterSnowOverlayView @JvmOverloads constructor(
             cachedDriftHeightSetting != snowdriftHeight ||
             cachedBottomInset != effectiveBottom ||
             cachedDriftDark != isDark ||
+            cachedDriftLightMode != lightMode ||
+            cachedDriftSubtle != isSubtleChatMode ||
             growthChanged
         ) {
-            rebuildDriftPaths(w, h, effectiveBottom, driftGrowth)
+            rebuildDriftPaths(w, h, effectiveBottom, driftGrowth, lightMode)
         }
 
+        val bmp = cachedDriftBitmap
+        if (bmp != null && !bmp.isRecycled) {
+            val alpha = (driftVisibilityAlpha * 255f).toInt().coerceIn(0, 255)
+            driftBitmapPaint.alpha = alpha
+            canvas.drawBitmap(bmp, 0f, cachedDriftBitmapTopY, driftBitmapPaint)
+            return
+        }
+
+        // Fallback direct path rendering when bitmap strip exceeds size caps.
+        drawDriftPathsToCanvas(canvas, driftGrowth, lightMode, driftVisibilityAlpha)
+    }
+
+    private fun drawDriftPathsToCanvas(
+        canvas: Canvas,
+        driftGrowth: Float,
+        lightMode: Boolean,
+        visibilityAlpha: Float
+    ) {
         val chatDriftMultiplier = if (isSubtleChatMode) 0.58f else 1f
-        val alphaScale = driftVisibilityAlpha * (0.28f + 0.72f * driftGrowth) * chatDriftMultiplier
+        val alphaScale = visibilityAlpha * (0.28f + 0.72f * driftGrowth) * chatDriftMultiplier
         if (isDark) {
-            driftBackPaint.color = Color.parseColor("#7BA0C7")
+            driftBackPaint.color = COLOR_DRIFT_DARK_BACK
             driftBackPaint.alpha = (28 * alphaScale).toInt()
-            driftMidPaint.color = Color.parseColor("#CBD5E1")
+            driftMidPaint.color = COLOR_DRIFT_DARK_MID
             driftMidPaint.alpha = (48 * alphaScale).toInt()
             driftFrontPaint.alpha = (135 * alphaScale).toInt()
             driftRimPaint.color = Color.WHITE
             driftRimPaint.alpha = (82 * alphaScale).toInt()
         } else {
-            driftBackPaint.color = Color.parseColor("#93C5FD")
+            driftBackPaint.color = COLOR_DRIFT_LIGHT_BACK
             driftBackPaint.alpha = (38 * alphaScale).toInt()
-            driftMidPaint.color = Color.parseColor("#BFDBFE")
+            driftMidPaint.color = COLOR_DRIFT_LIGHT_MID
             driftMidPaint.alpha = (76 * alphaScale).toInt()
             driftFrontPaint.alpha = (165 * alphaScale).toInt()
-            driftRimPaint.color = Color.parseColor("#60A5FA")
+            driftRimPaint.color = COLOR_DRIFT_LIGHT_RIM
             driftRimPaint.alpha = (75 * alphaScale).toInt()
         }
 
-        driftRimPaint.strokeWidth = 1.0f * resources.displayMetrics.density * previewScale
-
-        canvas.drawPath(driftBackPath, driftBackPaint)
+        if (!lightMode) {
+            canvas.drawPath(driftBackPath, driftBackPaint)
+        }
         canvas.drawPath(driftMidPath, driftMidPaint)
         canvas.drawPath(driftFrontPath, driftFrontPaint)
-        canvas.drawPath(driftFrontRimPath, driftRimPaint)
+        if (!lightMode) {
+            driftRimPaint.strokeWidth = 1.0f * resources.displayMetrics.density * previewScale
+            canvas.drawPath(driftFrontRimPath, driftRimPaint)
+        }
     }
 
-    private fun rebuildDriftPaths(w: Int, h: Int, bottomInset: Int, driftGrowth: Float) {
+    private fun rebuildDriftPaths(
+        w: Int,
+        h: Int,
+        bottomInset: Int,
+        driftGrowth: Float,
+        lightMode: Boolean
+    ) {
         cachedDriftWidth = w
         cachedDriftHeight = h
         cachedDriftHeightSetting = snowdriftHeight
         cachedBottomInset = bottomInset
         cachedDriftDark = isDark
         cachedDriftGrowth = driftGrowth
+        cachedDriftLightMode = lightMode
+        cachedDriftSubtle = isSubtleChatMode
 
         val wf = w.toFloat()
         val hf = h.toFloat()
         val bodyH = getDriftBodyHeightPx() * driftGrowth
         val totalBaseH = bodyH + bottomInset * 0.48f * driftGrowth
+        val waveSteps = if (lightMode) 20 else 36
 
-        buildWavePath(
-            path = driftBackPath,
-            rimPath = null,
-            width = wf,
-            height = hf,
-            baseElevation = totalBaseH * 1.15f,
-            amp1 = bodyH * 0.28f,
-            amp2 = bodyH * 0.14f,
-            phase1 = 0.4f,
-            phase2 = 1.7f
-        )
+        val maxWaveReach = (totalBaseH * 1.15f + bodyH * 0.45f + 4f * resources.displayMetrics.density)
+        val stripH = ceil(maxWaveReach).toInt().coerceIn(1, MAX_DRIFT_BITMAP_HEIGHT)
+        val useBitmapStrip = w in 1..MAX_DRIFT_BITMAP_WIDTH && maxWaveReach <= MAX_DRIFT_BITMAP_HEIGHT
+
+        val targetH = if (useBitmapStrip) stripH.toFloat() else hf
+        cachedDriftBitmapTopY = hf - targetH
+
+        if (!lightMode) {
+            buildWavePath(
+                path = driftBackPath,
+                rimPath = null,
+                width = wf,
+                height = targetH,
+                baseElevation = totalBaseH * 1.15f,
+                amp1 = bodyH * 0.28f,
+                amp2 = bodyH * 0.14f,
+                phase1 = 0.4f,
+                phase2 = 1.7f,
+                steps = waveSteps
+            )
+        }
 
         buildWavePath(
             path = driftMidPath,
             rimPath = null,
             width = wf,
-            height = hf,
+            height = targetH,
             baseElevation = totalBaseH * 0.88f,
             amp1 = bodyH * 0.24f,
             amp2 = bodyH * 0.13f,
             phase1 = 2.1f,
-            phase2 = 0.6f
+            phase2 = 0.6f,
+            steps = waveSteps
         )
 
         buildWavePath(
             path = driftFrontPath,
-            rimPath = driftFrontRimPath,
+            rimPath = if (lightMode) null else driftFrontRimPath,
             width = wf,
-            height = hf,
+            height = targetH,
             baseElevation = totalBaseH * 0.62f,
             amp1 = bodyH * 0.22f,
             amp2 = bodyH * 0.10f,
             phase1 = 3.8f,
-            phase2 = 2.9f
+            phase2 = 2.9f,
+            steps = waveSteps
         )
 
-        val topY = (hf - totalBaseH * 0.96f).coerceAtLeast(0f)
+        val topY = (targetH - totalBaseH * 0.96f).coerceAtLeast(0f)
         driftFrontPaint.shader = if (isDark) {
             LinearGradient(
-                0f, topY, 0f, hf,
-                ColorUtils.setAlphaComponent(Color.parseColor("#F1F5F9"), 185),
-                ColorUtils.setAlphaComponent(Color.parseColor("#CBD5E1"), 215),
+                0f, topY, 0f, targetH,
+                ColorUtils.setAlphaComponent(COLOR_DRIFT_DARK_FRONT_TOP, 185),
+                ColorUtils.setAlphaComponent(COLOR_DRIFT_DARK_FRONT_BOTTOM, 215),
                 Shader.TileMode.CLAMP
             )
         } else {
             LinearGradient(
-                0f, topY, 0f, hf,
-                ColorUtils.setAlphaComponent(Color.parseColor("#FFFFFF"), 230),
-                ColorUtils.setAlphaComponent(Color.parseColor("#DBEAFE"), 230),
+                0f, topY, 0f, targetH,
+                ColorUtils.setAlphaComponent(COLOR_DRIFT_LIGHT_FRONT_TOP, 230),
+                ColorUtils.setAlphaComponent(COLOR_DRIFT_LIGHT_FRONT_BOTTOM, 230),
                 Shader.TileMode.CLAMP
             )
         }
+
+        if (useBitmapStrip) {
+            val existing = cachedDriftBitmap
+            val bmp = if (existing != null && !existing.isRecycled &&
+                existing.width == w && existing.height == stripH
+            ) {
+                existing.eraseColor(Color.TRANSPARENT)
+                existing
+            } else {
+                recycleDriftBitmap()
+                try {
+                    Bitmap.createBitmap(w, stripH, Bitmap.Config.ARGB_8888)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            if (bmp != null) {
+                cachedDriftBitmap = bmp
+                val stripCanvas = Canvas(bmp)
+                drawDriftPathsToCanvas(stripCanvas, driftGrowth, lightMode, visibilityAlpha = 1f)
+            } else {
+                cachedDriftBitmapTopY = 0f
+                rebuildFallbackFullHeightPaths(wf, hf, bodyH, totalBaseH, waveSteps, lightMode)
+            }
+        } else {
+            recycleDriftBitmap()
+            cachedDriftBitmapTopY = 0f
+        }
+    }
+
+    private fun rebuildFallbackFullHeightPaths(
+        wf: Float,
+        hf: Float,
+        bodyH: Float,
+        totalBaseH: Float,
+        waveSteps: Int,
+        lightMode: Boolean
+    ) {
+        if (!lightMode) {
+            buildWavePath(driftBackPath, null, wf, hf, totalBaseH * 1.15f, bodyH * 0.28f, bodyH * 0.14f, 0.4f, 1.7f, waveSteps)
+        }
+        buildWavePath(driftMidPath, null, wf, hf, totalBaseH * 0.88f, bodyH * 0.24f, bodyH * 0.13f, 2.1f, 0.6f, waveSteps)
+        buildWavePath(driftFrontPath, if (lightMode) null else driftFrontRimPath, wf, hf, totalBaseH * 0.62f, bodyH * 0.22f, bodyH * 0.10f, 3.8f, 2.9f, waveSteps)
     }
 
     private fun buildWavePath(
@@ -753,11 +974,11 @@ class WinterSnowOverlayView @JvmOverloads constructor(
         amp1: Float,
         amp2: Float,
         phase1: Float,
-        phase2: Float
+        phase2: Float,
+        steps: Int
     ) {
         path.rewind()
         rimPath?.rewind()
-        val steps = 36
         for (i in 0..steps) {
             val t = i.toFloat() / steps.toFloat()
             val x = t * width

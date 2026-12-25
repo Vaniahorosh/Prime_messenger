@@ -119,6 +119,10 @@ private fun TvNoticeScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface,
     ) {
+        WinterSnowBackground(
+            modifier = Modifier.fillMaxSize(),
+            subtle = false
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()

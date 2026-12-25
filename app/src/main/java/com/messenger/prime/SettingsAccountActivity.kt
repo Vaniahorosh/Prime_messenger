@@ -462,6 +462,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private fun updateProfileScrollVisuals(scrollY: Int) {
         if (PrimeTransitions.areAnimationsDisabled(this)) {
             b.vProfileSheetBackground.translationY = 0f
+            WinterThemeManager.syncSheetSnowTranslation(b.vProfileSheetBackground, 0f)
             b.composeHeaderBackground.scaleX = 1f
             b.composeHeaderBackground.scaleY = 1f
             b.ivHeroCover.scaleX = 1f
@@ -501,6 +502,7 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
         val maxDrop = (liveAnchorTop - desiredGap - sheetTopInScroll).coerceAtLeast(0f)
         val sheetTranslationY = (maxDrop * collapseT).coerceIn(0f, maxDrop)
         sheet.translationY = sheetTranslationY
+        WinterThemeManager.syncSheetSnowTranslation(sheet, sheetTranslationY)
 
         // 2. Banner zooms in from the top edge and blurs behind frosted glass as the sheet drops
         val neededBottom = sheetTopInScroll + sheetTranslationY + (28f * density)

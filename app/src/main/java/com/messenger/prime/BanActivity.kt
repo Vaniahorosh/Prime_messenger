@@ -105,6 +105,11 @@ class BanActivity : AppCompatActivity() {
                         }
                         
                         setupUI(userName, reason)
+                        view.post {
+                            if (!isFinishing && !isDestroyed) {
+                                WinterThemeManager.attachOrUpdateOverlay(this@BanActivity)
+                            }
+                        }
                         view
                     },
                     modifier = Modifier.fillMaxSize()

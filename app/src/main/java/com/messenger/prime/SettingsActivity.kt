@@ -1902,6 +1902,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun resetSettingsScrollVisuals(b: ActivitySettingsContentBinding) {
         b.vProfileSheetBackground.translationY = 0f
+        WinterThemeManager.syncSheetSnowTranslation(b.vProfileSheetBackground, 0f)
         b.composeHeaderBackground.scaleX = 1f
         b.composeHeaderBackground.scaleY = 1f
         b.ivProfileCover.scaleX = 1f
@@ -1956,6 +1957,7 @@ class SettingsActivity : AppCompatActivity() {
             .coerceAtLeast(0f)
         val sheetTranslationY = (maxDropToLiveSearch * collapseT).coerceIn(0f, maxDropToLiveSearch)
         b.vProfileSheetBackground.translationY = sheetTranslationY
+        WinterThemeManager.syncSheetSnowTranslation(b.vProfileSheetBackground, sheetTranslationY)
 
         // 2. Banner zooms in from the top edge and blurs behind frosted glass as the sheet drops
         val neededBottom = sheetTopInScroll + sheetTranslationY + (28f * density)
@@ -2251,6 +2253,7 @@ class SettingsActivity : AppCompatActivity() {
                 headerMotionController?.onModeChanged()
                 updateTopBlurBarHeight(b)
                 updateSettingsScrollVisuals(b, b.nestedScrollView.scrollY)
+                WinterThemeManager.attachOrUpdateOverlay(this)
             }
         }
     }

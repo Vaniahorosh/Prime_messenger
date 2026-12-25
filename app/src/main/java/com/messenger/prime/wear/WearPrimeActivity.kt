@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import com.messenger.prime.WinterSnowBackground
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -212,8 +213,13 @@ private fun WearPrimeRoot(
     AppScaffold(
         timeText = { TimeText() }
     ) {
-        val activeChat = selectedChat
-        when {
+        Box(modifier = Modifier.fillMaxSize()) {
+            WinterSnowBackground(
+                modifier = Modifier.fillMaxSize(),
+                subtle = true
+            )
+            val activeChat = selectedChat
+            when {
             !isLoggedIn -> {
                 WearLoginPromptScreen(
                     onOpenFullApp = { onOpenFullApp(false) }
@@ -265,6 +271,7 @@ private fun WearPrimeRoot(
                     onRefresh = { refreshTick++ },
                     onOpenFullApp = { onOpenFullApp(true) }
                 )
+            }
             }
         }
     }
