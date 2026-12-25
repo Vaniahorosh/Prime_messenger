@@ -80,10 +80,13 @@ class ProfileHeaderMotionController(
     private val noPhotoStatusView: View? = null,
     private val noPhotoButtonsRow: View? = null
 ) {
-    private enum class DragMode { NONE, VERTICAL_EXPAND, HORIZONTAL_HISTORY }
+    private enum class DragMode { NONE, VERTICAL_EXPAND, CONTINUOUS_SCROLL, HORIZONTAL_HISTORY }
 
     private val density = context.resources.displayMetrics.density
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val viewConfig = ViewConfiguration.get(context)
+    private val touchSlop = viewConfig.scaledTouchSlop
+    private val minFlingVelocity = viewConfig.scaledMinimumFlingVelocity
+    private val maxFlingVelocity = viewConfig.scaledMaximumFlingVelocity
     private val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     // Cached neutral geometry (captured once at scrollY == 0, scale == 1, translation == 0)
@@ -159,20 +162,24 @@ class ProfileHeaderMotionController(
     private var isExpandedLocked = false
     private var currentScrollY = 0
 
-    // Touch state machine (multi-touch safe)
+    // Touch state machine (multi-touch safe, unified scroll <-> expand continuous axis)
     private var dragMode = DragMode.NONE
     private var activePointerId = MotionEvent.INVALID_POINTER_ID
     private var downRawX = 0f
     private var downRawY = 0f
     private var lastRawX = 0f
     private var lastRawY = 0f
-    private var startExpandProgress = 0f
+    private var rawExpand = 0f
+    private var continuousScrollPos = 0f
+    private var totalAbsDragY = 0f
+    private var prevObservedScrollY = 0
+    private var scrollMovedInGesture = false
+    private var canStartHorizontal = false
     private var velocityTracker: VelocityTracker? = null
     private var openPhotoHapticFired = false
     private var didCancelChildren = false
     private var startedFromScroll = false
     private var startedExpandedLocked = false
-    private var handedBackToScroll = false
     private var suppressUntilUp = false
     private val tempScrollLoc = IntArray(2)
 
@@ -637,6 +644,7 @@ class ProfileHeaderMotionController(
         addEndListener { _, canceled, value, _ ->
             if (!canceled) {
                 expandProgress = value.coerceIn(0f, 1f)
+                rawExpand = expandProgress
                 val locked = expandProgress >= 0.96f
                 if (locked != isExpandedLocked) {
                     isExpandedLocked = locked
@@ -996,16 +1004,20 @@ class ProfileHeaderMotionController(
         openPhotoHapticFired = false
         startedFromScroll = false
         startedExpandedLocked = false
-        handedBackToScroll = false
+        scrollMovedInGesture = false
+        canStartHorizontal = false
+        totalAbsDragY = 0f
         suppressUntilUp = false
         expandedCapsule.setBlurAutoUpdate(false)
         if (!isAttached) return
         if (forceCollapseIfUnlocked && !isExpandedLocked && expandProgress > 0f) {
+            rawExpand = 0f
             expandProgress = 0f
             currentScrollY = nestedScrollView.scrollY
             collapseProgress = computeCollapseProgress(currentScrollY)
             applyState()
         } else if (isExpandedLocked && expandProgress != 1f) {
+            rawExpand = 1f
             expandProgress = 1f
             applyState()
         }
@@ -1231,15 +1243,34 @@ class ProfileHeaderMotionController(
         return view !== nestedScrollView && view !== avatarPager && view.canScrollVertically(-1)
     }
 
-    private fun dispatchToNestedScrollView(event: MotionEvent, actionOverride: Int? = null) {
-        nestedScrollView.getLocationInWindow(tempScrollLoc)
-        val copy = MotionEvent.obtain(event)
-        if (actionOverride != null) {
-            copy.action = actionOverride
+    private fun getMaxScrollY(): Int {
+        val child = nestedScrollView.getChildAt(0) ?: return 0
+        val viewportH = nestedScrollView.height - nestedScrollView.paddingTop - nestedScrollView.paddingBottom
+        return (child.height - viewportH).coerceAtLeast(0)
+    }
+
+    private fun isPointInsideHorizontalScrollable(rawX: Float, rawY: Float): Boolean {
+        val child = nestedScrollView.getChildAt(0) ?: return false
+        return findHorizontalScrollableAt(child, rawX, rawY)
+    }
+
+    private fun findHorizontalScrollableAt(view: View, rawX: Float, rawY: Float): Boolean {
+        if (!view.isShown || view.visibility != View.VISIBLE) return false
+        if (!isPointInsideViewOnScreen(view, rawX, rawY)) return false
+        if (view === avatarPager && collapseProgress <= 0.05f && !isExpandedLocked) return true
+        if (view !== nestedScrollView && view !== avatarPager &&
+            (view.canScrollHorizontally(-1) || view.canScrollHorizontally(1))
+        ) {
+            return true
         }
-        copy.offsetLocation(-tempScrollLoc[0].toFloat(), -tempScrollLoc[1].toFloat())
-        nestedScrollView.onTouchEvent(copy)
-        copy.recycle()
+        if (view is ViewGroup) {
+            for (i in view.childCount - 1 downTo 0) {
+                if (findHorizontalScrollableAt(view.getChildAt(i), rawX, rawY)) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private fun resetGestureFlags() {
@@ -1250,20 +1281,22 @@ class ProfileHeaderMotionController(
         openPhotoHapticFired = false
         startedFromScroll = false
         startedExpandedLocked = false
-        handedBackToScroll = false
+        scrollMovedInGesture = false
+        canStartHorizontal = false
+        totalAbsDragY = 0f
         suppressUntilUp = false
     }
 
-    private fun beginVerticalExpand(
+    private fun enterVerticalExpand(
         event: MotionEvent,
-        anchorRawY: Float,
+        initialOvershootPx: Float,
         fromScroll: Boolean,
         dispatchCancel: (MotionEvent) -> Unit
     ) {
         if (!geometryReady) captureNeutralGeometry()
         dragMode = DragMode.VERTICAL_EXPAND
-        downRawY = anchorRawY
         startedFromScroll = fromScroll
+        val pullRange = (if (startedExpandedLocked && isExpandedLocked) 165f else 195f) * density
         if (fromScroll) {
             if (nestedScrollView.scrollY != 0) {
                 nestedScrollView.scrollTo(0, 0)
@@ -1271,16 +1304,21 @@ class ProfileHeaderMotionController(
             nestedScrollView.stopNestedScroll()
             currentScrollY = 0
             collapseProgress = 0f
-            startExpandProgress = 0f
+            continuousScrollPos = 0f
+            rawExpand = (initialOvershootPx / pullRange.coerceAtLeast(1f)).coerceAtLeast(0f)
+            expandProgress = if (rawExpand > 1f) 1f + (rawExpand - 1f) * 0.32f else rawExpand
             resetVelocityTracker()
             velocityTracker?.addMovement(event)
         } else {
-            startExpandProgress = expandProgress
+            val baseRaw = if (expandProgress > 1f) 1f + (expandProgress - 1f) / 0.32f else expandProgress
+            rawExpand = baseRaw + initialOvershootPx / pullRange.coerceAtLeast(1f)
+            expandProgress = when {
+                rawExpand < 0f -> 0f
+                rawExpand > 1f -> 1f + (rawExpand - 1f) * 0.32f
+                else -> rawExpand
+            }
         }
-        if (handedBackToScroll) {
-            dispatchToNestedScrollView(event, MotionEvent.ACTION_CANCEL)
-            handedBackToScroll = false
-        } else if (!didCancelChildren) {
+        if (!didCancelChildren) {
             didCancelChildren = true
             val cancelEv = MotionEvent.obtain(event)
             cancelEv.action = MotionEvent.ACTION_CANCEL
@@ -1289,17 +1327,39 @@ class ProfileHeaderMotionController(
         }
     }
 
+    private fun enterContinuousScroll(scrollDeltaPx: Float) {
+        rawExpand = 0f
+        expandProgress = 0f
+        if (isExpandedLocked) {
+            isExpandedLocked = false
+            onExpandedLockChanged?.invoke(false)
+        }
+        startedExpandedLocked = false
+        startedFromScroll = false
+        openPhotoHapticFired = false
+        dragMode = DragMode.CONTINUOUS_SCROLL
+        val maxScroll = getMaxScrollY().toFloat()
+        continuousScrollPos = scrollDeltaPx.coerceIn(0f, maxScroll)
+        val targetScrollY = continuousScrollPos.toInt()
+        if (nestedScrollView.scrollY != targetScrollY) {
+            nestedScrollView.scrollTo(0, targetScrollY)
+        } else {
+            currentScrollY = targetScrollY
+            collapseProgress = computeCollapseProgress(targetScrollY)
+            applyState()
+        }
+    }
+
     /**
-     * Call from Activity.dispatchTouchEvent(ev) so pull-to-expand, pull-up-to-close,
-     * and pull-further-down-to-open-viewer work seamlessly in one continuous gesture
-     * (scrolling up to top flows straight into expand without lifting a finger, and
-     * dragging back past neutral flows straight back into scrolling).
+     * Call from Activity.dispatchTouchEvent(ev) so collapse (droplet), neutral, and
+     * expand (zoom) operate on a single continuous, unbounded vertical axis in either
+     * direction without lifting a finger or hitting a stop wall.
      *
      * Returns true when this controller consumed the event (Activity should return true).
      */
     fun onDispatchTouchEvent(event: MotionEvent, dispatchCancel: (MotionEvent) -> Unit): Boolean {
         if (!isAttached || isDisabled() || PrimeTransitions.areAnimationsDisabled(context)) {
-            if (dragMode != DragMode.NONE || handedBackToScroll) {
+            if (dragMode != DragMode.NONE) {
                 cancelActiveGesture(forceCollapseIfUnlocked = true)
             }
             return false
@@ -1307,7 +1367,7 @@ class ProfileHeaderMotionController(
         // No-photo mode has no avatar to zoom, so pull-to-expand / photo-open is disabled;
         // scrolling still drives the collapse droplet through onScrollChanged().
         if (isNoPhotoModeActive) {
-            if (dragMode != DragMode.NONE || handedBackToScroll) {
+            if (dragMode != DragMode.NONE) {
                 cancelActiveGesture(forceCollapseIfUnlocked = false)
             }
             return false
@@ -1325,9 +1385,12 @@ class ProfileHeaderMotionController(
                 downRawY = pointerRawY(event, ptrIdx)
                 lastRawX = downRawX
                 lastRawY = downRawY
-                startExpandProgress = expandProgress
+                rawExpand = if (expandProgress > 1f) 1f + (expandProgress - 1f) / 0.32f else expandProgress
+                continuousScrollPos = nestedScrollView.scrollY.toFloat()
+                prevObservedScrollY = nestedScrollView.scrollY
                 startedExpandedLocked = isExpandedLocked
-                startedFromScroll = nestedScrollView.scrollY > 2
+                startedFromScroll = nestedScrollView.scrollY > 0
+                canStartHorizontal = isPointInsideHorizontalScrollable(downRawX, downRawY)
                 if (!isExpandedLocked && expandProgress <= 0.01f &&
                     !isPointInsideViewOnScreen(nestedScrollView, downRawX, downRawY)
                 ) {
@@ -1341,7 +1404,7 @@ class ProfileHeaderMotionController(
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (suppressUntilUp) return false
-                return dragMode == DragMode.VERTICAL_EXPAND || handedBackToScroll
+                return dragMode == DragMode.VERTICAL_EXPAND || dragMode == DragMode.CONTINUOUS_SCROLL
             }
 
             MotionEvent.ACTION_POINTER_UP -> {
@@ -1357,10 +1420,9 @@ class ProfileHeaderMotionController(
                         downRawY = newRawY
                         lastRawX = newRawX
                         lastRawY = newRawY
-                        startExpandProgress = expandProgress
                     }
                 }
-                return dragMode == DragMode.VERTICAL_EXPAND || handedBackToScroll
+                return dragMode == DragMode.VERTICAL_EXPAND || dragMode == DragMode.CONTINUOUS_SCROLL
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -1373,8 +1435,7 @@ class ProfileHeaderMotionController(
                         snapExpandTo(target)
                         return true
                     }
-                    if (handedBackToScroll) {
-                        dispatchToNestedScrollView(event, MotionEvent.ACTION_CANCEL)
+                    if (dragMode == DragMode.CONTINUOUS_SCROLL) {
                         resetGestureFlags()
                         return true
                     }
@@ -1386,8 +1447,12 @@ class ProfileHeaderMotionController(
                         downRawY = newRawY
                         lastRawX = newRawX
                         lastRawY = newRawY
-                        startedFromScroll = nestedScrollView.scrollY > 2
+                        prevObservedScrollY = nestedScrollView.scrollY
+                        startedFromScroll = prevObservedScrollY > 0
                         startedExpandedLocked = isExpandedLocked
+                        rawExpand = if (expandProgress > 1f) 1f + (expandProgress - 1f) / 0.32f else expandProgress
+                        continuousScrollPos = prevObservedScrollY.toFloat()
+                        canStartHorizontal = isPointInsideHorizontalScrollable(newRawX, newRawY)
                         resetVelocityTracker()
                         velocityTracker?.addMovement(event)
                     }
@@ -1401,7 +1466,11 @@ class ProfileHeaderMotionController(
                 val dx = rawX - downRawX
                 val dy = rawY - downRawY
                 val prevScrollY = nestedScrollView.scrollY
-                val atTop = prevScrollY <= 2
+                if (prevScrollY != prevObservedScrollY) {
+                    scrollMovedInGesture = true
+                    prevObservedScrollY = prevScrollY
+                }
+                totalAbsDragY += abs(stepDy)
 
                 if (dragMode == DragMode.HORIZONTAL_HISTORY) {
                     lastRawX = rawX
@@ -1409,93 +1478,112 @@ class ProfileHeaderMotionController(
                     return false
                 }
 
+                var justEnteredExpand = false
                 if (dragMode == DragMode.NONE) {
                     val minSlop = (touchSlop * 0.85f).coerceAtLeast(6f * density)
-                    if (!handedBackToScroll && abs(dx) < minSlop && abs(dy) < minSlop) {
+                    val alreadyScrolling = startedFromScroll || scrollMovedInGesture || totalAbsDragY > minSlop
+                    if (!alreadyScrolling && abs(dx) < minSlop && abs(dy) < minSlop) {
                         lastRawX = rawX
                         lastRawY = rawY
                         return false
                     }
-                    if (!handedBackToScroll && !startedExpandedLocked && abs(dx) > abs(dy) * 1.10f) {
-                        // Horizontal swipe goes directly to ViewPager2 / horizontal carousels
+                    if (!startedExpandedLocked && !scrollMovedInGesture && canStartHorizontal &&
+                        abs(dx) > minSlop && abs(dx) > abs(dy) * 1.10f
+                    ) {
                         dragMode = DragMode.HORIZONTAL_HISTORY
                         lastRawX = rawX
                         lastRawY = rawY
                         return false
                     }
 
-                    if (handedBackToScroll) {
-                        val canTransitionToExpand = !isExpandedLocked &&
-                            stepDy > 0f &&
-                            (atTop || stepDy >= prevScrollY) &&
-                            !canChildScrollUpAt(rawX, rawY)
-                        if (canTransitionToExpand) {
-                            val consumeForScroll = prevScrollY.coerceAtLeast(0).toFloat()
-                            val anchorY = lastRawY + consumeForScroll.coerceAtMost(stepDy)
-                            beginVerticalExpand(event, anchorRawY = anchorY, fromScroll = true, dispatchCancel = dispatchCancel)
-                        } else {
-                            dispatchToNestedScrollView(event)
+                    val atTop = prevScrollY <= 2
+                    val draggingInExpanded = isExpandedLocked && abs(dy) > minSlop
+                    val pullingDownAtTop = !isExpandedLocked &&
+                        atTop &&
+                        stepDy > 0f &&
+                        (alreadyScrolling || dy > minSlop) &&
+                        !canChildScrollUpAt(rawX, rawY)
+                    val crossingTopFromScroll = !isExpandedLocked &&
+                        !atTop &&
+                        stepDy > 0f &&
+                        stepDy >= prevScrollY &&
+                        alreadyScrolling &&
+                        !canChildScrollUpAt(rawX, rawY)
+
+                    when {
+                        draggingInExpanded -> {
+                            enterVerticalExpand(event, initialOvershootPx = stepDy, fromScroll = false, dispatchCancel = dispatchCancel)
+                            justEnteredExpand = true
+                        }
+                        pullingDownAtTop -> {
+                            val fromScroll = startedFromScroll || scrollMovedInGesture
+                            val overshoot = if (fromScroll) (stepDy - prevScrollY.toFloat()).coerceAtLeast(0f) else stepDy
+                            enterVerticalExpand(event, initialOvershootPx = overshoot, fromScroll = fromScroll, dispatchCancel = dispatchCancel)
+                            justEnteredExpand = true
+                        }
+                        crossingTopFromScroll -> {
+                            val overshoot = (stepDy - prevScrollY.toFloat()).coerceAtLeast(0f)
+                            enterVerticalExpand(event, initialOvershootPx = overshoot, fromScroll = true, dispatchCancel = dispatchCancel)
+                            justEnteredExpand = true
+                        }
+                        else -> {
                             lastRawX = rawX
                             lastRawY = rawY
-                            return true
-                        }
-                    } else {
-                        val draggingInExpanded = isExpandedLocked && abs(dy) > minSlop
-                        val pullingDownAtTop = !isExpandedLocked &&
-                            atTop &&
-                            stepDy > 0f &&
-                            dy > minSlop &&
-                            !canChildScrollUpAt(rawX, rawY)
-                        val crossingTopFromScroll = !isExpandedLocked &&
-                            !atTop &&
-                            stepDy > 0f &&
-                            dy > minSlop &&
-                            stepDy >= prevScrollY &&
-                            !canChildScrollUpAt(rawX, rawY)
-
-                        when {
-                            draggingInExpanded -> {
-                                beginVerticalExpand(event, anchorRawY = rawY, fromScroll = false, dispatchCancel = dispatchCancel)
-                            }
-                            pullingDownAtTop -> {
-                                val fromScroll = startedFromScroll
-                                val anchorY = if (fromScroll) lastRawY else rawY
-                                beginVerticalExpand(event, anchorRawY = anchorY, fromScroll = fromScroll, dispatchCancel = dispatchCancel)
-                            }
-                            crossingTopFromScroll -> {
-                                val consumeForScroll = prevScrollY.coerceAtLeast(0).toFloat()
-                                val anchorY = lastRawY + consumeForScroll.coerceAtMost(stepDy)
-                                beginVerticalExpand(event, anchorRawY = anchorY, fromScroll = true, dispatchCancel = dispatchCancel)
-                            }
-                            else -> {
-                                lastRawX = rawX
-                                lastRawY = rawY
-                                return false
-                            }
+                            return false
                         }
                     }
                 }
 
-                if (dragMode == DragMode.VERTICAL_EXPAND) {
-                    val pullRange = if (isExpandedLocked) 165f * density else 195f * density
-                    val delta = (rawY - downRawY) / pullRange.coerceAtLeast(1f)
-                    val raw = startExpandProgress + delta
-                    // Seamless handback to NestedScrollView when pushing back up past neutral 0
-                    if (raw < 0f && !isExpandedLocked && !startedExpandedLocked) {
-                        expandProgress = 0f
+                if (dragMode == DragMode.CONTINUOUS_SCROLL) {
+                    val nextPos = continuousScrollPos - stepDy
+                    if (nextPos < 0f && !canChildScrollUpAt(rawX, rawY)) {
+                        val overshootPx = -nextPos
+                        continuousScrollPos = 0f
+                        if (nestedScrollView.scrollY != 0) {
+                            nestedScrollView.scrollTo(0, 0)
+                        }
+                        currentScrollY = 0
+                        collapseProgress = 0f
+                        startedFromScroll = true
+                        startedExpandedLocked = false
+                        openPhotoHapticFired = false
+                        dragMode = DragMode.VERTICAL_EXPAND
+                        val pullRange = 195f * density
+                        rawExpand = overshootPx / pullRange
+                        expandProgress = if (rawExpand > 1f) 1f + (rawExpand - 1f) * 0.32f else rawExpand
+                        resetVelocityTracker()
+                        velocityTracker?.addMovement(event)
                         applyState()
-                        dragMode = DragMode.NONE
-                        startedFromScroll = false
-                        handedBackToScroll = true
-                        dispatchToNestedScrollView(event, MotionEvent.ACTION_DOWN)
+                    } else {
+                        val maxScroll = getMaxScrollY().toFloat()
+                        continuousScrollPos = nextPos.coerceIn(0f, maxScroll)
+                        val targetScrollY = continuousScrollPos.toInt()
+                        if (nestedScrollView.scrollY != targetScrollY) {
+                            nestedScrollView.scrollTo(0, targetScrollY)
+                        }
+                    }
+                    lastRawX = rawX
+                    lastRawY = rawY
+                    return true
+                }
+
+                if (dragMode == DragMode.VERTICAL_EXPAND) {
+                    val pullRange = (if (startedExpandedLocked && isExpandedLocked) 165f else 195f) * density
+                    if (!justEnteredExpand) {
+                        rawExpand += stepDy / pullRange.coerceAtLeast(1f)
+                    }
+                    // Unbounded transition past neutral 0 straight into continuous scrolling & droplet collapse
+                    if (rawExpand < 0f) {
+                        val scrollDeltaPx = (-rawExpand) * pullRange
+                        enterContinuousScroll(scrollDeltaPx)
                         lastRawX = rawX
                         lastRawY = rawY
                         return true
                     }
-                    expandProgress = when {
-                        raw < 0f -> 0f
-                        raw > 1f -> 1f + (raw - 1f) * 0.32f
-                        else -> raw
+                    expandProgress = if (rawExpand > 1f) {
+                        1f + (rawExpand - 1f) * 0.32f
+                    } else {
+                        rawExpand
                     }
                     if (isExpandedLocked && startedExpandedLocked && expandProgress >= 1.12f && !openPhotoHapticFired) {
                         openPhotoHapticFired = true
@@ -1520,23 +1608,26 @@ class ProfileHeaderMotionController(
                     suppressUntilUp = false
                     return false
                 }
-                if (handedBackToScroll) {
-                    dispatchToNestedScrollView(event)
-                    resetGestureFlags()
-                    return true
-                }
-                val wasExpanding = dragMode == DragMode.VERTICAL_EXPAND
                 val wasCanceled = event.actionMasked == MotionEvent.ACTION_CANCEL
+                val wasContinuousScroll = dragMode == DragMode.CONTINUOUS_SCROLL
+                val wasExpanding = dragMode == DragMode.VERTICAL_EXPAND
                 val wasFromScroll = startedFromScroll
                 val wasStartedLocked = startedExpandedLocked
                 val vy = if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
                     velocityTracker?.addMovement(event)
-                    velocityTracker?.computeCurrentVelocity(1000)
+                    velocityTracker?.computeCurrentVelocity(1000, maxFlingVelocity.toFloat())
                     velocityTracker?.getYVelocity(activePointerId) ?: 0f
                 } else {
                     0f
                 }
                 resetGestureFlags()
+
+                if (wasContinuousScroll) {
+                    if (!wasCanceled && abs(vy) > minFlingVelocity && nestedScrollView.scrollY > 0) {
+                        nestedScrollView.fling((-vy).toInt())
+                    }
+                    return true
+                }
 
                 if (wasExpanding) {
                     if (!wasCanceled && wasStartedLocked && isExpandedLocked &&
@@ -1565,8 +1656,10 @@ class ProfileHeaderMotionController(
     }
 
     private fun snapExpandTo(target: Float) {
+        val clamped = target.coerceIn(0f, 1f)
+        rawExpand = expandProgress
         expandValueHolder.value = expandProgress
-        expandSpring.animateToFinalPosition(target.coerceIn(0f, 1f))
+        expandSpring.animateToFinalPosition(clamped)
     }
 
     private fun applyState() {
@@ -1765,7 +1858,7 @@ class ProfileHeaderMotionController(
                 photoCard.outlineSpotShadowColor = Color.TRANSPARENT
                 photoCard.outlineAmbientShadowColor = Color.TRANSPARENT
             }
-            if (!isCustomOutlineActive) {
+            if (!isCustomOutlineActive || photoCard.clipToOutline) {
                 photoCard.outlineProvider = dynamicOutlineProvider
                 photoCard.clipToOutline = false
                 isCustomOutlineActive = true
@@ -2154,7 +2247,7 @@ class ProfileHeaderMotionController(
             photoCard.outlineSpotShadowColor = shadowColor
             photoCard.outlineAmbientShadowColor = shadowColor
         }
-        if (!isCustomOutlineActive) {
+        if (!isCustomOutlineActive || !photoCard.clipToOutline) {
             photoCard.outlineProvider = dynamicOutlineProvider
             photoCard.clipToOutline = true
             isCustomOutlineActive = true
