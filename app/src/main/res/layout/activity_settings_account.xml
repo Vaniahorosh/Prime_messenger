@@ -1136,21 +1136,19 @@
         android:elevation="12dp"
         android:visibility="gone">
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
             android:minHeight="56dp"
-            android:orientation="horizontal"
             android:paddingHorizontal="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp">
+            android:paddingVertical="8dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStickyBack"
                 style="@style/Widget.Material3.Button.Icon"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:layout_gravity="start|center_vertical"
                 android:contentDescription="@string/action_back"
                 android:insetLeft="0dp"
                 android:insetTop="0dp"
@@ -1167,32 +1165,37 @@
                 app:iconTint="@color/prime_text_primary" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="56dp">
 
                 <TextView
                     android:id="@+id/tvStickyName"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
                     android:singleLine="true"
+                    android:text="@string/settings_account_title"
                     android:textColor="@color/prime_text_primary"
-                    android:textSize="16sp"
-                    tools:text="Имя пользователя" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/tvStickyStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="в сети"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:singleLine="true"
                     android:textColor="@color/prime_text_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="12sp"
+                    tools:text="alex_dev" />
             </LinearLayout>
-        </LinearLayout>
+        </FrameLayout>
     </eightbitlab.com.blurview.BlurView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

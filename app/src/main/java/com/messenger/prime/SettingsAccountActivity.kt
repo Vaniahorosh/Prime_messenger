@@ -783,19 +783,21 @@ class SettingsAccountActivity : BaseSettingsDetailActivity() {
     private fun bindHeroAccountPreview(displayName: String, username: String, status: String = "") {
         val safeName = displayName.ifBlank { currentNameInDB.ifBlank { getString(R.string.settings_default_me) } }
         b.tvHeroAccountName.text = safeName
-        b.tvStickyName.text = safeName
+        b.tvStickyName.setText(R.string.settings_account_title)
 
         val cleanUsername = AccountManager.normalizeUsername(username)
         val accentColor = ColorAccentManager.getCurrentAccentColor(this)
         if (cleanUsername.isNotEmpty()) {
             b.tvHeroUsername.text = "@$cleanUsername"
             b.tvHeroUsername.setTextColor(accentColor)
-            b.tvStickyStatus.text = "@$cleanUsername"
+            b.tvStickyStatus.text = cleanUsername
+            b.tvStickyStatus.visibility = View.VISIBLE
             b.cardAccountUsername.isClickable = true
         } else {
             b.tvHeroUsername.setText(R.string.settings_account_username_not_set)
             b.tvHeroUsername.setTextColor(ContextCompat.getColor(this, R.color.prime_text_secondary))
-            b.tvStickyStatus.text = getString(R.string.settings_status_online_lower)
+            b.tvStickyStatus.text = ""
+            b.tvStickyStatus.visibility = View.GONE
             b.cardAccountUsername.isClickable = false
         }
 
