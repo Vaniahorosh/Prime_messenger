@@ -154,6 +154,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -334,62 +335,112 @@ fun AnimatedSwipeableBottomSheet(
 }
 
 @Composable
-fun RadarAnimation() {
+fun RadarAnimation(size: androidx.compose.ui.unit.Dp = 56.dp) {
     val context = LocalContext.current
     val accentColor = remember(context) { Color(ColorAccentManager.getCurrentAccentColor(context)) }
     val areAnimDisabled = remember(context) { PrimeTransitions.areAnimationsDisabled(context) }
 
     if (areAnimDisabled) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(100.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = 0.08f))
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .scale(1.2f)
-                    .alpha(0.6f)
-                    .border(1.5.dp, accentColor, CircleShape)
+                    .fillMaxSize(0.76f)
+                    .border(1.dp, accentColor.copy(alpha = 0.32f), CircleShape)
             )
             Icon(
                 painter = painterResource(id = R.drawable.ic_prime_statusbar),
                 contentDescription = null,
                 tint = accentColor,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(size * 0.38f)
             )
         }
         return
     }
 
-    val infiniteTransition = rememberInfiniteTransition()
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.5f,
-        targetValue = 2.4f,
+    val infiniteTransition = rememberInfiniteTransition(label = "peer_radar")
+    val wave1 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
+            animation = tween(1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
-        )
+        ),
+        label = "radar_wave_1"
     )
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 0f,
+    val wave2 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
+            animation = tween(1800, delayMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
-        )
+        ),
+        label = "radar_wave_2"
     )
 
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(100.dp)) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .clipToBounds()
+            .clip(CircleShape)
+            .background(accentColor.copy(alpha = 0.08f))
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .scale(scale)
-                .alpha(alpha)
-                .border(1.5.dp, accentColor, CircleShape)
+                .scale(0.38f + wave1 * 0.62f)
+                .alpha((1f - wave1) * 0.48f)
+                .border(1.dp, accentColor, CircleShape)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(0.38f + wave2 * 0.62f)
+                .alpha((1f - wave2) * 0.48f)
+                .border(1.dp, accentColor, CircleShape)
         )
         Icon(
             painter = painterResource(id = R.drawable.ic_prime_statusbar),
             contentDescription = null,
             tint = accentColor,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(size * 0.38f)
         )
+    }
+}
+
+@Composable
+private fun SignalStrengthBars(
+    rssi: Short?,
+    activeColor: Color,
+    mutedColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val activeBars = when {
+        rssi == null || rssi == Short.MIN_VALUE -> 1
+        rssi >= -62 -> 3
+        rssi >= -78 -> 2
+        else -> 1
+    }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        listOf(5.dp, 8.dp, 11.dp).forEachIndexed { index, barHeight ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(barHeight)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(if (index < activeBars) activeColor else mutedColor)
+            )
+        }
     }
 }
 
@@ -4152,6 +4203,10 @@ class ChatListActivity : AppCompatActivity() {
         val onAccentColor = remember(accentColorInt) { Color(ColorAccentManager.getOnAccentColor(accentColorInt)) }
         val textPrimary = Color(ContextCompat.getColor(context, R.color.prime_text_primary))
         val textSecondary = Color(ContextCompat.getColor(context, R.color.prime_text_secondary))
+        val surfaceColor = Color(ContextCompat.getColor(context, R.color.prime_surface))
+        val subtleSurface = Color(ContextCompat.getColor(context, R.color.prime_search_bg))
+        val dividerColor = Color(ContextCompat.getColor(context, R.color.prime_divider))
+        val dangerColor = Color(ContextCompat.getColor(context, R.color.prime_danger))
         val islandStroke = Color(ContextCompat.getColor(context, R.color.chat_island_stroke))
         val blurOverlay = Color(getDefaultBlurOverlayColor(context))
 
@@ -4170,21 +4225,22 @@ class ChatListActivity : AppCompatActivity() {
                 ) { dismissSheet ->
                     val versionName = try {
                         packageManager.getPackageInfo(packageName, 0).versionName ?: "Beta 0.45"
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         "Beta 0.45"
                     }
-                    val myVerCode = try { ChatPersonActivity.getAppVersionCode(this@ChatListActivity) } catch (e: Exception) { 1 }
 
                     Text(
-                        text = "Поиск Prime-собеседников",
+                        text = "Поиск собеседника",
                         color = textPrimary,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Ваш ID: $packageName • Prime $versionName",
+                        text = "Bluetooth рядом • Prime $versionName",
                         color = textSecondary,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp)
                     )
 
@@ -4266,57 +4322,105 @@ class ChatListActivity : AppCompatActivity() {
                     }
 
                     if (isScanningState.value) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(subtleSurface)
+                                .border(BorderStroke(1.dp, dividerColor), RoundedCornerShape(20.dp))
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(90.dp)) {
-                                RadarAnimation()
+                            RadarAnimation(size = 56.dp)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (primeOnlyDevices.isEmpty()) "Идет разовый поиск собеседников..." else "Найдено Prime: ${primeOnlyDevices.size}",
+                                    text = if (primeOnlyDevices.isEmpty()) "Поиск поблизости" else "Найдено Prime: ${primeOnlyDevices.size}",
+                                    color = textPrimary,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (primeOnlyDevices.isEmpty()) "Устройства Prime появятся первыми" else "Сканирование Bluetooth активно",
                                     color = textSecondary,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             OutlinedButton(
                                 onClick = { stopBluetoothScan() },
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(ContextCompat.getColor(context, R.color.prime_danger))),
-                                border = BorderStroke(1.dp, Color(ContextCompat.getColor(context, R.color.prime_danger)).copy(alpha = 0.45f))
+                                modifier = Modifier.height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = dangerColor),
+                                border = BorderStroke(1.dp, dangerColor.copy(alpha = 0.35f))
                             ) {
-                                Text("Остановить поиск", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                Text("Стоп", fontWeight = FontWeight.Medium, fontSize = 13.sp)
                             }
                         }
                     } else {
                         Button(
                             onClick = { startUnifiedSearchAndDiscoverable() },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = onAccentColor)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentColor,
+                                contentColor = onAccentColor
+                            )
                         ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_search),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text("Найти собеседников", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         }
                     }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // 1. HORIZONTAL LAZYROW for Prime Users (Nearest by RSSI first)
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // 1. Horizontal Prime peers section (nearest RSSI first)
                     if (allPrimeList.isNotEmpty()) {
-                        Text(
-                            text = "Prime-собеседники (${allPrimeList.size})",
-                            color = accentColor,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Prime рядом",
+                                color = textPrimary,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${allPrimeList.size}",
+                                color = accentColor,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(accentColor.copy(alpha = 0.12f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
 
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 12.dp),
+                                .padding(bottom = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(allPrimeList, key = { "prime_row_" + it.first.address }) { (device, isPaired) ->
@@ -4340,18 +4444,17 @@ class ChatListActivity : AppCompatActivity() {
                                 val proximityText = if (!isPaired) {
                                     if (rssi != null && rssi != Short.MIN_VALUE) {
                                         when {
-                                            rssi >= -62 -> "Около 1-3м ($rssi dBm)"
-                                            rssi >= -78 -> "Около 5-8м ($rssi dBm)"
-                                            else -> "В радиусе ($rssi dBm)"
+                                            rssi >= -62 -> "Очень близко"
+                                            rssi >= -78 -> "Рядом"
+                                            else -> "В радиусе"
                                         }
                                     } else "Новый"
-                                } else "Сопряжен"
+                                } else "Сопряжён"
 
                                 Card(
                                     modifier = Modifier
-                                        .width(122.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .border(1.5.dp, Color(0xFF00E676), RoundedCornerShape(16.dp))
+                                        .width(136.dp)
+                                        .clip(RoundedCornerShape(20.dp))
                                         .clickable {
                                             dismissSheet {
                                                 isContactDialogVisible.value = false
@@ -4359,26 +4462,31 @@ class ChatListActivity : AppCompatActivity() {
                                                 navigateToChatPerson(devName, devMac, useExistingSocket = false)
                                             }
                                         },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0x3300E676))
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = CardDefaults.cardColors(containerColor = surfaceColor),
+                                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Box(contentAlignment = Alignment.BottomEnd) {
                                             CachedAvatarView(
                                                 name = devName,
                                                 macAddress = devMac,
-                                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
+                                                modifier = Modifier
+                                                    .size(52.dp)
+                                                    .clip(RoundedCornerShape(16.dp))
                                             )
                                             Box(
                                                 modifier = Modifier
                                                     .size(12.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color(0xFF00E676))
-                                                    .border(1.dp, Color.Black, CircleShape)
+                                                    .background(accentColor)
+                                                    .border(2.dp, surfaceColor, CircleShape)
                                             )
                                         }
 
@@ -4386,22 +4494,37 @@ class ChatListActivity : AppCompatActivity() {
 
                                         Text(
                                             text = devName,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
+                                            color = textPrimary,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
                                         )
 
-                                        Text(
-                                            text = proximityText,
-                                            color = if (rssi != null && rssi >= -62) Color(0xFF00E676) else Color.White.copy(alpha = 0.7f),
-                                            fontSize = 10.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
 
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            if (!isPaired && rssi != null && rssi != Short.MIN_VALUE) {
+                                                SignalStrengthBars(
+                                                    rssi = rssi,
+                                                    activeColor = accentColor,
+                                                    mutedColor = dividerColor
+                                                )
+                                            }
+                                            Text(
+                                                text = proximityText,
+                                                color = if (!isPaired && rssi != null && rssi >= -62) accentColor else textSecondary,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(10.dp))
 
                                         Button(
                                             onClick = {
@@ -4412,11 +4535,16 @@ class ChatListActivity : AppCompatActivity() {
                                                 }
                                             },
                                             shape = RoundedCornerShape(12.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color.Black),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                            modifier = Modifier.fillMaxWidth().height(28.dp)
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = accentColor,
+                                                contentColor = onAccentColor
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(34.dp)
                                         ) {
-                                            Text("Связь", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                            Text("Написать", fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -4424,22 +4552,37 @@ class ChatListActivity : AppCompatActivity() {
                         }
                     }
 
-                    // 2. VERTICAL LAZYCOLUMN for Other Discovered Non-Audio Devices (Sorted by RSSI)
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 260.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (otherDevices.isNotEmpty()) {
-                            item {
-                                Text(
-                                    text = "Другие устройства (${otherDevices.size})",
-                                    color = Color.White.copy(alpha = 0.6f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                )
-                            }
+                    // 2. Vertical list for other discovered non-audio devices (sorted by RSSI)
+                    if (otherDevices.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Другие устройства",
+                                color = textSecondary,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${otherDevices.size}",
+                                color = textSecondary,
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(subtleSurface)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
 
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             items(otherDevices, key = { "other_dev_" + it.first.address }) { (device, isPaired) ->
                                 val devMac = device.address
                                 val knownContact = chatListState.find { it.id.equals(devMac, ignoreCase = true) }
@@ -4458,21 +4601,24 @@ class ChatListActivity : AppCompatActivity() {
                                 val devName = DeviceAnonymizer.sanitizeDisplayName(rawName, devMac)
                                 val rssi = deviceRssiMap[devMac]
 
-                                val statusSubText = if (isPaired) "Ранее сопряжено" else {
-                                    if (rssi != null && rssi != Short.MIN_VALUE) {
-                                        when {
-                                            rssi >= -62 -> "Очень близко (~1-3м)"
-                                            rssi >= -78 -> "Рядом (~5-8м)"
-                                            else -> "В радиусе действия ($rssi dBm)"
-                                        }
-                                    } else "Устройство поблизости"
+                                val statusSubText = if (isPaired) {
+                                    "Ранее сопряжено"
+                                } else if (rssi != null && rssi != Short.MIN_VALUE) {
+                                    when {
+                                        rssi >= -62 -> "Очень близко • $rssi dBm"
+                                        rssi >= -78 -> "Рядом • $rssi dBm"
+                                        else -> "В радиусе • $rssi dBm"
+                                    }
+                                } else {
+                                    "Устройство поблизости"
                                 }
 
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0x0AFFFFFF))
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(surfaceColor)
+                                        .border(BorderStroke(1.dp, dividerColor), RoundedCornerShape(16.dp))
                                         .clickable {
                                             dismissSheet {
                                                 isContactDialogVisible.value = false
@@ -4480,15 +4626,50 @@ class ChatListActivity : AppCompatActivity() {
                                                 navigateToChatPerson(devName, devMac, useExistingSocket = false)
                                             }
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    CachedAvatarView(name = devName, macAddress = devMac, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)))
+                                    CachedAvatarView(
+                                        name = devName,
+                                        macAddress = devMac,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = devName, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                        Text(text = statusSubText, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+                                        Text(
+                                            text = devName,
+                                            color = textPrimary,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        ) {
+                                            if (!isPaired && rssi != null && rssi != Short.MIN_VALUE) {
+                                                SignalStrengthBars(
+                                                    rssi = rssi,
+                                                    activeColor = accentColor.copy(alpha = 0.85f),
+                                                    mutedColor = dividerColor
+                                                )
+                                            }
+                                            Text(
+                                                text = statusSubText,
+                                                color = textSecondary,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Button(
                                         onClick = {
                                             dismissSheet {
@@ -4498,24 +4679,55 @@ class ChatListActivity : AppCompatActivity() {
                                             }
                                         },
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0x33FFFFFF), contentColor = Color.White),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = subtleSurface,
+                                            contentColor = textPrimary
+                                        ),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(32.dp)
+                                        elevation = ButtonDefaults.buttonElevation(
+                                            defaultElevation = 0.dp,
+                                            pressedElevation = 0.dp
+                                        ),
+                                        modifier = Modifier.height(34.dp)
                                     ) {
-                                        Text("Проверить", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                        Text("Открыть", fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                     }
                                 }
                             }
                         }
                     }
 
-                    if (primeOnlyDevices.isEmpty() && otherDevices.isEmpty() && !isScanningState.value) {
-                        Text(
-                            text = "Устройства не найдены поблизости",
-                            color = Color.White.copy(alpha = 0.5f),
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                    if (allPrimeList.isEmpty() && otherDevices.isEmpty() && !isScanningState.value) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(subtleSurface)
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_search),
+                                contentDescription = null,
+                                tint = textSecondary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Поблизости никого не найдено",
+                                color = textPrimary,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Убедитесь, что Bluetooth включён на обоих устройствах",
+                                color = textSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
 
