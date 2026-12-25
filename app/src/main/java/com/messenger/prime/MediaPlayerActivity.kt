@@ -438,7 +438,7 @@ class MediaPlayerActivity : AppCompatActivity() {
     }
 
     private var adapter: MediaPagerAdapter? = null
-    private var areControlsVisible = false
+    private var areControlsVisible = true
     private val handler = Handler(Looper.getMainLooper())
     private val autoHideControlsRunnable = Runnable { hideControls() }
 
@@ -805,10 +805,14 @@ class MediaPlayerActivity : AppCompatActivity() {
             topOverlay.animate().cancel()
             bottomOverlay.animate().cancel()
             btnPlayPause.animate().cancel()
+            btnFullscreenTop.animate().cancel()
             blurMediaCounterBadge?.animate()?.cancel()
             topOverlay.alpha = 0f
             bottomOverlay.alpha = 0f
             btnPlayPause.alpha = 0f
+            if (btnFullscreenTop.visibility == View.VISIBLE) {
+                btnFullscreenTop.alpha = 0f
+            }
             blurMediaCounterBadge?.alpha = 0f
             viewPager.alpha = 0f
 
@@ -1116,6 +1120,12 @@ class MediaPlayerActivity : AppCompatActivity() {
             btnPlayPause.scaleX = 0.8f
             btnPlayPause.scaleY = 0.8f
         }
+        if (btnFullscreenTop.visibility == View.VISIBLE) {
+            btnFullscreenTop.animate().cancel()
+            btnFullscreenTop.alpha = 0f
+            btnFullscreenTop.scaleX = 0.8f
+            btnFullscreenTop.scaleY = 0.8f
+        }
 
         updateHeroFrame(
             vpW, vpH,
@@ -1200,6 +1210,17 @@ class MediaPlayerActivity : AppCompatActivity() {
                 .start()
         }
 
+        if (isCurrentVideo && btnFullscreenTop.visibility == View.VISIBLE) {
+            btnFullscreenTop.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(240)
+                .setStartDelay(chromeDelay)
+                .setInterpolator(heroEnterInterpolator)
+                .start()
+        }
+
         if (blurMediaCounterBadge?.visibility == View.VISIBLE) {
             blurMediaCounterBadge?.animate()?.cancel()
             blurMediaCounterBadge?.alpha = 0f
@@ -1209,6 +1230,11 @@ class MediaPlayerActivity : AppCompatActivity() {
                 ?.setStartDelay(chromeDelay)
                 ?.setInterpolator(heroEnterInterpolator)
                 ?.start()
+        }
+
+        if (areControlsVisible && isCurrentVideo && !isCurrentExternalWeb) {
+            handler.removeCallbacks(autoHideControlsRunnable)
+            handler.postDelayed(autoHideControlsRunnable, 2800L)
         }
     }
 
