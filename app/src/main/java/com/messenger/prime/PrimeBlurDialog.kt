@@ -129,22 +129,35 @@ object PrimeBlurDialog {
 
         (btnPositive.parent as? View)?.visibility = if (positiveText.isNotEmpty() || negativeText != null) View.VISIBLE else View.GONE
 
-        // Restrained M3E entrance transition
-        if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(activity)) {
-            val density = activity.resources.displayMetrics.density
-            blurCard.alpha = 0f
-            blurCard.scaleX = 0.94f
-            blurCard.scaleY = 0.94f
-            blurCard.translationY = 16f * density
+        // Restrained M3E entrance transition + blur lifecycle refresh
+        dialog.setOnShowListener {
+            if (blurCard != null) {
+                blurCard.post {
+                    if (dialog.isShowing) {
+                        setBlurAutoUpdateSafe(blurCard, true)
+                        blurCard.invalidate()
+                    }
+                }
+                if (!PrimeTransitions.areAnimationsDisabled(activity)) {
+                    val density = activity.resources.displayMetrics.density
+                    blurCard.alpha = 0f
+                    blurCard.scaleX = 0.94f
+                    blurCard.scaleY = 0.94f
+                    blurCard.translationY = 16f * density
 
-            blurCard.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .translationY(0f)
-                .setDuration(200L)
-                .setInterpolator(FastOutSlowInInterpolator())
-                .start()
+                    blurCard.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .translationY(0f)
+                        .setDuration(200L)
+                        .setInterpolator(FastOutSlowInInterpolator())
+                        .start()
+                }
+            }
+        }
+        dialog.setOnDismissListener {
+            setBlurAutoUpdateSafe(blurCard, false)
         }
 
         dialog.show()

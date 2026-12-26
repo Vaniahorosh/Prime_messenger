@@ -362,12 +362,22 @@ class BrowserBottomSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onDismiss(dialog: DialogInterface) {
         PrimePredictiveBack.isGestureLocked = false
+        if (::layoutBottomBarContainer.isInitialized) {
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, false)
+            com.messenger.prime.setBlurAutoUpdateSafe(btnRestorePanel, false)
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutFindInPage, false)
+        }
         super.onDismiss(dialog)
     }
 
     override fun onDestroyView() {
         inactivityHandler.removeCallbacksAndMessages(null)
         PrimePredictiveBack.isGestureLocked = false
+        if (::layoutBottomBarContainer.isInitialized) {
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutBottomBarContainer, false)
+            com.messenger.prime.setBlurAutoUpdateSafe(btnRestorePanel, false)
+            com.messenger.prime.setBlurAutoUpdateSafe(layoutFindInPage, false)
+        }
         exitCustomFullscreenView()
         pendingFilePathCallback?.onReceiveValue(null)
         pendingFilePathCallback = null

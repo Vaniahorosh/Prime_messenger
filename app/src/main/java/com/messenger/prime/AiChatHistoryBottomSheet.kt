@@ -44,6 +44,12 @@ class AiChatHistoryBottomSheet(
                 behavior.skipCollapsed = true
                 behavior.isFitToContents = true
             }
+            b.blurViewHistorySheet.post {
+                if (d.isShowing) {
+                    setBlurAutoUpdateSafe(b.blurViewHistorySheet, true)
+                    b.blurViewHistorySheet.invalidate()
+                }
+            }
         }
 
         if (d.window != null) {
@@ -75,6 +81,7 @@ class AiChatHistoryBottomSheet(
         }
 
         d.setOnDismissListener {
+            setBlurAutoUpdateSafe(b.blurViewHistorySheet, false)
             dialog = null
             binding = null
         }

@@ -997,21 +997,32 @@ class SettingsChatActivity : BaseSettingsDetailActivity() {
         }
 
         dialog.setOnShowListener {
-            if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(this)) {
-                val density = resources.displayMetrics.density
-                blurCard.alpha = 0f
-                blurCard.scaleX = 0.94f
-                blurCard.scaleY = 0.94f
-                blurCard.translationY = 16f * density
-                blurCard.animate()
-                    .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .translationY(0f)
-                    .setDuration(200L)
-                    .setInterpolator(FastOutSlowInInterpolator())
-                    .start()
+            if (blurCard != null) {
+                blurCard.post {
+                    if (dialog.isShowing) {
+                        setBlurAutoUpdateSafe(blurCard, true)
+                        blurCard.invalidate()
+                    }
+                }
+                if (!PrimeTransitions.areAnimationsDisabled(this)) {
+                    val density = resources.displayMetrics.density
+                    blurCard.alpha = 0f
+                    blurCard.scaleX = 0.94f
+                    blurCard.scaleY = 0.94f
+                    blurCard.translationY = 16f * density
+                    blurCard.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .translationY(0f)
+                        .setDuration(200L)
+                        .setInterpolator(FastOutSlowInInterpolator())
+                        .start()
+                }
             }
+        }
+        dialog.setOnDismissListener {
+            setBlurAutoUpdateSafe(blurCard, false)
         }
 
         val initialOverride = ChatBubbleStyleManager.getConfig(this).outgoingColorOverride

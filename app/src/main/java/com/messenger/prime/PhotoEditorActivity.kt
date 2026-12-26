@@ -3797,21 +3797,32 @@ class PhotoEditorActivity : AppCompatActivity() {
             win.setDimAmount(0.35f)
         }
         dialog.setOnShowListener {
-            if (blurCard != null && !PrimeTransitions.areAnimationsDisabled(this)) {
-                val density = resources.displayMetrics.density
-                blurCard.alpha = 0f
-                blurCard.scaleX = 0.94f
-                blurCard.scaleY = 0.94f
-                blurCard.translationY = 16f * density
-                blurCard.animate()
-                    .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .translationY(0f)
-                    .setDuration(200L)
-                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
-                    .start()
+            if (blurCard != null) {
+                blurCard.post {
+                    if (dialog.isShowing) {
+                        setBlurAutoUpdateSafe(blurCard, true)
+                        blurCard.invalidate()
+                    }
+                }
+                if (!PrimeTransitions.areAnimationsDisabled(this)) {
+                    val density = resources.displayMetrics.density
+                    blurCard.alpha = 0f
+                    blurCard.scaleX = 0.94f
+                    blurCard.scaleY = 0.94f
+                    blurCard.translationY = 16f * density
+                    blurCard.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .translationY(0f)
+                        .setDuration(200L)
+                        .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                        .start()
+                }
             }
+        }
+        dialog.setOnDismissListener {
+            setBlurAutoUpdateSafe(blurCard, false)
         }
 
         fun updateDialogColors(db: DialogColorPickerBinding, color: Int) {

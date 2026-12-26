@@ -221,6 +221,7 @@ fun getFrostedGlassBorderColor(darkTheme: Boolean): Color {
 
 @JvmOverloads
 fun resolveGlassBlurRadius(requestedRadius: Float, level: Int = DEFAULT_BLUR_INTENSITY): Float {
+    if (requestedRadius <= 0f) return 0f
     val clampedLevel = level.coerceIn(0, 100)
     if (clampedLevel <= 0) return 0f
     val maxRadius = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -343,8 +344,22 @@ private fun View.containsView(target: View?): Boolean {
 }
 
 /**
+ * Returns true if this [BlurTarget] is not nested inside another [BlurTarget].
+ * Prevents popups/dialogs from grabbing tiny sub-targets (such as avatarBlurTarget,
+ * blurPreviewTarget, or languageHeroBlurTarget) instead of the screen/pane target.
+ */
+private fun BlurTarget.isTopLevelTarget(): Boolean {
+    var p = parent
+    while (p != null) {
+        if (p is BlurTarget) return false
+        p = p.parent
+    }
+    return true
+}
+
+/**
  * Finds the best BlurTarget inside [root] that does not contain [blurView].
- * Prefers R.id.blurTarget first, then performs a breadth-first search for any BlurTarget.
+ * Prefers R.id.blurTarget first, then top-level BlurTargets, and finally any BlurTarget.
  */
 fun findBlurTarget(root: View?, blurView: View? = null): BlurTarget? {
     val rootGroup = root as? ViewGroup ?: return null
@@ -352,12 +367,18 @@ fun findBlurTarget(root: View?, blurView: View? = null): BlurTarget? {
     if (preferred is BlurTarget && !preferred.containsView(blurView)) {
         return preferred
     }
+    var fallbackTarget: BlurTarget? = null
     val queue = ArrayDeque<View>()
     queue.add(rootGroup)
     while (queue.isNotEmpty()) {
         val current = queue.removeFirst()
         if (current is BlurTarget && !current.containsView(blurView)) {
-            return current
+            if (current.isTopLevelTarget()) {
+                return current
+            }
+            if (fallbackTarget == null) {
+                fallbackTarget = current
+            }
         }
         if (current is ViewGroup) {
             for (i in 0 until current.childCount) {
@@ -365,13 +386,13 @@ fun findBlurTarget(root: View?, blurView: View? = null): BlurTarget? {
             }
         }
     }
-    return null
+    return fallbackTarget
 }
 
 /**
  * Resolves the best [BlurTarget] for a popup/menu anchored at [anchorView].
- * Prefers a [BlurTarget] inside [anchorView]'s enclosing pane (tablet split-pane),
- * then [anchorView]'s own window root (dialogs/bottom sheets), and finally [fallbackRoot].
+ * Prefers a top-level [BlurTarget] inside [anchorView]'s enclosing pane (tablet split-pane),
+ * skipping tiny nested sub-targets, then [anchorView]'s own window root, and finally [fallbackRoot].
  */
 @JvmOverloads
 fun findBlurTargetForAnchor(
@@ -381,16 +402,25 @@ fun findBlurTargetForAnchor(
 ): BlurTarget? {
     var cur: View? = anchorView
     while (cur != null) {
-        if (cur is BlurTarget && !cur.containsView(blurView)) {
+        if (cur is BlurTarget && !cur.containsView(blurView) && cur.isTopLevelTarget()) {
             return cur
         }
         val parent = cur.parent as? View
         if (parent is ViewGroup) {
+            var firstSiblingTarget: BlurTarget? = null
             for (i in 0 until parent.childCount) {
                 val sibling = parent.getChildAt(i)
-                if (sibling is BlurTarget && !sibling.containsView(blurView)) {
-                    return sibling
+                if (sibling is BlurTarget && !sibling.containsView(blurView) && sibling.isTopLevelTarget()) {
+                    if (sibling.id == R.id.blurTarget) {
+                        return sibling
+                    }
+                    if (firstSiblingTarget == null) {
+                        firstSiblingTarget = sibling
+                    }
                 }
+            }
+            if (firstSiblingTarget != null) {
+                return firstSiblingTarget
             }
         }
         cur = parent
@@ -434,9 +464,10 @@ fun EightBitBlurView.setupBlurTarget(
 
     applyBlurOutline(m3eShape, m3ePathProvider)
 
-    if (isLowRam) {
-        applyPureGlassBackground(this, tintColor ?: getLowRamBlurFallbackColor(context))
+    if (isLowRam || blurRadius <= 0f) {
+        setBlurAutoUpdateSafe(this, false)
         setBlurEnabled(false)
+        applyPureGlassBackground(this, tintColor ?: getLowRamBlurFallbackColor(context))
         setTag(R.id.tag_blur_setup_sig, setupSig)
         return
     }
@@ -845,6 +876,9 @@ fun BlurView(
                     blurView.setBlurEnabled(false)
                     blurView.setBackgroundColor(latestOverlayColorInt)
                 }
+            },
+            onRelease = { blurView ->
+                setBlurAutoUpdateSafe(blurView, false)
             },
             modifier = Modifier.matchParentSize()
         )

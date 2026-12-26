@@ -1,6 +1,5 @@
 package com.messenger.prime
 
-import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -116,8 +115,6 @@ class SpeedSliderPopupController(
             setupBlur(menuBlur)
             isBlurInitialized = true
         }
-        applyBlurIntensity(menuBlur, 18f)
-        setBlurAutoUpdateSafe(menuBlur, true)
 
         isOpen = true
         val density = ctx.resources.displayMetrics.density
@@ -129,6 +126,15 @@ class SpeedSliderPopupController(
 
         menuBlur.visibility = View.VISIBLE
         menuBlur.bringToFront()
+
+        applyBlurIntensity(menuBlur, 18f)
+        setBlurAutoUpdateSafe(menuBlur, true)
+        menuBlur.post {
+            if (isOpen) {
+                setBlurAutoUpdateSafe(menuBlur, true)
+                menuBlur.invalidate()
+            }
+        }
 
         menuBlur.pivotX = menuBlur.width.toFloat().coerceAtLeast(180f * density)
         menuBlur.pivotY = 0f
@@ -274,7 +280,7 @@ class SpeedSliderPopupController(
     private fun setupBlur(menu: BlurView) {
         try {
             val context = menu.context
-            val activity = context as? Activity ?: return
+            val activity = findActivity(context) ?: return
             val decorView = activity.window.decorView
             val rootView = decorView.findViewById<ViewGroup>(android.R.id.content)
                 ?: (decorView as? ViewGroup)
@@ -282,13 +288,24 @@ class SpeedSliderPopupController(
 
             val density = context.resources.displayMetrics.density
             val cornerRadiusPx = 20f * density
-
-            menu.setupBlur(
-                rootView = rootView,
-                blurRadius = 18f,
-                tintColor = getDefaultBlurOverlayColor(context),
-                frameClearDrawable = decorView.background
-            )
+            val overlayColor = getDefaultBlurOverlayColor(context)
+            val windowBg = anchorButton.rootView?.background ?: decorView.background
+            val blurTarget = findBlurTargetForAnchor(anchorButton, menu, rootView)
+            if (blurTarget != null) {
+                menu.setupBlurTarget(
+                    blurTarget = blurTarget,
+                    blurRadius = 18f,
+                    tintColor = overlayColor,
+                    frameClearDrawable = windowBg
+                )
+            } else {
+                menu.setupBlur(
+                    rootView = rootView,
+                    blurRadius = 18f,
+                    tintColor = overlayColor,
+                    frameClearDrawable = windowBg
+                )
+            }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                 menu.outlineAmbientShadowColor = Color.BLACK
                 menu.outlineSpotShadowColor = Color.BLACK

@@ -216,6 +216,7 @@ object PrimeNotification {
                 activeTimerAnimator?.cancel()
                 activeTimerAnimator = null
                 activeNotificationRef?.get()?.let { oldView ->
+                    setBlurAutoUpdateSafe(oldView, false)
                     (oldView.parent as? ViewGroup)?.removeView(oldView)
                 }
                 activeNotificationRef = null
@@ -462,6 +463,7 @@ object PrimeNotification {
         if (activeNotificationRef?.get() == view) {
             activeNotificationRef = null
         }
+        setBlurAutoUpdateSafe(view, false)
         val animator = view.animate()
             .alpha(0f)
             .setDuration(250)

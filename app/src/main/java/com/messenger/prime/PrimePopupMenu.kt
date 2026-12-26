@@ -99,7 +99,7 @@ class PrimePopupMenu private constructor(
             val rootView = activity?.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
                 ?: (activity?.window?.decorView as? ViewGroup)
                 ?: (anchorView.rootView as? ViewGroup)
-            val windowBg = activity?.window?.decorView?.background
+            val windowBg = anchorView.rootView?.background ?: activity?.window?.decorView?.background
             val overlayColor = getDefaultBlurOverlayColor(context)
             val blurTarget = findBlurTargetForAnchor(anchorView, blurCard, rootView)
             if (blurTarget != null) {

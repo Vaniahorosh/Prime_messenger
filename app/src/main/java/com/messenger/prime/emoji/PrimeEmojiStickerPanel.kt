@@ -2434,7 +2434,7 @@ internal fun PrimeComposeBlurDialog(
         val dialogView = LocalView.current
         val lifecycleOwner = LocalLifecycleOwner.current
         val coroutineScope = rememberCoroutineScope()
-        val animScale = remember { Animatable(if (areAnimDisabled) 1f else 0.94f) }
+        val animOffsetYDp = remember { Animatable(if (areAnimDisabled) 0f else 16f) }
         val animAlpha = remember { Animatable(if (areAnimDisabled) 1f else 0f) }
         var isDismissing by remember { mutableStateOf(false) }
 
@@ -2446,7 +2446,7 @@ internal fun PrimeComposeBlurDialog(
                         onDismissRequest()
                     } else {
                         coroutineScope.launch {
-                            launch { animScale.animateTo(0.92f, tween(150, easing = FastOutSlowInEasing)) }
+                            launch { animOffsetYDp.animateTo(16f, tween(150, easing = FastOutSlowInEasing)) }
                             animAlpha.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
                             onDismissRequest()
                         }
@@ -2468,7 +2468,7 @@ internal fun PrimeComposeBlurDialog(
                     if (isDismissing || areAnimDisabled) return
                     val eased = FastOutSlowInEasing.transform(backEvent.progress.coerceIn(0f, 1f))
                     coroutineScope.launch {
-                        animScale.snapTo(1f - eased * 0.08f)
+                        animOffsetYDp.snapTo(eased * 18f)
                         animAlpha.snapTo(1f - eased * 0.45f)
                     }
                 }
@@ -2476,7 +2476,7 @@ internal fun PrimeComposeBlurDialog(
                 override fun handleOnBackCancelled() {
                     if (isDismissing) return
                     coroutineScope.launch {
-                        launch { animScale.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
+                        launch { animOffsetYDp.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) }
                         animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
                     }
                 }
@@ -2493,7 +2493,7 @@ internal fun PrimeComposeBlurDialog(
 
         LaunchedEffect(Unit) {
             if (!areAnimDisabled) {
-                launch { animScale.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
+                launch { animOffsetYDp.animateTo(0f, tween(190, easing = FastOutSlowInEasing)) }
                 launch { animAlpha.animateTo(1f, tween(170, easing = FastOutSlowInEasing)) }
             }
         }
@@ -2502,8 +2502,7 @@ internal fun PrimeComposeBlurDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = animScale.value
-                    scaleY = animScale.value
+                    translationY = animOffsetYDp.value.dp.toPx()
                     alpha = animAlpha.value
                 }
                 .clickable(

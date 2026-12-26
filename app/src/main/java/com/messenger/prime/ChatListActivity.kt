@@ -2345,7 +2345,12 @@ class ChatListActivity : AppCompatActivity() {
                             getDefaultBlurOverlayColor(activity),
                             activity.window.decorView.background
                         )
-                        setBlurAutoUpdateSafe(layoutAttachmentPanel, true)
+                        layoutAttachmentPanel.post {
+                            if (dialog.isShowing) {
+                                setBlurAutoUpdateSafe(layoutAttachmentPanel, true)
+                                layoutAttachmentPanel.invalidate()
+                            }
+                        }
                     }
                 }
             }
@@ -4746,10 +4751,10 @@ class ChatListActivity : AppCompatActivity() {
                             onDispose {}
                         }
 
-                        val animScale = remember { androidx.compose.animation.core.Animatable(0.94f) }
+                        val animOffsetYDp = remember { androidx.compose.animation.core.Animatable(16f) }
                         val animAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) {
-                            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                            launch { animOffsetYDp.animateTo(0f, tween(200, easing = FastOutSlowInEasing)) }
                             launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
                         }
 
@@ -4758,8 +4763,7 @@ class ChatListActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    scaleX = animScale.value
-                                    scaleY = animScale.value
+                                    translationY = animOffsetYDp.value.dp.toPx()
                                     alpha = animAlpha.value
                                 }
                                 .clickable(
@@ -4863,10 +4867,10 @@ class ChatListActivity : AppCompatActivity() {
                             onDispose {}
                         }
 
-                        val animScale = remember { androidx.compose.animation.core.Animatable(0.94f) }
+                        val animOffsetYDp = remember { androidx.compose.animation.core.Animatable(16f) }
                         val animAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) {
-                            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                            launch { animOffsetYDp.animateTo(0f, tween(200, easing = FastOutSlowInEasing)) }
                             launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
                         }
 
@@ -4875,8 +4879,7 @@ class ChatListActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    scaleX = animScale.value
-                                    scaleY = animScale.value
+                                    translationY = animOffsetYDp.value.dp.toPx()
                                     alpha = animAlpha.value
                                 }
                                 .clickable(
@@ -4963,10 +4966,10 @@ class ChatListActivity : AppCompatActivity() {
                             onDispose {}
                         }
 
-                        val animScale = remember { androidx.compose.animation.core.Animatable(0.94f) }
+                        val animOffsetYDp = remember { androidx.compose.animation.core.Animatable(16f) }
                         val animAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) {
-                            launch { animScale.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                            launch { animOffsetYDp.animateTo(0f, tween(200, easing = FastOutSlowInEasing)) }
                             launch { animAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
                         }
 
@@ -4975,8 +4978,7 @@ class ChatListActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    scaleX = animScale.value
-                                    scaleY = animScale.value
+                                    translationY = animOffsetYDp.value.dp.toPx()
                                     alpha = animAlpha.value
                                 }
                                 .clickable(

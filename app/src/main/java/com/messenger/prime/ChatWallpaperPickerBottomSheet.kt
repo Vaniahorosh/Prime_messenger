@@ -37,6 +37,7 @@ class ChatWallpaperPickerBottomSheet(
 
         (view.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
 
+        val blurView = view.findViewById<BlurView>(R.id.blurWallpaperPicker)
         d.setOnShowListener {
             val bottomSheetView = d.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             if (bottomSheetView != null) {
@@ -44,6 +45,12 @@ class ChatWallpaperPickerBottomSheet(
                 val behavior = BottomSheetBehavior.from(bottomSheetView)
                 behavior.state = BottomSheetBehavior.STATE_EXPANDED
                 behavior.skipCollapsed = true
+            }
+            blurView?.post {
+                if (d.isShowing) {
+                    setBlurAutoUpdateSafe(blurView, true)
+                    blurView.invalidate()
+                }
             }
         }
 
@@ -55,7 +62,7 @@ class ChatWallpaperPickerBottomSheet(
         val windowBg = activity.window.decorView.background
         val overlayColor = getDefaultBlurOverlayColor(activity)
 
-        view.findViewById<BlurView>(R.id.blurWallpaperPicker)?.setupBlur(rootView, 16f, overlayColor, windowBg)
+        blurView?.setupBlur(rootView, 16f, overlayColor, windowBg)
 
         val tvTitle = view.findViewById<TextView>(R.id.tvPickerTitle)
         val tvSubtitle = view.findViewById<TextView>(R.id.tvPickerSubtitle)
@@ -153,6 +160,7 @@ class ChatWallpaperPickerBottomSheet(
         }
 
         d.setOnDismissListener {
+            setBlurAutoUpdateSafe(blurView, false)
             dialog = null
             selectedWallpaper = null
         }

@@ -274,6 +274,7 @@ class ForwardMessageBottomSheet(
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
 
+        val blurView = view.findViewById<BlurView>(R.id.blurForwardSheet)
         d.setOnShowListener {
             val bottomSheetView = d.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             if (bottomSheetView != null) {
@@ -283,12 +284,17 @@ class ForwardMessageBottomSheet(
                 behavior.skipCollapsed = true
                 behavior.isFitToContents = true
             }
+            blurView?.post {
+                if (d.isShowing) {
+                    setBlurAutoUpdateSafe(blurView, true)
+                    blurView.invalidate()
+                }
+            }
         }
 
         val blurTarget = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content)
             ?: (activity.window.decorView as ViewGroup)
         val overlayColor = getDefaultBlurOverlayColor(activity)
-        val blurView = view.findViewById<BlurView>(R.id.blurForwardSheet)
         blurView?.setupBlur(blurTarget, 20f, overlayColor, activity.window.decorView.background)
         setBlurAutoUpdateSafe(blurView, true)
 

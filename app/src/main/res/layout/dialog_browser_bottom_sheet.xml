@@ -94,6 +94,7 @@
             android:layout_marginHorizontal="12dp"
             android:layout_marginVertical="4dp"
             android:background="@drawable/bg_popup_blur_surface"
+            android:clipToOutline="true"
             android:elevation="8dp"
             android:outlineProvider="background"
             android:visibility="gone">
@@ -175,6 +176,7 @@
         android:layout_marginHorizontal="12dp"
         android:layout_marginBottom="12dp"
         android:background="@drawable/bg_popup_blur_surface"
+        android:clipToOutline="true"
         android:elevation="12dp"
         android:outlineProvider="background"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -322,6 +324,7 @@
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="16dp"
         android:background="@drawable/bg_popup_blur_surface"
+        android:clipToOutline="true"
         android:elevation="12dp"
         android:outlineProvider="background"
         android:visibility="gone"

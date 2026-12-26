@@ -79,6 +79,12 @@ class PrimeMusicPlayerDialog(private val context: Context) : PrimeMusicManager.P
                 behavior.skipCollapsed = true
                 behavior.isFitToContents = true
             }
+            b.blurViewPlayerSheet.post {
+                if (d.isShowing) {
+                    setBlurAutoUpdateSafe(b.blurViewPlayerSheet, true)
+                    b.blurViewPlayerSheet.invalidate()
+                }
+            }
         }
 
         d.window?.apply {
